@@ -1,0 +1,46 @@
+# CLAUDE.md
+
+Regras de execução deste repositório. O que o projeto é está no [`README.md`](README.md). O estado corrente (o que existe, o ciclo aberto, o próximo passo) está em [`docs/estado.md`](docs/estado.md).
+
+## Regras de produto
+
+1. **A planilha do usuário é a referência** até o ciclo C7 aprovar o No Azul em uso diário. Numa divergência entre o app e a planilha, o app está errado até prova em contrário.
+2. **A granularidade é a da planilha.** O fluxo de caixa trabalha com faturas de cartão, não compra a compra. A compra capturada alimenta a fatura prevista sem pedir confirmação.
+3. **Nada é obrigatório na entrada.** A categoria vem sugerida, e "sem categoria" é válido. Só vai para a caixa de entrada o que o parser não reconheceu.
+4. **O previsto nasce sozinho**, das recorrências. Valor variável sai da média ou da mediana do histórico.
+5. **Caixa paga as despesas; investimento é patrimônio.** Toda conta é `caixa` (na tela, "conta corrente": corrente, carteira) ou `investimento`.
+   - O saldo projetado cruza só contas caixa. O saldo de investimento nunca amortiza despesa.
+   - Patrimônio = caixa + investimento.
+   - O dinheiro passa de um tipo para o outro só por transferência. O aporte é saída do caixa, e o resgate é entrada.
+   - Pix entre contas caixa do próprio casal é transferência interna, não despesa nem receita.
+   - O cartão só debita a fatura em conta caixa.
+6. **Saldo projetado do dia D** = Σ âncoras das contas caixa + Σ realizados depois da âncora + Σ previstos até D.
+7. **Categorias têm dois níveis: categoria e subcategoria**, as duas cadastradas pelo usuário. Exemplo: Transporte → Uber, Combustível, Pedágios.
+   - O lançamento aponta para uma subcategoria ou só para a categoria.
+   - Relatórios, médias e orçamento por categoria somam as subcategorias dela.
+   - A sugestão automática propõe o nível mais fundo que o histórico sustenta.
+
+## Convenções
+
+- **Dinheiro em centavos, `Long`**, com sinal. Nunca `Double` ou `Float` para valor.
+- **Dado financeiro real nunca entra no repositório**: planilha, notificações capturadas, extratos, nomes e valores da família.
+  - Fixtures de teste são sintéticas ou anonimizadas.
+  - Teste que precisa do dado real lê de `dados-reais/`, que o git ignora, e é pulado quando o arquivo não existe.
+  - O repositório pode vir a ser público.
+- **Captura de push.** O app Android só filtra pela allowlist de pacotes e grava o texto bruto. Toda interpretação fica na Cloud Function, para um banco que muda o texto ser corrigido sem reinstalar o app.
+- **Não copiar código do financerto-app.** Ele é AGPL-3.0, e este projeto é Apache-2.0. Ler para tirar ideias pode.
+- **Web estático, sem renderização no servidor.** React + Vite no Firebase Hosting, sem Next.js. O web fica todo atrás de login e não precisa de SEO, e o backend são as Cloud Functions. Um servidor traria sessão com o Admin SDK e uma superfície de ataque a mais.
+- **Logs** pela `io.github.rodorush:customlogs`, nunca `android.util.Log` direto. Nada de valor, texto de notificação ou e-mail em log.
+- **Commits em PT-BR**, em Conventional Commits (`feat(captura): ...`, `fix(fluxo): ...`), terminando em `Refs: https://trello.com/c/<id>`.
+- **KDoc em PT-BR** onde o comportamento não é óbvio pelo nome.
+- **Marcador [SUPOSIÇÃO]** em tudo que não foi verificado, junto de como verificar.
+
+## Quadro do projeto
+
+Andamento, pontos, ciclos e horas ficam no quadro privado do Trello: https://trello.com/b/ph6OFop5. Operar pela skill `trello`: de dentro desta pasta o script escolhe o quadro `noazul` sozinho.
+
+- Cada ciclo é uma sprint, com branch própria. A `main` recebe por PR (`gh pr create` e `gh pr merge --merge`).
+- No máximo 2 cartões em `Em andamento`.
+- Cartão terminado vai para `Em teste` com comentário dizendo o commit e como testar. Só vai para `Concluído` com o OK do usuário, e nesse momento entram as horas dele.
+- Ao fechar um ciclo, gravar os números em `docs/sprints/ciclo-N.md`.
+- Nenhum segredo nem dado financeiro real entra em cartão.

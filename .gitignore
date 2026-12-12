@@ -1,0 +1,48 @@
+# Dado financeiro real (planilha, notificações capturadas, extratos): nunca vai para o repositório
+dados-reais/
+*.xlsx
+*.xls
+*.ofx
+
+# Android: artefatos de build
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+bin/
+gen/
+out/
+release/
+.gradle/
+build/
+captures/
+.externalNativeBuild
+.navigation/
+
+# Configuração local da máquina e segredos
+local.properties
+keystore.properties
+*.jks
+*.keystore
+app/google-services.json
+app/src/debug/google-services.json
+functions/.env*
+hosting/.env*
+
+# IntelliJ / Android Studio
+*.iml
+.idea/
+
+# Node: dependências e saídas de build
+node_modules/
+functions/lib/
+hosting/dist/
+
+# Firebase CLI: cache e logs locais
+.firebase/
+*-debug.log
+*.log
+
+# Claude Code: permissões locais, com caminhos da máquina
+.claude/settings.local.json
