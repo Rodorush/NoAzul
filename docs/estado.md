@@ -20,12 +20,12 @@ Retrato de 12/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-**C1, coletor de notificações**, aberto (etiqueta `C1 Coletor`), com 6 cartões e 16 pontos. O objetivo é receber no Firestore as notificações reais dos dois celulares, para escrever os parsers com dado de verdade, e importar o histórico da planilha. O trabalho do ciclo fica na branch `feat/c1-coletor`, e os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
+**C1, coletor de notificações**, aberto (etiqueta `C1 Coletor`), com 2 de 6 cartões e 4 de 16 pontos concluídos. O objetivo é receber no Firestore as notificações reais dos dois celulares, para escrever os parsers com dado de verdade, e importar o histórico da planilha. O trabalho do ciclo fica na branch `feat/c1-coletor`, e os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. O projeto Firebase e o esqueleto Android estão em `Em teste`, com o login já testado no aparelho. Falta o OK do usuário e as horas dele.
-2. Depois vêm as regras do Firestore para a casa e o coletor de notificações.
+1. Regras do Firestore para a casa, com testes no emulador.
+2. Coletor de notificações, que grava em `captures` e depende das regras.
 
 ## Em aberto
 
