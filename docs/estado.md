@@ -14,14 +14,12 @@ Retrato de 11/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-**C0, quadro e repositório**, aberto (etiqueta `C0 Quadro`).
-
-Os 4 cartões estão em `Em teste`, esperando o aceite do usuário: a skill `trello` com vários quadros, o quadro com a carga inicial, o repositório local e o remoto no GitHub.
+**C1, coletor de notificações**, aberto (etiqueta `C1 Coletor`): 6 cartões e 16 pontos em `Ciclo atual`. O objetivo é receber no Firestore as notificações reais dos dois celulares, para escrever os parsers com dado de verdade, e importar o histórico da planilha. Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Com o aceite dos 4 cartões, fechar o C0 e gravar o registro em `docs/sprints/ciclo-0.md`.
-2. Abrir o C1 (coletor de notificações). O primeiro cartão é do usuário: criar o projeto Firebase, ativar o Blaze e criar o alerta de orçamento.
+1. O usuário cria o projeto Firebase, ativa o Blaze e cria o alerta de orçamento. É o primeiro cartão do C1: o login, o coletor e as regras do Firestore dependem dele.
+2. Depois vêm o esqueleto Android com login Google e o coletor.
 
 ## Em aberto
 
