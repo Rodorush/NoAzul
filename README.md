@@ -25,6 +25,7 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 | App Android | `app/` | Kotlin, Jetpack Compose, Material 3, Koin, Firestore com cache offline, Firebase Auth |
 | Backend | `functions/` | Cloud Functions em TypeScript |
 | Web | `hosting/` | React, Vite e TypeScript, estático no Firebase Hosting |
+| Regras do Firestore | `firestore.rules`, `firestore-tests/` | Regras de segurança, testadas no emulador com `@firebase/rules-unit-testing` |
 
 - **Captura.** Um `NotificationListenerService` no Android lê só as notificações dos apps de banco liberados e grava o texto bruto no Firestore. A interpretação acontece numa Cloud Function. Quando um banco muda o texto do aviso, a correção é um deploy, sem reinstalar o app.
 - **Compartilhamento.** Os dados ficam numa "casa" no Firestore, e só os membros dela leem e escrevem.
@@ -45,7 +46,17 @@ Comandos:
 - `./gradlew test`: testes unitários.
 - `./gradlew installDebug`: instala no aparelho conectado.
 
-O Gradle precisa de um JDK no `JAVA_HOME`, e o do Android Studio (pasta `jbr`) serve. Num clone em `/mnt/c` operado pelo WSL sem Java no Linux, rode pelo Windows: `cmd.exe /c "gradlew.bat test < NUL"`. O `< NUL` impede que o daemon do Gradle prenda o terminal do WSL.
+O Gradle precisa de um JDK no `JAVA_HOME`, e o do Android Studio (pasta `jbr`) serve. Num clone em `/mnt/c` operado pelo WSL com o Android SDK do Windows, rode pelo Windows: `cmd.exe /c "gradlew.bat test < NUL"`. O `< NUL` impede que o daemon do Gradle prenda o terminal do WSL.
+
+### Testes das regras do Firestore
+
+Precisam da [Firebase CLI](https://firebase.google.com/docs/cli) e de Java 21 ou mais novo, que o emulador do Firestore exige. O emulador sobe com o projeto `demo-noazul`, que não toca no projeto real.
+
+```bash
+cd firestore-tests
+npm ci
+npm test
+```
 
 ## Licença
 
