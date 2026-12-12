@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import br.com.rodorush.noazul.R
@@ -35,9 +36,14 @@ fun HomeScreen(usuario: Usuario, onSair: () -> Unit) {
             text = usuario.nome?.let { stringResource(R.string.home_conectado_como, it) }
                 ?: stringResource(R.string.home_conectado),
             style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.home_em_construcao), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = stringResource(R.string.home_em_construcao),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(32.dp))
         OutlinedButton(onClick = onSair) { Text(stringResource(R.string.home_sair)) }
     }
