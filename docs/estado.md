@@ -1,10 +1,16 @@
 # Estado do projeto
 
-Retrato de 11/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
+Retrato de 12/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
 
 ## O que existe
 
-- **Repositório:** público em https://github.com/Rodorush/NoAzul, sob Apache-2.0, só com documentação e licença. Ainda não há código nem projeto Firebase.
+- **Repositório:** público em https://github.com/Rodorush/NoAzul, sob Apache-2.0.
+- **Firebase:** projeto `no-azul-rodorush` no plano Blaze, com alerta de orçamento.
+  - Login Google ativo.
+  - App Android `br.com.rodorush.noazul` com o SHA-1 da chave de debug desta máquina.
+  - Firestore `(default)` em `southamerica-east1`, ainda com as regras do modo de produção, que negam tudo.
+- **App Android:** esqueleto em Kotlin, Compose e Material 3, com Koin e CustomLogs. Faz só o login com Google pelo Credential Manager, na branch `feat/c1-coletor`.
+  - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
 - **Proteções:** as mesmas do ChartPatternTracker.
   - Secret scanning com push protection.
   - Relato privado de vulnerabilidade.
@@ -14,12 +20,12 @@ Retrato de 11/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-**C1, coletor de notificações**, aberto (etiqueta `C1 Coletor`): 6 cartões e 16 pontos em `Ciclo atual`. O objetivo é receber no Firestore as notificações reais dos dois celulares, para escrever os parsers com dado de verdade, e importar o histórico da planilha. Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
+**C1, coletor de notificações**, aberto (etiqueta `C1 Coletor`), com 6 cartões e 16 pontos. O objetivo é receber no Firestore as notificações reais dos dois celulares, para escrever os parsers com dado de verdade, e importar o histórico da planilha. O trabalho do ciclo fica na branch `feat/c1-coletor`, e os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. O usuário cria o projeto Firebase, ativa o Blaze e cria o alerta de orçamento. É o primeiro cartão do C1: o login, o coletor e as regras do Firestore dependem dele.
-2. Depois vêm o esqueleto Android com login Google e o coletor.
+1. O usuário testa o login no celular. O projeto Firebase e o esqueleto Android estão em `Em teste`.
+2. Depois vêm as regras do Firestore para a casa e o coletor de notificações.
 
 ## Em aberto
 
