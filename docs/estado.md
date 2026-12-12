@@ -24,7 +24,7 @@ Retrato de 12/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Próximo passo
 
-1. O usuário testa o login no celular. O projeto Firebase e o esqueleto Android estão em `Em teste`.
+1. O projeto Firebase e o esqueleto Android estão em `Em teste`, com o login já testado no aparelho. Falta o OK do usuário e as horas dele.
 2. Depois vêm as regras do Firestore para a casa e o coletor de notificações.
 
 ## Em aberto
