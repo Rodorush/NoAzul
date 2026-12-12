@@ -8,9 +8,10 @@ Retrato de 12/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 - **Firebase:** projeto `no-azul-rodorush` no plano Blaze, com alerta de orçamento.
   - Login Google ativo.
   - App Android `br.com.rodorush.noazul` com o SHA-1 da chave de debug desta máquina.
-  - Firestore `(default)` em `southamerica-east1`, ainda com as regras do modo de produção, que negam tudo.
+  - Firestore `(default)` em `southamerica-east1`, com as regras de `firestore.rules` publicadas: só os membros leem a casa, e o cliente só cria captura. A casa do casal ainda não existe, então tudo segue negado.
 - **App Android:** esqueleto em Kotlin, Compose e Material 3, com Koin e CustomLogs. Faz só o login com Google pelo Credential Manager, na branch `feat/c1-coletor`.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
+- **Testes das regras:** em `firestore-tests/`, no emulador. O `@firebase/rules-unit-testing` fica na 5, com o `firebase` 12, porque a 6 exige Node 24.12 e o WSL tem o 22.
 - **Proteções:** as mesmas do ChartPatternTracker.
   - Secret scanning com push protection.
   - Relato privado de vulnerabilidade.
@@ -20,17 +21,18 @@ Retrato de 12/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-**C1, coletor de notificações**, aberto (etiqueta `C1 Coletor`), com 2 de 6 cartões e 4 de 16 pontos concluídos. O objetivo é receber no Firestore as notificações reais dos dois celulares, para escrever os parsers com dado de verdade, e importar o histórico da planilha. O trabalho do ciclo fica na branch `feat/c1-coletor`, e os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
+**C1, coletor de notificações**, aberto (etiqueta `C1 Coletor`), com 2 de 6 cartões e 4 de 16 pontos concluídos. As regras do Firestore estão em `Em teste`. O objetivo é receber no Firestore as notificações reais dos dois celulares, para escrever os parsers com dado de verdade, e importar o histórico da planilha. O trabalho do ciclo fica na branch `feat/c1-coletor`, e os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Regras do Firestore para a casa, com testes no emulador.
-2. Coletor de notificações, que grava em `captures` e depende das regras.
+1. Coletor de notificações, que grava em `households/{hid}/captures`.
+2. Script admin que cria a casa do casal com os dois uids, depois que os dois entrarem no app. O app ainda não cria casa nem convida.
 
 ## Em aberto
 
 - **[SUPOSIÇÃO]** Pacotes dos apps de banco na allowlist: `com.nu.production` (Nubank), `br.com.intermedium` (Inter), `com.mercadopago.wallet`, `com.google.android.apps.walletnfcrel` (Carteira do Google). Saíram de memória. Confirmar no log do coletor, no C1.
 - **[SUPOSIÇÃO]** No Android 13 ou mais novo, um APK instalado fora da loja exige "Permitir configurações restritas" antes do acesso a notificações. Verificar na primeira instalação.
+- **[SUPOSIÇÃO]** Os limites da captura nas regras (pacote até 200 caracteres, título até 500, texto até 4000) folgam para os avisos de banco. Conferir com as amostras reais do coletor e, se algum passar, ajustar regra e teste juntos.
 - **[SUPOSIÇÃO]** O plano gratuito do Meu Pluggy é para uso pessoal, mas os limites não foram confirmados. Confirmar ao abrir o C4.
 - **Planilha:**
   - O caminho do `.xlsx` para o importador do C1 ainda não foi informado.
