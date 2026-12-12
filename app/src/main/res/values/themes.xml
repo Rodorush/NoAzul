@@ -1,0 +1,4 @@
+<resources>
+    <!-- O tema de verdade é o Material 3 do Compose; este só cobre a janela antes do setContent. -->
+    <style name="Theme.NoAzul" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

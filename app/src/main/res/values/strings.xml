@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">No Azul</string>
+
+    <string name="login_subtitulo">Fluxo de caixa da casa</string>
+    <string name="login_entrar">Entrar com Google</string>
+    <string name="login_erro_sem_conta">Nenhuma conta Google neste aparelho. Adicione uma nas configurações e tente de novo.</string>
+    <string name="login_erro_generico">Não foi possível entrar. Tente de novo.</string>
+
+    <string name="home_conectado_como">Conectado como %1$s</string>
+    <string name="home_conectado">Conectado</string>
+    <string name="home_em_construcao">O fluxo de caixa chega nos próximos ciclos.</string>
+    <string name="home_sair">Sair</string>
+</resources>
