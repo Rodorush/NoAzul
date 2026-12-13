@@ -138,6 +138,13 @@ describe('captura', () => {
     await assertFails(criarCaptura('ana', captura({ texto: 'x'.repeat(4001) })));
   });
 
+  // O coletor corta o texto em 4000 caracteres, não em bytes: o acento não
+  // pode fazer a regra recusar.
+  test('o limite do texto conta caracteres, não bytes', async () => {
+    await assertSucceeds(criarCaptura('ana', captura({ texto: 'ç'.repeat(4000) })));
+    await assertFails(criarCaptura('ana', captura({ texto: 'ç'.repeat(4001) })));
+  });
+
   test('os dois membros leem a captura, pelo get e pela consulta', async () => {
     await assertSucceeds(getDoc(doc(db('ana'), `${CASA}/captures/c0`)));
     await assertSucceeds(getDoc(doc(db('bia'), `${CASA}/captures/c0`)));

@@ -1,11 +1,22 @@
 package br.com.rodorush.noazul.di
 
 import androidx.credentials.CredentialManager
+import br.com.rodorush.noazul.BuildConfig
 import br.com.rodorush.noazul.auth.AuthRepository
 import br.com.rodorush.noazul.auth.FirebaseAuthRepository
+import br.com.rodorush.noazul.captura.Allowlist
+import br.com.rodorush.noazul.captura.CapturaRepository
+import br.com.rodorush.noazul.captura.Coletor
+import br.com.rodorush.noazul.captura.FirestoreCapturaRepository
+import br.com.rodorush.noazul.captura.PermissoesColetor
+import br.com.rodorush.noazul.captura.PermissoesColetorAndroid
+import br.com.rodorush.noazul.casa.CasaRepository
+import br.com.rodorush.noazul.casa.FirestoreCasaRepository
 import br.com.rodorush.noazul.ui.SessaoViewModel
+import br.com.rodorush.noazul.ui.coletor.ColetorViewModel
 import br.com.rodorush.noazul.ui.login.LoginViewModel
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
@@ -15,6 +26,14 @@ val appModule = module {
     single { CredentialManager.create(androidContext()) }
     single<AuthRepository> { FirebaseAuthRepository(get(), get()) }
 
+    single { FirebaseFirestore.getInstance() }
+    single<CasaRepository> { FirestoreCasaRepository(get()) }
+    single<CapturaRepository> { FirestoreCapturaRepository(get()) }
+    single<PermissoesColetor> { PermissoesColetorAndroid(androidContext()) }
+    // single: a memória das notificações repetidas vive enquanto o processo vive.
+    single { Coletor(Allowlist.doBuild(BuildConfig.DEBUG), get(), get(), get()) }
+
     viewModelOf(::SessaoViewModel)
     viewModelOf(::LoginViewModel)
+    viewModelOf(::ColetorViewModel)
 }

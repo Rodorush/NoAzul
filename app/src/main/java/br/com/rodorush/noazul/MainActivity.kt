@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.rodorush.noazul.ui.SessaoViewModel
+import br.com.rodorush.noazul.ui.coletor.ColetorSecaoRota
 import br.com.rodorush.noazul.ui.home.HomeScreen
 import br.com.rodorush.noazul.ui.login.LoginScreen
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
@@ -29,7 +30,7 @@ class MainActivity : ComponentActivity() {
                     if (atual == null) {
                         LoginScreen()
                     } else {
-                        HomeScreen(usuario = atual, onSair = sessao::sair)
+                        HomeScreen(usuario = atual, onSair = sessao::sair) { ColetorSecaoRota() }
                     }
                 }
             }

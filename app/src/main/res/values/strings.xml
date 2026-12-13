@@ -10,4 +10,19 @@
     <string name="home_conectado">Conectado</string>
     <string name="home_em_construcao">O fluxo de caixa chega nos próximos ciclos.</string>
     <string name="home_sair">Sair</string>
+
+    <string name="coletor_servico">No Azul: lançamentos pelas notificações</string>
+    <string name="coletor_titulo">Coletor de notificações</string>
+    <string name="coletor_acesso">Acesso a notificações</string>
+    <string name="coletor_bateria">Bateria sem restrição</string>
+    <string name="coletor_liberado">Liberado</string>
+    <string name="coletor_pendente">Pendente</string>
+    <string name="coletor_ativar">Ativar</string>
+    <string name="coletor_liberar">Liberar</string>
+    <string name="coletor_dica_restritas">Se a chave vier bloqueada, abra as informações do app, toque em ⋮ e em \"Permitir configurações restritas\".</string>
+    <string name="coletor_info_app">Abrir informações do app</string>
+    <string name="coletor_casa">Casa do casal</string>
+    <string name="coletor_casa_verificando">Verificando…</string>
+    <string name="coletor_casa_encontrada">Encontrada</string>
+    <string name="coletor_casa_nao_encontrada">Ainda não criada. Nada é gravado até ela existir.</string>
 </resources>
