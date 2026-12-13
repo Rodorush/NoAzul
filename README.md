@@ -1,10 +1,41 @@
-# No Azul
+# No Azul — Fluxo de Caixa Doméstico
+
+> Em que dia o dinheiro fica no azul, sem lançar tudo à mão.
+
+[![Android](https://img.shields.io/badge/Android-API%2028%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-2026.09-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
+[![Firebase](https://img.shields.io/badge/Firebase-BoM%2035.3-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com)
+[![Material 3](https://img.shields.io/badge/Material-3-757575?logo=materialdesign&logoColor=white)](https://m3.material.io)
+[![Licença](https://img.shields.io/badge/Licen%C3%A7a-Apache%202.0-blue)](LICENSE)
+
+---
+
+## Sumário
+
+1. [Sobre o projeto](#sobre-o-projeto)
+2. [Funcionalidades](#funcionalidades)
+3. [Arquitetura](#arquitetura)
+4. [Fluxo de dados](#fluxo-de-dados)
+5. [Pré-requisitos](#pré-requisitos)
+6. [Configuração e instalação](#configuração-e-instalação)
+7. [Estrutura do repositório](#estrutura-do-repositório)
+8. [Testes](#testes)
+9. [Segurança e privacidade](#segurança-e-privacidade)
+10. [Limitações conhecidas](#limitações-conhecidas)
+11. [Roteiro](#roteiro)
+12. [Licença](#licença)
+13. [Autor](#autor)
+
+---
+
+## Sobre o projeto
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
 > Em desenvolvimento: por enquanto o app Android faz login com Google e coleta as notificações dos apps de banco, sem interpretá-las ainda. O estado está em [`docs/estado.md`](docs/estado.md).
 
-## A ideia
+### A ideia
 
 O app nasce de uma planilha de fluxo de caixa diário que funciona há anos, e mantém o raciocínio dela:
 
@@ -18,50 +49,96 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 - o previsto do mês seguinte nasce das recorrências;
 - a categoria vem sugerida e nunca é obrigatória.
 
+---
+
+## Funcionalidades
+
+### Login
+- Login com Google pelo Credential Manager e pelo Firebase Authentication.
+
+### Coletor de notificações
+- Lê só as notificações dos apps de banco e da Carteira do Google listados em `captura/Allowlist.kt`. As dos outros apps são descartadas antes de o texto ser lido.
+- Grava o texto bruto em `households/{hid}/captures`, sem interpretá-lo. Com o cache offline do Firestore, a captura feita sem rede sobe quando a conexão volta.
+- Descarta o resumo de grupo e a repetição da mesma notificação, para a mesma compra não virar duas capturas.
+
+### Tela inicial
+- Mostra o que falta liberar para o coletor funcionar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
+
+### Casa do casal
+- Os dados do casal ficam numa "casa" no Firestore, e só os membros dela leem e escrevem. A casa nasce por script admin ([Criar a casa do casal](#3-criar-a-casa-do-casal)).
+
+O que vem depois está no [Roteiro](#roteiro).
+
+---
+
 ## Arquitetura
 
 | Parte | Pasta | Tecnologia |
 |---|---|---|
 | App Android | `app/` | Kotlin, Jetpack Compose, Material 3, Koin, Firestore com cache offline, Firebase Auth |
-| Backend | `functions/` | Cloud Functions em TypeScript |
-| Web | `hosting/` | React, Vite e TypeScript, estático no Firebase Hosting |
+| Backend | `functions/` (planejado, C2) | Cloud Functions em TypeScript |
+| Web | `hosting/` (planejado, C5) | React, Vite e TypeScript, estático no Firebase Hosting |
 | Regras do Firestore | `firestore.rules`, `firestore-tests/` | Regras de segurança, testadas no emulador com `@firebase/rules-unit-testing` |
 | Scripts admin | `scripts/` | Node, com a sessão da Firebase CLI |
 
-- **Captura.** Um `NotificationListenerService` no Android lê só as notificações dos apps de banco liberados e grava o texto bruto no Firestore. A interpretação acontece numa Cloud Function. Quando um banco muda o texto do aviso, a correção é um deploy, sem reinstalar o app.
+- **Captura no app, interpretação no backend.** O app grava o texto bruto, e o parser de cada banco roda numa Cloud Function. Quando um banco muda o texto do aviso, a correção é um deploy, sem reinstalar o app.
 - **Compartilhamento.** Os dados ficam numa "casa" no Firestore, e só os membros dela leem e escrevem. A casa nasce por script admin: o app ainda não cria casa nem convida.
-- **Open Finance.** Numa etapa posterior, o Meu Pluggy confere e completa o que o push captou.
+- **Open Finance.** No C4, o Meu Pluggy confere e completa o que o push captou.
 
-A captura de notificações existe só no Android: o iOS não deixa um app ler notificações de outros apps.
+---
 
-## Como rodar
+## Fluxo de dados
 
-O app Android precisa de um projeto Firebase próprio, com o login Google ativo em Authentication e o Firestore criado.
+```
+Push do app de banco
+        │
+        ▼
+NotificationListenerService (app Android)
+  • só os pacotes da allowlist
+  • descarta o resumo de grupo e a repetição
+        │  texto bruto, status "nova"
+        ▼
+Firestore: households/{hid}/captures
+        │
+        ▼
+Cloud Function: parser por banco              (planejado, C2)
+        │
+        ▼
+Lançamentos → faturas → saldo projetado       (planejado)
+```
+
+O saldo projetado do dia D soma as âncoras de saldo das contas caixa, os realizados depois da âncora e os previstos até D.
+
+---
+
+## Pré-requisitos
+
+- **Android SDK** com a plataforma 37, a do `compileSdk`.
+- **JDK no `JAVA_HOME`** para o Gradle. O do Android Studio, na pasta `jbr`, serve.
+- **Projeto Firebase próprio**, com o login Google ativo em Authentication e o Firestore criado.
+- **Para os testes das regras e o script da casa:**
+  - Node 20 ou mais novo.
+  - [Firebase CLI](https://firebase.google.com/docs/cli).
+  - Java 21 ou mais novo, que o emulador do Firestore exige.
+
+---
+
+## Configuração e instalação
+
+### 1. Firebase
 
 1. Registrar no projeto um app Android com o pacote `br.com.rodorush.noazul` e o SHA-1 da chave que assina o build. Para o debug: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`.
 2. Baixar o `google-services.json` **depois** de ativar o login Google, para ele trazer o client OAuth web, e salvar em `app/`. O git ignora o arquivo.
 3. Criar o `local.properties` na raiz com o `sdk.dir` do Android SDK. O git também o ignora.
 
-Comandos:
+### 2. Build e instalação
 
 - `./gradlew test`: testes unitários.
 - `./gradlew installDebug`: instala no aparelho conectado.
 
-No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'texto'` gera uma notificação que o coletor grava. O pacote dela, `com.android.shell`, entra na allowlist só no debug.
+Num clone em `/mnt/c` operado pelo WSL com o Android SDK do Windows, rode pelo Windows: `cmd.exe /c "gradlew.bat test < NUL"`. O `< NUL` impede que o daemon do Gradle prenda o terminal do WSL.
 
-O Gradle precisa de um JDK no `JAVA_HOME`, e o do Android Studio (pasta `jbr`) serve. Num clone em `/mnt/c` operado pelo WSL com o Android SDK do Windows, rode pelo Windows: `cmd.exe /c "gradlew.bat test < NUL"`. O `< NUL` impede que o daemon do Gradle prenda o terminal do WSL.
-
-### Testes das regras do Firestore
-
-Precisam da [Firebase CLI](https://firebase.google.com/docs/cli) e de Java 21 ou mais novo, que o emulador do Firestore exige. O emulador sobe com o projeto `demo-noazul`, que não toca no projeto real.
-
-```bash
-cd firestore-tests
-npm ci
-npm test
-```
-
-### Criar a casa do casal
+### 3. Criar a casa do casal
 
 Sem a casa, o coletor descarta as notificações, e a tela inicial do app avisa. A casa nasce pelo script `scripts/casa.mjs`, depois que cada membro entra no app uma vez. O uid de cada um está em Authentication, no console do Firebase.
 
@@ -72,6 +149,115 @@ node scripts/casa.mjs criar <uid> [<uid>]    # cria a casa
 node scripts/casa.mjs adicionar <hid> <uid>  # põe o segundo membro
 ```
 
+---
+
+## Estrutura do repositório
+
+```
+NoAzul/
+├── app/                          App Android
+│   ├── src/main/java/br/com/rodorush/noazul/
+│   │   ├── auth/                 Login com Google
+│   │   ├── captura/              Coletor e allowlist
+│   │   ├── casa/                 Casa do casal no Firestore
+│   │   ├── di/                   Módulos do Koin
+│   │   └── ui/                   Telas em Compose
+│   ├── src/test/                 Testes unitários (JUnit)
+│   └── google-services.json      (não versionado)
+├── firestore-tests/              Testes das regras, no emulador
+├── scripts/
+│   └── casa.mjs                  Cria a casa e põe membros
+├── docs/
+│   ├── estado.md                 Estado do projeto e próximo passo
+│   └── sprints/                  Registro de cada ciclo fechado
+├── gradle/
+│   └── libs.versions.toml        Catálogo central de versões
+├── firestore.rules               Regras do Firestore
+├── firebase.json                 Regras e emulador
+├── .firebaserc                   Projeto Firebase padrão
+├── dados-reais/                  (não versionado) dado real para testes locais
+├── local.properties              (não versionado)
+├── CLAUDE.md                     Regras de execução do repositório
+├── LICENSE                       Apache License 2.0
+├── NOTICE                        Nome e marca fora da licença
+└── README.md
+```
+
+---
+
+## Testes
+
+### Unitários
+
+`./gradlew test` roda os testes do coletor e dos view models.
+
+### Regras do Firestore
+
+O emulador sobe com o projeto `demo-noazul`, que não toca no projeto real.
+
+```bash
+cd firestore-tests
+npm ci
+npm test
+```
+
+### No aparelho
+
+No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'texto'` gera uma notificação que o coletor grava. O pacote dela, `com.android.shell`, entra na allowlist só no debug.
+
+---
+
+## Segurança e privacidade
+
+- **Login** pelo Firebase Authentication, com conta Google. O app não guarda senha.
+- **Regras do Firestore** em `firestore.rules`, testadas no emulador.
+  - Só os membros leem a casa.
+  - O cliente só cria captura, no formato do coletor e em nome de quem grava. Não altera nem apaga.
+  - O que não tem regra é negado.
+- **Escrita por cima das regras** só com credencial de admin. O `scripts/casa.mjs` usa a sessão de dono da Firebase CLI, sem chave de conta de serviço.
+- **Captura mínima.** O coletor lê só os pacotes da allowlist e guarda o pacote, o título, o texto, a hora e o uid de quem capturou.
+- **Logs** pela [CustomLogs](https://github.com/Rodorush/CustomLogs), sem valor, texto de notificação ou e-mail. No build release, os erros vão para o Crashlytics.
+- **Dado financeiro real** nunca entra no repositório: os testes usam fixtures sintéticas, e o que precisa de dado real lê de `dados-reais/`, que o git ignora.
+- **Configuração local** (`google-services.json`, `local.properties`) fica fora do versionamento.
+
+---
+
+## Limitações conhecidas
+
+- A captura existe só no Android: o iOS não deixa um app ler notificações de outros apps.
+- O app ainda não interpreta as capturas. Os parsers e os lançamentos chegam no C2.
+- A casa nasce por script admin. O app ainda não cria casa nem convida.
+- A allowlist é fixa no código: um banco novo pede um build novo.
+- Instalado fora da Play Store, o app pode precisar de "Permitir configurações restritas", nas informações do app, antes de receber o acesso a notificações. A tela inicial leva até lá.
+
+---
+
+## Roteiro
+
+| Ciclo | Objetivo |
+|---|---|
+| C0 Quadro e repositório | Quadro de acompanhamento e repositório prontos |
+| C1 Coletor | Notificações reais dos dois celulares no Firestore e o histórico da planilha importado |
+| C2 MVP Android | O casal fecha um mês no app, em paralelo com a planilha |
+| C3 Sugestões e projeção | O previsto do mês seguinte nasce sozinho, a partir do histórico |
+| C4 Open Finance | O Meu Pluggy confere e completa o que o push captou |
+| C5 Web | O casal usa o No Azul no navegador |
+| C6 Investimentos | Patrimônio = caixa + investimento, com o investimento fora do fluxo de caixa |
+| C7 Aprovação | O No Azul é aprovado em uso diário, e a planilha sai de cena |
+
+O ciclo em andamento está em [`docs/estado.md`](docs/estado.md).
+
+---
+
 ## Licença
 
 [Apache License 2.0](LICENSE). Nome e marca ficam fora da licença: ver [`NOTICE`](NOTICE).
+
+---
+
+## Autor
+
+**Rodolfo Pereira de Andrade**
+
+- LinkedIn: [linkedin.com/in/rodorush](https://www.linkedin.com/in/rodorush)
+- GitHub: [@Rodorush](https://github.com/Rodorush)
