@@ -52,13 +52,19 @@ fun ColetorSecaoRota(viewModel: ColetorViewModel = koinViewModel()) {
     )
 }
 
-/** O que falta liberar para o coletor gravar, com o atalho para cada ajuste do sistema. */
+/**
+ * O que falta liberar para o coletor gravar, com o atalho para cada ajuste do sistema.
+ *
+ * @param temConfiguracoesRestritas se o Android trava o acesso a notificações de app instalado fora
+ * da loja, o que vale a partir do Android 13. Só então aparece a dica de liberar essa trava.
+ */
 @Composable
 fun ColetorSecao(
     estado: EstadoColetor,
     onAbrirAcesso: () -> Unit,
     onAbrirBateria: () -> Unit,
     onAbrirInfoApp: () -> Unit,
+    temConfiguracoesRestritas: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
 ) {
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -69,7 +75,7 @@ fun ColetorSecao(
                 acao = stringResource(R.string.coletor_ativar),
                 onClick = onAbrirAcesso,
             )
-            if (!estado.acessoNotificacoes) {
+            if (!estado.acessoNotificacoes && temConfiguracoesRestritas) {
                 Text(
                     text = stringResource(R.string.coletor_dica_restritas),
                     style = MaterialTheme.typography.bodySmall,

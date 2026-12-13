@@ -228,7 +228,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - O app ainda não interpreta as capturas. Os parsers e os lançamentos chegam no C2.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
 - A allowlist é fixa no código: um banco novo pede um build novo.
-- Instalado fora da Play Store, o app pode precisar de "Permitir configurações restritas", nas informações do app, antes de receber o acesso a notificações. A tela inicial leva até lá.
+- No Android 13 ou mais novo, o app instalado fora da Play Store pode precisar de "Permitir configurações restritas", nas informações do app, antes de receber o acesso a notificações. Nessas versões, a tela inicial leva até lá.
 
 ---
 
