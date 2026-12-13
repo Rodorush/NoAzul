@@ -5,8 +5,8 @@ rules_version = '2';
 // coleções da casa que ainda não têm regra: cada uma abre no cartão que a cria,
 // com teste em firestore-tests/.
 //
-// A Cloud Function e os scripts admin gravam pelo Admin SDK, que não passa por
-// estas regras.
+// A Cloud Function (Admin SDK) e os scripts admin (sessão de dono da Firebase
+// CLI) não passam por estas regras.
 service cloud.firestore {
   match /databases/{database}/documents {
 
