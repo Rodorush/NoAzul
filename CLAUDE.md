@@ -27,10 +27,11 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
   - Fixtures de teste são sintéticas ou anonimizadas.
   - Teste que precisa do dado real lê de `dados-reais/`, que o git ignora, e é pulado quando o arquivo não existe.
   - O repositório pode vir a ser público.
-- **Captura de push.** O app Android só filtra pela allowlist de pacotes e grava o texto bruto. Toda interpretação fica na Cloud Function, para um banco que muda o texto ser corrigido sem reinstalar o app.
+- **Captura de push.** O app Android grava o texto bruto do que passa pela allowlist de pacotes. Fora a allowlist, descarta só o resumo de grupo e a repetição da mesma notificação, sem ler o texto. Toda interpretação fica na Cloud Function, para um banco que muda o texto ser corrigido sem reinstalar o app.
+  - O `com.android.shell`, pacote do `adb shell cmd notification post`, entra na allowlist só no build debug.
 - **Regras do Firestore** em `firestore.rules`, com teste em `firestore-tests/` na mesma mudança.
   - Coleção nova da casa nasce negada e abre no cartão que a cria, com teste.
-  - O cliente não muda `memberIds`. Quem grava pelo Admin SDK (Cloud Function, script admin) não passa pelas regras.
+  - O cliente não muda `memberIds`. Quem grava com credencial de admin não passa pelas regras: a Cloud Function, pelo Admin SDK, e o `scripts/casa.mjs`, pela sessão da Firebase CLI.
 - **Não copiar código do financerto-app.** Ele é AGPL-3.0, e este projeto é Apache-2.0. Ler para tirar ideias pode.
 - **Web estático, sem renderização no servidor.** React + Vite no Firebase Hosting, sem Next.js. O web fica todo atrás de login e não precisa de SEO, e o backend são as Cloud Functions. Um servidor traria sessão com o Admin SDK e uma superfície de ataque a mais.
 - **Logs** pela `io.github.rodorush:customlogs`, nunca `android.util.Log` direto. Nada de valor, texto de notificação ou e-mail em log.
