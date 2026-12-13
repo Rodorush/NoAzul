@@ -237,7 +237,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 | Ciclo | Objetivo |
 |---|---|
 | C0 Quadro e repositório | Quadro de acompanhamento e repositório prontos |
-| C1 Coletor | Notificações reais dos dois celulares no Firestore e o histórico da planilha importado |
+| C1 Coletor | Notificações reais no Firestore e o histórico da planilha importado |
 | C2 MVP Android | O casal fecha um mês no app, em paralelo com a planilha |
 | C3 Sugestões e projeção | O previsto do mês seguinte nasce sozinho, a partir do histórico |
 | C4 Open Finance | O Meu Pluggy confere e completa o que o push captou |
