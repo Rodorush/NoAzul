@@ -33,7 +33,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento: por enquanto o app Android faz login com Google e coleta as notificações dos apps de banco, sem interpretá-las ainda. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento: por enquanto o app Android faz login com Google e coleta as notificações dos apps de banco, sem interpretá-las ainda, e um script lê e confere a planilha de referência. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -67,6 +67,10 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 ### Casa do casal
 - Os dados do casal ficam numa "casa" no Firestore, e só os membros dela leem e escrevem. A casa nasce por script admin ([Criar a casa do casal](#3-criar-a-casa-do-casal)).
 
+### Leitura da planilha de referência
+- Lê as abas mensais da planilha de fluxo de caixa (`.xlsx`) e devolve a âncora de saldo e os lançamentos de cada mês, com status previsto ou realizado ([Ler a planilha de referência](#4-ler-a-planilha-de-referência)).
+- Confere cada aba contra a própria planilha: as somas das colunas e o saldo acumulado da última linha.
+
 O que vem depois está no [Roteiro](#roteiro).
 
 ---
@@ -79,7 +83,7 @@ O que vem depois está no [Roteiro](#roteiro).
 | Backend | `functions/` (planejado, C2) | Cloud Functions em TypeScript |
 | Web | `hosting/` (planejado, C5) | React, Vite e TypeScript, estático no Firebase Hosting |
 | Regras do Firestore | `firestore.rules`, `firestore-tests/` | Regras de segurança, testadas no emulador com `@firebase/rules-unit-testing` |
-| Scripts admin | `scripts/` | Node, com a sessão da Firebase CLI |
+| Scripts | `scripts/` | Node, sem dependências. O da casa grava com a sessão da Firebase CLI |
 
 - **Captura no app, interpretação no backend.** O app grava o texto bruto, e o parser de cada banco roda numa Cloud Function. Quando um banco muda o texto do aviso, a correção é um deploy, sem reinstalar o app.
 - **Compartilhamento.** Os dados ficam numa "casa" no Firestore, e só os membros dela leem e escrevem. A casa nasce por script admin: o app ainda não cria casa nem convida.
@@ -120,6 +124,7 @@ O saldo projetado do dia D soma as âncoras de saldo das contas caixa, os realiz
   - Node 20 ou mais novo.
   - [Firebase CLI](https://firebase.google.com/docs/cli).
   - Java 21 ou mais novo, que o emulador do Firestore exige.
+- **Para o leitor da planilha:** Node 22 ou mais novo, pelo `node --test` com glob.
 
 ---
 
@@ -149,6 +154,31 @@ node scripts/casa.mjs criar <uid> [<uid>]    # cria a casa
 node scripts/casa.mjs adicionar <hid> <uid>  # põe o segundo membro
 ```
 
+### 4. Ler a planilha de referência
+
+A planilha de fluxo de caixa é a referência do app até a aprovação em uso diário. O script lê uma cópia dela em `dados-reais/`, que o git ignora, e ainda não grava na casa.
+
+```bash
+node scripts/planilha.mjs dados-reais/planilha.xlsx [--regras <json>] [--json <saída>] [--hoje AAAA-MM-DD]
+```
+
+- **Abas lidas:** as de nome `MM-AAAA` ou `Resumo mês MM-AAAA`, com o cabeçalho Data, Descrição, A Receber, Recebido, A Pagar, Pago e S.Acumulado. As outras abas e as colunas a partir da H ficam de fora.
+- **Âncora e status:** a linha 2 ("Saldo…") é a âncora do mês. O status sai dos valores, não da cor: é previsto quando há A Receber sem Recebido ou A Pagar sem Pago. Numa aba de mês anterior ao `--hoje`, o previsto que sobrou entra como realizado.
+- **Tipo do lançamento:** a linha cuja descrição começa por `Cartão ` é fatura. A transferência para conta própria vem do arquivo de regras.
+- **Erros:** data fora do mês da aba, cabeçalho diferente e soma ou saldo que não batem com a planilha param o script com código 1. A data errada se corrige na planilha.
+
+O arquivo de regras fica em `dados-reais/planilha-regras.json`, lido sem `--regras`, porque traz descrições reais. O formato:
+
+```json
+{
+  "transferencias": {
+    "Reserva Viagem": { "destino": "Reserva Viagem", "tipo": "investimento", "banco": "Banco Y", "titular": "Bia" }
+  }
+}
+```
+
+O `--json` grava o resultado completo, com dado real: o destino é `dados-reais/`.
+
 ---
 
 ## Estrutura do repositório
@@ -166,7 +196,9 @@ NoAzul/
 │   └── google-services.json      (não versionado)
 ├── firestore-tests/              Testes das regras, no emulador
 ├── scripts/
-│   └── casa.mjs                  Cria a casa e põe membros
+│   ├── casa.mjs                  Cria a casa e põe membros
+│   ├── planilha.mjs              Lê e confere a planilha de referência
+│   └── planilha/                 Leitor de .xlsx, interpretação das abas e testes
 ├── docs/
 │   ├── estado.md                 Estado do projeto e próximo passo
 │   └── sprints/                  Registro de cada ciclo fechado
@@ -201,6 +233,14 @@ npm ci
 npm test
 ```
 
+### Leitor da planilha
+
+```bash
+node --test "scripts/planilha/*.test.mjs"
+```
+
+Os testes montam planilhas sintéticas. O teste com a planilha real lê `dados-reais/planilha.xlsx` e é pulado quando ela não existe.
+
 ### No aparelho
 
 No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'texto'` gera uma notificação que o coletor grava. O pacote dela, `com.android.shell`, entra na allowlist só no debug.
@@ -226,6 +266,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 
 - A captura existe só no Android: o iOS não deixa um app ler notificações de outros apps.
 - O app ainda não interpreta as capturas. Os parsers e os lançamentos chegam no C2.
+- O leitor da planilha ainda não grava na casa. A gravação do histórico chega no C2, com o modelo de lançamentos.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - No Android 13 ou mais novo, o app instalado fora da Play Store pode precisar de "Permitir configurações restritas", nas informações do app, antes de receber o acesso a notificações. Nessas versões, a tela inicial leva até lá.
@@ -237,7 +278,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 | Ciclo | Objetivo |
 |---|---|
 | C0 Quadro e repositório | Quadro de acompanhamento e repositório prontos |
-| C1 Coletor | Notificações reais no Firestore e o histórico da planilha importado |
+| C1 Coletor | Notificações reais no Firestore e o histórico da planilha lido e conferido |
 | C2 MVP Android | O casal fecha um mês no app, em paralelo com a planilha |
 | C3 Sugestões e projeção | O previsto do mês seguinte nasce sozinho, a partir do histórico |
 | C4 Open Finance | O Meu Pluggy confere e completa o que o push captou |

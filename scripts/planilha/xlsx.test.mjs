@@ -1,0 +1,79 @@
+// Testes do leitor de .xlsx, com arquivos sintéticos montados no teste.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { montarXlsx, zip } from './montar-xlsx.mjs';
+import { lerXlsx, lerZip } from './xlsx.mjs';
+
+const celulas = (pares) => new Map(pares.map(([ref, valor, formula = null]) => [ref, { valor, formula }]));
+
+describe('lerZip', () => {
+  test('lê entradas gravadas sem compressão e com deflate', () => {
+    for (const comprimir of [false, true]) {
+      const entradas = lerZip(zip([['a.txt', 'olá'], ['pasta/b.txt', 'x'.repeat(1000)]], { comprimir }));
+      assert.equal(entradas.get('a.txt').toString('utf8'), 'olá');
+      assert.equal(entradas.get('pasta/b.txt').toString('utf8'), 'x'.repeat(1000));
+    }
+  });
+
+  test('recusa o que não é zip', () => {
+    assert.throws(() => lerZip(Buffer.from('não sou um zip, só texto comprido o bastante')), /não é um arquivo zip/);
+  });
+});
+
+describe('lerXlsx', () => {
+  test('devolve as abas na ordem, com texto, número e fórmula', () => {
+    const buf = montarXlsx(
+      [
+        { nome: 'Primeira & <única>', celulas: celulas([['A1', 'Café & "pão"'], ['B2', 12.5], ['C3', 25, 'B2*2']]) },
+        { nome: '12-2026', celulas: celulas([['A1', 'Café & "pão"']]) },
+      ],
+      { comprimir: true },
+    );
+    const abas = lerXlsx(buf);
+    assert.deepEqual(
+      abas.map((a) => a.nome),
+      ['Primeira & <única>', '12-2026'],
+    );
+    assert.deepEqual(abas[0].celulas.get('A1'), { valor: 'Café & "pão"', formula: null });
+    assert.deepEqual(abas[0].celulas.get('B2'), { valor: 12.5, formula: null });
+    assert.deepEqual(abas[0].celulas.get('C3'), { valor: 25, formula: 'B2*2' });
+    assert.equal(abas[1].celulas.get('A1').valor, 'Café & "pão"');
+  });
+
+  test('lê texto rico, texto em linha, booleano, fórmula de texto e fórmula compartilhada', () => {
+    const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+    const buf = zip([
+      [
+        'xl/workbook.xml',
+        `<workbook ${ns} xmlns:r="r"><sheets><sheet name="Aba" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      ],
+      ['xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="rId1" Target="/xl/worksheets/s.xml"/></Relationships>'],
+      ['xl/sharedStrings.xml', `<sst ${ns}><si><r><t>Con</t></r><r><t xml:space="preserve">ta</t></r><rPh><t>x</t></rPh><r><t>&#231;&#xE3;o</t></r></si></sst>`],
+      [
+        'xl/worksheets/s.xml',
+        `<worksheet ${ns}><sheetData><row r="1">` +
+          '<c r="A1" t="s"><v>0</v></c>' +
+          '<c r="B1" t="inlineStr"><is><t>em linha</t></is></c>' +
+          '<c r="C1" t="b"><v>1</v></c>' +
+          '<c r="D1" t="str"><f>A1&amp;"!"</f><v>Contação!</v></c>' +
+          '<c r="E1"><f t="shared" ref="E1:E2" si="0">C1+1</f><v>2</v></c>' +
+          '<c r="E2"><f t="shared" si="0"/><v>3</v></c>' +
+          '<c r="F1" s="3"/>' +
+          '</row></sheetData></worksheet>',
+      ],
+    ]);
+    const [aba] = lerXlsx(buf);
+    assert.equal(aba.nome, 'Aba');
+    assert.equal(aba.celulas.get('A1').valor, 'Contação');
+    assert.equal(aba.celulas.get('B1').valor, 'em linha');
+    assert.equal(aba.celulas.get('C1').valor, true);
+    assert.deepEqual(aba.celulas.get('D1'), { valor: 'Contação!', formula: 'A1&"!"' });
+    assert.deepEqual(aba.celulas.get('E1'), { valor: 2, formula: 'C1+1' });
+    assert.deepEqual(aba.celulas.get('E2'), { valor: 3, formula: null });
+    assert.deepEqual(aba.celulas.get('F1'), { valor: null, formula: null });
+  });
+
+  test('recusa zip que não é pasta de trabalho', () => {
+    assert.throws(() => lerXlsx(zip([['a.txt', 'x']])), /não é uma pasta de trabalho/);
+  });
+});

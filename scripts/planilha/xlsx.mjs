@@ -1,0 +1,129 @@
+// Leitor mínimo de .xlsx, sem dependências: lê o zip pelo diretório central e
+// tira de cada aba o valor e a fórmula das células. Não lê estilos, mesclagens
+// nem formatos, então a data sai como o número serial do Excel. Não suporta
+// ZIP64, que só aparece em arquivo acima de 4 GiB.
+import { inflateRawSync } from 'node:zlib';
+
+const ASSINATURA_FIM = 0x06054b50;
+const ASSINATURA_CENTRAL = 0x02014b50;
+const ASSINATURA_LOCAL = 0x04034b50;
+
+/** Entradas de um zip, como Map de nome para conteúdo descomprimido. */
+export function lerZip(buf) {
+  let fim = -1;
+  // O registro de fim fica nos últimos 22 bytes, mais um comentário de até 64 KiB.
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 0xffff); i--) {
+    if (buf.readUInt32LE(i) === ASSINATURA_FIM) {
+      fim = i;
+      break;
+    }
+  }
+  if (fim < 0) throw new Error('não é um arquivo zip');
+
+  const total = buf.readUInt16LE(fim + 10);
+  let p = buf.readUInt32LE(fim + 16);
+  const entradas = new Map();
+  for (let n = 0; n < total; n++) {
+    if (buf.readUInt32LE(p) !== ASSINATURA_CENTRAL) throw new Error('diretório central do zip inválido');
+    const metodo = buf.readUInt16LE(p + 10);
+    const tamanho = buf.readUInt32LE(p + 20);
+    const tamNome = buf.readUInt16LE(p + 28);
+    const tamExtra = buf.readUInt16LE(p + 30);
+    const tamComentario = buf.readUInt16LE(p + 32);
+    const local = buf.readUInt32LE(p + 42);
+    const nome = buf.toString('utf8', p + 46, p + 46 + tamNome);
+
+    if (buf.readUInt32LE(local) !== ASSINATURA_LOCAL) throw new Error(`cabeçalho local inválido em ${nome}`);
+    // O cabeçalho local tem nome e extra próprios, que podem diferir dos do central.
+    const inicio = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    const dados = buf.subarray(inicio, inicio + tamanho);
+    if (metodo === 0) entradas.set(nome, dados);
+    else if (metodo === 8) entradas.set(nome, inflateRawSync(dados));
+    else throw new Error(`compressão ${metodo} não suportada em ${nome}`);
+
+    p += 46 + tamNome + tamExtra + tamComentario;
+  }
+  return entradas;
+}
+
+const ENTIDADES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+function desescapar(texto) {
+  return texto.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_, e) => {
+    if (e.startsWith('#x')) return String.fromCodePoint(parseInt(e.slice(2), 16));
+    if (e.startsWith('#')) return String.fromCodePoint(parseInt(e.slice(1), 10));
+    return ENTIDADES[e];
+  });
+}
+
+function atributos(tag) {
+  const a = {};
+  for (const m of tag.matchAll(/([\w:]+)="([^"]*)"/g)) a[m[1]] = desescapar(m[2]);
+  return a;
+}
+
+/** Texto de um <si> ou <is>: junta os <t>, sem as anotações fonéticas (<rPh>). */
+function textoRico(xml) {
+  const semFonetica = xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '');
+  let texto = '';
+  for (const m of semFonetica.matchAll(/<t(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/t>)/g)) texto += desescapar(m[1] ?? '');
+  return texto;
+}
+
+function textosCompartilhados(xml) {
+  if (!xml) return [];
+  return [...xml.matchAll(/<si(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/si>)/g)].map((m) => textoRico(m[1] ?? ''));
+}
+
+function caminhoDoAlvo(alvo) {
+  return alvo.startsWith('/') ? alvo.slice(1) : `xl/${alvo}`;
+}
+
+/**
+ * Células de uma aba, como Map de referência ("A1") para { valor, formula }.
+ * O valor é número, texto, booleano ou null (célula sem valor). A fórmula é o
+ * texto dela, ou null; a fórmula compartilhada só tem texto na célula-mestre.
+ */
+function celulasDaAba(xml, compartilhados) {
+  const celulas = new Map();
+  for (const m of xml.matchAll(/<c\s([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    const attr = atributos(m[1]);
+    const corpo = m[2] ?? '';
+    const v = corpo.match(/<v>([\s\S]*?)<\/v>/);
+    const f = corpo.match(/<f(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/f>)/);
+    let valor = null;
+    if (attr.t === 'inlineStr') valor = textoRico(corpo.match(/<is>([\s\S]*?)<\/is>/)?.[1] ?? '');
+    else if (v) {
+      const bruto = desescapar(v[1]);
+      if (attr.t === 's') valor = compartilhados[Number(bruto)];
+      else if (attr.t === 'str' || attr.t === 'e') valor = bruto;
+      else if (attr.t === 'b') valor = bruto === '1';
+      else valor = Number(bruto);
+    }
+    celulas.set(attr.r, { valor, formula: f ? (f[1] !== undefined ? desescapar(f[1]) : null) : null });
+  }
+  return celulas;
+}
+
+/** Abas de um .xlsx, na ordem da pasta de trabalho, como [{ nome, celulas }]. */
+export function lerXlsx(buf) {
+  const zip = lerZip(buf);
+  const texto = (nome) => zip.get(nome)?.toString('utf8');
+  const workbook = texto('xl/workbook.xml');
+  if (!workbook) throw new Error('sem xl/workbook.xml: não é uma pasta de trabalho do Excel');
+
+  const alvos = new Map();
+  for (const m of (texto('xl/_rels/workbook.xml.rels') ?? '').matchAll(/<Relationship\s([^>]*?)\/?>/g)) {
+    const a = atributos(m[1]);
+    alvos.set(a.Id, a.Target);
+  }
+  const compartilhados = textosCompartilhados(texto('xl/sharedStrings.xml'));
+
+  return [...workbook.matchAll(/<sheet\s([^>]*?)\/?>/g)].map((m) => {
+    const a = atributos(m[1]);
+    const alvo = alvos.get(a['r:id']);
+    const xml = alvo && texto(caminhoDoAlvo(alvo));
+    if (!xml) throw new Error(`aba ${a.name} sem conteúdo no arquivo`);
+    return { nome: a.name, celulas: celulasDaAba(xml, compartilhados) };
+  });
+}
