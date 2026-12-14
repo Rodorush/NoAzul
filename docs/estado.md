@@ -16,6 +16,7 @@ Retrato de 14/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - No celular do usuário, o build atual está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter e Mercado Pago.
   - No OnePlus 5 de teste (Android 10, sem app de banco), o build atual está logado na conta do usuário, com acesso e bateria liberados, e grava em `captures` as notificações geradas pelo adb.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
+- **Leitor da planilha:** `scripts/planilha.mjs` lê a cópia da planilha de referência em `dados-reais/` e confere as 13 abas mensais, de 12/2025 a 12/2026, contra as somas e o saldo acumulado da própria planilha. Ainda não grava na casa: a gravação passou para o cartão "Lançamento previsto e realizado", do C2.
 - **Testes das regras:** em `firestore-tests/`, no emulador. O `@firebase/rules-unit-testing` fica na 5, com o `firebase` 12, porque a 6 exige Node 24.12 e o WSL tem o 22.
 - **Proteções:** as mesmas do ChartPatternTracker.
   - Secret scanning com push protection.
@@ -26,11 +27,12 @@ Retrato de 14/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-**C1, coletor de notificações**, aberto (etiqueta `C1 Coletor`), com 8 de 9 cartões e 17 de 20 pontos concluídos. O objetivo é receber no Firestore as notificações reais do celular do usuário, para escrever os parsers com dado de verdade, e importar o histórico da planilha. O trabalho do ciclo fica na branch `feat/c1-coletor`, e os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/). O segundo celular, do outro membro da casa, entra só perto do uso beta.
+**C1, coletor de notificações**, aberto (etiqueta `C1 Coletor`), com 8 de 9 cartões e 17 de 20 pontos concluídos. O cartão que falta, o do histórico da planilha, está em teste. O objetivo é receber no Firestore as notificações reais do celular do usuário, para escrever os parsers com dado de verdade, e ler e conferir o histórico da planilha. O trabalho do ciclo fica na branch `feat/c1-coletor`, e os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/). O segundo celular, do outro membro da casa, entra só perto do uso beta.
 
 ## Próximo passo
 
-1. Importador do histórico da planilha.
+1. O usuário confere a planilha no Excel e a amostragem da leitura. Com o OK dele, o cartão do histórico vai para `Concluído`.
+2. Fechar o C1 quando as capturas dos bancos cobrirem 1 a 2 semanas, com os números em `docs/sprints/ciclo-1.md`.
 
 ## Em aberto
 
@@ -40,7 +42,3 @@ Retrato de 14/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 - **Configurações restritas.** Com o APK instalado pelo adb, o acesso a notificações saiu sem "Permitir configurações restritas". **[SUPOSIÇÃO]** O APK instalado por outro caminho (arquivo, navegador) pede esse passo. O Android 10 do OnePlus de teste não tem essa trava. Verificar quando o segundo celular entrar.
 - **Limites da captura nas regras:** pacote até 200 caracteres, título até 500 e texto até 4000. Nas 11 capturas reais medidas em 14/12/2026, o maior título tem 48 caracteres e o maior texto, 125. **[SUPOSIÇÃO]** Os outros bancos também cabem. Conferir quando eles notificarem e, se algum passar, ajustar regra e teste juntos.
 - **[SUPOSIÇÃO]** O plano gratuito do Meu Pluggy é para uso pessoal, mas os limites não foram confirmados. Confirmar ao abrir o C4.
-- **Planilha:**
-  - O caminho do `.xlsx` para o importador do C1 ainda não foi informado.
-  - Três datas da aba de dezembro parecem erro de digitação. Confirmar com o usuário antes de fixar o teste de aceitação.
-  - Falta confirmar se a linha de reserva é um aporte em conta de investimento.
