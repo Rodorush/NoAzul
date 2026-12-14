@@ -27,12 +27,11 @@ Retrato de 14/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-**C1, coletor de notificações**, aberto (etiqueta `C1 Coletor`), com 8 de 9 cartões e 17 de 20 pontos concluídos. O cartão que falta, o do histórico da planilha, está em teste. O objetivo é receber no Firestore as notificações reais do celular do usuário, para escrever os parsers com dado de verdade, e ler e conferir o histórico da planilha. O trabalho do ciclo fica na branch `feat/c1-coletor`, e os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/). O segundo celular, do outro membro da casa, entra só perto do uso beta.
+**C1, coletor de notificações**, aberto (etiqueta `C1 Coletor`), com os 9 cartões e os 20 pontos concluídos. O objetivo é receber no Firestore as notificações reais do celular do usuário, para escrever os parsers com dado de verdade, e ler e conferir o histórico da planilha. O trabalho do ciclo fica na branch `feat/c1-coletor`, e os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/). O segundo celular, do outro membro da casa, entra só perto do uso beta.
 
 ## Próximo passo
 
-1. O usuário confere a planilha no Excel e a amostragem da leitura. Com o OK dele, o cartão do histórico vai para `Concluído`.
-2. Fechar o C1 quando as capturas dos bancos cobrirem 1 a 2 semanas, com os números em `docs/sprints/ciclo-1.md`.
+1. Fechar o C1 quando as capturas dos bancos cobrirem 1 a 2 semanas, com os números em `docs/sprints/ciclo-1.md`.
 
 ## Em aberto
 
