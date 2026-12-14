@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Retrato de 13/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
+Retrato de 14/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
 
 ## O que existe
 
@@ -13,7 +13,7 @@ Retrato de 13/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na branch `feat/c1-coletor`.
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
-  - No celular do usuário, o acesso a notificações e a bateria estão liberados. O build instalado ainda tem a allowlist só com os 4 primeiros pacotes.
+  - No celular do usuário, o build atual está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Ele grava em `captures` os avisos reais de Nubank, Inter e Mercado Pago.
   - No OnePlus 5 de teste (Android 10, sem app de banco), o build atual está logado na conta do usuário, com acesso e bateria liberados, e grava em `captures` as notificações geradas pelo adb.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
 - **Testes das regras:** em `firestore-tests/`, no emulador. O `@firebase/rules-unit-testing` fica na 5, com o `firebase` 12, porque a 6 exige Node 24.12 e o WSL tem o 22.
@@ -30,16 +30,16 @@ Retrato de 13/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Próximo passo
 
-1. Instalar no celular do usuário o build com a allowlist ampliada e ativar o push dos bancos.
+1. O usuário liga, dentro de cada app de banco, o aviso de toda compra e de todo Pix.
 2. Importador do histórico da planilha.
 
 ## Em aberto
 
-- **Allowlist.** Os 12 pacotes de `Allowlist.bancos` estão instalados no celular do usuário.
-  - **[SUPOSIÇÃO]** Os avisos de compra saem desses mesmos pacotes. A Carteira do Google pode avisar pelo Google Play Services. Para conferir, ler no logcat do build debug o pacote da primeira notificação real de cada banco.
+- **Allowlist.** Os 12 pacotes de `Allowlist.bancos` estão instalados no celular do usuário. Os pacotes de Nubank, Inter e Mercado Pago estão confirmados por capturas reais.
+  - **[SUPOSIÇÃO]** Os avisos dos outros 9 saem desses mesmos pacotes. A Carteira do Google pode avisar pelo Google Play Services. Para conferir, ler no logcat do build debug a linha `ColetorService: <pacote>: <resultado>` da primeira notificação real de cada banco.
   - O segundo celular pode ter bancos fora da lista. Conferir com `pm list packages` quando ele entrar.
 - **Configurações restritas.** Com o APK instalado pelo adb, o acesso a notificações saiu sem "Permitir configurações restritas". **[SUPOSIÇÃO]** O APK instalado por outro caminho (arquivo, navegador) pede esse passo. O Android 10 do OnePlus de teste não tem essa trava. Verificar quando o segundo celular entrar.
-- **[SUPOSIÇÃO]** Os limites da captura nas regras (pacote até 200 caracteres, título até 500, texto até 4000) folgam para os avisos de banco. Conferir com as amostras reais do coletor e, se algum passar, ajustar regra e teste juntos.
+- **Limites da captura nas regras:** pacote até 200 caracteres, título até 500 e texto até 4000. Nas 11 capturas reais medidas em 14/12/2026, o maior título tem 48 caracteres e o maior texto, 125. **[SUPOSIÇÃO]** Os outros bancos também cabem. Conferir quando eles notificarem e, se algum passar, ajustar regra e teste juntos.
 - **[SUPOSIÇÃO]** O plano gratuito do Meu Pluggy é para uso pessoal, mas os limites não foram confirmados. Confirmar ao abrir o C4.
 - **Planilha:**
   - O caminho do `.xlsx` para o importador do C1 ainda não foi informado.
