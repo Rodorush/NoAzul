@@ -13,7 +13,7 @@ Retrato de 14/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na branch `feat/c1-coletor`.
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
-  - No celular do usuário, o build atual está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Ele grava em `captures` os avisos reais de Nubank, Inter e Mercado Pago.
+  - No celular do usuário, o build atual está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter e Mercado Pago.
   - No OnePlus 5 de teste (Android 10, sem app de banco), o build atual está logado na conta do usuário, com acesso e bateria liberados, e grava em `captures` as notificações geradas pelo adb.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
 - **Testes das regras:** em `firestore-tests/`, no emulador. O `@firebase/rules-unit-testing` fica na 5, com o `firebase` 12, porque a 6 exige Node 24.12 e o WSL tem o 22.
@@ -30,8 +30,7 @@ Retrato de 14/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Próximo passo
 
-1. O usuário liga, dentro de cada app de banco, o aviso de toda compra e de todo Pix.
-2. Importador do histórico da planilha.
+1. Importador do histórico da planilha.
 
 ## Em aberto
 
