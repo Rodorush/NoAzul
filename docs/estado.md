@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Retrato de 14/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
+Retrato de 15/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
 
 ## O que existe
 
@@ -10,13 +10,13 @@ Retrato de 14/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - App Android `br.com.rodorush.noazul` com o SHA-1 da chave de debug desta máquina.
   - Firestore `(default)` em `southamerica-east1`, com as regras de `firestore.rules` publicadas: só os membros leem a casa, e o cliente só cria captura.
   - A casa do casal existe, por enquanto só com o uid do usuário. O segundo membro entra pelo `scripts/casa.mjs adicionar`.
-- **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na branch `feat/c1-coletor`.
+- **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o texto e o canal, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
-  - No celular do usuário, o build atual está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter e Mercado Pago.
-  - No OnePlus 5 de teste (Android 10, sem app de banco), o build atual está logado na conta do usuário, com acesso e bateria liberados, e grava em `captures` as notificações geradas pelo adb.
+  - No celular do usuário, o build atual está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago e XP.
+  - No OnePlus 5 de teste (Android 10, sem app de banco), um build anterior ao merge do C1 está logado na conta do usuário, com acesso e bateria liberados, e grava em `captures` as notificações geradas pelo adb.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
-- **Leitor da planilha:** `scripts/planilha.mjs` lê a cópia da planilha de referência em `dados-reais/` e confere as 13 abas mensais, de 12/2025 a 12/2026, contra as somas e o saldo acumulado da própria planilha. Ainda não grava na casa: a gravação passou para o cartão "Lançamento previsto e realizado", do C2.
+- **Leitor da planilha:** `scripts/planilha.mjs` lê a cópia da planilha de referência em `dados-reais/` e confere as 13 abas mensais, de 12/2025 a 12/2026, contra as somas e o saldo acumulado da própria planilha. Ainda não grava na casa: a gravação é do cartão "Lançamento previsto e realizado", do C2.
 - **Testes das regras:** em `firestore-tests/`, no emulador. O `@firebase/rules-unit-testing` fica na 5, com o `firebase` 12, porque a 6 exige Node 24.12 e o WSL tem o 22.
 - **Proteções:** as mesmas do ChartPatternTracker.
   - Secret scanning com push protection.
@@ -27,16 +27,21 @@ Retrato de 14/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-**C1, coletor de notificações**, aberto (etiqueta `C1 Coletor`), com os 10 cartões e os 21 pontos concluídos. O objetivo é receber no Firestore as notificações reais do celular do usuário, para escrever os parsers com dado de verdade, e ler e conferir o histórico da planilha. O trabalho do ciclo fica na branch `feat/c1-coletor`, e os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/). O segundo celular, do outro membro da casa, entra só perto do uso beta.
+**C2, MVP Android**, aberto (etiqueta `C2 MVP`), com 14 cartões e 52 pontos. O objetivo é o casal fechar um mês no app, em paralelo com a planilha, que continua sendo a referência. O trabalho do ciclo fica na branch `feat/c2-mvp`.
+
+**C1, coletor de notificações**, também aberto (etiqueta `C1 Coletor`). Os 10 cartões e os 21 pontos estão concluídos, e o código está na `main`. Falta só o tempo de amostra: as capturas reais começaram em 13/12, e o ciclo fecha quando elas cobrirem de 1 a 2 semanas. O segundo celular, do outro membro da casa, entra só perto do uso beta.
+
+Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Fechar o C1 quando as capturas dos bancos cobrirem 1 a 2 semanas, com os números em `docs/sprints/ciclo-1.md`.
+1. Cadastros de pessoas, contas, cartões e categorias (cartão QtqtSQxk, em andamento).
+2. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
 
 ## Em aberto
 
-- **Allowlist.** Os 12 pacotes de `Allowlist.bancos` estão instalados no celular do usuário. Os pacotes de Nubank, Inter e Mercado Pago estão confirmados por capturas reais.
-  - **[SUPOSIÇÃO]** Os avisos dos outros 9 saem desses mesmos pacotes. A Carteira do Google pode avisar pelo Google Play Services. Para conferir, ler no logcat do build debug a linha `ColetorService: <pacote>: <resultado>` da primeira notificação real de cada banco.
+- **Allowlist.** Os 12 pacotes de `Allowlist.bancos` estão instalados no celular do usuário. Os pacotes de Nubank, Inter, Mercado Pago e XP estão confirmados por capturas reais.
+  - **[SUPOSIÇÃO]** Os avisos dos outros 8 saem desses mesmos pacotes. A Carteira do Google pode avisar pelo Google Play Services. Para conferir, ler no logcat do build debug a linha `ColetorService: <pacote>: <resultado>` da primeira notificação real de cada banco.
   - O segundo celular pode ter bancos fora da lista. Conferir com `pm list packages` quando ele entrar.
 - **Configurações restritas.** Com o APK instalado pelo adb, o acesso a notificações saiu sem "Permitir configurações restritas". **[SUPOSIÇÃO]** O APK instalado por outro caminho (arquivo, navegador) pede esse passo. O Android 10 do OnePlus de teste não tem essa trava. Verificar quando o segundo celular entrar.
 - **Limites da captura nas regras:** pacote até 200 caracteres, título até 500, texto até 4000 e canal até 200. Nas 11 capturas reais medidas em 14/12/2026, o maior título tem 48 caracteres e o maior texto, 125. **[SUPOSIÇÃO]** Os outros bancos também cabem. Conferir quando eles notificarem e, se algum passar, ajustar regra e teste juntos.
