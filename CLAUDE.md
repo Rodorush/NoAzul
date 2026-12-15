@@ -15,7 +15,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - O dinheiro passa de um tipo para o outro só por transferência. O aporte é saída do caixa, e o resgate é entrada.
    - Pix entre contas caixa do próprio casal é transferência interna, não despesa nem receita.
    - O cartão só debita a fatura em conta caixa.
-   - Toda conta e todo cartão têm um titular, que é um dos membros da casa.
+   - Toda conta e todo cartão têm um titular, que é uma das pessoas da casa. A pessoa existe antes de ter conta no app, e o uid dela se liga quando ela entra.
 6. **Saldo projetado do dia D** = Σ âncoras das contas caixa + Σ realizados depois da âncora + Σ previstos até D.
 7. **Categorias têm dois níveis: categoria e subcategoria**, as duas cadastradas pelo usuário. Exemplo: Transporte → Uber, Combustível, Pedágios.
    - O lançamento aponta para uma subcategoria ou só para a categoria.
