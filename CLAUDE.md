@@ -8,12 +8,14 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
 2. **A granularidade é a da planilha.** O fluxo de caixa trabalha com faturas de cartão, não compra a compra. A compra capturada alimenta a fatura prevista sem pedir confirmação.
 3. **Nada é obrigatório na entrada.** A categoria vem sugerida, e "sem categoria" é válido. Só vai para a caixa de entrada o que o parser não reconheceu.
 4. **O previsto nasce sozinho**, das recorrências. Valor variável sai da média ou da mediana do histórico.
+   - A recorrência cai num dia fixo do mês ou no N-ésimo dia útil, como o salário do quinto dia útil. Dia útil é de segunda a sexta, sem feriado nacional.
 5. **Caixa paga as despesas; investimento é patrimônio.** Toda conta é `caixa` (na tela, "conta corrente": corrente, carteira) ou `investimento`.
    - O saldo projetado cruza só contas caixa. O saldo de investimento nunca amortiza despesa.
    - Patrimônio = caixa + investimento.
    - O dinheiro passa de um tipo para o outro só por transferência. O aporte é saída do caixa, e o resgate é entrada.
    - Pix entre contas caixa do próprio casal é transferência interna, não despesa nem receita.
    - O cartão só debita a fatura em conta caixa.
+   - Toda conta e todo cartão têm um titular, que é um dos membros da casa.
 6. **Saldo projetado do dia D** = Σ âncoras das contas caixa + Σ realizados depois da âncora + Σ previstos até D.
 7. **Categorias têm dois níveis: categoria e subcategoria**, as duas cadastradas pelo usuário. Exemplo: Transporte → Uber, Combustível, Pedágios.
    - O lançamento aponta para uma subcategoria ou só para a categoria.
@@ -27,7 +29,11 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
   - Fixtures de teste são sintéticas ou anonimizadas.
   - Teste que precisa do dado real lê de `dados-reais/`, que o git ignora, e é pulado quando o arquivo não existe.
   - O repositório pode vir a ser público.
-- **Captura de push.** O app Android só filtra pela allowlist de pacotes e grava o texto bruto. Toda interpretação fica na Cloud Function, para um banco que muda o texto ser corrigido sem reinstalar o app.
+- **Captura de push.** O app Android grava o texto bruto do que passa pela allowlist de pacotes. Fora a allowlist, descarta só o resumo de grupo, a notificação sem título nem texto e a repetição da mesma notificação, sem interpretar o texto. Toda interpretação fica na Cloud Function, para um banco que muda o texto ser corrigido sem reinstalar o app.
+  - O `com.android.shell`, pacote do `adb shell cmd notification post`, entra na allowlist só no build debug.
+- **Regras do Firestore** em `firestore.rules`, com teste em `firestore-tests/` na mesma mudança.
+  - Coleção nova da casa nasce negada e abre no cartão que a cria, com teste.
+  - O cliente não muda `memberIds`. Quem grava com credencial de admin não passa pelas regras: a Cloud Function, pelo Admin SDK, e o `scripts/casa.mjs`, pela sessão da Firebase CLI.
 - **Não copiar código do financerto-app.** Ele é AGPL-3.0, e este projeto é Apache-2.0. Ler para tirar ideias pode.
 - **Web estático, sem renderização no servidor.** React + Vite no Firebase Hosting, sem Next.js. O web fica todo atrás de login e não precisa de SEO, e o backend são as Cloud Functions. Um servidor traria sessão com o Admin SDK e uma superfície de ataque a mais.
 - **Logs** pela `io.github.rodorush:customlogs`, nunca `android.util.Log` direto. Nada de valor, texto de notificação ou e-mail em log.
@@ -41,6 +47,7 @@ Andamento, pontos, ciclos e horas ficam no quadro privado do Trello: https://tre
 
 - Cada ciclo é uma sprint, com branch própria. A `main` recebe por PR (`gh pr create` e `gh pr merge --merge`).
 - No máximo 2 cartões em `Em andamento`.
+- **Teste no celular é do Claude**, pelo `adb`, antes de o cartão ir para `Em teste`. O comentário diz o que foi observado em cada passo. O usuário só entra no passo que só ele pode fazer. O aparelho e as receitas estão na skill `android-ambiente`.
 - Cartão terminado vai para `Em teste` com comentário dizendo o commit e como testar. Só vai para `Concluído` com o OK do usuário, e nesse momento entram as horas dele.
 - Ao fechar um ciclo, gravar os números em `docs/sprints/ciclo-N.md`.
 - Nenhum segredo nem dado financeiro real entra em cartão.

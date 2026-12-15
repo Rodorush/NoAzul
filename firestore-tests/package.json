@@ -1,0 +1,17 @@
+{
+  "name": "noazul-firestore-tests",
+  "private": true,
+  "description": "Testes das regras do Firestore no emulador",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-noazul \"node --test\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.19.0"
+  }
+}

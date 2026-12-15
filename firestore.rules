@@ -1,0 +1,57 @@
+rules_version = '2';
+
+// Os dados do casal ficam em households/{hid}, e só os membros da casa
+// (memberIds) leem o que é dela. O que não casa abaixo é negado, inclusive as
+// coleções da casa que ainda não têm regra: cada uma abre no cartão que a cria,
+// com teste em firestore-tests/.
+//
+// A Cloud Function (Admin SDK) e os scripts admin (sessão de dono da Firebase
+// CLI) não passam por estas regras.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logado() {
+      return request.auth != null;
+    }
+
+    // Membro da casa hid. Com a casa inexistente o get() falha, e falha nega.
+    function membro(hid) {
+      return logado()
+        && request.auth.uid in get(/databases/$(database)/documents/households/$(hid)).data.memberIds;
+    }
+
+    function textoAte(valor, limite) {
+      return valor is string && valor.size() <= limite;
+    }
+
+    // Captura como o coletor grava: o texto bruto da notificação, sem
+    // interpretação, em nome de quem grava e com status 'nova'. O canal é
+    // opcional: a notificação pode não ter um, e o build anterior não o grava.
+    function capturaValida() {
+      let d = request.resource.data;
+      return d.keys().hasAll(['pacote', 'texto', 'postedAt', 'userId', 'status'])
+        && d.keys().hasOnly(['pacote', 'titulo', 'texto', 'canal', 'postedAt', 'userId', 'status'])
+        && textoAte(d.pacote, 200)
+        && (!('titulo' in d) || textoAte(d.titulo, 500))
+        && textoAte(d.texto, 4000)
+        && (!('canal' in d) || textoAte(d.canal, 200))
+        && d.postedAt is timestamp
+        && d.userId == request.auth.uid
+        && d.status == 'nova';
+    }
+
+    // Só os membros leem a casa, pelo get ou pela consulta filtrada por
+    // memberIds array-contains. O cliente não cria, não altera e não apaga a
+    // casa, nem mexe em memberIds: enquanto o app não tem criação de casa nem
+    // convite, a casa nasce por script admin.
+    match /households/{hid} {
+      allow read: if logado() && request.auth.uid in resource.data.memberIds;
+
+      // O cliente só cria a captura. O status muda pela Cloud Function.
+      match /captures/{captureId} {
+        allow read: if membro(hid);
+        allow create: if membro(hid) && capturaValida();
+      }
+    }
+  }
+}
