@@ -147,7 +147,7 @@ Num clone em `/mnt/c` operado pelo WSL com o Android SDK do Windows, rode pelo W
 
 Sem a casa, o coletor descarta as notificações, e a tela inicial do app avisa. A casa nasce pelo script `scripts/casa.mjs`, depois que cada membro entra no app uma vez. O uid de cada um está em Authentication, no console do Firebase.
 
-O script precisa da Firebase CLI logada (`firebase login`) com uma conta dona do projeto. Ele grava com a sessão dela, por cima das regras, e não usa chave de conta de serviço. O projeto é o `default` do `.firebaserc`.
+O script precisa da Firebase CLI logada (`firebase login`) com uma conta dona do projeto. Ele grava com a sessão dela, por cima das regras, e não usa chave de conta de serviço. O projeto é o `default` do `.firebaserc`, ou o de `FIREBASE_PROJECT`. O script acha o firebase-tools pelo `firebase` do `PATH`, ou na pasta de `FIREBASE_TOOLS_DIR`.
 
 ```bash
 node scripts/casa.mjs criar <uid> [<uid>]    # cria a casa
