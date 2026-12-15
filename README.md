@@ -269,6 +269,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - O leitor da planilha ainda não grava na casa. A gravação do histórico chega no C2, com o modelo de lançamentos.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
 - A allowlist é fixa no código: um banco novo pede um build novo.
+- Um app de banco que reenvia o mesmo aviso com hora nova gera uma captura duplicada. É a troca para não perder duas compras iguais no mesmo lugar, e a captura não grava o que separaria um caso do outro.
 - No Android 13 ou mais novo, o app instalado fora da Play Store pode precisar de "Permitir configurações restritas", nas informações do app, antes de receber o acesso a notificações. Nessas versões, a tela inicial leva até lá.
 
 ---

@@ -11,8 +11,10 @@ import kotlinx.coroutines.sync.withLock
  * @param chave a `StatusBarNotification.key`, igual em cada atualização da mesma notificação. Um
  *   app que reaproveita o id da notificação repete a chave também num aviso novo.
  * @param canal o id do canal da notificação no app de origem, ou `null` se ela não trouxer um.
- * @param quandoMillis o `Notification.when`, a hora que o app de origem pôs na notificação. A
- *   entrega repetida da mesma notificação a mantém, e um aviso novo traz outra.
+ * @param quandoMillis o `Notification.when`, a hora que o app de origem pôs na notificação.
+ *   **[SUPOSIÇÃO]** A entrega repetida da mesma notificação pelo Android a mantém, e o aviso novo,
+ *   montado de novo pelo app, traz outra. Um app que reaproveita a notificação montada repete a
+ *   hora. Para conferir, procurar `REPETIDA` no logcat do debug depois de duas compras iguais.
  * @param resumoDeGrupo `true` para o resumo que o Android mostra sobre as notificações agrupadas.
  */
 data class NotificacaoBruta(
@@ -66,8 +68,9 @@ enum class ResultadoColeta {
  * da mesma notificação. O Android entrega de novo cada atualização de uma notificação, e sem esse
  * filtro a mesma compra viraria duas capturas. A repetição é a mesma chave com o mesmo título, texto
  * e [NotificacaoBruta.quandoMillis]: duas compras iguais no mesmo lugar, de um app que reaproveita a
- * chave, chegam com horas diferentes e viram duas capturas. Se um app reenviar o mesmo aviso com
- * hora nova, a duplicata chega ao Firestore, e quem a trata é a Cloud Function. A memória das
+ * chave, chegam com horas diferentes e viram duas capturas. Em troca, o app que reenvia o mesmo
+ * aviso com hora nova gera uma captura duplicada, e a captura não grava a chave nem a hora que a
+ * separariam de duas compras iguais: entre a duplicata e a perda, fica a duplicata. A memória das
  * repetições vive no processo: deve ser um `single`.
  */
 class Coletor(
