@@ -27,7 +27,7 @@ Retrato de 14/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-**C1, coletor de notificações**, aberto (etiqueta `C1 Coletor`), com os 9 cartões e os 20 pontos concluídos. O objetivo é receber no Firestore as notificações reais do celular do usuário, para escrever os parsers com dado de verdade, e ler e conferir o histórico da planilha. O trabalho do ciclo fica na branch `feat/c1-coletor`, e os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/). O segundo celular, do outro membro da casa, entra só perto do uso beta.
+**C1, coletor de notificações**, aberto (etiqueta `C1 Coletor`), com os 10 cartões e os 21 pontos concluídos. O objetivo é receber no Firestore as notificações reais do celular do usuário, para escrever os parsers com dado de verdade, e ler e conferir o histórico da planilha. O trabalho do ciclo fica na branch `feat/c1-coletor`, e os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/). O segundo celular, do outro membro da casa, entra só perto do uso beta.
 
 ## Próximo passo
 
