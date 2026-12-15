@@ -40,6 +40,75 @@ service cloud.firestore {
         && d.status == 'nova';
     }
 
+    // Os cadastros (pessoas, contas, cartões e categorias) referenciam uns aos
+    // outros pelo id do documento. O formato fechado impede que um id com "/"
+    // aponte para outro caminho.
+    function idValido(id) {
+      return id is string && id.matches('[A-Za-z0-9_-]{1,64}');
+    }
+
+    function doc(hid, colecao, id) {
+      return /databases/$(database)/documents/households/$(hid)/$(colecao)/$(id);
+    }
+
+    // Nome visível de um cadastro: não vazio e até 60 caracteres. O
+    // arquivamento troca o apagar, para o histórico não perder a referência.
+    function cadastroValido(d) {
+      return d.nome is string && d.nome.trim().size() > 0 && d.nome.size() <= 60
+        && d.arquivada is bool;
+    }
+
+    function pessoaDaCasa(hid, id) {
+      return idValido(id) && exists(doc(hid, 'people', id));
+    }
+
+    // A pessoa da casa é o titular de contas e cartões. Ela existe antes de ter
+    // conta no app; o uid, que a liga à conta dela, só o admin grava.
+    function pessoaValida() {
+      let d = request.resource.data;
+      return d.keys().hasAll(['nome', 'arquivada'])
+        && d.keys().hasOnly(['nome', 'arquivada', 'uid'])
+        && cadastroValido(d);
+    }
+
+    // O tipo não muda depois de criado: a conta caixa que debita um cartão
+    // não pode virar investimento.
+    function contaValida(hid) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['nome', 'tipo', 'titular', 'arquivada'])
+        && d.keys().hasOnly(['nome', 'tipo', 'titular', 'arquivada'])
+        && cadastroValido(d)
+        && d.tipo in ['caixa', 'investimento']
+        && pessoaDaCasa(hid, d.titular);
+    }
+
+    function diaDoMes(v) {
+      return v is int && v >= 1 && v <= 31;
+    }
+
+    // O cartão só debita a fatura em conta caixa.
+    function cartaoValido(hid) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['nome', 'titular', 'contaDebito', 'diaFechamento', 'diaVencimento', 'arquivada'])
+        && d.keys().hasOnly(['nome', 'titular', 'contaDebito', 'diaFechamento', 'diaVencimento', 'arquivada'])
+        && cadastroValido(d)
+        && pessoaDaCasa(hid, d.titular)
+        && diaDoMes(d.diaFechamento)
+        && diaDoMes(d.diaVencimento)
+        && idValido(d.contaDebito)
+        && get(doc(hid, 'accounts', d.contaDebito)).data.tipo == 'caixa';
+    }
+
+    // Dois níveis: a mãe, se houver, é uma categoria sem mãe. O nível não muda
+    // depois de criado, e assim a mãe que tem filhas nunca vira filha.
+    function categoriaValida(hid) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['nome', 'arquivada'])
+        && d.keys().hasOnly(['nome', 'mae', 'arquivada'])
+        && cadastroValido(d)
+        && (!('mae' in d) || (idValido(d.mae) && !('mae' in get(doc(hid, 'categories', d.mae)).data)));
+    }
+
     // Só os membros leem a casa, pelo get ou pela consulta filtrada por
     // memberIds array-contains. O cliente não cria, não altera e não apaga a
     // casa, nem mexe em memberIds: enquanto o app não tem criação de casa nem
@@ -51,6 +120,33 @@ service cloud.firestore {
       match /captures/{captureId} {
         allow read: if membro(hid);
         allow create: if membro(hid) && capturaValida();
+      }
+
+      // Cadastros: o membro lê, cria e altera. Ninguém apaga pelo cliente.
+      match /people/{pessoaId} {
+        allow read: if membro(hid);
+        allow create: if membro(hid) && pessoaValida() && !('uid' in request.resource.data);
+        allow update: if membro(hid) && pessoaValida()
+          && request.resource.data.get('uid', null) == resource.data.get('uid', null);
+      }
+
+      match /accounts/{contaId} {
+        allow read: if membro(hid);
+        allow create: if membro(hid) && contaValida(hid);
+        allow update: if membro(hid) && contaValida(hid)
+          && request.resource.data.tipo == resource.data.tipo;
+      }
+
+      match /cards/{cartaoId} {
+        allow read: if membro(hid);
+        allow create, update: if membro(hid) && cartaoValido(hid);
+      }
+
+      match /categories/{categoriaId} {
+        allow read: if membro(hid);
+        allow create: if membro(hid) && categoriaValida(hid);
+        allow update: if membro(hid) && categoriaValida(hid)
+          && ('mae' in request.resource.data) == ('mae' in resource.data);
       }
     }
   }

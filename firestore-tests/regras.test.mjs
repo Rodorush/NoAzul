@@ -52,6 +52,16 @@ beforeEach(async () => {
     await setDoc(doc(db, `${CASA}/captures/c0`), captura());
     await setDoc(doc(db, `${CASA}/transactions/t0`), { descricao: 'x' });
     await setDoc(doc(db, 'outros/x'), { campo: 1 });
+    // Cadastros da casa1: Ana já ligada ao uid dela, Bia ainda não.
+    await setDoc(doc(db, `${CASA}/people/p-ana`), { nome: 'Ana', arquivada: false, uid: 'ana' });
+    await setDoc(doc(db, `${CASA}/people/p-bia`), { nome: 'Bia', arquivada: false });
+    await setDoc(doc(db, 'households/casa2/people/p-caio'), { nome: 'Caio', arquivada: false });
+    await setDoc(doc(db, `${CASA}/accounts/corrente`), conta());
+    await setDoc(doc(db, `${CASA}/accounts/reserva`), conta({ nome: 'Reserva', tipo: 'investimento', titular: 'p-bia' }));
+    await setDoc(doc(db, `${CASA}/cards/cartao1`), cartao());
+    await setDoc(doc(db, `${CASA}/categories/transporte`), { nome: 'Transporte', arquivada: false });
+    await setDoc(doc(db, `${CASA}/categories/uber`), { nome: 'Uber', mae: 'transporte', arquivada: false });
+    await setDoc(doc(db, `${CASA}/categories/lazer`), { nome: 'Lazer', arquivada: false });
   });
 });
 
@@ -80,6 +90,29 @@ function capturaSem(campo) {
   const c = captura();
   delete c[campo];
   return c;
+}
+
+/** Conta caixa válida de Ana, com os campos trocados por `extra`. */
+function conta(extra = {}) {
+  return { nome: 'Corrente', tipo: 'caixa', titular: 'p-ana', arquivada: false, ...extra };
+}
+
+/** Cartão válido de Ana, debitado na conta corrente, com os campos trocados por `extra`. */
+function cartao(extra = {}) {
+  return {
+    nome: 'Cartão Exemplo',
+    titular: 'p-ana',
+    contaDebito: 'corrente',
+    diaFechamento: 3,
+    diaVencimento: 10,
+    arquivada: false,
+    ...extra,
+  };
+}
+
+/** Grava `dados` em `caminho` como `uid`, criando o documento. */
+function gravar(uid, caminho, dados) {
+  return setDoc(doc(db(uid), caminho), dados);
 }
 
 /** Cria a captura com id novo, para a gravação ser sempre criação. */
@@ -198,6 +231,150 @@ describe('captura', () => {
   test('ninguém altera nem apaga a captura, nem o autor', async () => {
     await assertFails(updateDoc(doc(db('ana'), `${CASA}/captures/c0`), { status: 'ignorada' }));
     await assertFails(deleteDoc(doc(db('ana'), `${CASA}/captures/c0`)));
+  });
+});
+
+describe('pessoas', () => {
+  test('o membro lê e cria a pessoa, ainda sem uid', async () => {
+    await assertSucceeds(getDocs(collection(db('bia'), `${CASA}/people`)));
+    await assertSucceeds(gravar('ana', `${CASA}/people/p-nova`, { nome: 'Dani', arquivada: false }));
+  });
+
+  test('o cliente não grava o uid na criação', async () => {
+    await assertFails(gravar('ana', `${CASA}/people/p-nova`, { nome: 'Dani', arquivada: false, uid: 'dani' }));
+  });
+
+  test('o cliente muda o nome e arquiva sem mexer no uid, mas não muda nem tira o uid', async () => {
+    await assertSucceeds(updateDoc(doc(db('bia'), `${CASA}/people/p-ana`), { nome: 'Ana Maria' }));
+    await assertSucceeds(updateDoc(doc(db('bia'), `${CASA}/people/p-ana`), { arquivada: true }));
+    await assertFails(updateDoc(doc(db('bia'), `${CASA}/people/p-ana`), { uid: 'bia' }));
+    await assertFails(gravar('ana', `${CASA}/people/p-ana`, { nome: 'Ana', arquivada: false }));
+    await assertFails(updateDoc(doc(db('bia'), `${CASA}/people/p-bia`), { uid: 'bia' }));
+  });
+
+  test('o nome tem de 1 a 60 caracteres, sem ser só espaço', async () => {
+    await assertSucceeds(gravar('ana', `${CASA}/people/p1`, { nome: 'n'.repeat(60), arquivada: false }));
+    await assertSucceeds(gravar('ana', `${CASA}/people/p2`, { nome: 'ç'.repeat(60), arquivada: false }));
+    await assertFails(gravar('ana', `${CASA}/people/p3`, { nome: 'n'.repeat(61), arquivada: false }));
+    await assertFails(gravar('ana', `${CASA}/people/p4`, { nome: '', arquivada: false }));
+    await assertFails(gravar('ana', `${CASA}/people/p5`, { nome: '   ', arquivada: false }));
+  });
+
+  test('a pessoa sem arquivada, com tipo errado ou com campo a mais é negada', async () => {
+    await assertFails(gravar('ana', `${CASA}/people/p1`, { nome: 'Dani' }));
+    await assertFails(gravar('ana', `${CASA}/people/p2`, { nome: 'Dani', arquivada: 'não' }));
+    await assertFails(gravar('ana', `${CASA}/people/p3`, { nome: 'Dani', arquivada: false, email: 'x' }));
+  });
+
+  test('quem não é membro e o anônimo não leem nem criam pessoa', async () => {
+    await assertFails(getDoc(doc(db('caio'), `${CASA}/people/p-ana`)));
+    await assertFails(gravar('caio', `${CASA}/people/p-nova`, { nome: 'Dani', arquivada: false }));
+    await assertFails(getDoc(doc(db(), `${CASA}/people/p-ana`)));
+  });
+
+  test('ninguém apaga a pessoa', async () => {
+    await assertFails(deleteDoc(doc(db('ana'), `${CASA}/people/p-bia`)));
+  });
+});
+
+describe('contas', () => {
+  test('o membro cria conta caixa e conta investimento de qualquer pessoa da casa', async () => {
+    await assertSucceeds(gravar('bia', `${CASA}/accounts/c1`, conta()));
+    await assertSucceeds(gravar('bia', `${CASA}/accounts/c2`, conta({ tipo: 'investimento', titular: 'p-bia' })));
+    await assertSucceeds(getDocs(collection(db('ana'), `${CASA}/accounts`)));
+  });
+
+  test('o titular tem de ser pessoa da própria casa', async () => {
+    await assertFails(gravar('ana', `${CASA}/accounts/c1`, conta({ titular: 'p-inexistente' })));
+    await assertFails(gravar('ana', `${CASA}/accounts/c2`, conta({ titular: 'p-caio' })));
+    await assertFails(gravar('ana', `${CASA}/accounts/c3`, conta({ titular: 'ana' })));
+  });
+
+  test('o id que aponta para outro caminho é negado', async () => {
+    await assertFails(gravar('ana', `${CASA}/accounts/c1`, conta({ titular: '../../casa2/people/p-caio' })));
+    await assertFails(gravar('ana', `${CASA}/accounts/c2`, conta({ titular: 'p-ana/x/y' })));
+  });
+
+  test('o tipo é caixa ou investimento e não muda depois de criado', async () => {
+    await assertFails(gravar('ana', `${CASA}/accounts/c1`, conta({ tipo: 'poupanca' })));
+    await assertFails(updateDoc(doc(db('ana'), `${CASA}/accounts/corrente`), { tipo: 'investimento' }));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/accounts/corrente`), { nome: 'Conta da Ana', titular: 'p-bia' }));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/accounts/corrente`), { arquivada: true }));
+  });
+
+  test('a conta sem campo obrigatório ou com campo a mais é negada', async () => {
+    for (const campo of ['nome', 'tipo', 'titular', 'arquivada']) {
+      const dados = conta();
+      delete dados[campo];
+      await assertFails(gravar('ana', `${CASA}/accounts/sem-${campo}`, dados));
+    }
+    await assertFails(gravar('ana', `${CASA}/accounts/c1`, conta({ saldoCentavos: 100 })));
+  });
+
+  test('quem não é membro não lê nem cria conta, e ninguém apaga', async () => {
+    await assertFails(getDoc(doc(db('caio'), `${CASA}/accounts/corrente`)));
+    await assertFails(gravar('caio', `${CASA}/accounts/c1`, conta()));
+    await assertFails(deleteDoc(doc(db('ana'), `${CASA}/accounts/corrente`)));
+  });
+});
+
+describe('cartões', () => {
+  test('o membro cria o cartão debitado em conta caixa', async () => {
+    await assertSucceeds(gravar('bia', `${CASA}/cards/k1`, cartao({ titular: 'p-bia' })));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/cards/cartao1`), { diaVencimento: 15, arquivada: true }));
+  });
+
+  test('o cartão não debita em conta investimento nem em conta que não existe', async () => {
+    await assertFails(gravar('ana', `${CASA}/cards/k1`, cartao({ contaDebito: 'reserva' })));
+    await assertFails(gravar('ana', `${CASA}/cards/k2`, cartao({ contaDebito: 'nao-existe' })));
+    await assertFails(updateDoc(doc(db('ana'), `${CASA}/cards/cartao1`), { contaDebito: 'reserva' }));
+  });
+
+  test('os dias de fechamento e vencimento vão de 1 a 31, inteiros', async () => {
+    await assertSucceeds(gravar('ana', `${CASA}/cards/k1`, cartao({ diaFechamento: 1, diaVencimento: 31 })));
+    await assertFails(gravar('ana', `${CASA}/cards/k2`, cartao({ diaFechamento: 0 })));
+    await assertFails(gravar('ana', `${CASA}/cards/k3`, cartao({ diaVencimento: 32 })));
+    await assertFails(gravar('ana', `${CASA}/cards/k4`, cartao({ diaFechamento: 2.5 })));
+    await assertFails(gravar('ana', `${CASA}/cards/k5`, cartao({ diaVencimento: '10' })));
+  });
+
+  test('o titular do cartão tem de ser pessoa da casa', async () => {
+    await assertFails(gravar('ana', `${CASA}/cards/k1`, cartao({ titular: 'p-caio' })));
+  });
+
+  test('quem não é membro não lê nem cria cartão, e ninguém apaga', async () => {
+    await assertFails(getDoc(doc(db('caio'), `${CASA}/cards/cartao1`)));
+    await assertFails(gravar('caio', `${CASA}/cards/k1`, cartao()));
+    await assertFails(deleteDoc(doc(db('ana'), `${CASA}/cards/cartao1`)));
+  });
+});
+
+describe('categorias', () => {
+  test('o membro cria a categoria e a subcategoria', async () => {
+    await assertSucceeds(gravar('ana', `${CASA}/categories/saude`, { nome: 'Saúde', arquivada: false }));
+    await assertSucceeds(gravar('bia', `${CASA}/categories/combustivel`, { nome: 'Combustível', mae: 'transporte', arquivada: false }));
+  });
+
+  test('não há terceiro nível, nem mãe que não existe', async () => {
+    await assertFails(gravar('ana', `${CASA}/categories/neta`, { nome: 'Neta', mae: 'uber', arquivada: false }));
+    await assertFails(gravar('ana', `${CASA}/categories/orfa`, { nome: 'Órfã', mae: 'nao-existe', arquivada: false }));
+  });
+
+  test('a subcategoria muda de mãe, mas o nível não muda', async () => {
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/categories/uber`), { mae: 'lazer' }));
+    await assertFails(updateDoc(doc(db('ana'), `${CASA}/categories/lazer`), { mae: 'transporte' }));
+    await assertFails(gravar('ana', `${CASA}/categories/uber`, { nome: 'Uber', arquivada: false }));
+  });
+
+  test('a categoria com campo a mais ou nome inválido é negada', async () => {
+    await assertFails(gravar('ana', `${CASA}/categories/c1`, { nome: 'X', arquivada: false, cor: 'azul' }));
+    await assertFails(gravar('ana', `${CASA}/categories/c2`, { nome: ' ', arquivada: false }));
+  });
+
+  test('quem não é membro não lê nem cria categoria, e ninguém apaga', async () => {
+    await assertFails(getDocs(collection(db('caio'), `${CASA}/categories`)));
+    await assertFails(gravar('caio', `${CASA}/categories/c1`, { nome: 'X', arquivada: false }));
+    await assertFails(deleteDoc(doc(db('ana'), `${CASA}/categories/lazer`)));
   });
 });
 
