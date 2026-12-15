@@ -10,6 +10,7 @@
     <string name="home_conectado">Conectado</string>
     <string name="home_em_construcao">O fluxo de caixa chega nos próximos ciclos.</string>
     <string name="home_sair">Sair</string>
+    <string name="home_cadastros">Cadastros</string>
 
     <string name="coletor_servico">No Azul: lançamentos pelas notificações</string>
     <string name="coletor_titulo">Coletor de notificações</string>
@@ -25,4 +26,66 @@
     <string name="coletor_casa_verificando">Verificando…</string>
     <string name="coletor_casa_encontrada">Encontrada</string>
     <string name="coletor_casa_nao_encontrada">Ainda não criada. Nada é gravado até ela existir.</string>
+
+    <string name="cadastros_titulo">Cadastros</string>
+    <string name="cadastros_voltar">Voltar</string>
+    <string name="cadastros_adicionar">Adicionar</string>
+    <string name="cadastros_aba_pessoas">Pessoas</string>
+    <string name="cadastros_aba_contas">Contas</string>
+    <string name="cadastros_aba_cartoes">Cartões</string>
+    <string name="cadastros_aba_categorias">Categorias</string>
+    <string name="cadastros_sem_casa">A casa do casal não foi encontrada. Confira a conexão e tente de novo.</string>
+    <string name="cadastros_erro">Não foi possível ler os cadastros.</string>
+    <string name="cadastros_tentar_de_novo">Tentar de novo</string>
+    <string name="cadastros_mostrar_arquivados">Mostrar arquivados</string>
+    <string name="cadastros_arquivado">Arquivado</string>
+    <string name="cadastros_falha_ao_salvar">O servidor recusou a gravação, e o cadastro voltou ao que era.</string>
+
+    <string name="cadastros_vazio_pessoas">Nenhuma pessoa cadastrada. A pessoa é titular de contas e cartões.</string>
+    <string name="cadastros_vazio_contas">Nenhuma conta cadastrada.</string>
+    <string name="cadastros_vazio_cartoes">Nenhum cartão cadastrado.</string>
+    <string name="cadastros_vazio_categorias">Nenhuma categoria cadastrada.</string>
+    <string name="cadastros_falta_pessoa">Cadastre antes uma pessoa, que é a titular.</string>
+    <string name="cadastros_falta_conta_corrente">Cadastre antes uma conta corrente, onde a fatura é debitada.</string>
+
+    <string name="cadastros_pessoa_ligada">Ligada a uma conta do app</string>
+    <string name="cadastros_pessoa_sem_conta">Ainda sem conta no app</string>
+    <string name="cadastros_conta_detalhe">%1$s · %2$s</string>
+    <string name="cadastros_cartao_detalhe">%1$s · fecha dia %2$d, vence dia %3$d · débito em %4$s</string>
+    <string name="cadastros_categoria_primeiro_nivel">Categoria</string>
+    <string name="cadastros_categoria_sub">Subcategoria de %1$s</string>
+    <string name="cadastros_desconhecido">(não encontrado)</string>
+
+    <string name="cadastros_nova_pessoa">Nova pessoa</string>
+    <string name="cadastros_nova_conta">Nova conta</string>
+    <string name="cadastros_novo_cartao">Novo cartão</string>
+    <string name="cadastros_nova_categoria">Nova categoria</string>
+    <string name="cadastros_nome">Nome</string>
+    <string name="cadastros_tipo">Tipo</string>
+    <string name="cadastros_tipo_caixa">Conta corrente</string>
+    <string name="cadastros_tipo_investimento">Investimento</string>
+    <string name="cadastros_tipo_fixo">O tipo não muda depois de criada.</string>
+    <string name="cadastros_titular">Titular</string>
+    <string name="cadastros_conta_debito">Débito da fatura</string>
+    <string name="cadastros_dia_fechamento">Dia do fechamento</string>
+    <string name="cadastros_dia_vencimento">Dia do vencimento</string>
+    <string name="cadastros_mae">Dentro de</string>
+    <string name="cadastros_mae_nenhuma">Nenhuma: é uma categoria</string>
+    <string name="cadastros_nivel_fixo">É uma categoria. O nível não muda depois de criada.</string>
+    <string name="cadastros_escolher">Escolher</string>
+    <string name="cadastros_salvar">Salvar</string>
+    <string name="cadastros_cancelar">Cancelar</string>
+    <string name="cadastros_arquivar">Arquivar</string>
+    <string name="cadastros_restaurar">Restaurar</string>
+    <string name="cadastros_contador">%1$d/%2$d</string>
+
+    <string name="cadastros_erro_nome_vazio">Dê um nome.</string>
+    <string name="cadastros_erro_nome_longo">O nome tem até %1$d caracteres.</string>
+    <string name="cadastros_erro_titular">Escolha o titular.</string>
+    <string name="cadastros_erro_conta_debito">Escolha uma conta corrente para o débito.</string>
+    <string name="cadastros_erro_dia">O dia vai de %1$d a %2$d.</string>
+    <string name="cadastros_erro_mae">Escolha uma categoria de primeiro nível.</string>
+    <string name="cadastros_erro_tipo">O tipo da conta não muda depois de criada.</string>
+    <string name="cadastros_erro_nivel">A categoria não muda de nível depois de criada.</string>
+    <string name="cadastros_erro_indisponivel">Os cadastros ainda não carregaram.</string>
 </resources>
