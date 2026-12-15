@@ -29,7 +29,13 @@ class ColetorViewModel(
     private val _estado = MutableStateFlow(EstadoColetor())
     val estado: StateFlow<EstadoColetor> = _estado.asStateFlow()
 
-    /** Relê as permissões, que o usuário muda fora do app, e procura a casa de novo se faltar. */
+    /** Conta de quem a casa foi achada. O ViewModel sobrevive à troca de conta, e a casa é da conta. */
+    private var uidDaCasa: String? = null
+
+    /**
+     * Relê as permissões, que o usuário muda fora do app, e procura a casa de novo se faltar ou se a
+     * conta mudou.
+     */
     fun atualizar() {
         _estado.update {
             it.copy(
@@ -37,15 +43,24 @@ class ColetorViewModel(
                 bateriaSemRestricao = permissoes.bateriaSemRestricao(),
             )
         }
-        if (_estado.value.casa == EstadoCasa.ENCONTRADA) return
         val uid = auth.usuario.value?.uid
         if (uid == null) {
+            uidDaCasa = null
             _estado.update { it.copy(casa = EstadoCasa.NAO_ENCONTRADA) }
             return
         }
+        if (_estado.value.casa == EstadoCasa.ENCONTRADA) {
+            if (uid == uidDaCasa) return
+            _estado.update { it.copy(casa = EstadoCasa.VERIFICANDO) }
+        }
         viewModelScope.launch {
-            val casa = if (casas.casaDe(uid) != null) EstadoCasa.ENCONTRADA else EstadoCasa.NAO_ENCONTRADA
-            _estado.update { it.copy(casa = casa) }
+            val encontrada = casas.casaDe(uid) != null
+            // A conta mudou durante a consulta: a resposta é de outra pessoa.
+            if (auth.usuario.value?.uid != uid) return@launch
+            uidDaCasa = uid.takeIf { encontrada }
+            _estado.update {
+                it.copy(casa = if (encontrada) EstadoCasa.ENCONTRADA else EstadoCasa.NAO_ENCONTRADA)
+            }
         }
     }
 }

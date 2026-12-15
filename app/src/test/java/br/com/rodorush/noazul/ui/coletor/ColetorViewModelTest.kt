@@ -6,6 +6,7 @@ import br.com.rodorush.noazul.captura.PermissoesColetor
 import br.com.rodorush.noazul.casa.CasaRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -73,6 +74,32 @@ class ColetorViewModelTest {
     }
 
     @Test
+    fun `a troca de conta procura a casa da conta nova`() = runTest(despachante) {
+        casas.casas["ana"] = "casa1"
+        viewModel.atualizar()
+        advanceUntilIdle()
+        assertEquals(EstadoCasa.ENCONTRADA, viewModel.estado.value.casa)
+
+        auth.usuario.value = Usuario(uid = "caio", nome = null)
+        viewModel.atualizar()
+        advanceUntilIdle()
+
+        assertEquals(EstadoCasa.NAO_ENCONTRADA, viewModel.estado.value.casa)
+    }
+
+    @Test
+    fun `a casa achada para a conta anterior durante a troca nao vale para a nova`() = runTest(despachante) {
+        casas.casas["ana"] = "casa1"
+        casas.atrasos["ana"] = 1_000
+        viewModel.atualizar()
+        auth.usuario.value = Usuario(uid = "caio", nome = null)
+        viewModel.atualizar()
+        advanceUntilIdle()
+
+        assertEquals(EstadoCasa.NAO_ENCONTRADA, viewModel.estado.value.casa)
+    }
+
+    @Test
     fun `sem sessao a casa fica como nao encontrada`() = runTest(despachante) {
         auth.usuario.value = null
         casas.casas["ana"] = "casa1"
@@ -98,6 +125,13 @@ class ColetorViewModelTest {
 
     private class CasaRepositoryFalso : CasaRepository {
         val casas = mutableMapOf<String, String>()
-        override suspend fun casaDe(uid: String): String? = casas[uid]
+
+        /** Demora da resposta por uid, em ms do relógio virtual do teste. */
+        val atrasos = mutableMapOf<String, Long>()
+
+        override suspend fun casaDe(uid: String): String? {
+            delay(atrasos[uid] ?: 0)
+            return casas[uid]
+        }
     }
 }
