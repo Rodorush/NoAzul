@@ -36,8 +36,14 @@ function projeto() {
 function firebaseTools() {
   let raiz = process.env.FIREBASE_TOOLS_DIR;
   if (!raiz) {
-    const bin = execFileSync('sh', ['-c', 'command -v firebase'], { encoding: 'utf8' }).trim();
-    if (!bin) falhar('a Firebase CLI não está no PATH');
+    let bin = '';
+    try {
+      // Sem a CLI, o `command -v` sai com código 1, e o execFileSync lança.
+      bin = execFileSync('sh', ['-c', 'command -v firebase'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch {
+      bin = '';
+    }
+    if (!bin) falhar('a Firebase CLI não está no PATH: instale-a, ou aponte FIREBASE_TOOLS_DIR para o firebase-tools');
     // O executável é <raiz>/lib/bin/firebase.js.
     raiz = path.resolve(path.dirname(realpathSync(bin)), '..', '..');
   }
