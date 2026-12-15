@@ -27,7 +27,7 @@ val appModule = module {
     single<AuthRepository> { FirebaseAuthRepository(get(), get()) }
 
     single { FirebaseFirestore.getInstance() }
-    single<CasaRepository> { FirestoreCasaRepository(get()) }
+    single<CasaRepository> { FirestoreCasaRepository(get<FirebaseFirestore>()) }
     single<CapturaRepository> { FirestoreCapturaRepository(get()) }
     single<PermissoesColetor> { PermissoesColetorAndroid(androidContext()) }
     // single: a memória das notificações repetidas vive enquanto o processo vive.

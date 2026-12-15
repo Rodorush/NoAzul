@@ -8,8 +8,11 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Notificação como o sistema entregou, só com o que o coletor usa.
  *
- * @param chave a `StatusBarNotification.key`, igual em cada atualização da mesma notificação.
+ * @param chave a `StatusBarNotification.key`, igual em cada atualização da mesma notificação. Um
+ *   app que reaproveita o id da notificação repete a chave também num aviso novo.
  * @param canal o id do canal da notificação no app de origem, ou `null` se ela não trouxer um.
+ * @param quandoMillis o `Notification.when`, a hora que o app de origem pôs na notificação. A
+ *   entrega repetida da mesma notificação a mantém, e um aviso novo traz outra.
  * @param resumoDeGrupo `true` para o resumo que o Android mostra sobre as notificações agrupadas.
  */
 data class NotificacaoBruta(
@@ -19,6 +22,7 @@ data class NotificacaoBruta(
     val texto: String?,
     val canal: String?,
     val postedAtMillis: Long,
+    val quandoMillis: Long,
     val resumoDeGrupo: Boolean,
 )
 
@@ -58,9 +62,13 @@ enum class ResultadoColeta {
  * Decide se uma notificação vira captura e a grava. Não interpreta o texto: isso é da Cloud
  * Function, para um banco que muda o aviso ser corrigido sem reinstalar o app.
  *
- * Além da [allowlist], descarta o resumo de grupo e a repetição da mesma notificação. O Android
- * entrega de novo cada atualização de uma notificação, e sem esse filtro a mesma compra viraria
- * duas capturas. A memória das repetições vive no processo: deve ser um `single`.
+ * Além da [allowlist], descarta o resumo de grupo, a notificação sem título nem texto e a repetição
+ * da mesma notificação. O Android entrega de novo cada atualização de uma notificação, e sem esse
+ * filtro a mesma compra viraria duas capturas. A repetição é a mesma chave com o mesmo título, texto
+ * e [NotificacaoBruta.quandoMillis]: duas compras iguais no mesmo lugar, de um app que reaproveita a
+ * chave, chegam com horas diferentes e viram duas capturas. Se um app reenviar o mesmo aviso com
+ * hora nova, a duplicata chega ao Firestore, e quem a trata é a Cloud Function. A memória das
+ * repetições vive no processo: deve ser um `single`.
  */
 class Coletor(
     private val allowlist: Set<String>,
@@ -71,7 +79,7 @@ class Coletor(
 
     private val trava = Mutex()
 
-    /** Última assinatura de título e texto gravada por chave de notificação, das mais recentes. */
+    /** Última assinatura de título, texto e hora gravada por chave de notificação, das mais recentes. */
     private val gravadas = object : LinkedHashMap<String, Int>(LEMBRADAS, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>) = size > LEMBRADAS
     }
@@ -89,7 +97,7 @@ class Coletor(
         val texto = notificacao.texto?.takeIf { it.isNotBlank() }.orEmpty().take(LIMITE_TEXTO)
         if (titulo == null && texto.isEmpty()) return ResultadoColeta.VAZIA
 
-        val assinatura = "$titulo\u0000$texto".hashCode()
+        val assinatura = Triple(titulo, texto, notificacao.quandoMillis).hashCode()
         if (gravadas[notificacao.chave] == assinatura) return ResultadoColeta.REPETIDA
 
         val uid = auth.usuario.value?.uid ?: return ResultadoColeta.SEM_USUARIO

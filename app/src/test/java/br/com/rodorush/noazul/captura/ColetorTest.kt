@@ -96,6 +96,17 @@ class ColetorTest {
     }
 
     @Test
+    fun `duas compras iguais na mesma chave, com horas diferentes, gravam as duas`() = runTest {
+        assertEquals(ResultadoColeta.GRAVADA, coletor.receber(notificacao()))
+        val segunda = coletor.receber(
+            notificacao(postedAtMillis = 1_700_000_060_000, quandoMillis = 1_700_000_060_000),
+        )
+
+        assertEquals(ResultadoColeta.GRAVADA, segunda)
+        assertEquals(2, capturas.gravadas.size)
+    }
+
+    @Test
     fun `a mesma chave com texto novo grava de novo`() = runTest {
         coletor.receber(notificacao(texto = "Compra de R$ 12,34"))
         val resultado = coletor.receber(notificacao(texto = "Compra de R$ 56,78"))
@@ -136,8 +147,9 @@ class ColetorTest {
         texto: String? = "Compra de R$ 12,34 em LOJA EXEMPLO",
         canal: String? = CANAL,
         postedAtMillis: Long = 1_700_000_000_000,
+        quandoMillis: Long = 1_700_000_000_000,
         resumoDeGrupo: Boolean = false,
-    ) = NotificacaoBruta(chave, pacote, titulo, texto, canal, postedAtMillis, resumoDeGrupo)
+    ) = NotificacaoBruta(chave, pacote, titulo, texto, canal, postedAtMillis, quandoMillis, resumoDeGrupo)
 
     private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {
         override val usuario = MutableStateFlow(inicial)

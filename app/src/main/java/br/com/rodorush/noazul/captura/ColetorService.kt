@@ -71,6 +71,7 @@ class ColetorService : NotificationListenerService() {
             texto = corpo,
             canal = notification.channelId,
             postedAtMillis = postTime,
+            quandoMillis = notification.`when`,
             resumoDeGrupo = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
         )
     }

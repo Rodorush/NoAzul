@@ -29,7 +29,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
   - Fixtures de teste são sintéticas ou anonimizadas.
   - Teste que precisa do dado real lê de `dados-reais/`, que o git ignora, e é pulado quando o arquivo não existe.
   - O repositório pode vir a ser público.
-- **Captura de push.** O app Android grava o texto bruto do que passa pela allowlist de pacotes. Fora a allowlist, descarta só o resumo de grupo e a repetição da mesma notificação, sem ler o texto. Toda interpretação fica na Cloud Function, para um banco que muda o texto ser corrigido sem reinstalar o app.
+- **Captura de push.** O app Android grava o texto bruto do que passa pela allowlist de pacotes. Fora a allowlist, descarta só o resumo de grupo, a notificação sem título nem texto e a repetição da mesma notificação, sem interpretar o texto. Toda interpretação fica na Cloud Function, para um banco que muda o texto ser corrigido sem reinstalar o app.
   - O `com.android.shell`, pacote do `adb shell cmd notification post`, entra na allowlist só no build debug.
 - **Regras do Firestore** em `firestore.rules`, com teste em `firestore-tests/` na mesma mudança.
   - Coleção nova da casa nasce negada e abre no cartão que a cria, com teste.
