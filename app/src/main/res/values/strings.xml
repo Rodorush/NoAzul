@@ -48,8 +48,18 @@
     <string name="cadastros_falta_pessoa">Cadastre antes uma pessoa, que é a titular.</string>
     <string name="cadastros_falta_conta_corrente">Cadastre antes uma conta corrente, onde a fatura é debitada.</string>
 
-    <string name="cadastros_pessoa_ligada">Ligada a uma conta do app</string>
-    <string name="cadastros_pessoa_sem_conta">Ainda sem conta no app</string>
+    <string name="cadastros_pessoa_entrou">Entrou no app</string>
+    <string name="cadastros_pessoa_nao_entrou">Ainda não entrou no app</string>
+    <string name="cadastros_pessoa_sem_contas">Nenhuma conta</string>
+    <!-- Em português, o "one" cobre 0 e 1: o zero tem texto próprio, cadastros_pessoa_sem_contas. -->
+    <plurals name="cadastros_pessoa_contas">
+        <item quantity="one">%d conta</item>
+        <item quantity="other">%d contas</item>
+    </plurals>
+    <plurals name="cadastros_pessoa_cartoes">
+        <item quantity="one">%d cartão</item>
+        <item quantity="other">%d cartões</item>
+    </plurals>
     <string name="cadastros_conta_detalhe">%1$s · %2$s</string>
     <string name="cadastros_cartao_detalhe">%1$s · fecha dia %2$d, vence dia %3$d · débito em %4$s</string>
     <string name="cadastros_categoria_primeiro_nivel">Categoria</string>

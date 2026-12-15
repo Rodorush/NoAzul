@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -225,9 +226,25 @@ private fun linhas(aba: AbaCadastros, c: Cadastros, mostrarArquivados: Boolean):
     val visivel = { item: Cadastro -> mostrarArquivados || !item.arquivada }
     return when (aba) {
         AbaCadastros.PESSOAS -> {
-            val ligada = stringResource(R.string.cadastros_pessoa_ligada)
-            val semConta = stringResource(R.string.cadastros_pessoa_sem_conta)
-            c.pessoas.filter(visivel).map { Linha(it.id, it.nome, if (it.uid != null) ligada else semConta, it.arquivada) }
+            val entrou = stringResource(R.string.cadastros_pessoa_entrou)
+            val naoEntrou = stringResource(R.string.cadastros_pessoa_nao_entrou)
+            val semContas = stringResource(R.string.cadastros_pessoa_sem_contas)
+            c.pessoas.filter(visivel).map { pessoa ->
+                val resumo = resumoDa(pessoa, c)
+                // O cartão só aparece quando há; a conta sempre, para "conta" não ser lida como login.
+                val partes = listOfNotNull(
+                    if (resumo.contas == 0) {
+                        semContas
+                    } else {
+                        pluralStringResource(R.plurals.cadastros_pessoa_contas, resumo.contas, resumo.contas)
+                    },
+                    resumo.cartoes.takeIf { it > 0 }?.let {
+                        pluralStringResource(R.plurals.cadastros_pessoa_cartoes, it, it)
+                    },
+                    if (resumo.entrouNoApp) entrou else naoEntrou,
+                )
+                Linha(pessoa.id, pessoa.nome, partes.joinToString(" · "), pessoa.arquivada)
+            }
         }
         AbaCadastros.CONTAS -> {
             val caixa = stringResource(R.string.cadastros_tipo_caixa)

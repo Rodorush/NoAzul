@@ -67,7 +67,7 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 
 ### Cadastros
 - Pessoas, contas, cartões e categorias da casa, numa aba cada, com criar, editar e arquivar. Nada se apaga: o item arquivado sai da lista e volta pela chave "Mostrar arquivados".
-- **Pessoa** é titular de contas e cartões. Ela existe antes de ter conta no app, e o uid dela se liga pelo script ([Criar a casa do casal](#3-criar-a-casa-do-casal)).
+- **Pessoa** é titular de contas e cartões. Ela existe antes de entrar no app, e o uid dela se liga pelo script ([Criar a casa do casal](#3-criar-a-casa-do-casal)). A lista mostra quantas contas e cartões ativos cada pessoa tem e se ela já entrou no app.
 - **Conta** é conta corrente (caixa) ou investimento. O tipo não muda depois de criada.
 - **Cartão** tem titular, dia de fechamento e de vencimento, e a conta corrente onde a fatura é debitada.
 - **Categoria** tem dois níveis: a subcategoria fica sob uma categoria de primeiro nível e pode trocar de categoria, mas nenhuma muda de nível depois de criada.
