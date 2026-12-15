@@ -79,18 +79,61 @@ function caminhoDoAlvo(alvo) {
   return alvo.startsWith('/') ? alvo.slice(1) : `xl/${alvo}`;
 }
 
+// Referência A1 fora de nome de função: "C2", "$C$2", mas não o "LOG10" de LOG10(.
+const REFERENCIA = /(?<![A-Za-z_\d])(\$?)([A-Z]{1,3})(\$?)(\d+)(?![\d(A-Za-z_])/g;
+
+const numeroDaColuna = (letras) => [...letras].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
+
+function letrasDaColuna(n) {
+  let letras = '';
+  for (; n > 0; n = Math.floor((n - 1) / 26)) letras = String.fromCharCode(65 + ((n - 1) % 26)) + letras;
+  return letras;
+}
+
+function posicao(ref) {
+  const [, letras, linha] = /^([A-Z]+)(\d+)$/.exec(ref);
+  return { coluna: numeroDaColuna(letras), linha: Number(linha) };
+}
+
+/**
+ * A fórmula da célula `de` levada para a célula `para`, como o Excel faz ao
+ * copiar: as referências relativas andam o mesmo tanto que a célula, e as com
+ * `$` ficam. O texto entre aspas não muda.
+ */
+export function deslocarFormula(formula, de, para) {
+  const a = posicao(de);
+  const b = posicao(para);
+  const desloca = (_, fixaColuna, letras, fixaLinha, linha) =>
+    (fixaColuna ? `$${letras}` : letrasDaColuna(numeroDaColuna(letras) + b.coluna - a.coluna)) +
+    (fixaLinha ? `$${linha}` : String(Number(linha) + b.linha - a.linha));
+  return formula
+    .split(/("[^"]*")/)
+    .map((trecho, i) => (i % 2 === 1 ? trecho : trecho.replace(REFERENCIA, desloca)))
+    .join('');
+}
+
 /**
  * Células de uma aba, como Map de referência ("A1") para { valor, formula }.
  * O valor é número, texto, booleano ou null (célula sem valor). A fórmula é o
- * texto dela, ou null; a fórmula compartilhada só tem texto na célula-mestre.
+ * texto dela, ou null. A fórmula compartilhada, que o Excel grava só na
+ * célula-mestre quando a fórmula é arrastada, volta montada em cada célula do
+ * grupo, como em `deslocarFormula`.
  */
 function celulasDaAba(xml, compartilhados) {
   const celulas = new Map();
+  const mestres = new Map();
+  const dependentes = [];
   for (const m of xml.matchAll(/<c\s([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
     const attr = atributos(m[1]);
     const corpo = m[2] ?? '';
     const v = corpo.match(/<v>([\s\S]*?)<\/v>/);
-    const f = corpo.match(/<f(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/f>)/);
+    const f = corpo.match(/<f(\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/f>)/);
+    const formula = f?.[2] ? desescapar(f[2]) : null;
+    const attrF = f ? atributos(f[1] ?? '') : {};
+    if (attrF.t === 'shared' && attrF.si !== undefined) {
+      if (formula) mestres.set(attrF.si, { ref: attr.r, formula });
+      else dependentes.push([attr.r, attrF.si]);
+    }
     let valor = null;
     if (attr.t === 'inlineStr') valor = textoRico(corpo.match(/<is>([\s\S]*?)<\/is>/)?.[1] ?? '');
     else if (v) {
@@ -100,7 +143,11 @@ function celulasDaAba(xml, compartilhados) {
       else if (attr.t === 'b') valor = bruto === '1';
       else valor = Number(bruto);
     }
-    celulas.set(attr.r, { valor, formula: f ? (f[1] !== undefined ? desescapar(f[1]) : null) : null });
+    celulas.set(attr.r, { valor, formula });
+  }
+  for (const [ref, si] of dependentes) {
+    const mestre = mestres.get(si);
+    if (mestre) celulas.get(ref).formula = deslocarFormula(mestre.formula, mestre.ref, ref);
   }
   return celulas;
 }

@@ -115,6 +115,28 @@ describe('interpretarAba', () => {
     assert.match(textos(r.erros), /o S.Acumulado não bate/);
   });
 
+  test('a linha só com Recebido ou só com Pago tem aviso, e o saldo da planilha não bate', () => {
+    const aba = abaMensal('12-2026', ['2026-12-01', 'Saldo', 1000], [
+      ['2026-12-02', 'Pix recebido', null, 100, null, null],
+      ['2026-12-03', 'Padaria', null, null, null, 20],
+    ]);
+    const r = interpretarAba(aba, { hoje: HOJE });
+    assert.deepEqual(
+      r.avisos.map((a) => a.linha),
+      [3, 4],
+    );
+    assert.match(textos(r.avisos), /"Pix recebido" com Recebido e sem A Receber: o S.Acumulado da planilha desconta/);
+    assert.match(textos(r.avisos), /"Padaria" com Pago e sem A Pagar: o S.Acumulado da planilha soma/);
+    assert.equal(r.conferencia.saldo, false);
+    assert.deepEqual(
+      r.lancamentos.map((l) => [l.descricao, l.valorCentavos, l.status]),
+      [
+        ['Pix recebido', 10000, 'realizado'],
+        ['Padaria', -2000, 'realizado'],
+      ],
+    );
+  });
+
   test('cabeçalho diferente é erro', () => {
     const aba = dezembro();
     aba.celulas.set('C1', { valor: 'Receber', formula: null });

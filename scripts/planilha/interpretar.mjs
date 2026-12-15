@@ -110,6 +110,16 @@ export function interpretarAba(aba, { regras = {}, hoje }) {
       continue;
     }
     const [esperado, efetivo] = receita ? [c, d] : [e, f];
+    // O S.Acumulado soma C − D − E + F: o realizado sem o valor esperado ao
+    // lado move o saldo da planilha, e a conferência do saldo acusa a aba.
+    if (esperado === null && efetivo !== null) {
+      aviso(
+        n,
+        receita
+          ? `"${descricao}" com Recebido e sem A Receber: o S.Acumulado da planilha desconta o valor nessa linha`
+          : `"${descricao}" com Pago e sem A Pagar: o S.Acumulado da planilha soma o valor nessa linha`,
+      );
+    }
     if (esperado !== null && efetivo !== null && esperado !== efetivo) {
       erro(n, `"${descricao}" com valor efetivado diferente do previsto`);
       continue;

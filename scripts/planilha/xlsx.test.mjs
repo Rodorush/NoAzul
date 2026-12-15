@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { montarXlsx, zip } from './montar-xlsx.mjs';
-import { lerXlsx, lerZip } from './xlsx.mjs';
+import { deslocarFormula, lerXlsx, lerZip } from './xlsx.mjs';
 
 const celulas = (pares) => new Map(pares.map(([ref, valor, formula = null]) => [ref, { valor, formula }]));
 
@@ -69,8 +69,42 @@ describe('lerXlsx', () => {
     assert.equal(aba.celulas.get('C1').valor, true);
     assert.deepEqual(aba.celulas.get('D1'), { valor: 'Contação!', formula: 'A1&"!"' });
     assert.deepEqual(aba.celulas.get('E1'), { valor: 2, formula: 'C1+1' });
-    assert.deepEqual(aba.celulas.get('E2'), { valor: 3, formula: null });
+    assert.deepEqual(aba.celulas.get('E2'), { valor: 3, formula: 'C2+1' });
     assert.deepEqual(aba.celulas.get('F1'), { valor: null, formula: null });
+  });
+
+  test('o SUM arrastado de C até F volta com a fórmula de cada coluna', () => {
+    const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+    const buf = zip([
+      [
+        'xl/workbook.xml',
+        `<workbook ${ns} xmlns:r="r"><sheets><sheet name="12-2026" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      ],
+      ['xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="rId1" Target="worksheets/s.xml"/></Relationships>'],
+      [
+        'xl/worksheets/s.xml',
+        `<worksheet ${ns}><sheetData><row r="41">` +
+          '<c r="C41"><f t="shared" ref="C41:F41" si="1">SUM(C2:C40)</f><v>1</v></c>' +
+          '<c r="D41"><f t="shared" si="1"/><v>2</v></c>' +
+          '<c r="E41"><f t="shared" si="1"></f><v>3</v></c>' +
+          '<c r="F41"><f t="shared" si="1"/><v>4</v></c>' +
+          '</row></sheetData></worksheet>',
+      ],
+    ]);
+    const [aba] = lerXlsx(buf);
+    assert.deepEqual(
+      ['C41', 'D41', 'E41', 'F41'].map((ref) => aba.celulas.get(ref).formula),
+      ['SUM(C2:C40)', 'SUM(D2:D40)', 'SUM(E2:E40)', 'SUM(F2:F40)'],
+    );
+  });
+});
+
+describe('deslocarFormula', () => {
+  test('anda as referências relativas e mantém as fixas, o texto entre aspas e o nome de função', () => {
+    assert.equal(deslocarFormula('$C$1+C1+$C1+C$1', 'C1', 'E3'), '$C$1+E3+$C3+E$1');
+    assert.equal(deslocarFormula('"A1"&B1', 'B1', 'C1'), '"A1"&C1');
+    assert.equal(deslocarFormula('LOG10(B1)', 'B1', 'B2'), 'LOG10(B2)');
+    assert.equal(deslocarFormula('SUM(Z2:Z9)', 'Z10', 'AB10'), 'SUM(AB2:AB9)');
   });
 
   test('recusa zip que não é pasta de trabalho', () => {
