@@ -9,6 +9,7 @@
 // Uso:
 //   node scripts/casa.mjs criar <uid> [<uid>]
 //   node scripts/casa.mjs adicionar <hid> <uid>
+//   node scripts/casa.mjs ligar <hid> <pessoaId> <uid>
 //
 // Recebe uid, nunca e-mail. O projeto é o `default` do .firebaserc, ou o de
 // FIREBASE_PROJECT. O firebase-tools é achado pelo `firebase` do PATH, ou em
@@ -120,6 +121,47 @@ async function adicionar(fs, hid, uid) {
   console.log(`membro adicionado: casa ${hid}, com ${uidsDe(body).length} membro(s)`);
 }
 
+/**
+ * Liga a pessoa da casa ao uid de quem já é membro dela. O cliente não grava o
+ * uid da pessoa (firestore.rules): é por ele que o app sabe qual pessoa é quem
+ * está logado. Um uid liga a uma pessoa só, e a pessoa ligada não muda de uid.
+ */
+async function ligar(fs, hid, pessoaId, uid) {
+  const { status, body: casa } = await fs.cliente.get(`${fs.docs}/households/${hid}`, {
+    resolveOnHTTPError: true,
+  });
+  if (status === 404) falhar(`a casa ${hid} não existe`);
+  if (status >= 400) falhar(`a leitura da casa falhou (HTTP ${status})`);
+  if (!uidsDe(casa).includes(uid)) falhar(`o uid não é membro da casa ${hid}: rode antes o adicionar`);
+
+  const caminho = `${fs.docs}/households/${hid}/people/${pessoaId}`;
+  const lida = await fs.cliente.get(caminho, { resolveOnHTTPError: true });
+  if (lida.status === 404) falhar(`a pessoa ${pessoaId} não existe na casa ${hid}`);
+  if (lida.status >= 400) falhar(`a leitura da pessoa falhou (HTTP ${lida.status})`);
+  const atual = lida.body.fields?.uid?.stringValue;
+  if (atual === uid) {
+    console.log(`a pessoa ${pessoaId} já está ligada a esse uid`);
+    return;
+  }
+  if (atual) falhar(`a pessoa ${pessoaId} já está ligada a outro uid`);
+
+  const { body } = await fs.cliente.post(`${fs.docs}/households/${hid}:runQuery`, {
+    structuredQuery: {
+      from: [{ collectionId: 'people' }],
+      where: { fieldFilter: { field: { fieldPath: 'uid' }, op: 'EQUAL', value: { stringValue: uid } } },
+    },
+  });
+  const outras = body.filter((r) => r.document).map((r) => idDe(r.document));
+  if (outras.length > 0) falhar(`o uid já está ligado à pessoa ${outras.join(', ')}`);
+
+  await fs.cliente.patch(
+    caminho,
+    { fields: { uid: { stringValue: uid } } },
+    { queryParams: { 'updateMask.fieldPaths': 'uid', 'currentDocument.exists': 'true' } },
+  );
+  console.log(`pessoa ${pessoaId} ligada ao uid, na casa ${hid}`);
+}
+
 async function main() {
   const [comando, ...args] = process.argv.slice(2);
   if (comando === 'criar') {
@@ -132,8 +174,14 @@ async function main() {
     const [hid, uid] = args;
     if (args.length !== 2 || !UID.test(hid) || !UID.test(uid)) falhar('uso: adicionar <hid> <uid>');
     await adicionar(await firestore(projeto()), hid, uid);
+  } else if (comando === 'ligar') {
+    const [hid, pessoaId, uid] = args;
+    if (args.length !== 3 || ![hid, pessoaId, uid].every((v) => UID.test(v))) {
+      falhar('uso: ligar <hid> <pessoaId> <uid>');
+    }
+    await ligar(await firestore(projeto()), hid, pessoaId, uid);
   } else {
-    falhar('uso: criar <uid> [<uid>] | adicionar <hid> <uid>');
+    falhar('uso: criar <uid> [<uid>] | adicionar <hid> <uid> | ligar <hid> <pessoaId> <uid>');
   }
 }
 
