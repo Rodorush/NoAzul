@@ -10,7 +10,7 @@ Retrato de 15/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - App Android `br.com.rodorush.noazul` com o SHA-1 da chave de debug desta máquina.
   - Firestore `(default)` em `southamerica-east1`, com as regras publicadas iguais ao `firestore.rules` da `feat/c2-mvp`, que está à frente da `main`. Só os membros leem a casa, o cliente só cria captura, e o membro cria e altera os cadastros.
   - A casa do casal existe, por enquanto só com o uid do usuário. O segundo membro entra pelo `scripts/casa.mjs adicionar`.
-  - Os cadastros da casa estão vazios.
+  - Os cadastros da casa têm os dados reais do casal. A pessoa do usuário está ligada ao uid dele, e a do segundo membro espera ele entrar no app.
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o texto e o canal, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
@@ -37,7 +37,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. O usuário cadastra as pessoas, as contas, os cartões e as categorias reais. Depois, o `casa.mjs ligar` liga o uid dele à pessoa dele.
+1. Escolher o próximo cartão do C2.
 2. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
 
 ## Em aberto
