@@ -58,7 +58,7 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 
 ### Coletor de notificações
 - Lê só as notificações dos apps de banco e da Carteira do Google listados em `captura/Allowlist.kt`. As dos outros apps são descartadas antes de o texto ser lido.
-- Grava o texto bruto e o canal da notificação em `households/{hid}/captures`, sem interpretá-los. A maioria dos bancos manda a propaganda num canal próprio, e o parser vai descartá-la por ele. Com o cache offline do Firestore, a captura feita sem rede sobe quando a conexão volta, e a casa sai do cache quando a consulta ao servidor falha.
+- Grava o texto bruto e o canal da notificação em `households/{hid}/captures`, sem interpretá-los. A maioria dos bancos manda a propaganda num canal próprio, e o parser vai descartá-la por ele. Com o cache offline do Firestore, a captura feita sem rede sobe quando a conexão volta, e a casa sai do cache quando a consulta ao servidor falha por rede.
 - Descarta o resumo de grupo, a notificação sem título nem texto e a repetição da mesma notificação, para a mesma compra não virar duas capturas. A repetição é a mesma notificação com o mesmo texto e a mesma hora: duas compras iguais no mesmo lugar viram duas capturas.
 
 ### Tela inicial
