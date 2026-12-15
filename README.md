@@ -63,6 +63,15 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 
 ### Tela inicial
 - Mostra o que falta liberar para o coletor funcionar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
+- Leva aos cadastros.
+
+### Cadastros
+- Pessoas, contas, cartões e categorias da casa, numa aba cada, com criar, editar e arquivar. Nada se apaga: o item arquivado sai da lista e volta pela chave "Mostrar arquivados".
+- **Pessoa** é titular de contas e cartões. Ela existe antes de ter conta no app, e o uid dela se liga pelo script ([Criar a casa do casal](#3-criar-a-casa-do-casal)).
+- **Conta** é conta corrente (caixa) ou investimento. O tipo não muda depois de criada.
+- **Cartão** tem titular, dia de fechamento e de vencimento, e a conta corrente onde a fatura é debitada.
+- **Categoria** tem dois níveis: a subcategoria fica sob uma categoria de primeiro nível e pode trocar de categoria, mas nenhuma muda de nível depois de criada.
+- Sem rede, o cadastro já aparece na lista e sobe quando a conexão volta. Se o servidor recusar, o item volta ao que era, e a tela avisa.
 
 ### Casa do casal
 - Os dados do casal ficam numa "casa" no Firestore, e só os membros dela leem e escrevem. A casa nasce por script admin ([Criar a casa do casal](#3-criar-a-casa-do-casal)).
@@ -150,9 +159,12 @@ Sem a casa, o coletor descarta as notificações, e a tela inicial do app avisa.
 O script precisa da Firebase CLI logada (`firebase login`) com uma conta dona do projeto. Ele grava com a sessão dela, por cima das regras, e não usa chave de conta de serviço. O projeto é o `default` do `.firebaserc`, ou o de `FIREBASE_PROJECT`. O script acha o firebase-tools pelo `firebase` do `PATH`, ou na pasta de `FIREBASE_TOOLS_DIR`.
 
 ```bash
-node scripts/casa.mjs criar <uid> [<uid>]    # cria a casa
-node scripts/casa.mjs adicionar <hid> <uid>  # põe o segundo membro
+node scripts/casa.mjs criar <uid> [<uid>]             # cria a casa
+node scripts/casa.mjs adicionar <hid> <uid>           # põe o segundo membro
+node scripts/casa.mjs ligar <hid> <pessoaId> <uid>    # liga a pessoa da casa ao uid dela
 ```
+
+O `ligar` vem depois de a pessoa ser cadastrada no app, e o id dela está em `households/{hid}/people`, no console do Firebase. O uid tem de ser membro da casa. Um uid se liga a uma pessoa só, e a pessoa ligada não troca de uid.
 
 ### 4. Ler a planilha de referência
 
@@ -188,6 +200,7 @@ NoAzul/
 ├── app/                          App Android
 │   ├── src/main/java/br/com/rodorush/noazul/
 │   │   ├── auth/                 Login com Google
+│   │   ├── cadastro/             Pessoas, contas, cartões e categorias, com a validação
 │   │   ├── captura/              Coletor e allowlist
 │   │   ├── casa/                 Casa do casal no Firestore
 │   │   ├── di/                   Módulos do Koin
@@ -196,7 +209,7 @@ NoAzul/
 │   └── google-services.json      (não versionado)
 ├── firestore-tests/              Testes das regras, no emulador
 ├── scripts/
-│   ├── casa.mjs                  Cria a casa e põe membros
+│   ├── casa.mjs                  Cria a casa, põe membros e liga a pessoa ao uid
 │   ├── planilha.mjs              Lê e confere a planilha de referência
 │   └── planilha/                 Leitor de .xlsx, interpretação das abas e testes
 ├── docs/
@@ -221,7 +234,7 @@ NoAzul/
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor e dos view models.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros e dos view models.
 
 ### Regras do Firestore
 
@@ -253,8 +266,9 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - **Regras do Firestore** em `firestore.rules`, testadas no emulador.
   - Só os membros leem a casa.
   - O cliente só cria captura, no formato do coletor e em nome de quem grava. Não altera nem apaga.
+  - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que o cartão debita numa conta caixa e que a subcategoria fica sob uma categoria de primeiro nível. O uid da pessoa só o admin grava.
   - O que não tem regra é negado.
-- **Escrita por cima das regras** só com credencial de admin. O `scripts/casa.mjs` usa a sessão de dono da Firebase CLI, sem chave de conta de serviço.
+- **Escrita por cima das regras** só com credencial de admin. O `scripts/casa.mjs` usa a sessão de dono da Firebase CLI, sem chave de conta de serviço, para criar a casa, pôr membros e ligar a pessoa ao uid.
 - **Captura mínima.** O coletor lê só os pacotes da allowlist e guarda o pacote, o título, o texto, a hora e o uid de quem capturou.
 - **Logs** pela [CustomLogs](https://github.com/Rodorush/CustomLogs), sem valor, texto de notificação ou e-mail. No build release, os erros vão para o Crashlytics.
 - **Dado financeiro real** nunca entra no repositório: os testes usam fixtures sintéticas, e o que precisa de dado real lê de `dados-reais/`, que o git ignora.
