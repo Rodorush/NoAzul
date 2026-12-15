@@ -10,7 +10,7 @@ Retrato de 15/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - App Android `br.com.rodorush.noazul` com o SHA-1 da chave de debug desta máquina.
   - Firestore `(default)` em `southamerica-east1`, com as regras publicadas iguais ao `firestore.rules` da `feat/c2-mvp`, que está à frente da `main`. Só os membros leem a casa, o cliente só cria captura, e o membro cria e altera os cadastros.
   - A casa do casal existe, por enquanto só com o uid do usuário. O segundo membro entra pelo `scripts/casa.mjs adicionar`.
-  - Os cadastros da casa têm só os 7 itens "Teste adb…" do teste no aparelho, todos arquivados. Nenhuma pessoa está ligada a um uid.
+  - Os cadastros da casa estão vazios.
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o texto e o canal, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
