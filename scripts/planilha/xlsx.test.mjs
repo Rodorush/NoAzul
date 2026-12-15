@@ -97,6 +97,30 @@ describe('lerXlsx', () => {
       ['SUM(C2:C40)', 'SUM(D2:D40)', 'SUM(E2:E40)', 'SUM(F2:F40)'],
     );
   });
+
+  test('a célula do grupo sem o atributo r não quebra a leitura', () => {
+    const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+    const buf = zip([
+      [
+        'xl/workbook.xml',
+        `<workbook ${ns} xmlns:r="r"><sheets><sheet name="Aba" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      ],
+      ['xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="rId1" Target="worksheets/s.xml"/></Relationships>'],
+      [
+        'xl/worksheets/s.xml',
+        `<worksheet ${ns}><sheetData><row r="1">` +
+          '<c r="A1"><f t="shared" ref="A1:B1" si="0">C1+1</f><v>1</v></c>' +
+          '<c s="1"><f t="shared" si="0"/><v>2</v></c>' +
+          '</row></sheetData></worksheet>',
+      ],
+    ]);
+    const [aba] = lerXlsx(buf);
+    assert.equal(aba.celulas.get('A1').formula, 'C1+1');
+  });
+
+  test('recusa zip que não é pasta de trabalho', () => {
+    assert.throws(() => lerXlsx(zip([['a.txt', 'x']])), /não é uma pasta de trabalho/);
+  });
 });
 
 describe('deslocarFormula', () => {
@@ -105,9 +129,10 @@ describe('deslocarFormula', () => {
     assert.equal(deslocarFormula('"A1"&B1', 'B1', 'C1'), '"A1"&C1');
     assert.equal(deslocarFormula('LOG10(B1)', 'B1', 'B2'), 'LOG10(B2)');
     assert.equal(deslocarFormula('SUM(Z2:Z9)', 'Z10', 'AB10'), 'SUM(AB2:AB9)');
+    assert.equal(deslocarFormula("'NOV2024'!B3+B3", 'B3', 'B4'), "'NOV2024'!B4+B4");
   });
 
-  test('recusa zip que não é pasta de trabalho', () => {
-    assert.throws(() => lerXlsx(zip([['a.txt', 'x']])), /não é uma pasta de trabalho/);
+  test('a referência que sai antes da coluna A ou acima da linha 1 vira #REF!', () => {
+    assert.equal(deslocarFormula('A1+B2+$A$1', 'B2', 'A1'), '#REF!+A1+$A$1');
   });
 });

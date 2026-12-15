@@ -98,16 +98,22 @@ function posicao(ref) {
 /**
  * A fórmula da célula `de` levada para a célula `para`, como o Excel faz ao
  * copiar: as referências relativas andam o mesmo tanto que a célula, e as com
- * `$` ficam. O texto entre aspas não muda.
+ * `$` ficam. A que sai antes da coluna A ou acima da linha 1 vira `#REF!`. O
+ * texto entre aspas e o nome de aba entre apóstrofos não mudam. Não desloca
+ * intervalo de coluna ou de linha inteira (`C:C`, `2:2`), que a linha de soma
+ * da planilha não usa.
  */
 export function deslocarFormula(formula, de, para) {
   const a = posicao(de);
   const b = posicao(para);
-  const desloca = (_, fixaColuna, letras, fixaLinha, linha) =>
-    (fixaColuna ? `$${letras}` : letrasDaColuna(numeroDaColuna(letras) + b.coluna - a.coluna)) +
-    (fixaLinha ? `$${linha}` : String(Number(linha) + b.linha - a.linha));
+  const desloca = (_, fixaColuna, letras, fixaLinha, linha) => {
+    const coluna = fixaColuna ? numeroDaColuna(letras) : numeroDaColuna(letras) + b.coluna - a.coluna;
+    const novaLinha = fixaLinha ? Number(linha) : Number(linha) + b.linha - a.linha;
+    if (coluna < 1 || novaLinha < 1) return '#REF!';
+    return `${fixaColuna}${letrasDaColuna(coluna)}${fixaLinha}${novaLinha}`;
+  };
   return formula
-    .split(/("[^"]*")/)
+    .split(/("[^"]*"|'[^']*')/)
     .map((trecho, i) => (i % 2 === 1 ? trecho : trecho.replace(REFERENCIA, desloca)))
     .join('');
 }
@@ -130,7 +136,8 @@ function celulasDaAba(xml, compartilhados) {
     const f = corpo.match(/<f(\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/f>)/);
     const formula = f?.[2] ? desescapar(f[2]) : null;
     const attrF = f ? atributos(f[1] ?? '') : {};
-    if (attrF.t === 'shared' && attrF.si !== undefined) {
+    // Sem o `r`, não há de onde deslocar: a célula fica com a fórmula que tem.
+    if (attrF.t === 'shared' && attrF.si !== undefined && attr.r) {
       if (formula) mestres.set(attrF.si, { ref: attr.r, formula });
       else dependentes.push([attr.r, attrF.si]);
     }
