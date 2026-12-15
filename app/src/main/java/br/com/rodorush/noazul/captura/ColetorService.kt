@@ -69,6 +69,7 @@ class ColetorService : NotificationListenerService() {
             pacote = packageName,
             titulo = titulo,
             texto = corpo,
+            canal = notification.channelId,
             postedAtMillis = postTime,
             resumoDeGrupo = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
         )

@@ -9,6 +9,7 @@ import kotlinx.coroutines.sync.withLock
  * Notificação como o sistema entregou, só com o que o coletor usa.
  *
  * @param chave a `StatusBarNotification.key`, igual em cada atualização da mesma notificação.
+ * @param canal o id do canal da notificação no app de origem, ou `null` se ela não trouxer um.
  * @param resumoDeGrupo `true` para o resumo que o Android mostra sobre as notificações agrupadas.
  */
 data class NotificacaoBruta(
@@ -16,15 +17,22 @@ data class NotificacaoBruta(
     val pacote: String,
     val titulo: String?,
     val texto: String?,
+    val canal: String?,
     val postedAtMillis: Long,
     val resumoDeGrupo: Boolean,
 )
 
-/** Captura como vai para `households/{hid}/captures`: o texto bruto, sem interpretação. */
+/**
+ * Captura como vai para `households/{hid}/captures`: o texto bruto, sem interpretação.
+ *
+ * @param canal o canal da notificação no app de origem. Os bancos separam a propaganda num canal
+ *   próprio, e é por ele que a Cloud Function descarta a propaganda sem ler o texto.
+ */
 data class Captura(
     val pacote: String,
     val titulo: String?,
     val texto: String,
+    val canal: String?,
     val postedAtMillis: Long,
     val userId: String,
     val status: String = STATUS_NOVA,
@@ -93,6 +101,7 @@ class Coletor(
                 pacote = notificacao.pacote,
                 titulo = titulo,
                 texto = texto,
+                canal = notificacao.canal?.takeIf { it.isNotBlank() }?.take(LIMITE_CANAL),
                 postedAtMillis = notificacao.postedAtMillis,
                 userId = uid,
             ),
@@ -105,6 +114,7 @@ class Coletor(
         /** Limites de `firestore.rules`: acima deles a regra recusa a captura. */
         const val LIMITE_TITULO = 500
         const val LIMITE_TEXTO = 4000
+        const val LIMITE_CANAL = 200
 
         private const val LEMBRADAS = 100
     }

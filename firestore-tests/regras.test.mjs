@@ -67,6 +67,7 @@ function captura(extra = {}) {
     pacote: 'com.exemplo.banco',
     titulo: 'Compra aprovada',
     texto: 'Compra de R$ 12,34 em LOJA EXEMPLO',
+    canal: 'transacoes',
     postedAt: Timestamp.fromMillis(1_700_000_000_000),
     userId: 'ana',
     status: 'nova',
@@ -131,6 +132,13 @@ describe('captura', () => {
 
   test('o título é opcional', async () => {
     await assertSucceeds(criarCaptura('ana', capturaSem('titulo')));
+  });
+
+  test('o canal é opcional e aceita até 200 caracteres', async () => {
+    await assertSucceeds(criarCaptura('ana', capturaSem('canal')));
+    await assertSucceeds(criarCaptura('ana', captura({ canal: 'c'.repeat(200) })));
+    await assertFails(criarCaptura('ana', captura({ canal: 'c'.repeat(201) })));
+    await assertFails(criarCaptura('ana', captura({ canal: 42 })));
   });
 
   test('o texto aceita até 4000 caracteres', async () => {

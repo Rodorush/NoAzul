@@ -14,6 +14,7 @@ class FirestoreCapturaRepository(private val db: FirebaseFirestore) : CapturaRep
             put("pacote", captura.pacote)
             captura.titulo?.let { put("titulo", it) }
             put("texto", captura.texto)
+            captura.canal?.let { put("canal", it) }
             put("postedAt", Timestamp(Date(captura.postedAtMillis)))
             put("userId", captura.userId)
             put("status", captura.status)

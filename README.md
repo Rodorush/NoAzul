@@ -58,7 +58,7 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 
 ### Coletor de notificações
 - Lê só as notificações dos apps de banco e da Carteira do Google listados em `captura/Allowlist.kt`. As dos outros apps são descartadas antes de o texto ser lido.
-- Grava o texto bruto em `households/{hid}/captures`, sem interpretá-lo. Com o cache offline do Firestore, a captura feita sem rede sobe quando a conexão volta.
+- Grava o texto bruto e o canal da notificação em `households/{hid}/captures`, sem interpretá-los. A maioria dos bancos manda a propaganda num canal próprio, e o parser vai descartá-la por ele. Com o cache offline do Firestore, a captura feita sem rede sobe quando a conexão volta.
 - Descarta o resumo de grupo e a repetição da mesma notificação, para a mesma compra não virar duas capturas.
 
 ### Tela inicial
@@ -85,7 +85,7 @@ O que vem depois está no [Roteiro](#roteiro).
 | Regras do Firestore | `firestore.rules`, `firestore-tests/` | Regras de segurança, testadas no emulador com `@firebase/rules-unit-testing` |
 | Scripts | `scripts/` | Node, sem dependências. O da casa grava com a sessão da Firebase CLI |
 
-- **Captura no app, interpretação no backend.** O app grava o texto bruto, e o parser de cada banco roda numa Cloud Function. Quando um banco muda o texto do aviso, a correção é um deploy, sem reinstalar o app.
+- **Captura no app, interpretação no backend.** O app grava o texto bruto, e o parser de cada banco roda numa Cloud Function. Quando um banco muda o texto do aviso, a correção é um deploy, sem reinstalar o app. Pelo mesmo motivo, a lista dos canais de propaganda de cada banco fica no servidor: o usuário não desliga nada no celular.
 - **Compartilhamento.** Os dados ficam numa "casa" no Firestore, e só os membros dela leem e escrevem. A casa nasce por script admin: o app ainda não cria casa nem convida.
 - **Open Finance.** No C4, o Meu Pluggy confere e completa o que o push captou.
 
@@ -243,7 +243,7 @@ Os testes montam planilhas sintéticas. O teste com a planilha real lê `dados-r
 
 ### No aparelho
 
-No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'texto'` gera uma notificação que o coletor grava. O pacote dela, `com.android.shell`, entra na allowlist só no debug.
+No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'texto'` gera uma notificação que o coletor grava. O pacote dela, `com.android.shell`, entra na allowlist só no debug, e o canal gravado é `shell_cmd`.
 
 ---
 

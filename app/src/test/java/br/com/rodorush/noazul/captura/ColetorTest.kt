@@ -35,6 +35,7 @@ class ColetorTest {
             pacote = BANCO,
             titulo = "Compra aprovada",
             texto = "Compra de R$ 12,34 em LOJA EXEMPLO",
+            canal = CANAL,
             postedAtMillis = 1_700_000_000_000,
             userId = "ana",
             status = "nova",
@@ -49,6 +50,18 @@ class ColetorTest {
         val captura = capturas.gravadas.single().second
         assertEquals(Coletor.LIMITE_TITULO, captura.titulo!!.length)
         assertEquals(Coletor.LIMITE_TEXTO, captura.texto.length)
+    }
+
+    @Test
+    fun `canal longo e cortado no limite das regras, e canal ausente ou em branco fica de fora`() = runTest {
+        coletor.receber(notificacao(chave = "k1", canal = "c".repeat(300)))
+        coletor.receber(notificacao(chave = "k2", canal = null))
+        coletor.receber(notificacao(chave = "k3", canal = " "))
+
+        val (longo, ausente, branco) = capturas.gravadas.map { it.second }
+        assertEquals(Coletor.LIMITE_CANAL, longo.canal!!.length)
+        assertNull(ausente.canal)
+        assertNull(branco.canal)
     }
 
     @Test
@@ -121,9 +134,10 @@ class ColetorTest {
         pacote: String = BANCO,
         titulo: String? = "Compra aprovada",
         texto: String? = "Compra de R$ 12,34 em LOJA EXEMPLO",
+        canal: String? = CANAL,
         postedAtMillis: Long = 1_700_000_000_000,
         resumoDeGrupo: Boolean = false,
-    ) = NotificacaoBruta(chave, pacote, titulo, texto, postedAtMillis, resumoDeGrupo)
+    ) = NotificacaoBruta(chave, pacote, titulo, texto, canal, postedAtMillis, resumoDeGrupo)
 
     private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {
         override val usuario = MutableStateFlow(inicial)
@@ -144,5 +158,6 @@ class ColetorTest {
 
     private companion object {
         const val BANCO = "com.exemplo.banco"
+        const val CANAL = "transacoes"
     }
 }
