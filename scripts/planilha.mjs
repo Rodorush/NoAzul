@@ -113,19 +113,30 @@ async function importar(abas, { hid, ate, gravar }) {
     return body.filter((r) => r.document).map((r) => ({ id: idDe(r.document), ...deCampos(r.document.fields) }));
   };
   const contas = await consultar('accounts');
-  const existentes = new Map(
-    (
-      await consultar('transactions', {
-        fieldFilter: { field: { fieldPath: 'origem' }, op: 'EQUAL', value: { stringValue: 'import' } },
-      })
-    ).map(({ id, ...campos }) => [id, campos]),
-  );
+  const daOrigem = (origem) =>
+    consultar('transactions', {
+      fieldFilter: { field: { fieldPath: 'origem' }, op: 'EQUAL', value: { stringValue: origem } },
+    });
+  const existentes = new Map((await daOrigem('import')).map(({ id, ...campos }) => [id, campos]));
+  const manuais = await daOrigem('manual');
 
   const { lancamentos, meses, fora, erros } = lancamentosDoImport(abas, { contas, ate });
   for (const mes of fora) console.log(`import: ${mes} fica de fora, depois de --ate ${ate}`);
   if (erros.length > 0) {
     for (const e of erros) console.log(`  ERRO import: ${e}`);
     falhar(`${erros.length} erro(s) no import: nada foi gravado`);
+  }
+
+  // O mês com lançamento manual pode ser o que o casal fecha no app em
+  // paralelo: importado por cima, ele contaria duas vezes no fluxo de caixa.
+  for (const mes of meses) {
+    const n = manuais.filter((m) => String(m.data).startsWith(mes)).length;
+    if (n > 0) {
+      console.log(
+        `import ${mes}: aviso: ${n} lançamento(s) manual(is) neste mês na casa. ` +
+          `Se é o mês feito no app em paralelo, rode com --ate ${mesAnterior(mes)}`,
+      );
+    }
   }
 
   const plano = planoDeSincronia(lancamentos, existentes, meses);
@@ -164,6 +175,12 @@ async function importar(abas, { hid, ate, gravar }) {
     await fs.cliente.post(`${fs.docs}:commit`, { writes: escritas.slice(i, i + LOTE) });
   }
   console.log(`import: ${escritas.length} escrita(s) gravada(s) na casa ${hid}`);
+}
+
+/** O mês anterior a "AAAA-MM". */
+function mesAnterior(mes) {
+  const [a, m] = mes.split('-').map(Number);
+  return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`;
 }
 
 main().catch((e) => falhar(e.message));

@@ -7,7 +7,10 @@
 //   imp-<AAAA-MM>-<12 hex do sha256 de "data|descrição">-<k>
 // em que k é a ordem, pela linha, das linhas de mesma data e descrição no mês.
 // Mudar o valor ou o status na planilha atualiza o mesmo documento e mantém a
-// categoria; mudar a data ou a descrição remove o documento e cria outro.
+// categoria; mudar a data ou a descrição remove o documento e cria outro. O
+// valor fica fora da chave de propósito: ajustar o valor previsto é a mudança
+// mais comum. A linha de mesma data e descrição inserida acima de outra
+// desloca o k, e a categoria passa para ela, que é o mesmo tipo de gasto.
 
 import { createHash } from 'node:crypto';
 

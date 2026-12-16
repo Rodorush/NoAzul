@@ -134,15 +134,16 @@ fun LancamentosScreen(
     var editando by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val textoAviso = when (aviso) {
-        AvisoLancamentos.FALHA_AO_SALVAR -> stringResource(R.string.lancamentos_falha_ao_salvar)
-        AvisoLancamentos.FALHA_AO_APAGAR -> stringResource(R.string.lancamentos_falha_ao_apagar)
-        AvisoLancamentos.APAGADO -> stringResource(R.string.lancamentos_apagado)
+        AvisoLancamentos.FalhaAoSalvar -> stringResource(R.string.lancamentos_falha_ao_salvar)
+        AvisoLancamentos.FalhaAoApagar -> stringResource(R.string.lancamentos_falha_ao_apagar)
+        is AvisoLancamentos.Apagado -> stringResource(R.string.lancamentos_apagado)
+        is AvisoLancamentos.NaoRealizado -> mensagem(aviso.erro)
         null -> null
     }
     val desfazer = stringResource(R.string.lancamentos_desfazer)
     LaunchedEffect(aviso) {
         if (textoAviso != null) {
-            val resultado = if (aviso == AvisoLancamentos.APAGADO) {
+            val resultado = if (aviso is AvisoLancamentos.Apagado) {
                 snackbar.showSnackbar(textoAviso, actionLabel = desfazer, duration = SnackbarDuration.Long)
             } else {
                 snackbar.showSnackbar(textoAviso)

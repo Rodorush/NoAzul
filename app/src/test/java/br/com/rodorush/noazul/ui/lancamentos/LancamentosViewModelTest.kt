@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -182,7 +183,7 @@ class LancamentosViewModelTest {
 
         viewModel.apagar(mercado)
         assertEquals(listOf("casa1" to "m1"), repositorio.apagados)
-        assertEquals(AvisoLancamentos.APAGADO, viewModel.aviso.value)
+        assertEquals(AvisoLancamentos.Apagado(mercado), viewModel.aviso.value)
 
         viewModel.avisoVisto()
         viewModel.desfazer()
@@ -192,6 +193,50 @@ class LancamentosViewModelTest {
         // O desfazer vale uma vez só.
         viewModel.desfazer()
         assertEquals(1, repositorio.salvos.size)
+    }
+
+    @Test
+    fun `apagar outro logo depois troca o aviso, e o desfazer devolve o ultimo`() = runTest(despachante) {
+        val feira = mercado.copy(id = "m2", descricao = "Feira")
+        repositorio.lancamentos.value = listOf(mercado, feira)
+        observar()
+
+        viewModel.apagar(mercado)
+        viewModel.apagar(feira)
+        assertEquals(AvisoLancamentos.Apagado(feira), viewModel.aviso.value)
+
+        viewModel.desfazer()
+        assertEquals(listOf("casa1" to feira), repositorio.salvos)
+    }
+
+    @Test
+    fun `o realizar recusado vira aviso, sem gravar`() = runTest(despachante) {
+        cadastros.contas.value = listOf(Conta("reserva", "Reserva", TipoConta.INVESTIMENTO, "p1"))
+        val naReserva = mercado.copy(conta = "reserva")
+        repositorio.lancamentos.value = listOf(naReserva)
+        observar()
+
+        assertEquals(ErroLancamento.CONTA_INVALIDA, viewModel.realizar(naReserva))
+
+        assertEquals(AvisoLancamentos.NaoRealizado(ErroLancamento.CONTA_INVALIDA), viewModel.aviso.value)
+        assertTrue(repositorio.salvos.isEmpty())
+    }
+
+    @Test
+    fun `a volta a tela depois da parada nao passa pelo carregando`() = runTest(despachante) {
+        repositorio.lancamentos.value = listOf(mercado)
+        val primeira = backgroundScope.launch { viewModel.estado.collect {} }
+        assertEquals("casa1", pronto().hid)
+        primeira.cancel()
+        advanceTimeBy(6_000)
+
+        val vistos = mutableListOf<EstadoLancamentos>()
+        backgroundScope.launch { viewModel.estado.collect { vistos += it } }
+
+        assertTrue(vistos.none { it is EstadoLancamentos.Carregando })
+        assertEquals(listOf("m1"), pronto().lancamentos.map { it.id })
+        // A lista voltou a ouvir o Firestore.
+        assertEquals(2, repositorio.consultas.size)
     }
 
     @Test
@@ -212,10 +257,10 @@ class LancamentosViewModelTest {
         repositorio.recusar = true
 
         assertNull(viewModel.salvar(mercado.copy(id = "")))
-        assertEquals(AvisoLancamentos.FALHA_AO_SALVAR, viewModel.aviso.value)
+        assertEquals(AvisoLancamentos.FalhaAoSalvar, viewModel.aviso.value)
 
         viewModel.apagar(mercado)
-        assertEquals(AvisoLancamentos.FALHA_AO_APAGAR, viewModel.aviso.value)
+        assertEquals(AvisoLancamentos.FalhaAoApagar, viewModel.aviso.value)
     }
 
     @Test

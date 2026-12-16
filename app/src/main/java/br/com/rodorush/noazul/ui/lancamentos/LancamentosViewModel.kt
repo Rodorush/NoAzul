@@ -48,12 +48,18 @@ sealed interface EstadoLancamentos {
 }
 
 /** Aviso que chega depois de o formulário fechar. */
-enum class AvisoLancamentos {
-    FALHA_AO_SALVAR,
-    FALHA_AO_APAGAR,
+sealed interface AvisoLancamentos {
+    data object FalhaAoSalvar : AvisoLancamentos
+    data object FalhaAoApagar : AvisoLancamentos
 
-    /** O lançamento saiu, e o aviso oferece desfazer. */
-    APAGADO,
+    /**
+     * O [lancamento] saiu, e o aviso oferece desfazer. Cada lançamento apagado é um aviso novo, e
+     * o desfazer vale para o último.
+     */
+    data class Apagado(val lancamento: Lancamento) : AvisoLancamentos
+
+    /** O ✓ não marcou o lançamento como realizado, pelo [erro]. */
+    data class NaoRealizado(val erro: ErroLancamento) : AvisoLancamentos
 }
 
 /**
@@ -82,8 +88,11 @@ class LancamentosViewModel(
     private val _aviso = MutableStateFlow<AvisoLancamentos?>(null)
     val aviso: StateFlow<AvisoLancamentos?> = _aviso.asStateFlow()
 
-    /** O último lançamento apagado, que o [desfazer] devolve. */
+    /** O último lançamento apagado, que o [desfazer] devolve, com a casa de onde saiu. */
     private var apagado: Pair<String, Lancamento>? = null
+
+    /** A conta do último [EstadoLancamentos.Pronto] emitido. */
+    private var uidDoPronto: String? = null
 
     /** Lê de novo a casa e os lançamentos, depois de a casa não ser achada ou de a leitura falhar. */
     fun tentarDeNovo() {
@@ -111,12 +120,18 @@ class LancamentosViewModel(
         val original = pronto.lancamentos.firstOrNull { it.id == limpo.id && limpo.id.isNotEmpty() }
         if (limpo.id.isNotEmpty() && original == null) return ErroLancamento.INDISPONIVEL
         ValidacaoLancamento.validar(limpo, pronto.cadastros, original)?.let { return it }
-        repositorio.salvar(pronto.hid, limpo) { _aviso.value = AvisoLancamentos.FALHA_AO_SALVAR }
+        repositorio.salvar(pronto.hid, limpo) { _aviso.value = AvisoLancamentos.FalhaAoSalvar }
         return null
     }
 
-    /** Marca o previsto como realizado, sem mudar mais nada. */
-    fun realizar(lancamento: Lancamento): ErroLancamento? = salvar(lancamento.copy(status = StatusLancamento.REALIZADO))
+    /**
+     * Marca o previsto como realizado, sem mudar mais nada. Sem formulário aberto, o erro que
+     * impede a gravação chega também em [aviso].
+     */
+    fun realizar(lancamento: Lancamento): ErroLancamento? =
+        salvar(lancamento.copy(status = StatusLancamento.REALIZADO))?.also {
+            _aviso.value = AvisoLancamentos.NaoRealizado(it)
+        }
 
     /** Apaga o lançamento manual e avisa com a opção de desfazer. O importado não se apaga pelo app. */
     fun apagar(lancamento: Lancamento) {
@@ -124,15 +139,15 @@ class LancamentosViewModel(
         if (lancamento.origem != Origem.MANUAL || lancamento.id.isEmpty()) return
         apagado = pronto.hid to lancamento
         // O aviso vem antes: a recusa do servidor chega depois e toma o lugar dele.
-        _aviso.value = AvisoLancamentos.APAGADO
-        repositorio.apagar(pronto.hid, lancamento.id) { _aviso.value = AvisoLancamentos.FALHA_AO_APAGAR }
+        _aviso.value = AvisoLancamentos.Apagado(lancamento)
+        repositorio.apagar(pronto.hid, lancamento.id) { _aviso.value = AvisoLancamentos.FalhaAoApagar }
     }
 
     /** Devolve o último lançamento apagado, com o mesmo id, na casa de onde ele saiu. */
     fun desfazer() {
         val (hid, lancamento) = apagado ?: return
         apagado = null
-        repositorio.salvar(hid, lancamento) { _aviso.value = AvisoLancamentos.FALHA_AO_SALVAR }
+        repositorio.salvar(hid, lancamento) { _aviso.value = AvisoLancamentos.FalhaAoSalvar }
     }
 
     fun avisoVisto() {
@@ -140,7 +155,9 @@ class LancamentosViewModel(
     }
 
     private fun daConta(uid: String): Flow<EstadoLancamentos> = flow {
-        emit(EstadoLancamentos.Carregando)
+        // A volta à tela, depois de a lista parar de ouvir, recomeça daqui. Sem o carregando, a
+        // lista não pisca e o formulário aberto não perde o que foi digitado. A conta nova carrega.
+        if (uidDoPronto != uid || estado.value !is EstadoLancamentos.Pronto) emit(EstadoLancamentos.Carregando)
         val hid = casas.casaDe(uid)
         if (hid == null) {
             emit(EstadoLancamentos.SemCasa)
@@ -149,6 +166,7 @@ class LancamentosViewModel(
         val doMes = mes.flatMapLatest { m -> repositorio.doMes(hid, m).map { m to it } }
         emitAll(
             combine(cadastros.contas(hid), cadastros.categorias(hid), doMes) { contas, categorias, (m, lista) ->
+                uidDoPronto = uid
                 EstadoLancamentos.Pronto(hid, m, lista, Cadastros(contas = contas, categorias = categorias))
             },
         )
