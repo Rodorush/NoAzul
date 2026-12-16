@@ -11,6 +11,10 @@
     <string name="home_em_construcao">O fluxo de caixa chega nos próximos ciclos.</string>
     <string name="home_sair">Sair</string>
     <string name="home_cadastros">Cadastros</string>
+    <string name="home_lancamentos">Lançamentos</string>
+
+    <string name="comum_escolher">Escolher</string>
+    <string name="comum_tentar_de_novo">Tentar de novo</string>
 
     <string name="coletor_servico">No Azul: lançamentos pelas notificações</string>
     <string name="coletor_titulo">Coletor de notificações</string>
@@ -36,7 +40,6 @@
     <string name="cadastros_aba_categorias">Categorias</string>
     <string name="cadastros_sem_casa">A casa do casal não foi encontrada. Confira a conexão e tente de novo.</string>
     <string name="cadastros_erro">Não foi possível ler os cadastros.</string>
-    <string name="cadastros_tentar_de_novo">Tentar de novo</string>
     <string name="cadastros_mostrar_arquivados">Mostrar arquivados</string>
     <string name="cadastros_arquivado">Arquivado</string>
     <string name="cadastros_falha_ao_salvar">O servidor recusou a gravação, e o cadastro voltou ao que era.</string>
@@ -82,7 +85,6 @@
     <string name="cadastros_mae">Dentro de</string>
     <string name="cadastros_mae_nenhuma">Nenhuma: é uma categoria</string>
     <string name="cadastros_nivel_fixo">É uma categoria. O nível não muda depois de criada.</string>
-    <string name="cadastros_escolher">Escolher</string>
     <string name="cadastros_salvar">Salvar</string>
     <string name="cadastros_cancelar">Cancelar</string>
     <string name="cadastros_arquivar">Arquivar</string>
@@ -98,4 +100,55 @@
     <string name="cadastros_erro_tipo">O tipo da conta não muda depois de criada.</string>
     <string name="cadastros_erro_nivel">A categoria não muda de nível depois de criada.</string>
     <string name="cadastros_erro_indisponivel">Os cadastros ainda não carregaram.</string>
+
+    <string name="lancamentos_titulo">Lançamentos</string>
+    <string name="lancamentos_voltar">Voltar</string>
+    <string name="lancamentos_adicionar">Adicionar</string>
+    <string name="lancamentos_mes_anterior">Mês anterior</string>
+    <string name="lancamentos_proximo_mes">Próximo mês</string>
+    <string name="lancamentos_vazio">Nenhum lançamento neste mês.</string>
+    <string name="lancamentos_sem_casa">A casa do casal não foi encontrada. Confira a conexão e tente de novo.</string>
+    <string name="lancamentos_erro">Não foi possível ler os lançamentos.</string>
+    <string name="lancamentos_previsto">Previsto</string>
+    <string name="lancamentos_realizado">Realizado</string>
+    <string name="lancamentos_planilha">planilha</string>
+    <string name="lancamentos_realizar">Marcar como realizado</string>
+    <string name="lancamentos_desconhecido">(não encontrado)</string>
+
+    <string name="lancamentos_novo">Novo lançamento</string>
+    <string name="lancamentos_natureza">Tipo</string>
+    <string name="lancamentos_receita">Receita</string>
+    <string name="lancamentos_despesa">Despesa</string>
+    <string name="lancamentos_fatura">Fatura</string>
+    <string name="lancamentos_transferencia">Transferência</string>
+    <string name="lancamentos_valor">Valor</string>
+    <string name="lancamentos_valor_exemplo">Exemplo: 1.234,56</string>
+    <string name="lancamentos_data">Data</string>
+    <string name="lancamentos_descricao">Descrição</string>
+    <string name="lancamentos_status">Status</string>
+    <string name="lancamentos_conta">Conta</string>
+    <string name="lancamentos_sem_conta">Sem conta</string>
+    <string name="lancamentos_categoria">Categoria</string>
+    <string name="lancamentos_sem_categoria">Sem categoria</string>
+    <string name="lancamentos_subcategoria">%1$s › %2$s</string>
+    <string name="lancamentos_importado">Veio da planilha. Data, valor e status se corrigem nela, e aqui muda só a categoria.</string>
+    <string name="lancamentos_contador">%1$d/%2$d</string>
+    <string name="lancamentos_salvar">Salvar</string>
+    <string name="lancamentos_cancelar">Cancelar</string>
+    <string name="lancamentos_apagar">Apagar</string>
+    <string name="lancamentos_ok">OK</string>
+
+    <string name="lancamentos_apagado">Lançamento apagado.</string>
+    <string name="lancamentos_desfazer">Desfazer</string>
+    <string name="lancamentos_falha_ao_salvar">O servidor recusou a gravação, e o lançamento voltou ao que era.</string>
+    <string name="lancamentos_falha_ao_apagar">O servidor recusou apagar, e o lançamento voltou à lista.</string>
+
+    <string name="lancamentos_erro_descricao_vazia">Escreva a descrição.</string>
+    <string name="lancamentos_erro_descricao_longa">A descrição tem até %1$d caracteres.</string>
+    <string name="lancamentos_erro_valor">Digite um valor maior que zero.</string>
+    <string name="lancamentos_erro_conta">Escolha uma conta corrente.</string>
+    <string name="lancamentos_erro_categoria">Escolha uma categoria que exista.</string>
+    <string name="lancamentos_erro_natureza">O app lança à mão só receita e despesa.</string>
+    <string name="lancamentos_erro_importado">No lançamento da planilha, só a categoria muda.</string>
+    <string name="lancamentos_erro_indisponivel">Os lançamentos ainda não carregaram.</string>
 </resources>

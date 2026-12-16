@@ -1,0 +1,78 @@
+package br.com.rodorush.noazul.lancamento
+
+import java.time.LocalDate
+
+/** Status do lançamento, com o valor gravado no Firestore. */
+enum class StatusLancamento(val valor: String) {
+    /** Ainda vai acontecer: na planilha, a célula amarela. */
+    PREVISTO("previsto"),
+
+    /** Já está no saldo do banco. */
+    REALIZADO("realizado"),
+    ;
+
+    companion object {
+        fun de(valor: String?): StatusLancamento? = entries.firstOrNull { it.valor == valor }
+    }
+}
+
+/**
+ * Natureza do lançamento, com o valor gravado no Firestore. O sinal do valor segue a natureza:
+ * receita é positiva, e despesa e fatura são negativas.
+ */
+enum class Natureza(val valor: String) {
+    RECEITA("receita"),
+    DESPESA("despesa"),
+
+    /** A fatura do cartão, que é a linha do fluxo de caixa. As compras não entram uma a uma. */
+    FATURA("fatura"),
+
+    /** Dinheiro entre contas próprias, como o aporte e o resgate. Não é receita nem despesa. */
+    TRANSFERENCIA("transferencia"),
+    ;
+
+    companion object {
+        fun de(valor: String?): Natureza? = entries.firstOrNull { it.valor == valor }
+    }
+}
+
+/** De onde o lançamento veio, com o valor gravado no Firestore. */
+enum class Origem(val valor: String) {
+    /** Lançado no app. */
+    MANUAL("manual"),
+
+    /**
+     * Veio da planilha de referência pelo `scripts/planilha.mjs`. Espelha a planilha: o app muda
+     * nele só a categoria.
+     */
+    IMPORT("import"),
+    ;
+
+    companion object {
+        fun de(valor: String?): Origem? = entries.firstOrNull { it.valor == valor }
+    }
+}
+
+/**
+ * Linha do fluxo de caixa da casa.
+ *
+ * @property id id do documento no Firestore. Vazio num lançamento novo, que ganha o id ao ser salvo.
+ * @property data dia em que o dinheiro entra ou sai, sem hora.
+ * @property valorCentavos valor com o sinal do lado do caixa: positivo entra, negativo sai.
+ * @property conta id da conta caixa, ou `null` quando o lançamento conta no caixa como um todo, como
+ * na planilha.
+ * @property categoria id da categoria ou da subcategoria, ou `null` para "sem categoria".
+ * @property contraConta id da outra conta própria, só na [Natureza.TRANSFERENCIA].
+ */
+data class Lancamento(
+    val id: String,
+    val data: LocalDate,
+    val descricao: String,
+    val valorCentavos: Long,
+    val status: StatusLancamento,
+    val natureza: Natureza,
+    val origem: Origem = Origem.MANUAL,
+    val conta: String? = null,
+    val categoria: String? = null,
+    val contraConta: String? = null,
+)

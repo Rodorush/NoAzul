@@ -1,0 +1,27 @@
+package br.com.rodorush.noazul.lancamento
+
+import java.time.YearMonth
+import kotlinx.coroutines.flow.Flow
+
+/** Os lançamentos da casa. */
+interface LancamentoRepository {
+
+    /** Os lançamentos da casa [hid] com data em [mes], em ordem de data. Emite de novo a cada mudança. */
+    fun doMes(hid: String, mes: YearMonth): Flow<List<Lancamento>>
+
+    /**
+     * Grava [lancamento] na casa [hid], criando um documento novo se o id estiver vazio. Do
+     * importado grava só a categoria. Não espera o servidor: sem rede, a gravação fica no cache e já
+     * aparece na lista.
+     *
+     * @param aoFalhar chamado se o servidor recusar a gravação. A lista então volta ao que era.
+     */
+    fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit)
+
+    /**
+     * Apaga o lançamento [id] da casa [hid]. As regras só deixam apagar o manual.
+     *
+     * @param aoFalhar chamado se o servidor recusar. O lançamento então volta à lista.
+     */
+    fun apagar(hid: String, id: String, aoFalhar: () -> Unit)
+}

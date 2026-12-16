@@ -1,0 +1,591 @@
+package br.com.rodorush.noazul.ui.lancamentos
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.com.rodorush.noazul.R
+import br.com.rodorush.noazul.cadastro.Cadastros
+import br.com.rodorush.noazul.cadastro.Categoria
+import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.TipoConta
+import br.com.rodorush.noazul.lancamento.Dinheiro
+import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.Origem
+import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.ui.comum.Mensagem
+import br.com.rodorush.noazul.ui.comum.Rotulo
+import br.com.rodorush.noazul.ui.comum.Seletor
+import br.com.rodorush.noazul.ui.theme.NoAzulTheme
+import br.com.rodorush.noazul.ui.theme.corDoPrevisto
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import org.koin.compose.viewmodel.koinViewModel
+
+private val BRASIL: Locale = Locale.forLanguageTag("pt-BR")
+private val FORMATO_MES = DateTimeFormatter.ofPattern("LLLL 'de' yyyy", BRASIL)
+private val FORMATO_DIA = DateTimeFormatter.ofPattern("dd/MM", BRASIL)
+private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", BRASIL)
+
+/** A tela de lançamentos ligada ao [LancamentosViewModel]. */
+@Composable
+fun LancamentosRota(onVoltar: () -> Unit, viewModel: LancamentosViewModel = koinViewModel()) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    val aviso by viewModel.aviso.collectAsStateWithLifecycle()
+    LancamentosScreen(
+        estado = estado,
+        aviso = aviso,
+        hoje = LocalDate.now(),
+        onVoltar = onVoltar,
+        onMesAnterior = viewModel::mesAnterior,
+        onProximoMes = viewModel::proximoMes,
+        onSalvar = viewModel::salvar,
+        onRealizar = { viewModel.realizar(it) },
+        onApagar = viewModel::apagar,
+        onDesfazer = viewModel::desfazer,
+        onTentarDeNovo = viewModel::tentarDeNovo,
+        onAvisoVisto = viewModel::avisoVisto,
+    )
+}
+
+/**
+ * Lançamentos de um mês, em ordem de data, com o previsto destacado como a célula amarela da
+ * planilha. Lança à mão, marca o previsto como realizado e apaga o manual, com desfazer.
+ *
+ * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LancamentosScreen(
+    estado: EstadoLancamentos,
+    aviso: AvisoLancamentos?,
+    hoje: LocalDate,
+    onVoltar: () -> Unit,
+    onMesAnterior: () -> Unit,
+    onProximoMes: () -> Unit,
+    onSalvar: (Lancamento) -> ErroLancamento?,
+    onRealizar: (Lancamento) -> Unit,
+    onApagar: (Lancamento) -> Unit,
+    onDesfazer: () -> Unit,
+    onTentarDeNovo: () -> Unit,
+    onAvisoVisto: () -> Unit,
+) {
+    // Id do lançamento aberto no formulário: vazio num lançamento novo, null sem formulário.
+    var editando by rememberSaveable { mutableStateOf<String?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val textoAviso = when (aviso) {
+        AvisoLancamentos.FALHA_AO_SALVAR -> stringResource(R.string.lancamentos_falha_ao_salvar)
+        AvisoLancamentos.FALHA_AO_APAGAR -> stringResource(R.string.lancamentos_falha_ao_apagar)
+        AvisoLancamentos.APAGADO -> stringResource(R.string.lancamentos_apagado)
+        null -> null
+    }
+    val desfazer = stringResource(R.string.lancamentos_desfazer)
+    LaunchedEffect(aviso) {
+        if (textoAviso != null) {
+            val resultado = if (aviso == AvisoLancamentos.APAGADO) {
+                snackbar.showSnackbar(textoAviso, actionLabel = desfazer, duration = SnackbarDuration.Long)
+            } else {
+                snackbar.showSnackbar(textoAviso)
+            }
+            if (resultado == SnackbarResult.ActionPerformed) onDesfazer()
+            onAvisoVisto()
+        }
+    }
+    val pronto = estado as? EstadoLancamentos.Pronto
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.lancamentos_titulo)) },
+                navigationIcon = {
+                    IconButton(onClick = onVoltar) {
+                        Icon(painterResource(R.drawable.ic_voltar), stringResource(R.string.lancamentos_voltar))
+                    }
+                },
+            )
+        },
+        floatingActionButton = {
+            if (pronto != null) {
+                FloatingActionButton(onClick = { editando = "" }) {
+                    Icon(painterResource(R.drawable.ic_adicionar), stringResource(R.string.lancamentos_adicionar))
+                }
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { margens ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(margens),
+        ) {
+            when (estado) {
+                EstadoLancamentos.Carregando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                EstadoLancamentos.SemCasa -> Mensagem(stringResource(R.string.lancamentos_sem_casa), onTentarDeNovo)
+                EstadoLancamentos.Erro -> Mensagem(stringResource(R.string.lancamentos_erro), onTentarDeNovo)
+                is EstadoLancamentos.Pronto -> {
+                    SeletorMes(estado.mes, onMesAnterior, onProximoMes)
+                    ListaLancamentos(estado, onEditar = { editando = it }, onRealizar = onRealizar)
+                }
+            }
+        }
+    }
+
+    val id = editando
+    if (pronto != null && id != null) {
+        val fechar = { editando = null }
+        if (id.isEmpty()) {
+            DialogoLancamento(null, pronto.cadastros, novoEm(pronto.mes, hoje), hoje, onSalvar, onApagar, fechar)
+        } else {
+            // O id que saiu da lista não mostra nada, para não virar um lançamento novo.
+            pronto.lancamentos.firstOrNull { it.id == id }?.let {
+                DialogoLancamento(it, pronto.cadastros, it.data, hoje, onSalvar, onApagar, fechar)
+            }
+        }
+    }
+}
+
+/** Dia do lançamento novo: hoje, no mês de hoje, ou o primeiro dia do mês à vista. */
+private fun novoEm(mes: YearMonth, hoje: LocalDate): LocalDate =
+    if (YearMonth.from(hoje) == mes) hoje else mes.atDay(1)
+
+@Composable
+private fun SeletorMes(mes: YearMonth, onMesAnterior: () -> Unit, onProximoMes: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onMesAnterior) {
+            Icon(painterResource(R.drawable.ic_anterior), stringResource(R.string.lancamentos_mes_anterior))
+        }
+        Text(
+            mes.format(FORMATO_MES),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        IconButton(onClick = onProximoMes) {
+            Icon(painterResource(R.drawable.ic_proximo), stringResource(R.string.lancamentos_proximo_mes))
+        }
+    }
+}
+
+@Composable
+private fun ListaLancamentos(
+    pronto: EstadoLancamentos.Pronto,
+    onEditar: (String) -> Unit,
+    onRealizar: (Lancamento) -> Unit,
+) {
+    val previsto = stringResource(R.string.lancamentos_previsto)
+    val realizado = stringResource(R.string.lancamentos_realizado)
+    val planilha = stringResource(R.string.lancamentos_planilha)
+    val nomes = nomesDasCategorias(pronto.cadastros.categorias)
+    val fundoPrevisto = corDoPrevisto()
+    // A margem de baixo deixa o último item livre do botão de adicionar.
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+        if (pronto.lancamentos.isEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.lancamentos_vazio),
+                    Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        items(pronto.lancamentos, key = { it.id }) { l ->
+            val ehPrevisto = l.status == StatusLancamento.PREVISTO
+            val detalhe = listOfNotNull(
+                l.data.format(FORMATO_DIA),
+                if (ehPrevisto) previsto else realizado,
+                planilha.takeIf { l.origem == Origem.IMPORT },
+                l.categoria?.let { nomes[it] },
+                l.conta?.let { id -> pronto.cadastros.contas.firstOrNull { it.id == id }?.nome },
+            ).joinToString(" · ")
+            ListItem(
+                headlineContent = { Text(l.descricao) },
+                supportingContent = { Text(detalhe) },
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(Dinheiro.formatar(l.valorCentavos), style = MaterialTheme.typography.bodyLarge)
+                        if (ehPrevisto && l.origem == Origem.MANUAL) {
+                            IconButton(onClick = { onRealizar(l) }) {
+                                Icon(painterResource(R.drawable.ic_realizar), stringResource(R.string.lancamentos_realizar))
+                            }
+                        }
+                    }
+                },
+                colors = if (ehPrevisto) {
+                    ListItemDefaults.colors(containerColor = fundoPrevisto)
+                } else {
+                    ListItemDefaults.colors()
+                },
+                modifier = Modifier.clickable { onEditar(l.id) },
+            )
+        }
+    }
+}
+
+/** Nome de cada categoria por id. A subcategoria vem com a categoria: "Transporte › Uber". */
+@Composable
+private fun nomesDasCategorias(categorias: List<Categoria>): Map<String, String> {
+    val sub = stringResource(R.string.lancamentos_subcategoria)
+    val desconhecido = stringResource(R.string.lancamentos_desconhecido)
+    val porId = categorias.associateBy { it.id }
+    return categorias.associate { c ->
+        c.id to if (c.mae == null) c.nome else sub.format(porId[c.mae]?.nome ?: desconhecido, c.nome)
+    }
+}
+
+/**
+ * Formulário do lançamento. O novo é sempre manual, de receita ou despesa. No importado, só a
+ * categoria se edita, e nada se apaga.
+ *
+ * @param original o lançamento como está gravado, ou `null` num lançamento novo.
+ * @param dataInicial o dia que o formulário mostra ao abrir.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DialogoLancamento(
+    original: Lancamento?,
+    cadastros: Cadastros,
+    dataInicial: LocalDate,
+    hoje: LocalDate,
+    onSalvar: (Lancamento) -> ErroLancamento?,
+    onApagar: (Lancamento) -> Unit,
+    onFechar: () -> Unit,
+) {
+    val importado = original?.origem == Origem.IMPORT
+    val editavel = !importado
+    var natureza by rememberSaveable { mutableStateOf(original?.natureza ?: Natureza.DESPESA) }
+    var valor by rememberSaveable { mutableStateOf(original?.valorCentavos?.let(Dinheiro::paraEditar).orEmpty()) }
+    var data by rememberSaveable { mutableStateOf(dataInicial.toString()) }
+    var descricao by rememberSaveable { mutableStateOf(original?.descricao.orEmpty()) }
+    // No lançamento novo, o status segue a data até ser escolhido: futuro é previsto.
+    var status by rememberSaveable { mutableStateOf(original?.status) }
+    var conta by rememberSaveable { mutableStateOf(original?.conta.orEmpty()) }
+    var categoria by rememberSaveable { mutableStateOf(original?.categoria.orEmpty()) }
+    var escolhendoData by rememberSaveable { mutableStateOf(false) }
+    var erro by remember { mutableStateOf<ErroLancamento?>(null) }
+
+    val dia = LocalDate.parse(data)
+    val statusEfetivo = status ?: if (dia.isAfter(hoje)) StatusLancamento.PREVISTO else StatusLancamento.REALIZADO
+    val centavos = Dinheiro.centavosDe(valor)
+    val valorInvalido = valor.isNotBlank() && centavos == null
+
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text(original?.descricao ?: stringResource(R.string.lancamentos_novo)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (importado) Rotulo(stringResource(R.string.lancamentos_importado))
+                Opcoes(
+                    rotulo = stringResource(R.string.lancamentos_natureza),
+                    opcoes = if (importado) listOf(natureza) else listOf(Natureza.DESPESA, Natureza.RECEITA),
+                    escolhida = natureza,
+                    texto = { textoNatureza(it) },
+                    enabled = editavel,
+                ) { natureza = it }
+                OutlinedTextField(
+                    value = valor,
+                    onValueChange = { valor = it },
+                    label = { Text(stringResource(R.string.lancamentos_valor)) },
+                    singleLine = true,
+                    enabled = editavel,
+                    isError = valorInvalido,
+                    supportingText = if (valorInvalido) {
+                        { Text(stringResource(R.string.lancamentos_valor_exemplo)) }
+                    } else {
+                        null
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Column {
+                    Rotulo(stringResource(R.string.lancamentos_data))
+                    OutlinedButton(onClick = { escolhendoData = true }, enabled = editavel, modifier = Modifier.fillMaxWidth()) {
+                        Text(dia.format(FORMATO_DATA))
+                    }
+                }
+                CampoDescricao(descricao, editavel) { descricao = it }
+                Opcoes(
+                    rotulo = stringResource(R.string.lancamentos_status),
+                    opcoes = StatusLancamento.entries,
+                    escolhida = statusEfetivo,
+                    texto = {
+                        stringResource(if (it == StatusLancamento.PREVISTO) R.string.lancamentos_previsto else R.string.lancamentos_realizado)
+                    },
+                    enabled = editavel,
+                ) { status = it }
+                Seletor(
+                    stringResource(R.string.lancamentos_conta),
+                    listOf("" to stringResource(R.string.lancamentos_sem_conta)) + opcoesDeConta(cadastros.contas, original?.conta),
+                    conta,
+                    enabled = editavel,
+                ) { conta = it }
+                Seletor(
+                    stringResource(R.string.lancamentos_categoria),
+                    listOf("" to stringResource(R.string.lancamentos_sem_categoria)) +
+                        opcoesDeCategoria(cadastros.categorias, original?.categoria),
+                    categoria,
+                ) { categoria = it }
+                erro?.let {
+                    Text(mensagem(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val novo = if (original != null && importado) {
+                        original.copy(categoria = categoria.ifEmpty { null })
+                    } else {
+                        val absoluto = centavos ?: 0
+                        Lancamento(
+                            id = original?.id.orEmpty(),
+                            data = dia,
+                            descricao = descricao,
+                            valorCentavos = if (natureza == Natureza.RECEITA) absoluto else -absoluto,
+                            status = statusEfetivo,
+                            natureza = natureza,
+                            conta = conta.ifEmpty { null },
+                            categoria = categoria.ifEmpty { null },
+                        )
+                    }
+                    erro = onSalvar(novo)
+                    if (erro == null) onFechar()
+                },
+                enabled = importado || (centavos != null && centavos > 0 && descricao.isNotBlank()),
+            ) { Text(stringResource(R.string.lancamentos_salvar)) }
+        },
+        dismissButton = {
+            Row {
+                if (original != null && original.origem == Origem.MANUAL) {
+                    TextButton(onClick = {
+                        onApagar(original)
+                        onFechar()
+                    }) { Text(stringResource(R.string.lancamentos_apagar)) }
+                }
+                TextButton(onClick = onFechar) { Text(stringResource(R.string.lancamentos_cancelar)) }
+            }
+        },
+    )
+
+    if (escolhendoData) {
+        // O DatePicker conta o dia em milissegundos UTC, à meia-noite.
+        val estadoData = rememberDatePickerState(
+            initialSelectedDateMillis = dia.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { escolhendoData = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    estadoData.selectedDateMillis?.let {
+                        data = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()
+                    }
+                    escolhendoData = false
+                }) { Text(stringResource(R.string.lancamentos_ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { escolhendoData = false }) { Text(stringResource(R.string.lancamentos_cancelar)) }
+            },
+        ) {
+            DatePicker(estadoData)
+        }
+    }
+}
+
+/** As contas correntes ativas, mais a do lançamento se ela foi arquivada. */
+private fun opcoesDeConta(contas: List<Conta>, atual: String?): List<Pair<String, String>> =
+    contas.filter { it.tipo == TipoConta.CAIXA && (!it.arquivada || it.id == atual) }.map { it.id to it.nome }
+
+/** Cada categoria ativa seguida das subcategorias ativas dela, mais a do lançamento se foi arquivada. */
+@Composable
+private fun opcoesDeCategoria(categorias: List<Categoria>, atual: String?): List<Pair<String, String>> {
+    val nomes = nomesDasCategorias(categorias)
+    val visivel = { c: Categoria -> !c.arquivada || c.id == atual }
+    val filhas = categorias.filter { it.mae != null }.groupBy { it.mae }
+    return buildList {
+        categorias.filter { it.mae == null }.forEach { mae ->
+            if (visivel(mae)) add(mae.id to mae.nome)
+            filhas[mae.id].orEmpty().filter(visivel).forEach { add(it.id to nomes.getValue(it.id)) }
+        }
+        val idsMaes = categorias.filter { it.mae == null }.map { it.id }.toSet()
+        filhas.filterKeys { it !in idsMaes }.values.flatten().filter(visivel).forEach { add(it.id to nomes.getValue(it.id)) }
+    }
+}
+
+/** Escolha única entre poucas [opcoes], em botões de rádio. */
+@Composable
+private fun <T> Opcoes(
+    rotulo: String,
+    opcoes: List<T>,
+    escolhida: T,
+    texto: @Composable (T) -> String,
+    enabled: Boolean,
+    onEscolher: (T) -> Unit,
+) {
+    Column(Modifier.selectableGroup()) {
+        Rotulo(rotulo)
+        Row {
+            opcoes.forEach { opcao ->
+                Row(
+                    Modifier
+                        .selectable(
+                            selected = opcao == escolhida,
+                            enabled = enabled,
+                            role = Role.RadioButton,
+                            onClick = { onEscolher(opcao) },
+                        )
+                        .padding(vertical = 4.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = opcao == escolhida, onClick = null, enabled = enabled)
+                    Text(texto(opcao), Modifier.padding(start = 4.dp, end = 8.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CampoDescricao(descricao: String, enabled: Boolean, onDescricao: (String) -> Unit) {
+    val tamanho = descricao.trim().length
+    val longa = tamanho > ValidacaoLancamento.DESCRICAO_MAX
+    OutlinedTextField(
+        value = descricao,
+        onValueChange = onDescricao,
+        label = { Text(stringResource(R.string.lancamentos_descricao)) },
+        singleLine = true,
+        enabled = enabled,
+        isError = longa,
+        supportingText = {
+            Text(
+                if (longa) {
+                    stringResource(R.string.lancamentos_erro_descricao_longa, ValidacaoLancamento.DESCRICAO_MAX)
+                } else {
+                    stringResource(R.string.lancamentos_contador, tamanho, ValidacaoLancamento.DESCRICAO_MAX)
+                },
+            )
+        },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun textoNatureza(natureza: Natureza): String = stringResource(
+    when (natureza) {
+        Natureza.RECEITA -> R.string.lancamentos_receita
+        Natureza.DESPESA -> R.string.lancamentos_despesa
+        Natureza.FATURA -> R.string.lancamentos_fatura
+        Natureza.TRANSFERENCIA -> R.string.lancamentos_transferencia
+    },
+)
+
+@Composable
+private fun mensagem(erro: ErroLancamento): String = when (erro) {
+    ErroLancamento.DESCRICAO_VAZIA -> stringResource(R.string.lancamentos_erro_descricao_vazia)
+    ErroLancamento.DESCRICAO_LONGA ->
+        stringResource(R.string.lancamentos_erro_descricao_longa, ValidacaoLancamento.DESCRICAO_MAX)
+    ErroLancamento.VALOR_INVALIDO -> stringResource(R.string.lancamentos_erro_valor)
+    ErroLancamento.CONTA_INVALIDA -> stringResource(R.string.lancamentos_erro_conta)
+    ErroLancamento.CATEGORIA_INVALIDA -> stringResource(R.string.lancamentos_erro_categoria)
+    ErroLancamento.NATUREZA_INVALIDA -> stringResource(R.string.lancamentos_erro_natureza)
+    ErroLancamento.IMPORTADO_IMUTAVEL -> stringResource(R.string.lancamentos_erro_importado)
+    ErroLancamento.INDISPONIVEL -> stringResource(R.string.lancamentos_erro_indisponivel)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LancamentosScreenPreview() {
+    val dia = LocalDate.of(2026, 12, 10)
+    val cadastros = Cadastros(
+        contas = listOf(Conta("c1", "Conta Exemplo", TipoConta.CAIXA, "p1")),
+        categorias = listOf(Categoria("t", "Transporte"), Categoria("u", "Uber", mae = "t")),
+    )
+    val lancamentos = listOf(
+        Lancamento("1", dia.withDayOfMonth(5), "Salário", 500_000, StatusLancamento.REALIZADO, Natureza.RECEITA, Origem.IMPORT),
+        Lancamento("2", dia, "Uber", -2_350, StatusLancamento.REALIZADO, Natureza.DESPESA, categoria = "u", conta = "c1"),
+        Lancamento("3", dia.withDayOfMonth(20), "Luz", -18_000, StatusLancamento.PREVISTO, Natureza.DESPESA),
+    )
+    NoAzulTheme {
+        LancamentosScreen(
+            estado = EstadoLancamentos.Pronto("casa", YearMonth.from(dia), lancamentos, cadastros),
+            aviso = null,
+            hoje = dia,
+            onVoltar = {},
+            onMesAnterior = {},
+            onProximoMes = {},
+            onSalvar = { null },
+            onRealizar = {},
+            onApagar = {},
+            onDesfazer = {},
+            onTentarDeNovo = {},
+            onAvisoVisto = {},
+        )
+    }
+}

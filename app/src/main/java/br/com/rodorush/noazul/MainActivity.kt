@@ -17,12 +17,13 @@ import br.com.rodorush.noazul.ui.SessaoViewModel
 import br.com.rodorush.noazul.ui.cadastros.CadastrosRota
 import br.com.rodorush.noazul.ui.coletor.ColetorSecaoRota
 import br.com.rodorush.noazul.ui.home.HomeScreen
+import br.com.rodorush.noazul.ui.lancamentos.LancamentosRota
 import br.com.rodorush.noazul.ui.login.LoginScreen
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Telas do app depois do login. */
-private enum class Tela { INICIO, CADASTROS }
+private enum class Tela { INICIO, CADASTROS, LANCAMENTOS }
 
 class MainActivity : ComponentActivity() {
 
@@ -45,10 +46,15 @@ class MainActivity : ComponentActivity() {
                                 usuario = atual,
                                 onSair = sessao::sair,
                                 onCadastros = { tela = Tela.CADASTROS },
+                                onLancamentos = { tela = Tela.LANCAMENTOS },
                             ) { ColetorSecaoRota() }
                             Tela.CADASTROS -> {
                                 BackHandler { tela = Tela.INICIO }
                                 CadastrosRota(onVoltar = { tela = Tela.INICIO })
+                            }
+                            Tela.LANCAMENTOS -> {
+                                BackHandler { tela = Tela.INICIO }
+                                LancamentosRota(onVoltar = { tela = Tela.INICIO })
                             }
                         }
                     }

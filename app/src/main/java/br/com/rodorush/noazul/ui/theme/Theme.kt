@@ -31,3 +31,10 @@ fun NoAzulTheme(content: @Composable () -> Unit) {
     }
     MaterialTheme(colorScheme = cores, content = content)
 }
+
+private val AmareloClaro = Color(0xFFFFF0B3)
+private val AmareloEscuro = Color(0xFF4D3F00)
+
+/** Fundo do lançamento previsto, o amarelo da célula prevista da planilha, nos dois temas. */
+@Composable
+fun corDoPrevisto(): Color = if (isSystemInDarkTheme()) AmareloEscuro else AmareloClaro

@@ -8,10 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,8 +21,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -59,7 +55,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,6 +68,9 @@ import br.com.rodorush.noazul.cadastro.ErroCadastro
 import br.com.rodorush.noazul.cadastro.Pessoa
 import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
+import br.com.rodorush.noazul.ui.comum.Mensagem
+import br.com.rodorush.noazul.ui.comum.Rotulo
+import br.com.rodorush.noazul.ui.comum.Seletor
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -367,21 +365,6 @@ private fun Aviso(texto: String) {
     )
 }
 
-@Composable
-private fun Mensagem(texto: String, onTentarDeNovo: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(texto, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = onTentarDeNovo) { Text(stringResource(R.string.cadastros_tentar_de_novo)) }
-    }
-}
-
 /**
  * Moldura comum dos formulários. Arquivar e restaurar gravam só a troca do arquivamento do
  * [original], sem o que foi digitado.
@@ -633,33 +616,6 @@ private fun CampoDia(rotulo: String, dia: String, onDia: (String) -> Unit) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.fillMaxWidth(),
     )
-}
-
-/** Escolha de um item por id, num menu que abre sob o botão. */
-@Composable
-private fun Seletor(rotulo: String, opcoes: List<Pair<String, String>>, escolhido: String?, onEscolher: (String) -> Unit) {
-    var aberto by remember { mutableStateOf(false) }
-    Column {
-        Rotulo(rotulo)
-        Box {
-            OutlinedButton(onClick = { aberto = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(opcoes.firstOrNull { it.first == escolhido }?.second ?: stringResource(R.string.cadastros_escolher))
-            }
-            DropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }) {
-                opcoes.forEach { (id, nome) ->
-                    DropdownMenuItem(text = { Text(nome) }, onClick = {
-                        onEscolher(id)
-                        aberto = false
-                    })
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Rotulo(texto: String) {
-    Text(texto, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

@@ -32,7 +32,13 @@ import br.com.rodorush.noazul.ui.theme.NoAzulTheme
  * @param coletor a seção do coletor de notificações, separada para o preview não depender do Koin.
  */
 @Composable
-fun HomeScreen(usuario: Usuario, onSair: () -> Unit, onCadastros: () -> Unit, coletor: @Composable () -> Unit) {
+fun HomeScreen(
+    usuario: Usuario,
+    onSair: () -> Unit,
+    onCadastros: () -> Unit,
+    onLancamentos: () -> Unit,
+    coletor: @Composable () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -55,6 +61,8 @@ fun HomeScreen(usuario: Usuario, onSair: () -> Unit, onCadastros: () -> Unit, co
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(16.dp))
+        FilledTonalButton(onClick = onLancamentos) { Text(stringResource(R.string.home_lancamentos)) }
+        Spacer(Modifier.height(8.dp))
         FilledTonalButton(onClick = onCadastros) { Text(stringResource(R.string.home_cadastros)) }
         Spacer(Modifier.height(24.dp))
         coletor()
@@ -67,7 +75,7 @@ fun HomeScreen(usuario: Usuario, onSair: () -> Unit, onCadastros: () -> Unit, co
 @Composable
 private fun HomeScreenPreview() {
     NoAzulTheme {
-        HomeScreen(Usuario(uid = "uid", nome = "Fulano"), onSair = {}, onCadastros = {}) {
+        HomeScreen(Usuario(uid = "uid", nome = "Fulano"), onSair = {}, onCadastros = {}, onLancamentos = {}) {
             ColetorSecao(
                 estado = EstadoColetor(acessoNotificacoes = true, bateriaSemRestricao = false, casa = EstadoCasa.ENCONTRADA),
                 onAbrirAcesso = {},
