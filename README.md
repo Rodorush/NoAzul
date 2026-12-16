@@ -207,7 +207,7 @@ O `--json` grava o resultado completo, com dado real: o destino é `dados-reais/
 
 **Import para a casa.** Com `--casa`, o script compara os lançamentos das abas com os importados da casa e imprime, por mês, quantos são novos, quantos mudam, quantos ficam iguais e quantos saem. Nada é gravado sem `--gravar`. Ele grava com a sessão da Firebase CLI, como o script da casa ([Criar a casa do casal](#3-criar-a-casa-do-casal)), em `households/{hid}/transactions`.
 
-- **Meses:** os das abas até o `--ate`, que por padrão é o mês de `--hoje`. A aba de mês futuro fica de fora. O mês que o casal fechar no app em paralelo com a planilha também fica de fora: passe no `--ate` o mês anterior a ele.
+- **Meses:** os das abas até o `--ate`, que por padrão é o mês de `--hoje`. A aba de mês futuro fica de fora. O mês que o casal fechar no app em paralelo com a planilha também fica de fora: passe no `--ate` o mês anterior a ele. O import avisa quando um mês importado já tem lançamento feito à mão, que é o sinal desse mês.
 - **Sem duplicar:** o id do importado sai do mês, da data e da descrição. Mudar na planilha o valor ou o status de uma linha atualiza o mesmo lançamento e mantém a categoria posta no app. Mudar a data ou a descrição troca o lançamento por outro. A linha apagada da planilha sai da casa, mas só nos meses importados.
 - **Transferência:** a linha do arquivo de regras vira transferência para a conta da casa cujo nome e tipo são os do `destino` e do `tipo`. Ela precisa existir, ativa e única, antes do import.
 - **Erros:** com erro em alguma aba do intervalo, ou sem a conta de uma transferência, nada é gravado.
