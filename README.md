@@ -33,7 +33,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento: por enquanto o app Android faz login com Google e coleta as notificações dos apps de banco, sem interpretá-las ainda, e um script lê e confere a planilha de referência. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento. Por enquanto, o app Android faz login com Google, coleta as notificações dos apps de banco, sem interpretá-las ainda, e lança à mão receitas e despesas previstas e realizadas. Um script lê e confere a planilha de referência e grava o histórico dela na casa. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -63,7 +63,16 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 
 ### Tela inicial
 - Mostra o que falta liberar para o coletor funcionar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
-- Leva aos cadastros.
+- Leva aos lançamentos e aos cadastros.
+
+### Lançamentos
+- Os lançamentos de um mês, em ordem de data, com as setas para o mês anterior e o seguinte. O previsto fica em amarelo, como a célula prevista da planilha.
+- **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta corrente e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto.
+- **Realizar:** o ✓ marca o previsto como realizado, sem abrir o formulário.
+- **Apagar:** o lançamento feito à mão se apaga, e o aviso oferece Desfazer.
+- **Lançamento da planilha:** vem do import ([Ler a planilha de referência](#4-ler-a-planilha-de-referência)), com a marca "planilha". Ele espelha a planilha, que é a referência. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
+- O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas.
+- Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
 
 ### Cadastros
 - Pessoas, contas, cartões e categorias da casa, numa aba cada, com criar, editar e arquivar. Nada se apaga: o item arquivado sai da lista e volta pela chave "Mostrar arquivados".
@@ -76,9 +85,10 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 ### Casa do casal
 - Os dados do casal ficam numa "casa" no Firestore, e só os membros dela leem e escrevem. A casa nasce por script admin ([Criar a casa do casal](#3-criar-a-casa-do-casal)).
 
-### Leitura da planilha de referência
+### Leitura e import da planilha de referência
 - Lê as abas mensais da planilha de fluxo de caixa (`.xlsx`) e devolve a âncora de saldo e os lançamentos de cada mês, com status previsto ou realizado ([Ler a planilha de referência](#4-ler-a-planilha-de-referência)).
 - Confere cada aba contra a própria planilha: as somas das colunas e o saldo acumulado da última linha.
+- Grava na casa os lançamentos das abas até o mês corrente. Importar de novo atualiza o que mudou na planilha, sem duplicar.
 
 O que vem depois está no [Roteiro](#roteiro).
 
@@ -117,7 +127,10 @@ Firestore: households/{hid}/captures
 Cloud Function: parser por banco              (planejado, C2)
         │
         ▼
-Lançamentos → faturas → saldo projetado       (planejado)
+Firestore: households/{hid}/transactions      ◄── lançamento à mão no app
+        │                                     ◄── import da planilha (scripts/planilha.mjs)
+        ▼
+Faturas → saldo projetado                     (planejado)
 ```
 
 O saldo projetado do dia D soma as âncoras de saldo das contas caixa, os realizados depois da âncora e os previstos até D.
@@ -168,10 +181,11 @@ O `ligar` vem depois de a pessoa ser cadastrada no app, e o id dela está em `ho
 
 ### 4. Ler a planilha de referência
 
-A planilha de fluxo de caixa é a referência do app até a aprovação em uso diário. O script lê uma cópia dela em `dados-reais/`, que o git ignora, e ainda não grava na casa.
+A planilha de fluxo de caixa é a referência do app até a aprovação em uso diário. O script lê uma cópia dela em `dados-reais/`, que o git ignora, e grava o histórico na casa.
 
 ```bash
 node scripts/planilha.mjs dados-reais/planilha.xlsx [--regras <json>] [--json <saída>] [--hoje AAAA-MM-DD]
+node scripts/planilha.mjs dados-reais/planilha.xlsx --casa <hid> [--gravar] [--ate AAAA-MM]
 ```
 
 - **Abas lidas:** as de nome `MM-AAAA` ou `Resumo mês MM-AAAA`, com o cabeçalho Data, Descrição, A Receber, Recebido, A Pagar, Pago e S.Acumulado. As outras abas e as colunas a partir da H ficam de fora.
@@ -191,6 +205,13 @@ O arquivo de regras fica em `dados-reais/planilha-regras.json`, lido sem `--regr
 
 O `--json` grava o resultado completo, com dado real: o destino é `dados-reais/`.
 
+**Import para a casa.** Com `--casa`, o script compara os lançamentos das abas com os importados da casa e imprime, por mês, quantos são novos, quantos mudam, quantos ficam iguais e quantos saem. Nada é gravado sem `--gravar`. Ele grava com a sessão da Firebase CLI, como o script da casa ([Criar a casa do casal](#3-criar-a-casa-do-casal)), em `households/{hid}/transactions`.
+
+- **Meses:** os das abas até o `--ate`, que por padrão é o mês de `--hoje`. A aba de mês futuro fica de fora. O mês que o casal fechar no app em paralelo com a planilha também fica de fora: passe no `--ate` o mês anterior a ele.
+- **Sem duplicar:** o id do importado sai do mês, da data e da descrição. Mudar na planilha o valor ou o status de uma linha atualiza o mesmo lançamento e mantém a categoria posta no app. Mudar a data ou a descrição troca o lançamento por outro. A linha apagada da planilha sai da casa, mas só nos meses importados.
+- **Transferência:** a linha do arquivo de regras vira transferência para a conta da casa cujo nome e tipo são os do `destino` e do `tipo`. Ela precisa existir, ativa e única, antes do import.
+- **Erros:** com erro em alguma aba do intervalo, ou sem a conta de uma transferência, nada é gravado.
+
 ---
 
 ## Estrutura do repositório
@@ -203,6 +224,7 @@ NoAzul/
 │   │   ├── cadastro/             Pessoas, contas, cartões e categorias, com a validação
 │   │   ├── captura/              Coletor e allowlist
 │   │   ├── casa/                 Casa do casal no Firestore
+│   │   ├── lancamento/           Lançamentos, a validação e o valor em reais
 │   │   ├── di/                   Módulos do Koin
 │   │   └── ui/                   Telas em Compose
 │   ├── src/test/                 Testes unitários (JUnit)
@@ -210,8 +232,9 @@ NoAzul/
 ├── firestore-tests/              Testes das regras, no emulador
 ├── scripts/
 │   ├── casa.mjs                  Cria a casa, põe membros e liga a pessoa ao uid
-│   ├── planilha.mjs              Lê e confere a planilha de referência
-│   └── planilha/                 Leitor de .xlsx, interpretação das abas e testes
+│   ├── planilha.mjs              Lê e confere a planilha de referência e grava o histórico na casa
+│   ├── planilha/                 Leitor de .xlsx, interpretação das abas, import e testes
+│   └── lib/                      Cliente do Firestore pela sessão da Firebase CLI
 ├── docs/
 │   ├── estado.md                 Estado do projeto e próximo passo
 │   └── sprints/                  Registro de cada ciclo fechado
@@ -234,7 +257,7 @@ NoAzul/
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor, da validação dos cadastros e dos view models.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros e dos lançamentos, do valor em reais e dos view models.
 
 ### Regras do Firestore
 
@@ -252,7 +275,7 @@ npm test
 node --test "scripts/planilha/*.test.mjs"
 ```
 
-Os testes montam planilhas sintéticas. O teste com a planilha real lê `dados-reais/planilha.xlsx` e é pulado quando ela não existe.
+Os testes montam planilhas sintéticas, inclusive os do import, que conferem o id estável e o que muda num reimport. O teste com a planilha real lê `dados-reais/planilha.xlsx` e é pulado quando ela não existe.
 
 ### No aparelho
 
@@ -267,8 +290,9 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
   - Só os membros leem a casa.
   - O cliente só cria captura, no formato do coletor e em nome de quem grava. Não altera nem apaga.
   - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que o cartão debita numa conta caixa e que a subcategoria fica sob uma categoria de primeiro nível. O uid da pessoa só o admin grava.
+  - Nos lançamentos, o membro cria, altera e apaga o manual, de receita ou despesa. No importado, muda só a categoria, e só o import o grava e o remove. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é caixa e que a categoria existe.
   - O que não tem regra é negado.
-- **Escrita por cima das regras** só com credencial de admin. O `scripts/casa.mjs` usa a sessão de dono da Firebase CLI, sem chave de conta de serviço, para criar a casa, pôr membros e ligar a pessoa ao uid.
+- **Escrita por cima das regras** só com credencial de admin. O `scripts/casa.mjs` e o `scripts/planilha.mjs` usam a sessão de dono da Firebase CLI, sem chave de conta de serviço: o primeiro para criar a casa, pôr membros e ligar a pessoa ao uid, e o segundo para gravar o histórico da planilha.
 - **Captura mínima.** O coletor lê só os pacotes da allowlist e guarda o pacote, o título, o texto, a hora e o uid de quem capturou.
 - **Logs** pela [CustomLogs](https://github.com/Rodorush/CustomLogs), sem valor, texto de notificação ou e-mail. No build release, os erros vão para o Crashlytics.
 - **Dado financeiro real** nunca entra no repositório: os testes usam fixtures sintéticas, e o que precisa de dado real lê de `dados-reais/`, que o git ignora.
@@ -280,7 +304,8 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 
 - A captura existe só no Android: o iOS não deixa um app ler notificações de outros apps.
 - O app ainda não interpreta as capturas. Os parsers e os lançamentos chegam no C2.
-- O leitor da planilha ainda não grava na casa. A gravação do histórico chega no C2, com o modelo de lançamentos.
+- O lançamento que veio da planilha muda só pela planilha. No app, só a categoria dele se edita.
+- O app lança à mão só receita e despesa. Fatura e transferência, por enquanto, vêm só do import.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - Um app de banco que reenvia o mesmo aviso com hora nova gera uma captura duplicada. É a troca para não perder duas compras iguais no mesmo lugar, e a captura não grava o que separaria um caso do outro.
