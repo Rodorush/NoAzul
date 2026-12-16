@@ -50,7 +50,8 @@ beforeEach(async () => {
     await setDoc(doc(db, CASA), { memberIds: ['ana', 'bia'] });
     await setDoc(doc(db, 'households/casa2'), { memberIds: ['caio'] });
     await setDoc(doc(db, `${CASA}/captures/c0`), captura());
-    await setDoc(doc(db, `${CASA}/transactions/t0`), { descricao: 'x' });
+    // Coleção da casa ainda sem regra, para o teste do "resto".
+    await setDoc(doc(db, `${CASA}/invoices/f0`), { descricao: 'x' });
     await setDoc(doc(db, 'outros/x'), { campo: 1 });
     // Cadastros da casa1: Ana já ligada ao uid dela, Bia ainda não.
     await setDoc(doc(db, `${CASA}/people/p-ana`), { nome: 'Ana', arquivada: false, uid: 'ana' });
@@ -62,6 +63,23 @@ beforeEach(async () => {
     await setDoc(doc(db, `${CASA}/categories/transporte`), { nome: 'Transporte', arquivada: false });
     await setDoc(doc(db, `${CASA}/categories/uber`), { nome: 'Uber', mae: 'transporte', arquivada: false });
     await setDoc(doc(db, `${CASA}/categories/lazer`), { nome: 'Lazer', arquivada: false });
+    await setDoc(doc(db, `${CASA}/transactions/manual1`), lancamento());
+    await setDoc(doc(db, `${CASA}/transactions/imp1`), importado());
+    await setDoc(
+      doc(db, `${CASA}/transactions/imp-transf`),
+      importado({ descricao: 'Aporte', natureza: 'transferencia', contraConta: 'reserva' }),
+    );
+    await setDoc(
+      doc(db, `${CASA}/transactions/imp-orfa`),
+      importado({ descricao: 'Aporte', natureza: 'transferencia', contraConta: 'nao-existe' }),
+    );
+    await setDoc(
+      doc(db, `${CASA}/transactions/imp-zero`),
+      importado({ descricao: 'Aporte', natureza: 'transferencia', contraConta: 'reserva', valorCentavos: 0 }),
+    );
+    // Documentos abaixo de um cadastro, alcançáveis por um id com "/".
+    await setDoc(doc(db, `${CASA}/accounts/corrente/sub/falsa`), conta());
+    await setDoc(doc(db, `${CASA}/categories/lazer/sub/falsa`), { nome: 'Falsa', arquivada: false });
   });
 });
 
@@ -108,6 +126,24 @@ function cartao(extra = {}) {
     arquivada: false,
     ...extra,
   };
+}
+
+/** Despesa manual válida, prevista, com os campos trocados por `extra`. */
+function lancamento(extra = {}) {
+  return {
+    data: '2026-12-20',
+    descricao: 'Mercado',
+    valorCentavos: -12345,
+    status: 'previsto',
+    natureza: 'despesa',
+    origem: 'manual',
+    ...extra,
+  };
+}
+
+/** Despesa importada da planilha, realizada, com os campos trocados por `extra`. */
+function importado(extra = {}) {
+  return lancamento({ data: '2026-11-05', descricao: 'Luz', valorCentavos: -9870, status: 'realizado', origem: 'import', ...extra });
 }
 
 /** Grava `dados` em `caminho` como `uid`, criando o documento. */
@@ -378,10 +414,144 @@ describe('categorias', () => {
   });
 });
 
+describe('lançamentos', () => {
+  const T = `${CASA}/transactions`;
+
+  test('os dois membros leem o lançamento, pelo get e pela consulta do mês', async () => {
+    await assertSucceeds(getDoc(doc(db('bia'), `${T}/imp1`)));
+    const q = query(collection(db('ana'), T), where('data', '>=', '2026-12-01'), where('data', '<=', '2026-12-31'));
+    const snap = await assertSucceeds(getDocs(q));
+    assert.deepEqual(snap.docs.map((d) => d.id), ['manual1']);
+  });
+
+  test('o membro cria receita e despesa manuais, previstas ou realizadas', async () => {
+    await assertSucceeds(gravar('ana', `${T}/n1`, lancamento()));
+    await assertSucceeds(gravar('bia', `${T}/n2`, lancamento({ natureza: 'receita', valorCentavos: 500000, status: 'realizado' })));
+  });
+
+  test('conta caixa e categoria ou subcategoria são opcionais', async () => {
+    await assertSucceeds(gravar('ana', `${T}/n1`, lancamento({ conta: 'corrente', categoria: 'uber' })));
+    await assertSucceeds(gravar('ana', `${T}/n2`, lancamento({ categoria: 'transporte' })));
+  });
+
+  test('a conta tem de ser caixa da casa, e a categoria tem de existir', async () => {
+    await assertFails(gravar('ana', `${T}/n1`, lancamento({ conta: 'reserva' })));
+    await assertFails(gravar('ana', `${T}/n2`, lancamento({ conta: 'nao-existe' })));
+    await assertFails(gravar('ana', `${T}/n3`, lancamento({ categoria: 'nao-existe' })));
+    await assertFails(gravar('ana', `${T}/n4`, lancamento({ conta: '../../casa2/accounts/x' })));
+    await assertFails(gravar('ana', `${T}/n5`, lancamento({ categoria: 'uber/x/y' })));
+  });
+
+  test('o id com "/" não alcança documento abaixo de um cadastro', async () => {
+    await assertFails(gravar('ana', `${T}/n1`, lancamento({ conta: 'corrente/sub/falsa' })));
+    await assertFails(gravar('ana', `${T}/n2`, lancamento({ categoria: 'lazer/sub/falsa' })));
+  });
+
+  test('o valor é inteiro em centavos, diferente de zero e com o sinal da natureza', async () => {
+    await assertFails(gravar('ana', `${T}/n1`, lancamento({ valorCentavos: 0 })));
+    await assertFails(gravar('ana', `${T}/n2`, lancamento({ valorCentavos: -123.45 })));
+    await assertFails(gravar('ana', `${T}/n3`, lancamento({ valorCentavos: '-12345' })));
+    await assertFails(gravar('ana', `${T}/n4`, lancamento({ valorCentavos: 12345 })));
+    await assertFails(gravar('ana', `${T}/n5`, lancamento({ natureza: 'receita', valorCentavos: -12345 })));
+  });
+
+  test('a data vem como AAAA-MM-DD', async () => {
+    await assertSucceeds(gravar('ana', `${T}/n1`, lancamento({ data: '2027-01-31' })));
+    for (const data of ['2026-13-01', '2026-12-32', '2026-12-00', '20/12/2026', '2026-12-1']) {
+      await assertFails(gravar('ana', `${T}/x${data.replace(/\W/g, '')}`, lancamento({ data })));
+    }
+    await assertFails(gravar('ana', `${T}/n2`, lancamento({ data: Timestamp.fromMillis(1_700_000_000_000) })));
+  });
+
+  test('a descrição tem de 1 a 200 caracteres, sem ser só espaço', async () => {
+    await assertSucceeds(gravar('ana', `${T}/n1`, lancamento({ descricao: 'ç'.repeat(200) })));
+    await assertFails(gravar('ana', `${T}/n2`, lancamento({ descricao: 'd'.repeat(201) })));
+    await assertFails(gravar('ana', `${T}/n3`, lancamento({ descricao: '  ' })));
+  });
+
+  test('status, natureza e origem só com os valores conhecidos', async () => {
+    await assertFails(gravar('ana', `${T}/n1`, lancamento({ status: 'pago' })));
+    await assertFails(gravar('ana', `${T}/n2`, lancamento({ natureza: 'outra' })));
+    await assertFails(gravar('ana', `${T}/n3`, lancamento({ origem: 'captura' })));
+  });
+
+  test('o lançamento sem campo obrigatório ou com campo a mais é negado', async () => {
+    for (const campo of ['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem']) {
+      const dados = lancamento();
+      delete dados[campo];
+      await assertFails(gravar('ana', `${T}/sem-${campo}`, dados));
+    }
+    await assertFails(gravar('ana', `${T}/n1`, lancamento({ cartao: 'cartao1' })));
+  });
+
+  test('o cliente não cria importado, fatura nem transferência', async () => {
+    await assertFails(gravar('ana', `${T}/n1`, importado()));
+    await assertFails(gravar('ana', `${T}/n2`, lancamento({ natureza: 'fatura' })));
+    await assertFails(gravar('ana', `${T}/n3`, lancamento({ natureza: 'transferencia', contraConta: 'reserva' })));
+  });
+
+  test('a contraConta vai na transferência e só nela', async () => {
+    await assertFails(gravar('ana', `${T}/n1`, lancamento({ contraConta: 'reserva' })));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/imp-transf`), { contraConta: 'nao-existe', categoria: 'lazer' }));
+  });
+
+  // O admin não passa pelas regras: o importado fora do formato não aceita
+  // nem a categoria, e o import tem de gravar no formato da regra.
+  test('o importado fora do formato não aceita nem a categoria', async () => {
+    await assertFails(updateDoc(doc(db('ana'), `${T}/imp-orfa`), { categoria: 'lazer' }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/imp-zero`), { categoria: 'lazer' }));
+  });
+
+  test('o membro altera o manual: realiza, muda o valor e tira a categoria', async () => {
+    await assertSucceeds(updateDoc(doc(db('bia'), `${T}/manual1`), { status: 'realizado', valorCentavos: -11000 }));
+    await assertSucceeds(gravar('ana', `${T}/manual1`, lancamento({ categoria: 'lazer', conta: 'corrente' })));
+    await assertSucceeds(gravar('ana', `${T}/manual1`, lancamento()));
+  });
+
+  test('o manual não vira importado nem fatura', async () => {
+    await assertFails(updateDoc(doc(db('ana'), `${T}/manual1`), { origem: 'import' }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/manual1`), { natureza: 'fatura' }));
+  });
+
+  test('no importado, o cliente põe, troca e tira só a categoria', async () => {
+    await assertSucceeds(updateDoc(doc(db('ana'), `${T}/imp1`), { categoria: 'lazer' }));
+    await assertSucceeds(updateDoc(doc(db('bia'), `${T}/imp1`), { categoria: 'uber' }));
+    await assertSucceeds(gravar('ana', `${T}/imp1`, importado()));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${T}/imp-transf`), { categoria: 'lazer' }));
+  });
+
+  test('no importado, o cliente não muda valor, status, data, conta nem origem', async () => {
+    await assertFails(updateDoc(doc(db('ana'), `${T}/imp1`), { valorCentavos: -1 }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/imp1`), { status: 'previsto' }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/imp1`), { data: '2026-11-06' }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/imp1`), { conta: 'corrente' }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/imp1`), { origem: 'manual' }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/imp1`), { categoria: 'nao-existe' }));
+  });
+
+  test('o membro apaga o manual, e ninguém apaga o importado', async () => {
+    await assertSucceeds(deleteDoc(doc(db('bia'), `${T}/manual1`)));
+    await assertFails(deleteDoc(doc(db('ana'), `${T}/imp1`)));
+  });
+
+  test('quem não é membro e o anônimo não leem, criam, alteram nem apagam', async () => {
+    await assertFails(getDoc(doc(db('caio'), `${T}/manual1`)));
+    await assertFails(getDocs(collection(db('caio'), T)));
+    await assertFails(gravar('caio', `${T}/n1`, lancamento()));
+    await assertFails(updateDoc(doc(db('caio'), `${T}/manual1`), { status: 'realizado' }));
+    await assertFails(deleteDoc(doc(db('caio'), `${T}/manual1`)));
+    await assertFails(getDoc(doc(db(), `${T}/manual1`)));
+  });
+
+  test('o lançamento numa casa que não existe é negado', async () => {
+    await assertFails(gravar('ana', 'households/naoexiste/transactions/n1', lancamento()));
+  });
+});
+
 describe('resto', () => {
   test('o membro não lê nem grava coleção da casa sem regra', async () => {
-    await assertFails(getDoc(doc(db('ana'), `${CASA}/transactions/t0`)));
-    await assertFails(setDoc(doc(db('ana'), `${CASA}/transactions/t1`), { descricao: 'y' }));
+    await assertFails(getDoc(doc(db('ana'), `${CASA}/invoices/f0`)));
+    await assertFails(setDoc(doc(db('ana'), `${CASA}/invoices/f1`), { descricao: 'y' }));
   });
 
   test('nada fora de households é acessível', async () => {

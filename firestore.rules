@@ -109,6 +109,42 @@ service cloud.firestore {
         && (!('mae' in d) || (idValido(d.mae) && !('mae' in get(doc(hid, 'categories', d.mae)).data)));
     }
 
+    // Dia do fluxo de caixa, "AAAA-MM-DD", sem fuso horário. A regra confere o
+    // formato; o dia que não existe no mês (31/04) o app não gera.
+    function dataValida(v) {
+      return v is string && v.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])');
+    }
+
+    // Lançamento do fluxo de caixa, com o valor em centavos e o sinal do lado
+    // do caixa: receita positiva, despesa e fatura negativas. A transferência,
+    // e só ela, tem a contraConta, a outra conta própria. A conta, opcional, é
+    // uma conta caixa: o investimento não paga despesa. Sem conta, o lançamento
+    // conta no caixa como um todo, como na planilha.
+    function lancamentoValido(hid) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem'])
+        && d.keys().hasOnly(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem', 'conta', 'categoria', 'contraConta'])
+        && dataValida(d.data)
+        && d.descricao is string && d.descricao.trim().size() > 0 && d.descricao.size() <= 200
+        && d.valorCentavos is int && d.valorCentavos != 0
+        && d.status in ['previsto', 'realizado']
+        && d.origem in ['manual', 'import']
+        && ((d.natureza == 'receita' && d.valorCentavos > 0)
+          || (d.natureza in ['despesa', 'fatura'] && d.valorCentavos < 0)
+          || d.natureza == 'transferencia')
+        && (d.natureza == 'transferencia') == ('contraConta' in d)
+        && (!('contraConta' in d) || (idValido(d.contraConta) && exists(doc(hid, 'accounts', d.contraConta))))
+        && (!('conta' in d) || (idValido(d.conta) && get(doc(hid, 'accounts', d.conta)).data.tipo == 'caixa'))
+        && (!('categoria' in d) || (idValido(d.categoria) && exists(doc(hid, 'categories', d.categoria))));
+    }
+
+    // O cliente lança à mão só receita e despesa. Fatura e transferência
+    // chegam pelo import e abrem no cliente nos cartões delas.
+    function manualDoCliente() {
+      return request.resource.data.origem == 'manual'
+        && request.resource.data.natureza in ['receita', 'despesa'];
+    }
+
     // Só os membros leem a casa, pelo get ou pela consulta filtrada por
     // memberIds array-contains. O cliente não cria, não altera e não apaga a
     // casa, nem mexe em memberIds: enquanto o app não tem criação de casa nem
@@ -147,6 +183,19 @@ service cloud.firestore {
         allow create: if membro(hid) && categoriaValida(hid);
         allow update: if membro(hid) && categoriaValida(hid)
           && ('mae' in request.resource.data) == ('mae' in resource.data);
+      }
+
+      // Lançamentos: o membro lê, cria, altera e apaga o manual. O importado
+      // espelha a planilha, que é a referência: o cliente muda nele só a
+      // categoria, e só o import (admin) o grava e o remove.
+      match /transactions/{lancamentoId} {
+        allow read: if membro(hid);
+        allow create: if membro(hid) && lancamentoValido(hid) && manualDoCliente();
+        allow update: if membro(hid) && lancamentoValido(hid)
+          && ((resource.data.origem == 'manual' && manualDoCliente())
+            || (resource.data.origem == 'import'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categoria'])));
+        allow delete: if membro(hid) && resource.data.origem == 'manual';
       }
     }
   }
