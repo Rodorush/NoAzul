@@ -38,7 +38,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Com o OK do usuário no 0LqfX03Y, que está em `Em teste`, escolher o próximo cartão do C2.
+1. Escolher o próximo cartão do C2.
 2. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
 
 ## Em aberto
