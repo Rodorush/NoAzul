@@ -15,6 +15,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
+  orderBy,
   query,
   setDoc,
   setLogLevel,
@@ -77,6 +79,7 @@ beforeEach(async () => {
       doc(db, `${CASA}/transactions/imp-zero`),
       importado({ descricao: 'Aporte', natureza: 'transferencia', contraConta: 'reserva', valorCentavos: 0 }),
     );
+    await setDoc(doc(db, `${CASA}/anchors/caixa-2026-12-16`), ancora());
     // Documentos abaixo de um cadastro, alcançáveis por um id com "/".
     await setDoc(doc(db, `${CASA}/accounts/corrente/sub/falsa`), conta());
     await setDoc(doc(db, `${CASA}/categories/lazer/sub/falsa`), { nome: 'Falsa', arquivada: false });
@@ -144,6 +147,11 @@ function lancamento(extra = {}) {
 /** Despesa importada da planilha, realizada, com os campos trocados por `extra`. */
 function importado(extra = {}) {
   return lancamento({ data: '2026-11-05', descricao: 'Luz', valorCentavos: -9870, status: 'realizado', origem: 'import', ...extra });
+}
+
+/** Âncora válida do caixa todo, com os campos trocados por `extra`. */
+function ancora(extra = {}) {
+  return { data: '2026-12-16', valorCentavos: 100000, ...extra };
 }
 
 /** Grava `dados` em `caminho` como `uid`, criando o documento. */
@@ -545,6 +553,68 @@ describe('lançamentos', () => {
 
   test('o lançamento numa casa que não existe é negado', async () => {
     await assertFails(gravar('ana', 'households/naoexiste/transactions/n1', lancamento()));
+  });
+});
+
+describe('âncoras', () => {
+  const A = `${CASA}/anchors`;
+
+  test('os dois membros leem a âncora, pelo get e pela consulta da mais recente', async () => {
+    await assertSucceeds(getDoc(doc(db('bia'), `${A}/caixa-2026-12-16`)));
+    const q = query(collection(db('ana'), A), orderBy('data', 'desc'), limit(1));
+    const snap = await assertSucceeds(getDocs(q));
+    assert.deepEqual(snap.docs.map((d) => d.id), ['caixa-2026-12-16']);
+  });
+
+  test('o membro cria a âncora e confere de novo no mesmo dia, por cima', async () => {
+    await assertSucceeds(gravar('ana', `${A}/caixa-2026-12-17`, ancora({ data: '2026-12-17' })));
+    await assertSucceeds(gravar('bia', `${A}/caixa-2026-12-16`, ancora({ valorCentavos: 98765 })));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${A}/caixa-2026-12-16`), { valorCentavos: 12 }));
+  });
+
+  test('o saldo zero ou negativo vale, mas o valor é inteiro em centavos', async () => {
+    await assertSucceeds(gravar('ana', `${A}/caixa-2026-12-17`, ancora({ data: '2026-12-17', valorCentavos: 0 })));
+    await assertSucceeds(gravar('ana', `${A}/caixa-2026-12-18`, ancora({ data: '2026-12-18', valorCentavos: -5000 })));
+    await assertFails(gravar('ana', `${A}/caixa-2026-12-19`, ancora({ data: '2026-12-19', valorCentavos: 10.5 })));
+    await assertFails(gravar('ana', `${A}/caixa-2026-12-20`, ancora({ data: '2026-12-20', valorCentavos: '100' })));
+  });
+
+  test('o id tem de ser o da data', async () => {
+    await assertFails(gravar('ana', `${A}/caixa-2026-12-17`, ancora()));
+    await assertFails(gravar('ana', `${A}/a1`, ancora()));
+    await assertFails(gravar('ana', `${A}/corrente-2026-12-16`, ancora()));
+    await assertFails(updateDoc(doc(db('ana'), `${A}/caixa-2026-12-16`), { data: '2026-12-17' }));
+  });
+
+  test('a data vem como AAAA-MM-DD', async () => {
+    for (const data of ['2026-13-01', '2026-12-32', '16/12/2026', '2026-12-1']) {
+      await assertFails(gravar('ana', `${A}/caixa-${data.replace(/\//g, '-')}`, ancora({ data })));
+    }
+  });
+
+  test('a âncora sem campo obrigatório ou com campo a mais é negada', async () => {
+    for (const campo of ['data', 'valorCentavos']) {
+      const dados = ancora();
+      delete dados[campo];
+      await assertFails(gravar('ana', `${A}/caixa-2026-12-16`, dados));
+    }
+    await assertFails(gravar('ana', `${A}/caixa-2026-12-16`, ancora({ conta: 'corrente' })));
+  });
+
+  test('ninguém apaga a âncora', async () => {
+    await assertFails(deleteDoc(doc(db('ana'), `${A}/caixa-2026-12-16`)));
+  });
+
+  test('quem não é membro e o anônimo não leem nem gravam', async () => {
+    await assertFails(getDoc(doc(db('caio'), `${A}/caixa-2026-12-16`)));
+    await assertFails(getDocs(collection(db('caio'), A)));
+    await assertFails(gravar('caio', `${A}/caixa-2026-12-17`, ancora({ data: '2026-12-17' })));
+    await assertFails(getDoc(doc(db(), `${A}/caixa-2026-12-16`)));
+    await assertFails(gravar(undefined, `${A}/caixa-2026-12-17`, ancora({ data: '2026-12-17' })));
+  });
+
+  test('a âncora numa casa que não existe é negada', async () => {
+    await assertFails(gravar('ana', 'households/naoexiste/anchors/caixa-2026-12-16', ancora()));
   });
 });
 
