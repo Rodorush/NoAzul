@@ -39,9 +39,8 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. OK do usuário no motor do saldo projetado (TUq4cp5P), em `Em teste`.
-2. Escolher o próximo cartão do C2. A âncora (hf8qVU26) é a que leva o motor ao app, porque grava o saldo conferido na casa.
-3. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
+1. Escolher o próximo cartão do C2. A âncora (hf8qVU26) é a que leva o motor ao app, porque grava o saldo conferido na casa.
+2. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
 
 ## Em aberto
 
