@@ -35,7 +35,9 @@ class ValidacaoLancamentoTest {
 
     private val importado = despesa.copy(id = "imp-1", status = StatusLancamento.REALIZADO, origem = Origem.IMPORT)
 
-    private fun validar(l: Lancamento, original: Lancamento? = null) = ValidacaoLancamento.validar(l, base, original)
+    private val hoje = LocalDate.of(2026, 12, 17)
+
+    private fun validar(l: Lancamento, original: Lancamento? = null) = ValidacaoLancamento.validar(l, base, original, hoje)
 
     @Test
     fun `aceita receita e despesa manuais, com ou sem conta e categoria`() {
@@ -105,6 +107,21 @@ class ValidacaoLancamentoTest {
             ErroLancamento.CATEGORIA_INVALIDA,
             validar(importado.copy(categoria = "nao-existe"), original = importado),
         )
+    }
+
+    @Test
+    fun `o realizado manual nao tem data depois de hoje, e o previsto futuro vale`() {
+        val realizada = despesa.copy(status = StatusLancamento.REALIZADO)
+        assertEquals(ErroLancamento.REALIZADO_FUTURO, validar(realizada))
+        assertEquals(ErroLancamento.REALIZADO_FUTURO, validar(realizada.copy(data = hoje.plusDays(1))))
+        assertNull(validar(realizada.copy(data = hoje)))
+        assertNull(validar(realizada.copy(data = hoje.minusMonths(1))))
+        assertNull(validar(despesa))
+    }
+
+    @Test
+    fun `o importado realizado com data futura continua aceitando a categoria`() {
+        assertNull(validar(importado.copy(categoria = "uber"), original = importado))
     }
 
     @Test

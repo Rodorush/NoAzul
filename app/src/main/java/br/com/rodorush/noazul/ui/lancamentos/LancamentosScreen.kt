@@ -556,6 +556,7 @@ private fun mensagem(erro: ErroLancamento): String = when (erro) {
     ErroLancamento.DESCRICAO_LONGA ->
         stringResource(R.string.lancamentos_erro_descricao_longa, ValidacaoLancamento.DESCRICAO_MAX)
     ErroLancamento.VALOR_INVALIDO -> stringResource(R.string.lancamentos_erro_valor)
+    ErroLancamento.REALIZADO_FUTURO -> stringResource(R.string.lancamentos_erro_realizado_futuro)
     ErroLancamento.CONTA_INVALIDA -> stringResource(R.string.lancamentos_erro_conta)
     ErroLancamento.CATEGORIA_INVALIDA -> stringResource(R.string.lancamentos_erro_categoria)
     ErroLancamento.NATUREZA_INVALIDA -> stringResource(R.string.lancamentos_erro_natureza)

@@ -2,6 +2,7 @@ package br.com.rodorush.noazul.lancamento
 
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.TipoConta
+import java.time.LocalDate
 
 /** O que impede um lançamento de ser salvo. */
 enum class ErroLancamento {
@@ -10,6 +11,9 @@ enum class ErroLancamento {
 
     /** Valor zero, ou com o sinal contrário ao da natureza. */
     VALOR_INVALIDO,
+
+    /** Realizado com data depois de hoje: o realizado é o que já está no banco. */
+    REALIZADO_FUTURO,
     CONTA_INVALIDA,
     CATEGORIA_INVALIDA,
 
@@ -45,8 +49,9 @@ object ValidacaoLancamento {
      * elas poder ser salvo de novo.
      *
      * @param original o lançamento como está gravado, ou `null` num lançamento novo.
+     * @param hoje o dia de hoje: o realizado manual não tem data depois dele.
      */
-    fun validar(lancamento: Lancamento, base: Cadastros, original: Lancamento?): ErroLancamento? {
+    fun validar(lancamento: Lancamento, base: Cadastros, original: Lancamento?, hoje: LocalDate): ErroLancamento? {
         if (original?.origem == Origem.IMPORT) {
             return when {
                 lancamento.copy(categoria = original.categoria) != original -> ErroLancamento.IMPORTADO_IMUTAVEL
@@ -65,6 +70,8 @@ object ValidacaoLancamento {
             else -> descricao(lancamento.descricao)
                 ?: when {
                     !sinalCerto -> ErroLancamento.VALOR_INVALIDO
+                    lancamento.status == StatusLancamento.REALIZADO && lancamento.data.isAfter(hoje) ->
+                        ErroLancamento.REALIZADO_FUTURO
                     lancamento.conta != null &&
                         base.contas.none { it.id == lancamento.conta && it.tipo == TipoConta.CAIXA } ->
                         ErroLancamento.CONTA_INVALIDA

@@ -154,13 +154,43 @@ class LancamentosViewModelTest {
     }
 
     @Test
-    fun `realizar grava o mesmo lancamento com o status realizado`() = runTest(despachante) {
+    fun `realizar o previsto futuro grava o realizado com a data de hoje`() = runTest(despachante) {
         repositorio.lancamentos.value = listOf(mercado)
         observar()
 
         assertNull(viewModel.realizar(mercado))
 
-        assertEquals(listOf("casa1" to mercado.copy(status = StatusLancamento.REALIZADO)), repositorio.salvos)
+        assertEquals(listOf("casa1" to mercado.copy(status = StatusLancamento.REALIZADO, data = hoje)), repositorio.salvos)
+    }
+
+    @Test
+    fun `realizar o previsto atrasado ou de hoje mantem a data`() = runTest(despachante) {
+        val atrasado = mercado.copy(id = "m2", data = LocalDate.of(2026, 12, 10))
+        val deHoje = mercado.copy(id = "m3", data = hoje)
+        repositorio.lancamentos.value = listOf(atrasado, deHoje)
+        observar()
+
+        assertNull(viewModel.realizar(atrasado))
+        assertNull(viewModel.realizar(deHoje))
+
+        assertEquals(
+            listOf(
+                "casa1" to atrasado.copy(status = StatusLancamento.REALIZADO),
+                "casa1" to deHoje.copy(status = StatusLancamento.REALIZADO),
+            ),
+            repositorio.salvos,
+        )
+    }
+
+    @Test
+    fun `o realizado com data futura nao e gravado`() = runTest(despachante) {
+        observar()
+
+        assertEquals(
+            ErroLancamento.REALIZADO_FUTURO,
+            viewModel.salvar(mercado.copy(id = "", status = StatusLancamento.REALIZADO)),
+        )
+        assertTrue(repositorio.salvos.isEmpty())
     }
 
     @Test

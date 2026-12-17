@@ -74,7 +74,7 @@ class LancamentosViewModel(
     private val casas: CasaRepository,
     private val cadastros: CadastroRepository,
     private val repositorio: LancamentoRepository,
-    hoje: () -> LocalDate = LocalDate::now,
+    private val hoje: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
 
     private val tentativas = MutableStateFlow(0)
@@ -119,17 +119,19 @@ class LancamentosViewModel(
         val limpo = lancamento.copy(descricao = lancamento.descricao.trim())
         val original = pronto.lancamentos.firstOrNull { it.id == limpo.id && limpo.id.isNotEmpty() }
         if (limpo.id.isNotEmpty() && original == null) return ErroLancamento.INDISPONIVEL
-        ValidacaoLancamento.validar(limpo, pronto.cadastros, original)?.let { return it }
+        ValidacaoLancamento.validar(limpo, pronto.cadastros, original, hoje())?.let { return it }
         repositorio.salvar(pronto.hid, limpo) { _aviso.value = AvisoLancamentos.FalhaAoSalvar }
         return null
     }
 
     /**
-     * Marca o previsto como realizado, sem mudar mais nada. Sem formulário aberto, o erro que
-     * impede a gravação chega também em [aviso].
+     * Marca o previsto como realizado. O de data futura foi pago adiantado e passa para hoje, porque
+     * o realizado é o que já está no banco. O atrasado mantém a data: o caso comum é marcar depois o
+     * que foi pago no dia. Sem formulário aberto, o erro que impede a gravação chega também em
+     * [aviso].
      */
     fun realizar(lancamento: Lancamento): ErroLancamento? =
-        salvar(lancamento.copy(status = StatusLancamento.REALIZADO))?.also {
+        salvar(lancamento.copy(status = StatusLancamento.REALIZADO, data = minOf(lancamento.data, hoje())))?.also {
             _aviso.value = AvisoLancamentos.NaoRealizado(it)
         }
 

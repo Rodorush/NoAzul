@@ -146,6 +146,7 @@
     <string name="lancamentos_erro_descricao_vazia">Escreva a descrição.</string>
     <string name="lancamentos_erro_descricao_longa">A descrição tem até %1$d caracteres.</string>
     <string name="lancamentos_erro_valor">Digite um valor maior que zero.</string>
+    <string name="lancamentos_erro_realizado_futuro">O realizado já está no banco: a data vai até hoje.</string>
     <string name="lancamentos_erro_conta">Escolha uma conta corrente.</string>
     <string name="lancamentos_erro_categoria">Escolha uma categoria que exista.</string>
     <string name="lancamentos_erro_natureza">O app lança à mão só receita e despesa.</string>
