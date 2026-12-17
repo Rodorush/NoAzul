@@ -14,6 +14,8 @@ import br.com.rodorush.noazul.captura.PermissoesColetor
 import br.com.rodorush.noazul.captura.PermissoesColetorAndroid
 import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.casa.FirestoreCasaRepository
+import br.com.rodorush.noazul.fluxo.AncoraRepository
+import br.com.rodorush.noazul.fluxo.FirestoreAncoraRepository
 import br.com.rodorush.noazul.lancamento.FirestoreLancamentoRepository
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.ui.SessaoViewModel
@@ -38,6 +40,7 @@ val appModule = module {
     single<CapturaRepository> { FirestoreCapturaRepository(get()) }
     single<CadastroRepository> { FirestoreCadastroRepository(get()) }
     single<LancamentoRepository> { FirestoreLancamentoRepository(get()) }
+    single<AncoraRepository> { FirestoreAncoraRepository(get()) }
     single<PermissoesColetor> { PermissoesColetorAndroid(androidContext()) }
     // single: a memória das notificações repetidas vive enquanto o processo vive.
     single { Coletor(Allowlist.doBuild(BuildConfig.DEBUG), get(), get(), get()) }
@@ -47,5 +50,5 @@ val appModule = module {
     viewModelOf(::ColetorViewModel)
     viewModelOf(::CadastrosViewModel)
     // Sem o viewModelOf: o dia de hoje fica no valor padrão do construtor.
-    viewModel { LancamentosViewModel(get(), get(), get(), get()) }
+    viewModel { LancamentosViewModel(get(), get(), get(), get(), get()) }
 }

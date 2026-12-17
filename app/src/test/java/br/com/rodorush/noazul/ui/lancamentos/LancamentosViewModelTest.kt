@@ -10,6 +10,8 @@ import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.Pessoa
 import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.casa.CasaRepository
+import br.com.rodorush.noazul.fluxo.Ancora
+import br.com.rodorush.noazul.fluxo.AncoraRepository
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
@@ -34,6 +36,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -48,7 +51,8 @@ class LancamentosViewModelTest {
     private val casas = CasaRepositoryFalso(mutableMapOf("ana" to "casa1"))
     private val cadastros = CadastroRepositoryFalso()
     private val repositorio = LancamentoRepositoryFalso()
-    private val viewModel by lazy { LancamentosViewModel(auth, casas, cadastros, repositorio) { hoje } }
+    private val ancoras = AncoraRepositoryFalso()
+    private val viewModel by lazy { LancamentosViewModel(auth, casas, cadastros, repositorio, ancoras) { hoje } }
 
     private val mercado = Lancamento(
         id = "m1",
@@ -306,6 +310,54 @@ class LancamentosViewModelTest {
         assertEquals(EstadoLancamentos.SemCasa, viewModel.estado.value)
     }
 
+    @Test
+    fun `a conferencia le os lancamentos depois da ancora e espera o saldo no banco`() = runTest(despachante) {
+        ancoras.ancora.value = Ancora(null, LocalDate.of(2026, 12, 10), 100_000)
+        val pago = mercado.copy(id = "m2", data = LocalDate.of(2026, 12, 12), status = StatusLancamento.REALIZADO)
+        val antes = mercado.copy(id = "m3", data = LocalDate.of(2026, 12, 9), status = StatusLancamento.REALIZADO)
+        repositorio.lancamentos.value = listOf(mercado, pago, antes)
+        observar()
+
+        assertEquals(listOf("casa1" to LocalDate.of(2026, 12, 10)), repositorio.cortes)
+        assertEquals(Ancora(null, LocalDate.of(2026, 12, 10), 100_000), pronto().conferencia.ancora)
+        assertEquals(100_000L - 12_345, pronto().conferencia.esperadoNoBanco)
+    }
+
+    @Test
+    fun `sem ancora a conferencia le desde ontem, e a ancora gravada passa a valer`() = runTest(despachante) {
+        observar()
+        assertEquals(listOf("casa1" to hoje.minusDays(1)), repositorio.cortes)
+        assertNull(pronto().conferencia.esperadoNoBanco)
+
+        ancoras.ancora.value = Ancora(null, hoje.minusDays(1), 5_000)
+        assertEquals(5_000L, pronto().conferencia.esperadoNoBanco)
+    }
+
+    @Test
+    fun `conferir grava a ancora de ontem, sem o realizado de hoje`() = runTest(despachante) {
+        val pagoHoje = mercado.copy(id = "m2", data = hoje, status = StatusLancamento.REALIZADO)
+        repositorio.lancamentos.value = listOf(mercado, pagoHoje)
+        observar()
+
+        assertTrue(viewModel.conferir(-10_000))
+
+        assertEquals(listOf("casa1" to Ancora(null, hoje.minusDays(1), -10_000L + 12_345)), ancoras.gravadas)
+    }
+
+    @Test
+    fun `antes de ler a casa a conferencia nao grava, e a recusa do servidor vira aviso`() = runTest(despachante) {
+        casas.casas.clear()
+        observar()
+        assertFalse(viewModel.conferir(1_000))
+        assertTrue(ancoras.gravadas.isEmpty())
+
+        casas.casas["ana"] = "casa1"
+        viewModel.tentarDeNovo()
+        ancoras.recusar = true
+        assertTrue(viewModel.conferir(1_000))
+        assertEquals(AvisoLancamentos.FalhaAoConferir, viewModel.aviso.value)
+    }
+
     private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {
         override val usuario = MutableStateFlow(inicial)
         override suspend fun entrarComGoogle(idToken: String) = Unit
@@ -331,6 +383,7 @@ class LancamentosViewModelTest {
     private class LancamentoRepositoryFalso : LancamentoRepository {
         val lancamentos = MutableStateFlow<List<Lancamento>>(emptyList())
         val consultas = mutableListOf<Pair<String, YearMonth>>()
+        val cortes = mutableListOf<Pair<String, LocalDate>>()
         val salvos = mutableListOf<Pair<String, Lancamento>>()
         val apagados = mutableListOf<Pair<String, String>>()
         var falharLeitura = false
@@ -342,12 +395,30 @@ class LancamentosViewModelTest {
             lancamentos.map { lista -> lista.filter { YearMonth.from(it.data) == mes } }.collect { emit(it) }
         }
 
+        override fun depoisDe(hid: String, data: LocalDate): Flow<List<Lancamento>> = flow {
+            cortes += hid to data
+            lancamentos.map { lista -> lista.filter { it.data.isAfter(data) } }.collect { emit(it) }
+        }
+
         override fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit) {
             if (recusar) aoFalhar() else salvos += hid to lancamento
         }
 
         override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) {
             if (recusar) aoFalhar() else apagados += hid to id
+        }
+    }
+
+    /** A âncora mais recente, a mesma para todas as casas. */
+    private class AncoraRepositoryFalso : AncoraRepository {
+        val ancora = MutableStateFlow<Ancora?>(null)
+        val gravadas = mutableListOf<Pair<String, Ancora>>()
+        var recusar = false
+
+        override fun ultima(hid: String): Flow<Ancora?> = ancora
+
+        override fun gravar(hid: String, ancora: Ancora, aoFalhar: () -> Unit) {
+            if (recusar) aoFalhar() else gravadas += hid to ancora
         }
     }
 }

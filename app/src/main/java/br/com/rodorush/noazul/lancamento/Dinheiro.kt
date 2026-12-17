@@ -41,6 +41,19 @@ object Dinheiro {
         return inteiro.toLong() * 100 + centavos.padEnd(2, '0').toLong()
     }
 
+    /**
+     * Centavos de um saldo digitado, que pode ser negativo: o "-" vem no começo, antes ou depois do
+     * "R$". O resto segue [centavosDe].
+     *
+     * @return os centavos com o sinal, ou `null` se o texto não é um valor.
+     */
+    fun centavosComSinalDe(texto: String): Long? {
+        val limpo = texto.replace("R$", "").filterNot { it.isWhitespace() }
+        val negativo = limpo.startsWith('-')
+        val centavos = centavosDe(limpo.removePrefix("-")) ?: return null
+        return if (negativo) -centavos else centavos
+    }
+
     /** O valor em reais, com o sinal: "-R$ 1.234,56". */
     fun formatar(centavos: Long): String =
         NumberFormat.getCurrencyInstance(BRASIL).format(BigDecimal.valueOf(centavos, 2))

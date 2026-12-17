@@ -6,6 +6,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Query
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeParseException
@@ -19,19 +20,27 @@ import kotlinx.coroutines.flow.callbackFlow
  */
 class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : LancamentoRepository {
 
-    override fun doMes(hid: String, mes: YearMonth): Flow<List<Lancamento>> = callbackFlow {
-        val registro = colecao(hid)
+    override fun doMes(hid: String, mes: YearMonth): Flow<List<Lancamento>> = ouvir(
+        "doMes",
+        colecao(hid)
             .whereGreaterThanOrEqualTo(DATA, mes.atDay(1).toString())
             .whereLessThanOrEqualTo(DATA, mes.atEndOfMonth().toString())
-            .orderBy(DATA)
-            .addSnapshotListener { snapshot, erro ->
-                if (erro != null) {
-                    Log.w(TAG, "doMes: falhou (${codigo(erro)})")
-                    close(erro)
-                    return@addSnapshotListener
-                }
-                if (snapshot != null) trySend(snapshot.documents.mapNotNull(::ler))
+            .orderBy(DATA),
+    )
+
+    override fun depoisDe(hid: String, data: LocalDate): Flow<List<Lancamento>> =
+        ouvir("depoisDe", colecao(hid).whereGreaterThan(DATA, data.toString()).orderBy(DATA))
+
+    /** Os lançamentos de [consulta], de novo a cada mudança. A falha fecha o fluxo, com [nome] no log. */
+    private fun ouvir(nome: String, consulta: Query): Flow<List<Lancamento>> = callbackFlow {
+        val registro = consulta.addSnapshotListener { snapshot, erro ->
+            if (erro != null) {
+                Log.w(TAG, "$nome: falhou (${codigo(erro)})")
+                close(erro)
+                return@addSnapshotListener
             }
+            if (snapshot != null) trySend(snapshot.documents.mapNotNull(::ler))
+        }
         awaitClose { registro.remove() }
     }
 

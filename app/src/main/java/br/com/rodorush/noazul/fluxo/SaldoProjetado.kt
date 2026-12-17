@@ -60,7 +60,7 @@ object SaldoProjetado {
         fim: LocalDate,
     ): Projecao? {
         require(!fim.isBefore(inicio)) { "o fim vem antes do início" }
-        val caixa = contas.filter { it.tipo == TipoConta.CAIXA }.map { it.id }.toSet()
+        val caixa = contasCaixa(contas)
         val vigentes = ancoras
             .filter { it.conta == null || it.conta in caixa }
             .groupBy { it.conta }
@@ -68,17 +68,14 @@ object SaldoProjetado {
         if (vigentes.isEmpty()) return null
 
         val movimentos = mutableMapOf<LocalDate, Long>()
-        fun mover(conta: String?, valor: Long, l: Lancamento) {
-            if (conta != null && conta !in caixa) return
-            if (l.status == StatusLancamento.REALIZADO) {
-                val ancora = vigentes[conta] ?: vigentes[null] ?: return
-                if (!l.data.isAfter(ancora.data)) return
-            }
-            movimentos.merge(l.data, valor, Long::plus)
-        }
         for (l in lancamentos) {
-            mover(l.conta, l.valorCentavos, l)
-            if (l.natureza == Natureza.TRANSFERENCIA && l.contraConta != null) mover(l.contraConta, -l.valorCentavos, l)
+            for ((conta, valor) in efeitosNoCaixa(l, caixa)) {
+                if (l.status == StatusLancamento.REALIZADO) {
+                    val ancora = vigentes[conta] ?: vigentes[null] ?: continue
+                    if (!l.data.isAfter(ancora.data)) continue
+                }
+                movimentos.merge(l.data, valor, Long::plus)
+            }
         }
 
         var saldo = vigentes.values.sumOf { it.valorCentavos } +
@@ -92,5 +89,19 @@ object SaldoProjetado {
                 }
                 .toList(),
         )
+    }
+
+    /** Os ids das contas caixa: só elas entram no saldo. */
+    internal fun contasCaixa(contas: List<Conta>): Set<String> =
+        contas.filter { it.tipo == TipoConta.CAIXA }.map { it.id }.toSet()
+
+    /**
+     * Quanto [l] move em cada conta caixa: o valor na conta dele e, na transferência, o contrário na
+     * [Lancamento.contraConta]. A conta `null` é o caixa todo. A conta fora de [caixa] não entra.
+     */
+    internal fun efeitosNoCaixa(l: Lancamento, caixa: Set<String>): List<Pair<String?, Long>> = buildList {
+        if (l.conta == null || l.conta in caixa) add(l.conta to l.valorCentavos)
+        val contra = l.contraConta
+        if (l.natureza == Natureza.TRANSFERENCIA && contra != null && contra in caixa) add(contra to -l.valorCentavos)
     }
 }

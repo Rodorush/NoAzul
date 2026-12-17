@@ -7,6 +7,19 @@ import org.junit.Test
 class DinheiroTest {
 
     @Test
+    fun `o saldo le o sinal de menos no comeco, antes ou depois do real`() {
+        assertEquals(123456L, Dinheiro.centavosComSinalDe("1.234,56"))
+        assertEquals(-123456L, Dinheiro.centavosComSinalDe("-1.234,56"))
+        assertEquals(-5000L, Dinheiro.centavosComSinalDe(" -R$ 50 "))
+        assertEquals(-5000L, Dinheiro.centavosComSinalDe("R$ -50,00"))
+        assertEquals(0L, Dinheiro.centavosComSinalDe("-0"))
+        assertNull(Dinheiro.centavosComSinalDe("--50"))
+        assertNull(Dinheiro.centavosComSinalDe("50-"))
+        assertNull(Dinheiro.centavosComSinalDe("-"))
+        assertNull(Dinheiro.centavosComSinalDe(""))
+    }
+
+    @Test
     fun `le o valor com virgula decimal e ponto de milhar`() {
         assertEquals(123456L, Dinheiro.centavosDe("1.234,56"))
         assertEquals(123456789L, Dinheiro.centavosDe("1.234.567,89"))

@@ -63,6 +63,8 @@ import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.TipoConta
+import br.com.rodorush.noazul.fluxo.Ancora
+import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
@@ -102,6 +104,7 @@ fun LancamentosRota(onVoltar: () -> Unit, viewModel: LancamentosViewModel = koin
         onProximoMes = viewModel::proximoMes,
         onSalvar = viewModel::salvar,
         onRealizar = { viewModel.realizar(it) },
+        onConferir = { viewModel.conferir(it) },
         onApagar = viewModel::apagar,
         onDesfazer = viewModel::desfazer,
         onTentarDeNovo = viewModel::tentarDeNovo,
@@ -111,9 +114,11 @@ fun LancamentosRota(onVoltar: () -> Unit, viewModel: LancamentosViewModel = koin
 
 /**
  * Lançamentos de um mês, em ordem de data, com o previsto destacado como a célula amarela da
- * planilha. Lança à mão, marca o previsto como realizado e apaga o manual, com desfazer.
+ * planilha. Lança à mão, marca o previsto como realizado e apaga o manual, com desfazer. No topo, o
+ * saldo conferido e a conferência.
  *
  * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
+ * @param onConferir grava a âncora para o saldo informado no banco, em centavos, com sinal.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -126,6 +131,7 @@ fun LancamentosScreen(
     onProximoMes: () -> Unit,
     onSalvar: (Lancamento) -> ErroLancamento?,
     onRealizar: (Lancamento) -> Unit,
+    onConferir: (Long) -> Unit,
     onApagar: (Lancamento) -> Unit,
     onDesfazer: () -> Unit,
     onTentarDeNovo: () -> Unit,
@@ -133,10 +139,12 @@ fun LancamentosScreen(
 ) {
     // Id do lançamento aberto no formulário: vazio num lançamento novo, null sem formulário.
     var editando by rememberSaveable { mutableStateOf<String?>(null) }
+    var conferindo by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val textoAviso = when (aviso) {
         AvisoLancamentos.FalhaAoSalvar -> stringResource(R.string.lancamentos_falha_ao_salvar)
         AvisoLancamentos.FalhaAoApagar -> stringResource(R.string.lancamentos_falha_ao_apagar)
+        AvisoLancamentos.FalhaAoConferir -> stringResource(R.string.lancamentos_falha_ao_conferir)
         is AvisoLancamentos.Apagado -> stringResource(R.string.lancamentos_apagado)
         is AvisoLancamentos.NaoRealizado -> mensagem(aviso.erro)
         null -> null
@@ -187,11 +195,23 @@ fun LancamentosScreen(
                 EstadoLancamentos.SemCasa -> Mensagem(stringResource(R.string.lancamentos_sem_casa), onTentarDeNovo)
                 EstadoLancamentos.Erro -> Mensagem(stringResource(R.string.lancamentos_erro), onTentarDeNovo)
                 is EstadoLancamentos.Pronto -> {
+                    FaixaSaldo(estado.conferencia, onConferir = { conferindo = true })
                     SeletorMes(estado.mes, onMesAnterior, onProximoMes)
                     ListaLancamentos(estado, onEditar = { editando = it }, onRealizar = onRealizar)
                 }
             }
         }
+    }
+
+    if (pronto != null && conferindo) {
+        DialogoConferencia(
+            pronto.conferencia,
+            onConferir = {
+                onConferir(it)
+                conferindo = false
+            },
+            onFechar = { conferindo = false },
+        )
     }
 
     val id = editando
@@ -211,6 +231,108 @@ fun LancamentosScreen(
 /** Dia do lançamento novo: hoje, no mês de hoje, ou o primeiro dia do mês à vista. */
 private fun novoEm(mes: YearMonth, hoje: LocalDate): LocalDate =
     if (YearMonth.from(hoje) == mes) hoje else mes.atDay(1)
+
+/**
+ * O que o app espera no banco hoje e o dia da última conferência, com o botão de conferir. A âncora
+ * vale no fim do dia anterior ao da conferência.
+ */
+@Composable
+private fun FaixaSaldo(conferencia: Conferencia, onConferir: () -> Unit) {
+    val ancora = conferencia.ancora
+    val esperado = conferencia.esperadoNoBanco
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 8.dp, top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            if (ancora == null || esperado == null) {
+                Text(stringResource(R.string.conferencia_nenhuma), style = MaterialTheme.typography.bodyLarge)
+            } else {
+                Text(
+                    stringResource(R.string.conferencia_no_banco, Dinheiro.formatar(esperado)),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    stringResource(R.string.conferencia_em, ancora.data.plusDays(1).format(FORMATO_DIA)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        TextButton(onClick = onConferir) { Text(stringResource(R.string.conferencia_conferir)) }
+    }
+}
+
+/**
+ * Conferência do saldo: o casal digita o saldo das contas correntes no banco e vê, antes de gravar,
+ * a diferença para o que o app espera.
+ *
+ * @param onConferir recebe o saldo informado, em centavos, com sinal.
+ */
+@Composable
+private fun DialogoConferencia(conferencia: Conferencia, onConferir: (Long) -> Unit, onFechar: () -> Unit) {
+    var texto by rememberSaveable { mutableStateOf("") }
+    val saldo = Dinheiro.centavosComSinalDe(texto)
+    val invalido = texto.isNotBlank() && saldo == null
+    val esperado = conferencia.esperadoNoBanco
+    val diferenca = saldo?.let(conferencia::diferenca)
+
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text(stringResource(R.string.conferencia_titulo)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    if (esperado == null) {
+                        stringResource(R.string.conferencia_primeira)
+                    } else {
+                        stringResource(R.string.conferencia_esperado, Dinheiro.formatar(esperado))
+                    },
+                )
+                OutlinedTextField(
+                    value = texto,
+                    onValueChange = { texto = it },
+                    label = { Text(stringResource(R.string.conferencia_saldo)) },
+                    singleLine = true,
+                    isError = invalido,
+                    supportingText = if (invalido) {
+                        { Text(stringResource(R.string.conferencia_exemplo)) }
+                    } else {
+                        null
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (diferenca != null) {
+                    if (diferenca == 0L) {
+                        Text(stringResource(R.string.conferencia_bate))
+                    } else {
+                        val sinal = if (diferenca > 0) "+" else ""
+                        Text(
+                            stringResource(R.string.conferencia_diferenca, sinal + Dinheiro.formatar(diferenca)),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        Text(
+                            stringResource(R.string.conferencia_dica),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { saldo?.let(onConferir) }, enabled = saldo != null) {
+                Text(stringResource(R.string.lancamentos_salvar))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onFechar) { Text(stringResource(R.string.lancamentos_cancelar)) }
+        },
+    )
+}
 
 @Composable
 private fun SeletorMes(mes: YearMonth, onMesAnterior: () -> Unit, onProximoMes: () -> Unit) {
@@ -579,7 +701,13 @@ private fun LancamentosScreenPreview() {
     )
     NoAzulTheme {
         LancamentosScreen(
-            estado = EstadoLancamentos.Pronto("casa", YearMonth.from(dia), lancamentos, cadastros),
+            estado = EstadoLancamentos.Pronto(
+                "casa",
+                YearMonth.from(dia),
+                lancamentos,
+                cadastros,
+                Conferencia.de(Ancora(null, dia.minusDays(1), 150_000), lancamentos, cadastros.contas, dia),
+            ),
             aviso = null,
             hoje = dia,
             onVoltar = {},
@@ -587,6 +715,7 @@ private fun LancamentosScreenPreview() {
             onProximoMes = {},
             onSalvar = { null },
             onRealizar = {},
+            onConferir = {},
             onApagar = {},
             onDesfazer = {},
             onTentarDeNovo = {},

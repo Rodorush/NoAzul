@@ -1,5 +1,6 @@
 package br.com.rodorush.noazul.lancamento
 
+import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 
@@ -8,6 +9,9 @@ interface LancamentoRepository {
 
     /** Os lançamentos da casa [hid] com data em [mes], em ordem de data. Emite de novo a cada mudança. */
     fun doMes(hid: String, mes: YearMonth): Flow<List<Lancamento>>
+
+    /** Os lançamentos da casa [hid] com data depois de [data], em ordem de data. Emite de novo a cada mudança. */
+    fun depoisDe(hid: String, data: LocalDate): Flow<List<Lancamento>>
 
     /**
      * Grava [lancamento] na casa [hid], criando um documento novo se o id estiver vazio. Do

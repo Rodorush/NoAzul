@@ -6,6 +6,8 @@ import br.com.rodorush.noazul.auth.AuthRepository
 import br.com.rodorush.noazul.cadastro.CadastroRepository
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.casa.CasaRepository
+import br.com.rodorush.noazul.fluxo.AncoraRepository
+import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
@@ -36,14 +38,15 @@ sealed interface EstadoLancamentos {
     data object Erro : EstadoLancamentos
 
     /**
-     * Os lançamentos do [mes] na casa [hid], em ordem de data, e as contas e categorias da casa,
-     * arquivadas incluídas.
+     * Os lançamentos do [mes] na casa [hid], em ordem de data, as contas e categorias da casa,
+     * arquivadas incluídas, e a conferência do saldo de hoje.
      */
     data class Pronto(
         val hid: String,
         val mes: YearMonth,
         val lancamentos: List<Lancamento>,
         val cadastros: Cadastros,
+        val conferencia: Conferencia,
     ) : EstadoLancamentos
 }
 
@@ -51,6 +54,7 @@ sealed interface EstadoLancamentos {
 sealed interface AvisoLancamentos {
     data object FalhaAoSalvar : AvisoLancamentos
     data object FalhaAoApagar : AvisoLancamentos
+    data object FalhaAoConferir : AvisoLancamentos
 
     /**
      * O [lancamento] saiu, e o aviso oferece desfazer. Cada lançamento apagado é um aviso novo, e
@@ -63,8 +67,8 @@ sealed interface AvisoLancamentos {
 }
 
 /**
- * Lançamentos de um mês da casa de quem está logado. Começa no mês de hoje. As listas seguem a
- * conta: o ViewModel sobrevive à troca de conta, e a casa é da conta.
+ * Lançamentos de um mês da casa de quem está logado, e a conferência do saldo. Começa no mês de
+ * hoje. As listas seguem a conta: o ViewModel sobrevive à troca de conta, e a casa é da conta.
  *
  * @param hoje o dia de hoje, trocado nos testes.
  */
@@ -74,6 +78,7 @@ class LancamentosViewModel(
     private val casas: CasaRepository,
     private val cadastros: CadastroRepository,
     private val repositorio: LancamentoRepository,
+    private val ancoras: AncoraRepository,
     private val hoje: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
 
@@ -152,6 +157,20 @@ class LancamentosViewModel(
         repositorio.salvar(hid, lancamento) { _aviso.value = AvisoLancamentos.FalhaAoSalvar }
     }
 
+    /**
+     * Grava a âncora da conferência de hoje para o [saldoNoBanco], em centavos, com sinal.
+     *
+     * @return `false` se a casa ainda não foi lida, e nada é gravado. A recusa do servidor chega
+     * depois, em [aviso].
+     */
+    fun conferir(saldoNoBanco: Long): Boolean {
+        val pronto = estado.value as? EstadoLancamentos.Pronto ?: return false
+        ancoras.gravar(pronto.hid, pronto.conferencia.novaAncora(saldoNoBanco)) {
+            _aviso.value = AvisoLancamentos.FalhaAoConferir
+        }
+        return true
+    }
+
     fun avisoVisto() {
         _aviso.value = null
     }
@@ -166,10 +185,22 @@ class LancamentosViewModel(
             return@flow
         }
         val doMes = mes.flatMapLatest { m -> repositorio.doMes(hid, m).map { m to it } }
+        // A conferência lê os lançamentos depois da âncora, e os de hoje mesmo com a âncora no futuro.
+        val conferir = ancoras.ultima(hid).flatMapLatest { ancora ->
+            val ontem = hoje().minusDays(1)
+            repositorio.depoisDe(hid, minOf(ancora?.data ?: ontem, ontem)).map { ancora to it }
+        }
         emitAll(
-            combine(cadastros.contas(hid), cadastros.categorias(hid), doMes) { contas, categorias, (m, lista) ->
+            combine(cadastros.contas(hid), cadastros.categorias(hid), doMes, conferir) {
+                    contas, categorias, (m, lista), (ancora, depois) ->
                 uidDoPronto = uid
-                EstadoLancamentos.Pronto(hid, m, lista, Cadastros(contas = contas, categorias = categorias))
+                EstadoLancamentos.Pronto(
+                    hid = hid,
+                    mes = m,
+                    lancamentos = lista,
+                    cadastros = Cadastros(contas = contas, categorias = categorias),
+                    conferencia = Conferencia.de(ancora, depois, contas, hoje()),
+                )
             },
         )
     }.catch { emit(EstadoLancamentos.Erro) }
