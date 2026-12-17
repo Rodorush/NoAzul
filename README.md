@@ -33,7 +33,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento. Por enquanto, o app Android faz login com Google, coleta as notificações dos apps de banco, sem interpretá-las ainda, e lança à mão receitas e despesas previstas e realizadas. Um script lê e confere a planilha de referência e grava o histórico dela na casa. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento. Por enquanto, o app Android faz login com Google, coleta as notificações dos apps de banco, sem interpretá-las ainda, lança à mão receitas e despesas previstas e realizadas e confere o saldo do banco. Um script lê e confere a planilha de referência e grava o histórico dela na casa. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -67,12 +67,17 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 
 ### Lançamentos
 - Os lançamentos de um mês, em ordem de data, com as setas para o mês anterior e o seguinte. O previsto fica em amarelo, como a célula prevista da planilha.
-- **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta corrente e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto.
-- **Realizar:** o ✓ marca o previsto como realizado, sem abrir o formulário.
+- **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta corrente e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto. O realizado é o que já está no banco, então não tem data futura.
+- **Realizar:** o ✓ marca o previsto como realizado, sem abrir o formulário. O previsto de data futura foi pago adiantado e passa para hoje. O atrasado mantém a data, porque o caso comum é marcar depois o que foi pago no dia.
 - **Apagar:** o lançamento feito à mão se apaga, e o aviso oferece Desfazer.
 - **Lançamento da planilha:** vem do import ([Ler a planilha de referência](#4-ler-a-planilha-de-referência)), com a marca "planilha". Ele espelha a planilha, que é a referência. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
 - O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas.
 - Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
+
+### Saldo conferido
+- No topo dos lançamentos fica o que o app espera no banco hoje, com o dia da última conferência.
+- **Conferir:** o casal digita o saldo das contas correntes no banco, e o app mostra a diferença para o que espera antes de gravar. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente.
+- O saldo é o do caixa todo, como a linha 2 da planilha. Conferir de novo no mesmo dia troca o saldo daquele dia.
 
 ### Cadastros
 - Pessoas, contas, cartões e categorias da casa, numa aba cada, com criar, editar e arquivar. Nada se apaga: o item arquivado sai da lista e volta pela chave "Mostrar arquivados".
@@ -131,14 +136,21 @@ Firestore: households/{hid}/transactions      ◄── lançamento à mão no a
         │                                     ◄── import da planilha (scripts/planilha.mjs)
         ▼
 Faturas → saldo projetado                     (planejado)
+        ▲
+Firestore: households/{hid}/anchors           ◄── conferência do saldo no app
 ```
 
-O saldo projetado do dia D soma as âncoras de saldo das contas caixa, os realizados depois da âncora e os previstos até D. A âncora é o saldo conferido no fim do dia dela, e o realizado com data até esse dia já está nela. O motor desse cálculo está em `fluxo/SaldoProjetado.kt`, ainda sem tela:
+O saldo projetado do dia D soma as âncoras de saldo das contas caixa, os realizados depois da âncora e os previstos até D. A âncora é o saldo conferido no fim do dia dela, e o realizado com data até esse dia já está nela. O motor desse cálculo está em `fluxo/SaldoProjetado.kt`, e a tela do saldo projetado ainda não existe:
 
 - Vale a âncora mais recente de cada conta caixa e a do caixa todo, que é a da planilha. O lançamento sem conta, ou de conta sem âncora própria, segue a do caixa todo.
 - O previsto entra na data dele, mesmo atrasado. O realizado entra só com data depois da âncora que ele segue.
 - O aporte é saída do caixa, e o resgate é entrada. A transferência entre contas caixa soma zero.
 - O saldo é o do fim de cada dia. O menor saldo do período vem com a data, e no empate vale o primeiro dia.
+
+A âncora nasce da conferência no app (`fluxo/Conferencia.kt`) e fica em `households/{hid}/anchors`, uma por dia, com o id `caixa-AAAA-MM-DD`:
+
+- **O que o app espera no banco** é a última âncora mais os realizados com data depois dela, até hoje. O previsto não entra, porque ainda não está no banco.
+- **A conferência grava a âncora no fim de ontem:** o saldo informado menos o que os realizados de hoje movem no caixa. Assim o realizado de hoje entra no saldo, lançado antes ou depois da conferência.
 
 ---
 
@@ -232,7 +244,7 @@ NoAzul/
 │   │   ├── captura/              Coletor e allowlist
 │   │   ├── casa/                 Casa do casal no Firestore
 │   │   ├── lancamento/           Lançamentos, a validação e o valor em reais
-│   │   ├── fluxo/                Saldo projetado
+│   │   ├── fluxo/                Saldo projetado, conferência e âncoras
 │   │   ├── di/                   Módulos do Koin
 │   │   └── ui/                   Telas em Compose
 │   ├── src/test/                 Testes unitários (JUnit)
@@ -265,7 +277,7 @@ NoAzul/
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor, da validação dos cadastros e dos lançamentos, do valor em reais, do saldo projetado e dos view models.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros e dos lançamentos, do valor em reais, do saldo projetado, da conferência e dos view models.
 
 O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
 
@@ -307,6 +319,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
   - O cliente só cria captura, no formato do coletor e em nome de quem grava. Não altera nem apaga.
   - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que o cartão debita numa conta caixa e que a subcategoria fica sob uma categoria de primeiro nível. O uid da pessoa só o admin grava.
   - Nos lançamentos, o membro cria, altera e apaga o manual, de receita ou despesa. No importado, muda só a categoria, e só o import o grava e o remove. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é caixa e que a categoria existe.
+  - Nas âncoras, o membro lê, cria e confere de novo no mesmo dia, e ninguém apaga. A regra confere a data, o valor inteiro e que o id é o da data.
   - O que não tem regra é negado.
 - **Escrita por cima das regras** só com credencial de admin. O `scripts/casa.mjs` e o `scripts/planilha.mjs` usam a sessão de dono da Firebase CLI, sem chave de conta de serviço: o primeiro para criar a casa, pôr membros e ligar a pessoa ao uid, e o segundo para gravar o histórico da planilha.
 - **Captura mínima.** O coletor lê só os pacotes da allowlist e guarda o pacote, o título, o texto, a hora e o uid de quem capturou.
@@ -322,6 +335,8 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - O app ainda não interpreta as capturas. Os parsers e os lançamentos chegam no C2.
 - O lançamento que veio da planilha muda só pela planilha. No app, só a categoria dele se edita.
 - O app lança à mão só receita e despesa. Fatura e transferência, por enquanto, vêm só do import.
+- A âncora é só do caixa todo. A conferência por conta vem com o saldo de cada conta pelo Open Finance, no C4.
+- O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - Um app de banco que reenvia o mesmo aviso com hora nova gera uma captura duplicada. É a troca para não perder duas compras iguais no mesmo lugar, e a captura não grava o que separaria um caso do outro.
