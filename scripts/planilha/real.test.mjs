@@ -20,6 +20,8 @@ test('a planilha real confere em todas as abas mensais', { skip: !existsSync(PLA
     assert.deepEqual(aba.erros, [], `erros na aba ${aba.aba}`);
     assert.deepEqual(aba.conferencia, { somas: true, saldo: true }, `conferência da aba ${aba.aba}`);
     assert.ok(aba.ancora, `sem âncora na aba ${aba.aba}`);
+    assert.ok(aba.ancora.conferidaEm >= aba.ancora.data, `âncora conferida antes da linha 2 na aba ${aba.aba}`);
+    assert.ok(aba.saldoPlanilha, `sem o saldo da planilha na aba ${aba.aba}`);
     for (const l of aba.lancamentos) assert.equal(l.data.slice(0, 7), aba.mes, `data fora do mês na aba ${aba.aba}`);
   }
 });

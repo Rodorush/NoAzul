@@ -190,6 +190,8 @@ node scripts/planilha.mjs dados-reais/planilha.xlsx --casa <hid> [--gravar] [--a
 
 - **Abas lidas:** as de nome `MM-AAAA` ou `Resumo mês MM-AAAA`, com o cabeçalho Data, Descrição, A Receber, Recebido, A Pagar, Pago e S.Acumulado. As outras abas e as colunas a partir da H ficam de fora.
 - **Âncora e status:** a linha 2 ("Saldo…") é a âncora do mês. O status sai dos valores, não da cor: é previsto quando há A Receber sem Recebido ou A Pagar sem Pago. Numa aba de mês anterior ao `--hoje`, o previsto que sobrou entra como realizado.
+- **Âncora conferida:** a âncora já inclui todo realizado da aba, mesmo o de data depois da linha 2, porque o S.Acumulado soma só os previstos. Por isso ela vale como conferida no dia do último realizado da aba (`ancora.conferidaEm` no `--json`).
+- **Saldo da planilha:** o `--json` traz, em `saldoPlanilha`, o S.Acumulado da última linha e o menor dele, com a data da linha, lidos sem calcular. É o gabarito do saldo projetado do app.
 - **Tipo do lançamento:** a linha cuja descrição começa por `Cartão ` é fatura. A transferência para conta própria vem do arquivo de regras.
 - **Erros:** data fora do mês da aba, cabeçalho diferente e soma ou saldo que não batem com a planilha param o script com código 1. A data errada se corrige na planilha.
 
