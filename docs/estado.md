@@ -41,7 +41,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. A primeira conferência real do saldo no app, pelo casal, e o OK do cartão da âncora (hf8qVU26), que está em teste.
+1. A primeira conferência real do saldo no app, pelo casal: Lançamentos → Conferir, com a soma das contas correntes.
 2. Escolher o próximo cartão do C2. A tela de fluxo de caixa (5cir8v9M) leva o saldo projetado para a tela.
 3. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
 
