@@ -8,15 +8,17 @@ Retrato de 17/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 - **Firebase:** projeto `no-azul-rodorush` no plano Blaze, com alerta de orçamento.
   - Login Google ativo.
   - App Android `br.com.rodorush.noazul` com o SHA-1 da chave de debug desta máquina.
-  - Firestore `(default)` em `southamerica-east1`, com as regras publicadas iguais ao `firestore.rules` da `feat/c2-mvp`, que está à frente da `main`. Só os membros leem a casa, o cliente só cria captura, e o membro cria e altera os cadastros e os lançamentos manuais. No lançamento importado, o cliente muda só a categoria.
+  - Firestore `(default)` em `southamerica-east1`, com as regras publicadas iguais ao `firestore.rules` da `feat/c2-mvp`, que está à frente da `main`. Só os membros leem a casa, o cliente só cria captura, e o membro cria e altera os cadastros, os lançamentos manuais e as âncoras. No lançamento importado, o cliente muda só a categoria.
   - A casa do casal existe, por enquanto só com o uid do usuário. O segundo membro entra pelo `scripts/casa.mjs adicionar`.
   - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. A pessoa do usuário está ligada ao uid dele, e a do segundo membro espera ele entrar no app.
   - Os lançamentos da casa são o histórico da planilha: 302 importados, de 12/2025 a 12/2026, com a contagem, os previstos e a soma de cada mês iguais aos do leitor (medido em 17/12/2026).
+  - A casa não tem âncora: o saldo conferido nasce da primeira conferência real do casal no app (medido em 17/12/2026).
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o texto e o canal, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
   - Na `feat/c2-mvp`, a tela de cadastros de pessoas, contas, cartões e categorias, e a de lançamentos do mês, para lançar, marcar o previsto como realizado e apagar o manual, com desfazer.
-  - Na `feat/c2-mvp`, o motor do saldo projetado (`fluxo/SaldoProjetado.kt`), ainda sem tela e sem âncora gravada na casa. O teste de aceitação confere o saldo final e o menor saldo, com a data, nas 13 abas da planilha real.
+  - Na `feat/c2-mvp`, o motor do saldo projetado (`fluxo/SaldoProjetado.kt`), ainda sem tela. O teste de aceitação confere o saldo final e o menor saldo, com a data, nas 13 abas da planilha real.
+  - Na `feat/c2-mvp`, a conferência do saldo no topo dos lançamentos: mostra o que o app espera no banco, a diferença para o saldo informado e grava a âncora do caixa todo no fim de ontem. O ✓ do previsto com data futura realiza com a data de hoje.
   - No celular do usuário, o build da `feat/c2-mvp` está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago e XP.
   - No OnePlus 5 de teste (Android 10, sem app de banco), um build anterior ao merge do C1 está logado na conta do usuário, com acesso e bateria liberados, e grava em `captures` as notificações geradas pelo adb.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
@@ -39,8 +41,9 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Escolher o próximo cartão do C2. A âncora (hf8qVU26) é a que leva o motor ao app, porque grava o saldo conferido na casa.
-2. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
+1. A primeira conferência real do saldo no app, pelo casal, e o OK do cartão da âncora (hf8qVU26), que está em teste.
+2. Escolher o próximo cartão do C2. A tela de fluxo de caixa (5cir8v9M) leva o saldo projetado para a tela.
+3. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
 
 ## Em aberto
 
