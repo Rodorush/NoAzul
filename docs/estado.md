@@ -16,6 +16,7 @@ Retrato de 17/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o texto e o canal, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
   - Na `feat/c2-mvp`, a tela de cadastros de pessoas, contas, cartões e categorias, e a de lançamentos do mês, para lançar, marcar o previsto como realizado e apagar o manual, com desfazer.
+  - Na `feat/c2-mvp`, o motor do saldo projetado (`fluxo/SaldoProjetado.kt`), ainda sem tela e sem âncora gravada na casa. O teste de aceitação confere o saldo final e o menor saldo, com a data, nas 13 abas da planilha real.
   - No celular do usuário, o build da `feat/c2-mvp` está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago e XP.
   - No OnePlus 5 de teste (Android 10, sem app de banco), um build anterior ao merge do C1 está logado na conta do usuário, com acesso e bateria liberados, e grava em `captures` as notificações geradas pelo adb.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
@@ -38,8 +39,9 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Escolher o próximo cartão do C2.
-2. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
+1. OK do usuário no motor do saldo projetado (TUq4cp5P), em `Em teste`.
+2. Escolher o próximo cartão do C2. A âncora (hf8qVU26) é a que leva o motor ao app, porque grava o saldo conferido na casa.
+3. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
 
 ## Em aberto
 
