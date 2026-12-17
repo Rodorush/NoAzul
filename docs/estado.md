@@ -11,8 +11,7 @@ Retrato de 17/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - Firestore `(default)` em `southamerica-east1`, com as regras publicadas iguais ao `firestore.rules` da `feat/c2-mvp`, que está à frente da `main`. Só os membros leem a casa, o cliente só cria captura, e o membro cria e altera os cadastros, os lançamentos manuais e as âncoras. No lançamento importado, o cliente muda só a categoria.
   - A casa do casal existe, por enquanto só com o uid do usuário. O segundo membro entra pelo `scripts/casa.mjs adicionar`.
   - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. A pessoa do usuário está ligada ao uid dele, e a do segundo membro espera ele entrar no app.
-  - Os lançamentos da casa são o histórico da planilha: 302 importados, de 12/2025 a 12/2026, com a contagem, os previstos e a soma de cada mês iguais aos do leitor (medido em 17/12/2026).
-  - A casa não tem âncora: o saldo conferido nasce da primeira conferência real do casal no app (medido em 17/12/2026).
+  - A casa não tem lançamento nem âncora (medido em 17/12/2026). O histórico da planilha volta na importação final, com ajuste, no C7. A primeira âncora espera a conferência conta a conta.
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o texto e o canal, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
@@ -22,7 +21,7 @@ Retrato de 17/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - No celular do usuário, o build da `feat/c2-mvp` está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago e XP.
   - No OnePlus 5 de teste (Android 10, sem app de banco), um build anterior ao merge do C1 está logado na conta do usuário, com acesso e bateria liberados, e grava em `captures` as notificações geradas pelo adb.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
-- **Leitor e import da planilha:** `scripts/planilha.mjs` lê a cópia da planilha de referência em `dados-reais/` e confere as 13 abas mensais, de 12/2025 a 12/2026, contra as somas e o saldo acumulado da própria planilha. Com `--casa`, mostra o que mudaria nos importados da casa; com `--gravar`, grava, sem duplicar no reimport. Rodar de novo depois que o casal editar a planilha.
+- **Leitor e import da planilha:** `scripts/planilha.mjs` lê a cópia da planilha do casal em `dados-reais/` e confere as 13 abas mensais, de 12/2025 a 12/2026, contra as somas e o saldo acumulado da própria planilha. Com `--casa`, mostra o que mudaria nos importados da casa; com `--gravar`, grava, sem duplicar no reimport. É a base da importação final, no C7.
 - **Testes das regras:** em `firestore-tests/`, no emulador. O `@firebase/rules-unit-testing` fica na 5, com o `firebase` 12, porque a 6 exige Node 24.12 e o WSL tem o 22.
 - **Proteções:** as mesmas do ChartPatternTracker.
   - Secret scanning com push protection.
@@ -33,7 +32,7 @@ Retrato de 17/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-**C2, MVP Android**, aberto (etiqueta `C2 MVP`), com 14 cartões e 52 pontos. O objetivo é o casal fechar um mês no app, em paralelo com a planilha, que continua sendo a referência. O trabalho do ciclo fica na branch `feat/c2-mvp`.
+**C2, MVP Android**, aberto (etiqueta `C2 MVP`), com 16 cartões e 57 pontos, 4 deles e 16 pontos concluídos (medido em 17/12/2026). O objetivo é um fluxo de caixa sólido no app, conta a conta, com as categorias, conferido contra o saldo de cada conta no banco. A planilha segue em uso como referência aproximada. O trabalho do ciclo fica na branch `feat/c2-mvp`.
 
 **C1, coletor de notificações**, também aberto (etiqueta `C1 Coletor`). Os 10 cartões e os 21 pontos estão concluídos, e o código está na `main`. Falta só o tempo de amostra: as capturas reais começaram em 13/12, e o ciclo fecha quando elas cobrirem de 1 a 2 semanas. O segundo celular, do outro membro da casa, entra só perto do uso beta.
 
@@ -41,9 +40,10 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. A primeira conferência real do saldo no app, pelo casal: Lançamentos → Conferir, com a soma das contas correntes.
-2. Escolher o próximo cartão do C2. A tela de fluxo de caixa (5cir8v9M) leva o saldo projetado para a tela.
-3. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
+1. A marca "Fluxo de caixa" na conta (7fWJqI1b), em andamento.
+2. A conferência conta a conta (sPc1iFpM). Depois dela, a primeira conferência real, pelo casal.
+3. A tela de fluxo de caixa (5cir8v9M), com o total e o saldo de cada conta.
+4. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
 
 ## Em aberto
 

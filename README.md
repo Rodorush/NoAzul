@@ -33,7 +33,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento. Por enquanto, o app Android faz login com Google, coleta as notificações dos apps de banco, sem interpretá-las ainda, lança à mão receitas e despesas previstas e realizadas e confere o saldo do banco. Um script lê e confere a planilha de referência e grava o histórico dela na casa. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento. Por enquanto, o app Android faz login com Google, coleta as notificações dos apps de banco, sem interpretá-las ainda, lança à mão receitas e despesas previstas e realizadas e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -48,6 +48,8 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 - a compra chega pelo push do banco;
 - o previsto do mês seguinte nasce das recorrências;
 - a categoria vem sugerida e nunca é obrigatória.
+
+O app não copia o formato da planilha: ele trabalha conta a conta, e a referência dos números é o saldo de cada conta no banco. A planilha segue em uso durante a construção, como referência aproximada, e é importada no fim, com ajuste, antes de sair de cena.
 
 ---
 
@@ -70,7 +72,7 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 - **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta corrente e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto. O realizado é o que já está no banco, então não tem data futura.
 - **Realizar:** o ✓ marca o previsto como realizado, sem abrir o formulário. O previsto de data futura foi pago adiantado e passa para hoje. O atrasado mantém a data, porque o caso comum é marcar depois o que foi pago no dia.
 - **Apagar:** o lançamento feito à mão se apaga, e o aviso oferece Desfazer.
-- **Lançamento da planilha:** vem do import ([Ler a planilha de referência](#4-ler-a-planilha-de-referência)), com a marca "planilha". Ele espelha a planilha, que é a referência. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
+- **Lançamento da planilha:** vem do import ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)), com a marca "planilha". Ele espelha a planilha. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
 - O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas.
 - Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
 
@@ -90,8 +92,8 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 ### Casa do casal
 - Os dados do casal ficam numa "casa" no Firestore, e só os membros dela leem e escrevem. A casa nasce por script admin ([Criar a casa do casal](#3-criar-a-casa-do-casal)).
 
-### Leitura e import da planilha de referência
-- Lê as abas mensais da planilha de fluxo de caixa (`.xlsx`) e devolve a âncora de saldo e os lançamentos de cada mês, com status previsto ou realizado ([Ler a planilha de referência](#4-ler-a-planilha-de-referência)).
+### Leitura e import da planilha
+- Lê as abas mensais da planilha de fluxo de caixa (`.xlsx`) e devolve a âncora de saldo e os lançamentos de cada mês, com status previsto ou realizado ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)).
 - Confere cada aba contra a própria planilha: as somas das colunas e o saldo acumulado da última linha.
 - Grava na casa os lançamentos das abas até o mês corrente. Importar de novo atualiza o que mudou na planilha, sem duplicar.
 
@@ -196,9 +198,9 @@ node scripts/casa.mjs ligar <hid> <pessoaId> <uid>    # liga a pessoa da casa ao
 
 O `ligar` vem depois de a pessoa ser cadastrada no app, e o id dela está em `households/{hid}/people`, no console do Firebase. O uid tem de ser membro da casa. Um uid se liga a uma pessoa só, e a pessoa ligada não troca de uid.
 
-### 4. Ler a planilha de referência
+### 4. Ler e importar a planilha
 
-A planilha de fluxo de caixa é a referência do app até a aprovação em uso diário. O script lê uma cópia dela em `dados-reais/`, que o git ignora, e grava o histórico na casa.
+A planilha de fluxo de caixa do casal é importada no fim da construção, com ajuste, antes de sair de cena (C7). O script lê uma cópia dela em `dados-reais/`, que o git ignora, confere as abas e grava o histórico na casa.
 
 ```bash
 node scripts/planilha.mjs dados-reais/planilha.xlsx [--regras <json>] [--json <saída>] [--hoje AAAA-MM-DD]
@@ -252,7 +254,7 @@ NoAzul/
 ├── firestore-tests/              Testes das regras, no emulador
 ├── scripts/
 │   ├── casa.mjs                  Cria a casa, põe membros e liga a pessoa ao uid
-│   ├── planilha.mjs              Lê e confere a planilha de referência e grava o histórico na casa
+│   ├── planilha.mjs              Lê e confere a planilha do casal e grava o histórico na casa
 │   ├── planilha/                 Leitor de .xlsx, interpretação das abas, import e testes
 │   └── lib/                      Cliente do Firestore pela sessão da Firebase CLI
 ├── docs/
@@ -335,7 +337,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - O app ainda não interpreta as capturas. Os parsers e os lançamentos chegam no C2.
 - O lançamento que veio da planilha muda só pela planilha. No app, só a categoria dele se edita.
 - O app lança à mão só receita e despesa. Fatura e transferência, por enquanto, vêm só do import.
-- A âncora é só do caixa todo. A conferência por conta vem com o saldo de cada conta pelo Open Finance, no C4.
+- A âncora é só do caixa todo: a conferência ainda não é conta a conta.
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
 - A allowlist é fixa no código: um banco novo pede um build novo.
@@ -350,12 +352,12 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 |---|---|
 | C0 Quadro e repositório | Quadro de acompanhamento e repositório prontos |
 | C1 Coletor | Notificações reais no Firestore e o histórico da planilha lido e conferido |
-| C2 MVP Android | O casal fecha um mês no app, em paralelo com a planilha |
+| C2 MVP Android | Fluxo de caixa sólido no app, conta a conta, com as categorias |
 | C3 Sugestões e projeção | O previsto do mês seguinte nasce sozinho, a partir do histórico |
 | C4 Open Finance | O Meu Pluggy confere e completa o que o push captou |
 | C5 Web | O casal usa o No Azul no navegador |
-| C6 Investimentos | Patrimônio = caixa + investimento, com o investimento fora do fluxo de caixa |
-| C7 Aprovação | O No Azul é aprovado em uso diário, e a planilha sai de cena |
+| C6 Investimentos | O patrimônio soma todas as contas, dentro e fora do fluxo de caixa |
+| C7 Aprovação | A planilha é importada com ajuste, o No Azul é aprovado em uso diário, e a planilha sai de cena |
 
 O ciclo em andamento está em [`docs/estado.md`](docs/estado.md).
 

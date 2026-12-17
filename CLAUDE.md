@@ -4,19 +4,21 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
 
 ## Regras de produto
 
-1. **A planilha do usuário é a referência** até o ciclo C7 aprovar o No Azul em uso diário. Numa divergência entre o app e a planilha, o app está errado até prova em contrário.
-2. **A granularidade é a da planilha.** O fluxo de caixa trabalha com faturas de cartão, não compra a compra. A compra capturada alimenta a fatura prevista sem pedir confirmação.
+1. **O app se constrói pelo modelo dele, conta a conta, e não pelo da planilha.** A planilha do casal continua em uso durante a construção, como referência aproximada. A referência dos números é o saldo de cada conta no banco, pela conferência.
+   - Com o fluxo de caixa, as contas e as categorias sólidos, o casal usa o app e a planilha em paralelo.
+   - A planilha é importada no fim, com o casal ajustando o que falta nela, e sai de cena quando o C7 aprovar o No Azul em uso diário.
+2. **O fluxo de caixa trabalha com faturas de cartão, não compra a compra.** A compra capturada alimenta a fatura prevista sem pedir confirmação.
 3. **Nada é obrigatório na entrada.** A categoria vem sugerida, e "sem categoria" é válido. Só vai para a caixa de entrada o que o parser não reconheceu.
 4. **O previsto nasce sozinho**, das recorrências. Valor variável sai da média ou da mediana do histórico.
    - A recorrência cai num dia fixo do mês ou no N-ésimo dia útil, como o salário do quinto dia útil. Dia útil é de segunda a sexta, sem feriado nacional.
-5. **Caixa paga as despesas; investimento é patrimônio.** Toda conta é `caixa` (na tela, "conta corrente": corrente, carteira) ou `investimento`.
-   - O saldo projetado cruza só contas caixa. O saldo de investimento nunca amortiza despesa.
-   - Patrimônio = caixa + investimento.
-   - O dinheiro passa de um tipo para o outro só por transferência. O aporte é saída do caixa, e o resgate é entrada.
-   - Pix entre contas caixa do próprio casal é transferência interna, não despesa nem receita.
-   - O cartão só debita a fatura em conta caixa.
+5. **O fluxo de caixa soma as contas marcadas com "Fluxo de caixa".** Toda conta é `caixa` (na tela, "conta corrente": corrente, carteira) ou `investimento`, e tem a marca, que não depende do tipo. A conta corrente nasce marcada, o investimento nasce desmarcado, e a marca muda quando o casal quiser.
+   - O saldo projetado soma só as contas marcadas, cada uma com o seu saldo, e o total é a soma delas. A conta desmarcada não paga despesa.
+   - Patrimônio = todas as contas.
+   - O dinheiro entra no fluxo de caixa ou sai dele só por transferência entre uma conta marcada e uma desmarcada. O aporte é saída, e o resgate é entrada.
+   - Pix entre contas marcadas do próprio casal é transferência interna, não despesa nem receita, e não muda o total.
+   - O cartão só debita a fatura em conta corrente marcada.
    - Toda conta e todo cartão têm um titular, que é uma das pessoas da casa. A pessoa existe antes de ter conta no app, e o uid dela se liga quando ela entra.
-6. **Saldo projetado do dia D** = Σ âncoras das contas caixa + Σ realizados depois da âncora + Σ previstos até D.
+6. **Saldo projetado do dia D** = Σ âncoras das contas do fluxo de caixa + Σ realizados depois da âncora + Σ previstos até D.
    - A âncora é o saldo conferido no fim do dia dela: o realizado com data até esse dia já está nela.
 7. **Categorias têm dois níveis: categoria e subcategoria**, as duas cadastradas pelo usuário. Exemplo: Transporte → Uber, Combustível, Pedágios.
    - O lançamento aponta para uma subcategoria ou só para a categoria.
