@@ -60,13 +60,18 @@ beforeEach(async () => {
     await setDoc(doc(db, `${CASA}/people/p-bia`), { nome: 'Bia', arquivada: false });
     await setDoc(doc(db, 'households/casa2/people/p-caio'), { nome: 'Caio', arquivada: false });
     await setDoc(doc(db, `${CASA}/accounts/corrente`), conta());
-    await setDoc(doc(db, `${CASA}/accounts/reserva`), conta({ nome: 'Reserva', tipo: 'investimento', titular: 'p-bia' }));
+    await setDoc(doc(db, `${CASA}/accounts/reserva`), conta({ nome: 'Reserva', tipo: 'investimento', titular: 'p-bia', fluxoDeCaixa: false }));
+    // Investimento que entra no fluxo de caixa, e conta corrente que fica fora dele.
+    await setDoc(doc(db, `${CASA}/accounts/caixinha`), conta({ nome: 'Caixinha', tipo: 'investimento' }));
+    await setDoc(doc(db, `${CASA}/accounts/paralela`), conta({ nome: 'Paralela', fluxoDeCaixa: false }));
     await setDoc(doc(db, `${CASA}/cards/cartao1`), cartao());
     await setDoc(doc(db, `${CASA}/categories/transporte`), { nome: 'Transporte', arquivada: false });
     await setDoc(doc(db, `${CASA}/categories/uber`), { nome: 'Uber', mae: 'transporte', arquivada: false });
     await setDoc(doc(db, `${CASA}/categories/lazer`), { nome: 'Lazer', arquivada: false });
     await setDoc(doc(db, `${CASA}/transactions/manual1`), lancamento());
     await setDoc(doc(db, `${CASA}/transactions/imp1`), importado());
+    // Lançado quando a conta paralela ainda estava no fluxo de caixa.
+    await setDoc(doc(db, `${CASA}/transactions/manual-paralela`), lancamento({ data: '2026-10-10', conta: 'paralela' }));
     await setDoc(
       doc(db, `${CASA}/transactions/imp-transf`),
       importado({ descricao: 'Aporte', natureza: 'transferencia', contraConta: 'reserva' }),
@@ -113,9 +118,9 @@ function capturaSem(campo) {
   return c;
 }
 
-/** Conta caixa válida de Ana, com os campos trocados por `extra`. */
+/** Conta caixa válida de Ana, no fluxo de caixa, com os campos trocados por `extra`. */
 function conta(extra = {}) {
-  return { nome: 'Corrente', tipo: 'caixa', titular: 'p-ana', arquivada: false, ...extra };
+  return { nome: 'Corrente', tipo: 'caixa', titular: 'p-ana', arquivada: false, fluxoDeCaixa: true, ...extra };
 }
 
 /** Cartão válido de Ana, debitado na conta corrente, com os campos trocados por `extra`. */
@@ -324,8 +329,18 @@ describe('pessoas', () => {
 describe('contas', () => {
   test('o membro cria conta caixa e conta investimento de qualquer pessoa da casa', async () => {
     await assertSucceeds(gravar('bia', `${CASA}/accounts/c1`, conta()));
-    await assertSucceeds(gravar('bia', `${CASA}/accounts/c2`, conta({ tipo: 'investimento', titular: 'p-bia' })));
+    await assertSucceeds(gravar('bia', `${CASA}/accounts/c2`, conta({ tipo: 'investimento', titular: 'p-bia', fluxoDeCaixa: false })));
     await assertSucceeds(getDocs(collection(db('ana'), `${CASA}/accounts`)));
+  });
+
+  test('a marca do fluxo de caixa é booleana, não depende do tipo e muda depois de criada', async () => {
+    await assertSucceeds(gravar('ana', `${CASA}/accounts/c1`, conta({ tipo: 'investimento', fluxoDeCaixa: true })));
+    await assertSucceeds(gravar('ana', `${CASA}/accounts/c2`, conta({ fluxoDeCaixa: false })));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/accounts/corrente`), { fluxoDeCaixa: false }));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/accounts/reserva`), { fluxoDeCaixa: true }));
+    await assertFails(gravar('ana', `${CASA}/accounts/c3`, conta({ fluxoDeCaixa: 'sim' })));
+    await assertFails(gravar('ana', `${CASA}/accounts/c4`, conta({ fluxoDeCaixa: 1 })));
+    await assertFails(updateDoc(doc(db('ana'), `${CASA}/accounts/corrente`), { fluxoDeCaixa: null }));
   });
 
   test('o titular tem de ser pessoa da própria casa', async () => {
@@ -347,7 +362,7 @@ describe('contas', () => {
   });
 
   test('a conta sem campo obrigatório ou com campo a mais é negada', async () => {
-    for (const campo of ['nome', 'tipo', 'titular', 'arquivada']) {
+    for (const campo of ['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa']) {
       const dados = conta();
       delete dados[campo];
       await assertFails(gravar('ana', `${CASA}/accounts/sem-${campo}`, dados));
@@ -372,6 +387,12 @@ describe('cartões', () => {
     await assertFails(gravar('ana', `${CASA}/cards/k1`, cartao({ contaDebito: 'reserva' })));
     await assertFails(gravar('ana', `${CASA}/cards/k2`, cartao({ contaDebito: 'nao-existe' })));
     await assertFails(updateDoc(doc(db('ana'), `${CASA}/cards/cartao1`), { contaDebito: 'reserva' }));
+  });
+
+  test('o cartão debita só em conta corrente do fluxo de caixa', async () => {
+    await assertFails(gravar('ana', `${CASA}/cards/k1`, cartao({ contaDebito: 'paralela' })));
+    await assertFails(gravar('ana', `${CASA}/cards/k2`, cartao({ contaDebito: 'caixinha' })));
+    await assertFails(updateDoc(doc(db('ana'), `${CASA}/cards/cartao1`), { contaDebito: 'paralela' }));
   });
 
   test('os dias de fechamento e vencimento vão de 1 a 31, inteiros', async () => {
@@ -437,17 +458,29 @@ describe('lançamentos', () => {
     await assertSucceeds(gravar('bia', `${T}/n2`, lancamento({ natureza: 'receita', valorCentavos: 500000, status: 'realizado' })));
   });
 
-  test('conta caixa e categoria ou subcategoria são opcionais', async () => {
+  test('conta do fluxo de caixa e categoria ou subcategoria são opcionais', async () => {
     await assertSucceeds(gravar('ana', `${T}/n1`, lancamento({ conta: 'corrente', categoria: 'uber' })));
     await assertSucceeds(gravar('ana', `${T}/n2`, lancamento({ categoria: 'transporte' })));
   });
 
-  test('a conta tem de ser caixa da casa, e a categoria tem de existir', async () => {
+  test('a conta tem de ser do fluxo de caixa da casa, e a categoria tem de existir', async () => {
     await assertFails(gravar('ana', `${T}/n1`, lancamento({ conta: 'reserva' })));
+    await assertFails(gravar('ana', `${T}/n6`, lancamento({ conta: 'paralela' })));
     await assertFails(gravar('ana', `${T}/n2`, lancamento({ conta: 'nao-existe' })));
     await assertFails(gravar('ana', `${T}/n3`, lancamento({ categoria: 'nao-existe' })));
     await assertFails(gravar('ana', `${T}/n4`, lancamento({ conta: '../../casa2/accounts/x' })));
     await assertFails(gravar('ana', `${T}/n5`, lancamento({ categoria: 'uber/x/y' })));
+  });
+
+  test('o investimento marcado no fluxo de caixa recebe lançamento', async () => {
+    await assertSucceeds(gravar('ana', `${T}/n1`, lancamento({ conta: 'caixinha' })));
+    await assertSucceeds(gravar('bia', `${T}/n2`, lancamento({ natureza: 'receita', valorCentavos: 100, conta: 'caixinha' })));
+  });
+
+  test('o lançamento numa conta que saiu do fluxo de caixa se altera, mas nenhum passa para ela', async () => {
+    await assertSucceeds(updateDoc(doc(db('ana'), `${T}/manual-paralela`), { status: 'realizado', descricao: 'Feira' }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/manual1`), { conta: 'paralela' }));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${T}/manual-paralela`), { conta: 'corrente' }));
   });
 
   test('o id com "/" não alcança documento abaixo de um cadastro', async () => {

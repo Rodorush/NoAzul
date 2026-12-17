@@ -72,13 +72,17 @@ service cloud.firestore {
     }
 
     // O tipo não muda depois de criado: a conta caixa que debita um cartão
-    // não pode virar investimento.
+    // não pode virar investimento. A marca fluxoDeCaixa, que decide se o saldo
+    // da conta entra no fluxo de caixa, não depende do tipo e muda quando o
+    // casal quiser. Que a conta que debita um cartão ativo fique no fluxo, só
+    // o app confere: a regra não consulta os cartões.
     function contaValida(hid) {
       let d = request.resource.data;
-      return d.keys().hasAll(['nome', 'tipo', 'titular', 'arquivada'])
-        && d.keys().hasOnly(['nome', 'tipo', 'titular', 'arquivada'])
+      return d.keys().hasAll(['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa'])
+        && d.keys().hasOnly(['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa'])
         && cadastroValido(d)
         && d.tipo in ['caixa', 'investimento']
+        && d.fluxoDeCaixa is bool
         && pessoaDaCasa(hid, d.titular);
     }
 
@@ -86,7 +90,7 @@ service cloud.firestore {
       return v is int && v >= 1 && v <= 31;
     }
 
-    // O cartão só debita a fatura em conta caixa.
+    // O cartão só debita a fatura em conta caixa do fluxo de caixa.
     function cartaoValido(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['nome', 'titular', 'contaDebito', 'diaFechamento', 'diaVencimento', 'arquivada'])
@@ -96,7 +100,8 @@ service cloud.firestore {
         && diaDoMes(d.diaFechamento)
         && diaDoMes(d.diaVencimento)
         && idValido(d.contaDebito)
-        && get(doc(hid, 'accounts', d.contaDebito)).data.tipo == 'caixa';
+        && get(doc(hid, 'accounts', d.contaDebito)).data.tipo == 'caixa'
+        && get(doc(hid, 'accounts', d.contaDebito)).data.fluxoDeCaixa == true;
     }
 
     // Dois níveis: a mãe, se houver, é uma categoria sem mãe. O nível não muda
@@ -118,8 +123,10 @@ service cloud.firestore {
     // Lançamento do fluxo de caixa, com o valor em centavos e o sinal do lado
     // do caixa: receita positiva, despesa e fatura negativas. A transferência,
     // e só ela, tem a contraConta, a outra conta própria. A conta, opcional, é
-    // uma conta caixa: o investimento não paga despesa. Sem conta, o lançamento
-    // conta no caixa como um todo, como na planilha.
+    // uma conta do fluxo de caixa, de qualquer tipo: a conta fora dele não paga
+    // despesa. O lançamento que já estava numa conta que saiu do fluxo continua
+    // se alterando, sem trocar de conta. Sem conta, o lançamento conta no
+    // caixa como um todo, como na planilha.
     function lancamentoValido(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem'])
@@ -134,7 +141,9 @@ service cloud.firestore {
           || d.natureza == 'transferencia')
         && (d.natureza == 'transferencia') == ('contraConta' in d)
         && (!('contraConta' in d) || (idValido(d.contraConta) && exists(doc(hid, 'accounts', d.contraConta))))
-        && (!('conta' in d) || (idValido(d.conta) && get(doc(hid, 'accounts', d.conta)).data.tipo == 'caixa'))
+        && (!('conta' in d) || (idValido(d.conta)
+          && ((resource != null && resource.data.get('conta', null) == d.conta)
+            || get(doc(hid, 'accounts', d.conta)).data.fluxoDeCaixa == true)))
         && (!('categoria' in d) || (idValido(d.categoria) && exists(doc(hid, 'categories', d.categoria))));
     }
 
@@ -198,8 +207,8 @@ service cloud.firestore {
       }
 
       // Lançamentos: o membro lê, cria, altera e apaga o manual. O importado
-      // espelha a planilha, que é a referência: o cliente muda nele só a
-      // categoria, e só o import (admin) o grava e o remove.
+      // espelha a planilha: o cliente muda nele só a categoria, e só o import
+      // (admin) o grava e o remove.
       match /transactions/{lancamentoId} {
         allow read: if membro(hid);
         allow create: if membro(hid) && lancamentoValido(hid) && manualDoCliente();
