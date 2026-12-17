@@ -1,0 +1,96 @@
+package br.com.rodorush.noazul.fluxo
+
+import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.TipoConta
+import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.StatusLancamento
+import java.time.LocalDate
+
+/**
+ * Saldo conferido no banco ao fim do dia [data]. Todo realizado com data até [data] já está em
+ * [valorCentavos].
+ *
+ * @property conta id da conta caixa, ou `null` para o caixa como um todo, como a âncora da
+ * planilha.
+ */
+data class Ancora(val conta: String?, val data: LocalDate, val valorCentavos: Long)
+
+/** O saldo projetado ao fim do dia [data]. */
+data class SaldoDoDia(val data: LocalDate, val saldoCentavos: Long)
+
+/** O saldo projetado de cada dia de um período, em ordem de data. */
+data class Projecao(val dias: List<SaldoDoDia>) {
+
+    /** O saldo do último dia do período. */
+    val final: SaldoDoDia get() = dias.last()
+
+    /** O menor saldo do período. No empate, vale o primeiro dia: é quando o dinheiro aperta. */
+    val menor: SaldoDoDia get() = dias.minBy { it.saldoCentavos }
+}
+
+/**
+ * O saldo projetado das contas caixa, dia a dia. O saldo do dia D soma as âncoras, os realizados
+ * com data depois da âncora deles e os previstos até D. O saldo de investimento nunca entra.
+ */
+object SaldoProjetado {
+
+    /**
+     * Projeta o saldo do fim de cada dia, de [inicio] a [fim]. O que tem data antes de [inicio] já
+     * entra no saldo do primeiro dia.
+     *
+     * Vale a âncora mais recente de cada conta caixa e a mais recente do caixa todo. O lançamento
+     * segue a âncora da conta dele. Sem conta, ou numa conta sem âncora própria, ele segue a do
+     * caixa todo.
+     * - O previsto entra na data dele, mesmo o atrasado, de antes da âncora.
+     * - O realizado entra só com data depois da âncora que ele segue, porque até ela ele já está
+     *   no saldo conferido. Sem âncora a seguir, fica de fora.
+     * - A transferência move o valor na conta dela e o contrário na [Lancamento.contraConta],
+     *   quando esta é caixa. O aporte é saída, o resgate é entrada, e entre caixas a soma é zero.
+     *
+     * @param contas as contas da casa, arquivadas incluídas: é por elas que se sabe o que é caixa.
+     * @return `null` sem âncora de conta caixa nem do caixa todo: sem saldo conferido, não há de
+     * onde partir.
+     */
+    fun projetar(
+        ancoras: List<Ancora>,
+        lancamentos: List<Lancamento>,
+        contas: List<Conta>,
+        inicio: LocalDate,
+        fim: LocalDate,
+    ): Projecao? {
+        require(!fim.isBefore(inicio)) { "o fim vem antes do início" }
+        val caixa = contas.filter { it.tipo == TipoConta.CAIXA }.map { it.id }.toSet()
+        val vigentes = ancoras
+            .filter { it.conta == null || it.conta in caixa }
+            .groupBy { it.conta }
+            .mapValues { (_, daConta) -> daConta.maxBy { it.data } }
+        if (vigentes.isEmpty()) return null
+
+        val movimentos = mutableMapOf<LocalDate, Long>()
+        fun mover(conta: String?, valor: Long, l: Lancamento) {
+            if (conta != null && conta !in caixa) return
+            if (l.status == StatusLancamento.REALIZADO) {
+                val ancora = vigentes[conta] ?: vigentes[null] ?: return
+                if (!l.data.isAfter(ancora.data)) return
+            }
+            movimentos.merge(l.data, valor, Long::plus)
+        }
+        for (l in lancamentos) {
+            mover(l.conta, l.valorCentavos, l)
+            if (l.natureza == Natureza.TRANSFERENCIA && l.contraConta != null) mover(l.contraConta, -l.valorCentavos, l)
+        }
+
+        var saldo = vigentes.values.sumOf { it.valorCentavos } +
+            movimentos.filterKeys { it.isBefore(inicio) }.values.sum()
+        return Projecao(
+            generateSequence(inicio) { it.plusDays(1) }
+                .takeWhile { !it.isAfter(fim) }
+                .map { dia ->
+                    saldo += movimentos[dia] ?: 0
+                    SaldoDoDia(dia, saldo)
+                }
+                .toList(),
+        )
+    }
+}

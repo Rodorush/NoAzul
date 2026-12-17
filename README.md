@@ -133,7 +133,12 @@ Firestore: households/{hid}/transactions      ◄── lançamento à mão no a
 Faturas → saldo projetado                     (planejado)
 ```
 
-O saldo projetado do dia D soma as âncoras de saldo das contas caixa, os realizados depois da âncora e os previstos até D.
+O saldo projetado do dia D soma as âncoras de saldo das contas caixa, os realizados depois da âncora e os previstos até D. A âncora é o saldo conferido no fim do dia dela, e o realizado com data até esse dia já está nela. O motor desse cálculo está em `fluxo/SaldoProjetado.kt`, ainda sem tela:
+
+- Vale a âncora mais recente de cada conta caixa e a do caixa todo, que é a da planilha. O lançamento sem conta, ou de conta sem âncora própria, segue a do caixa todo.
+- O previsto entra na data dele, mesmo atrasado. O realizado entra só com data depois da âncora que ele segue.
+- O aporte é saída do caixa, e o resgate é entrada. A transferência entre contas caixa soma zero.
+- O saldo é o do fim de cada dia. O menor saldo do período vem com a data, e no empate vale o primeiro dia.
 
 ---
 
@@ -227,6 +232,7 @@ NoAzul/
 │   │   ├── captura/              Coletor e allowlist
 │   │   ├── casa/                 Casa do casal no Firestore
 │   │   ├── lancamento/           Lançamentos, a validação e o valor em reais
+│   │   ├── fluxo/                Saldo projetado
 │   │   ├── di/                   Módulos do Koin
 │   │   └── ui/                   Telas em Compose
 │   ├── src/test/                 Testes unitários (JUnit)
@@ -259,7 +265,15 @@ NoAzul/
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor, da validação dos cadastros e dos lançamentos, do valor em reais e dos view models.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros e dos lançamentos, do valor em reais, do saldo projetado e dos view models.
+
+O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
+
+```bash
+node scripts/planilha.mjs dados-reais/planilha.xlsx --json dados-reais/planilha.json
+```
+
+O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar outra vez.
 
 ### Regras do Firestore
 

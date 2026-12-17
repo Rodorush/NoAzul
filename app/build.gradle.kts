@@ -34,6 +34,14 @@ android {
     }
 }
 
+// O teste de aceitação do saldo projetado lê a planilha real, fora do git: sem esta entrada, o Gradle
+// daria o teste como em dia depois de a planilha mudar.
+tasks.withType<Test>().configureEach {
+    inputs.files(rootProject.file("dados-reais/planilha.json"))
+        .withPropertyName("planilhaReal")
+        .withPathSensitivity(PathSensitivity.NONE)
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -61,4 +69,6 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // O org.json do android.jar é stub no teste unitário: o teste com a planilha real lê o JSON com este.
+    testImplementation(libs.org.json)
 }
