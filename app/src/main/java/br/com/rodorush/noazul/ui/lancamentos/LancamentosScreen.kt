@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -245,8 +246,10 @@ private fun ListaLancamentos(
     val planilha = stringResource(R.string.lancamentos_planilha)
     val nomes = nomesDasCategorias(pronto.cadastros.categorias)
     val fundoPrevisto = corDoPrevisto()
+    // Cada mês abre no topo: a rolagem do mês anterior não passa para o seguinte.
+    val rolagem = rememberSaveable(pronto.mes, saver = LazyListState.Saver) { LazyListState() }
     // A margem de baixo deixa o último item livre do botão de adicionar.
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), rolagem, contentPadding = PaddingValues(bottom = 88.dp)) {
         if (pronto.lancamentos.isEmpty()) {
             item {
                 Text(
