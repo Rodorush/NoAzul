@@ -77,9 +77,10 @@ O app não copia o formato da planilha: ele trabalha conta a conta, e a referên
 - Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
 
 ### Saldo conferido
-- No topo dos lançamentos fica o que o app espera no banco hoje, com o dia da última conferência.
-- **Conferir:** o casal digita a soma das contas do fluxo de caixa no banco, e o app mostra a diferença para o que espera antes de gravar. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente.
-- O saldo é o do caixa todo, como a linha 2 da planilha. Conferir de novo no mesmo dia troca o saldo daquele dia.
+- No topo dos lançamentos fica o que o app espera no banco hoje, somando as contas do fluxo de caixa, com o dia da última conferência. A conta do fluxo que ainda não foi conferida aparece num aviso embaixo.
+- **Conferir:** um campo por conta ativa do fluxo de caixa, com o nome dela. O casal digita o saldo de cada uma como o app do banco mostra, e o app mostra, antes de gravar, o que espera em cada conta, a diferença de cada uma e a do total. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente.
+- Todas as contas são conferidas juntas: o Salvar só habilita com todos os campos preenchidos, e a conta zerada vai com 0. Conferir de novo no mesmo dia troca os saldos daquele dia.
+- O realizado sem conta entra no total, fora dos campos. Quando ele explica a diferença de uma conta, o total bate, e basta dar a conta a ele.
 
 ### Cadastros
 - Pessoas, contas, cartões e categorias da casa, numa aba cada, com criar, editar e arquivar. Nada se apaga: o item arquivado sai da lista e volta pela chave "Mostrar arquivados".
@@ -140,20 +141,22 @@ Firestore: households/{hid}/transactions      ◄── lançamento à mão no a
         ▼
 Faturas → saldo projetado                     (planejado)
         ▲
-Firestore: households/{hid}/anchors           ◄── conferência do saldo no app
+Firestore: households/{hid}/anchors           ◄── conferência conta a conta no app
 ```
 
 O saldo projetado do dia D soma as âncoras de saldo das contas do fluxo de caixa, os realizados depois da âncora e os previstos até D. A âncora é o saldo conferido no fim do dia dela, e o realizado com data até esse dia já está nela. O motor desse cálculo está em `fluxo/SaldoProjetado.kt`, e a tela do saldo projetado ainda não existe:
 
-- Vale a âncora mais recente de cada conta do fluxo e a do caixa todo, que é a da planilha. O lançamento sem conta, ou de conta sem âncora própria, segue a do caixa todo.
+- Vale a âncora mais recente de cada conta do fluxo e a do caixa todo. O lançamento sem conta, ou de conta sem âncora própria, segue a do caixa todo.
 - O previsto entra na data dele, mesmo atrasado. O realizado entra só com data depois da âncora que ele segue.
 - O aporte, de uma conta do fluxo para uma de fora, é saída, e o resgate é entrada. A transferência entre contas do fluxo soma zero.
 - O saldo é o do fim de cada dia. O menor saldo do período vem com a data, e no empate vale o primeiro dia.
 
-A âncora nasce da conferência no app (`fluxo/Conferencia.kt`) e fica em `households/{hid}/anchors`, uma por dia, com o id `caixa-AAAA-MM-DD`:
+A âncora nasce da conferência no app (`fluxo/Conferencia.kt`) e fica em `households/{hid}/anchors`, uma por conta por dia, com o id `conta-{id}-AAAA-MM-DD`, e a do caixa todo com o id `caixa-AAAA-MM-DD`:
 
-- **O que o app espera no banco** é a última âncora mais os realizados com data depois dela, até hoje. O previsto não entra, porque ainda não está no banco.
-- **A conferência grava a âncora no fim de ontem:** o saldo informado menos o que os realizados de hoje movem no caixa. Assim o realizado de hoje entra no saldo, lançado antes ou depois da conferência.
+- **O que o app espera em cada conta** é a última âncora dela mais os realizados dela com data depois da âncora, até hoje. O previsto não entra, porque ainda não está no banco. O total é o saldo projetado de hoje sem os previstos.
+- **A conferência grava a âncora de cada conta no fim de ontem:** o saldo informado menos o que os realizados de hoje movem na conta. Assim o realizado de hoje entra no saldo, lançado antes ou depois da conferência.
+- **A âncora do caixa todo guarda o que não tem âncora própria**, como o lançamento sem conta. A conferência a grava junto com as das contas, num lote só, com o oposto do que os realizados de hoje sem âncora própria movem, quase sempre zero. O realizado sem conta de até ontem já está nos saldos informados, e o de hoje em diante entra no total.
+- A âncora do caixa todo que veio antes, da planilha ou de uma conferência de campo único, perde a vigência na primeira conferência conta a conta.
 
 ---
 
@@ -322,7 +325,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
   - O cliente só cria captura, no formato do coletor e em nome de quem grava. Não altera nem apaga.
   - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que a marca do fluxo de caixa é booleana, que o cartão debita numa conta corrente do fluxo de caixa e que a subcategoria fica sob uma categoria de primeiro nível. O uid da pessoa só o admin grava.
   - Nos lançamentos, o membro cria, altera e apaga o manual, de receita ou despesa. No importado, muda só a categoria, e só o import o grava e o remove. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é do fluxo de caixa e que a categoria existe. O lançamento que já estava numa conta que saiu do fluxo continua se alterando, sem trocar de conta.
-  - Nas âncoras, o membro lê, cria e confere de novo no mesmo dia, e ninguém apaga. A regra confere a data, o valor inteiro e que o id é o da data.
+  - Nas âncoras, o membro lê, cria e confere de novo no mesmo dia, e ninguém apaga. A regra confere a data, o valor inteiro, que a conta, quando há, existe na casa e que o id junta a conta e a data.
   - O que não tem regra é negado.
 - **Escrita por cima das regras** só com credencial de admin. O `scripts/casa.mjs` e o `scripts/planilha.mjs` usam a sessão de dono da Firebase CLI, sem chave de conta de serviço: o primeiro para criar a casa, pôr membros e ligar a pessoa ao uid, e o segundo para gravar o histórico da planilha.
 - **Captura mínima.** O coletor lê só os pacotes da allowlist e guarda o pacote, o título, o texto, a hora e o uid de quem capturou.
@@ -338,7 +341,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - O app ainda não interpreta as capturas. Os parsers e os lançamentos chegam no C2.
 - O lançamento que veio da planilha muda só pela planilha. No app, só a categoria dele se edita.
 - O app lança à mão só receita e despesa. Fatura e transferência, por enquanto, vêm só do import.
-- A âncora é só do caixa todo: a conferência ainda não é conta a conta.
+- A conta arquivada que continua marcada com "Fluxo de caixa" sai da conferência, mas a última âncora dela fica no total. Ao encerrar uma conta, desmarcar a marca.
 - Que a conta que debita um cartão ativo fique no fluxo de caixa, só o app confere. A regra do Firestore não consulta os cartões.
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
