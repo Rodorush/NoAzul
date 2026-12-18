@@ -13,6 +13,7 @@ import java.time.format.DateTimeParseException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.map
 
 /**
  * [LancamentoRepository] em `households/{hid}/transactions`, com os campos que `firestore.rules`
@@ -30,6 +31,12 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
 
     override fun depoisDe(hid: String, data: LocalDate): Flow<List<Lancamento>> =
         ouvir("depoisDe", colecao(hid).whereGreaterThan(DATA, data.toString()).orderBy(DATA))
+
+    // Sem orderBy: a igualdade num campo com a ordem em outro pediria um índice composto.
+    override fun previstos(hid: String): Flow<List<Lancamento>> =
+        ouvir("previstos", colecao(hid).whereEqualTo(STATUS, StatusLancamento.PREVISTO.valor)).map { lista ->
+            lista.sortedBy { it.data }
+        }
 
     /** Os lançamentos de [consulta], de novo a cada mudança. A falha fecha o fluxo, com [nome] no log. */
     private fun ouvir(nome: String, consulta: Query): Flow<List<Lancamento>> = callbackFlow {
@@ -72,7 +79,7 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
         put(DATA, l.data.toString())
         put("descricao", l.descricao)
         put("valorCentavos", l.valorCentavos)
-        put("status", l.status.valor)
+        put(STATUS, l.status.valor)
         put("natureza", l.natureza.valor)
         put("origem", l.origem.valor)
         l.conta?.let { put("conta", it) }
@@ -92,7 +99,7 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
             data = data,
             descricao = d.getString("descricao") ?: return null,
             valorCentavos = d.getLong("valorCentavos") ?: return null,
-            status = StatusLancamento.de(d.getString("status")) ?: return null,
+            status = StatusLancamento.de(d.getString(STATUS)) ?: return null,
             natureza = Natureza.de(d.getString("natureza")) ?: return null,
             origem = Origem.de(d.getString("origem")) ?: return null,
             conta = d.getString("conta"),
@@ -110,6 +117,7 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
         const val TAG = "FirestoreLancamentoRepo"
         const val LANCAMENTOS = "transactions"
         const val DATA = "data"
+        const val STATUS = "status"
         const val CATEGORIA = "categoria"
     }
 }

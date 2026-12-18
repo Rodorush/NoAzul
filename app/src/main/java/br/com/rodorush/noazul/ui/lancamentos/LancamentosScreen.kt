@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -22,6 +23,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -66,8 +69,10 @@ import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.fluxo.Ancora
+import br.com.rodorush.noazul.fluxo.Coluna
 import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.fluxo.ContaNaConferencia
+import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
@@ -105,6 +110,7 @@ fun LancamentosRota(onVoltar: () -> Unit, viewModel: LancamentosViewModel = koin
         onVoltar = onVoltar,
         onMesAnterior = viewModel::mesAnterior,
         onProximoMes = viewModel::proximoMes,
+        onEscolherConta = viewModel::escolherConta,
         onSalvar = viewModel::salvar,
         onRealizar = { viewModel.realizar(it) },
         onConferir = { viewModel.conferir(it) },
@@ -116,10 +122,14 @@ fun LancamentosRota(onVoltar: () -> Unit, viewModel: LancamentosViewModel = koin
 }
 
 /**
- * Lançamentos de um mês, em ordem de data, com o previsto destacado como a célula amarela da
- * planilha. Lança à mão, marca o previsto como realizado e apaga o manual, com desfazer. No topo, o
- * saldo conferido e a conferência.
+ * O fluxo de caixa de um mês, como a aba da planilha: os lançamentos em ordem de data, cada um com
+ * o saldo depois dele, e o previsto destacado como a célula amarela. Lança à mão, marca o previsto
+ * como realizado e apaga o manual, com desfazer. No topo, o saldo de hoje no banco no total e em
+ * cada conta do fluxo de caixa, que escolhe o que a lista mostra, e a conferência.
  *
+ * Os nomes seguem "Lancamentos" porque a tela nasceu como a lista de lançamentos do mês.
+ *
+ * @param onEscolherConta mostra só a conta do id, ou o total, com `null`.
  * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
  * @param onConferir grava as âncoras para o saldo de cada conta no banco, pelo id, em centavos, com
  * sinal.
@@ -133,6 +143,7 @@ fun LancamentosScreen(
     onVoltar: () -> Unit,
     onMesAnterior: () -> Unit,
     onProximoMes: () -> Unit,
+    onEscolherConta: (String?) -> Unit,
     onSalvar: (Lancamento) -> ErroLancamento?,
     onRealizar: (Lancamento) -> Unit,
     onConferir: (Map<String, Long>) -> Unit,
@@ -199,7 +210,8 @@ fun LancamentosScreen(
                 EstadoLancamentos.SemCasa -> Mensagem(stringResource(R.string.lancamentos_sem_casa), onTentarDeNovo)
                 EstadoLancamentos.Erro -> Mensagem(stringResource(R.string.lancamentos_erro), onTentarDeNovo)
                 is EstadoLancamentos.Pronto -> {
-                    FaixaSaldo(estado.conferencia, onConferir = { conferindo = true })
+                    FaixaContas(estado.conferencia, estado.fluxo.conta, onEscolherConta)
+                    FaixaConferencia(estado.conferencia, onConferir = { conferindo = true })
                     SeletorMes(estado.mes, onMesAnterior, onProximoMes)
                     ListaLancamentos(estado, onEditar = { editando = it }, onRealizar = onRealizar)
                 }
@@ -222,7 +234,8 @@ fun LancamentosScreen(
     if (pronto != null && id != null) {
         val fechar = { editando = null }
         if (id.isEmpty()) {
-            DialogoLancamento(null, pronto.cadastros, novoEm(pronto.mes, hoje), hoje, onSalvar, onApagar, fechar)
+            // Com uma conta escolhida, o lançamento novo já vem nela.
+            DialogoLancamento(null, pronto.cadastros, novoEm(pronto.mes, hoje), hoje, onSalvar, onApagar, fechar, pronto.fluxo.conta)
         } else {
             // O id que saiu da lista não mostra nada, para não virar um lançamento novo.
             pronto.lancamentos.firstOrNull { it.id == id }?.let {
@@ -237,27 +250,53 @@ private fun novoEm(mes: YearMonth, hoje: LocalDate): LocalDate =
     if (YearMonth.from(hoje) == mes) hoje else mes.atDay(1)
 
 /**
- * O que o app espera no banco hoje, somando as contas do fluxo de caixa, e o dia da última
- * conferência, com o botão de conferir. A âncora vale no fim do dia anterior ao da conferência.
+ * "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o que o app espera no banco
+ * hoje, o mesmo número da conferência. A [escolhida] é a que a lista mostra, ou `null` no total.
  */
 @Composable
-private fun FaixaSaldo(conferencia: Conferencia, onConferir: () -> Unit) {
-    val total = conferencia.total
+private fun FaixaContas(conferencia: Conferencia, escolhida: String?, onEscolher: (String?) -> Unit) {
+    val semConferencia = stringResource(R.string.fluxo_sem_conferencia)
+    LazyRow(
+        Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            FilterChip(
+                selected = escolhida == null,
+                onClick = { onEscolher(null) },
+                label = { Text(stringResource(R.string.fluxo_todas, conferencia.total?.let(Dinheiro::formatar) ?: semConferencia)) },
+            )
+        }
+        items(conferencia.contas, key = { it.conta.id }) { c ->
+            FilterChip(
+                selected = escolhida == c.conta.id,
+                onClick = { onEscolher(c.conta.id) },
+                label = {
+                    Text(stringResource(R.string.fluxo_conta, c.conta.nome, c.esperadoNoBanco?.let(Dinheiro::formatar) ?: semConferencia))
+                },
+            )
+        }
+    }
+}
+
+/**
+ * O dia da última conferência, com o botão de conferir. A âncora vale no fim do dia anterior ao da
+ * conferência.
+ */
+@Composable
+private fun FaixaConferencia(conferencia: Conferencia, onConferir: () -> Unit) {
     val dia = conferencia.ultimaConferencia
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 8.dp, top = 4.dp),
+            .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            if (total == null || dia == null) {
-                Text(stringResource(R.string.conferencia_nenhuma), style = MaterialTheme.typography.bodyLarge)
+            if (dia == null) {
+                Text(stringResource(R.string.conferencia_nenhuma), style = MaterialTheme.typography.bodyMedium)
             } else {
-                Text(
-                    stringResource(R.string.conferencia_no_banco, Dinheiro.formatar(total)),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
                 Text(
                     stringResource(R.string.conferencia_em, dia.format(FORMATO_DIA)),
                     style = MaterialTheme.typography.bodySmall,
@@ -430,14 +469,17 @@ private fun SeletorMes(mes: YearMonth, onMesAnterior: () -> Unit, onProximoMes: 
     }
 }
 
+/**
+ * O fluxo de caixa do mês: o saldo anterior e cada lançamento com a coluna da planilha em que cai
+ * e o saldo depois dele.
+ */
 @Composable
 private fun ListaLancamentos(
     pronto: EstadoLancamentos.Pronto,
     onEditar: (String) -> Unit,
     onRealizar: (Lancamento) -> Unit,
 ) {
-    val previsto = stringResource(R.string.lancamentos_previsto)
-    val realizado = stringResource(R.string.lancamentos_realizado)
+    val fluxo = pronto.fluxo
     val planilha = stringResource(R.string.lancamentos_planilha)
     val nomes = nomesDasCategorias(pronto.cadastros.categorias)
     val fundoPrevisto = corDoPrevisto()
@@ -445,7 +487,8 @@ private fun ListaLancamentos(
     val rolagem = rememberSaveable(pronto.mes, saver = LazyListState.Saver) { LazyListState() }
     // A margem de baixo deixa o último item livre do botão de adicionar.
     LazyColumn(Modifier.fillMaxSize(), rolagem, contentPadding = PaddingValues(bottom = 88.dp)) {
-        if (pronto.lancamentos.isEmpty()) {
+        item { SaldoAnterior(fluxo) }
+        if (fluxo.linhas.isEmpty()) {
             item {
                 Text(
                     stringResource(R.string.lancamentos_vazio),
@@ -455,11 +498,12 @@ private fun ListaLancamentos(
                 )
             }
         }
-        items(pronto.lancamentos, key = { it.id }) { l ->
+        items(fluxo.linhas, key = { it.lancamento.id }) { linha ->
+            val l = linha.lancamento
             val ehPrevisto = l.status == StatusLancamento.PREVISTO
             val detalhe = listOfNotNull(
                 l.data.format(FORMATO_DIA),
-                if (ehPrevisto) previsto else realizado,
+                textoColuna(linha.coluna),
                 planilha.takeIf { l.origem == Origem.IMPORT },
                 l.categoria?.let { nomes[it] },
                 l.conta?.let { id -> pronto.cadastros.contas.firstOrNull { it.id == id }?.nome },
@@ -469,7 +513,12 @@ private fun ListaLancamentos(
                 supportingContent = { Text(detalhe) },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(Dinheiro.formatar(l.valorCentavos), style = MaterialTheme.typography.bodyLarge)
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(Dinheiro.formatar(linha.valor), style = MaterialTheme.typography.bodyLarge)
+                            linha.saldo?.let {
+                                Text(Dinheiro.formatar(it), style = MaterialTheme.typography.bodySmall, color = corDoSaldo(it))
+                            }
+                        }
                         if (ehPrevisto && l.origem == Origem.MANUAL) {
                             IconButton(onClick = { onRealizar(l) }) {
                                 Icon(painterResource(R.drawable.ic_realizar), stringResource(R.string.lancamentos_realizar))
@@ -488,6 +537,45 @@ private fun ListaLancamentos(
     }
 }
 
+/**
+ * A primeira linha da lista: o saldo do fim do mês anterior, de onde o saldo das linhas parte. Sem
+ * âncora, diz o que falta conferir.
+ */
+@Composable
+private fun SaldoAnterior(fluxo: FluxoDoMes) {
+    val saldo = fluxo.saldoAnterior
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.fluxo_saldo_anterior)) },
+        supportingContent = if (saldo == null) {
+            {
+                Text(
+                    stringResource(
+                        if (fluxo.conta != null) R.string.fluxo_conta_sem_conferencia else R.string.fluxo_casa_sem_conferencia,
+                    ),
+                )
+            }
+        } else {
+            null
+        },
+        trailingContent = saldo?.let { { Text(Dinheiro.formatar(it), style = MaterialTheme.typography.bodyLarge, color = corDoSaldo(it)) } },
+    )
+}
+
+/** O saldo negativo em vermelho: é quando o dinheiro sai do azul. */
+@Composable
+private fun corDoSaldo(centavos: Long): Color =
+    if (centavos < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+
+@Composable
+private fun textoColuna(coluna: Coluna): String = stringResource(
+    when (coluna) {
+        Coluna.A_RECEBER -> R.string.fluxo_a_receber
+        Coluna.RECEBIDO -> R.string.fluxo_recebido
+        Coluna.A_PAGAR -> R.string.fluxo_a_pagar
+        Coluna.PAGO -> R.string.fluxo_pago
+    },
+)
+
 /** Nome de cada categoria por id. A subcategoria vem com a categoria: "Transporte › Uber". */
 @Composable
 private fun nomesDasCategorias(categorias: List<Categoria>): Map<String, String> {
@@ -505,6 +593,7 @@ private fun nomesDasCategorias(categorias: List<Categoria>): Map<String, String>
  *
  * @param original o lançamento como está gravado, ou `null` num lançamento novo.
  * @param dataInicial o dia que o formulário mostra ao abrir.
+ * @param contaInicial a conta do lançamento novo ao abrir, ou `null` para sem conta.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -516,6 +605,7 @@ private fun DialogoLancamento(
     onSalvar: (Lancamento) -> ErroLancamento?,
     onApagar: (Lancamento) -> Unit,
     onFechar: () -> Unit,
+    contaInicial: String? = null,
 ) {
     val importado = original?.origem == Origem.IMPORT
     val editavel = !importado
@@ -525,7 +615,7 @@ private fun DialogoLancamento(
     var descricao by rememberSaveable { mutableStateOf(original?.descricao.orEmpty()) }
     // No lançamento novo, o status segue a data até ser escolhido: futuro é previsto.
     var status by rememberSaveable { mutableStateOf(original?.status) }
-    var conta by rememberSaveable { mutableStateOf(original?.conta.orEmpty()) }
+    var conta by rememberSaveable { mutableStateOf((if (original != null) original.conta else contaInicial).orEmpty()) }
     var categoria by rememberSaveable { mutableStateOf(original?.categoria.orEmpty()) }
     var escolhendoData by rememberSaveable { mutableStateOf(false) }
     var erro by remember { mutableStateOf<ErroLancamento?>(null) }
@@ -772,6 +862,7 @@ private fun LancamentosScreenPreview() {
         Lancamento("2", dia, "Uber", -2_350, StatusLancamento.REALIZADO, Natureza.DESPESA, categoria = "u", conta = "c1"),
         Lancamento("3", dia.withDayOfMonth(20), "Luz", -18_000, StatusLancamento.PREVISTO, Natureza.DESPESA),
     )
+    val ancoras = listOf(Ancora("c1", dia.minusDays(1), 150_000))
     NoAzulTheme {
         LancamentosScreen(
             estado = EstadoLancamentos.Pronto(
@@ -779,13 +870,15 @@ private fun LancamentosScreenPreview() {
                 YearMonth.from(dia),
                 lancamentos,
                 cadastros,
-                Conferencia.de(listOf(Ancora("c1", dia.minusDays(1), 150_000)), lancamentos, cadastros.contas, dia),
+                Conferencia.de(ancoras, lancamentos, cadastros.contas, dia),
+                FluxoDoMes.de(ancoras, lancamentos, cadastros.contas, YearMonth.from(dia)),
             ),
             aviso = null,
             hoje = dia,
             onVoltar = {},
             onMesAnterior = {},
             onProximoMes = {},
+            onEscolherConta = {},
             onSalvar = { null },
             onRealizar = {},
             onConferir = {},

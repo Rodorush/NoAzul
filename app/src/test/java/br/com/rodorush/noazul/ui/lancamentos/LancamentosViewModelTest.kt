@@ -392,6 +392,47 @@ class LancamentosViewModelTest {
             assertEquals(AvisoLancamentos.FalhaAoConferir, viewModel.aviso.value)
         }
 
+    @Test
+    fun `escolher uma conta mostra o fluxo so dela, e a que sai do fluxo volta ao total`() = runTest(despachante) {
+        cadastros.contas.value = listOf(corrente, carteira)
+        ancoras.lista.value = listOf(Ancora("corrente", hoje.minusDays(1), 1_000), Ancora("carteira", hoje.minusDays(1), 300))
+        val naCorrente = mercado.copy(id = "m2", data = LocalDate.of(2026, 12, 18), valorCentavos = -200, conta = "corrente")
+        repositorio.lancamentos.value = listOf(mercado, naCorrente)
+        observar()
+        assertNull(pronto().fluxo.conta)
+        assertEquals(listOf("m2", "m1"), pronto().fluxo.linhas.map { it.lancamento.id })
+        assertEquals(1_300L, pronto().fluxo.saldoAnterior)
+
+        viewModel.escolherConta("corrente")
+        assertEquals("corrente", pronto().fluxo.conta)
+        assertEquals(listOf("m2" to 800L), pronto().fluxo.linhas.map { it.lancamento.id to it.saldo })
+        // A lista do formulário continua com o mês todo.
+        assertEquals(listOf("m1", "m2"), pronto().lancamentos.map { it.id })
+
+        cadastros.contas.value = listOf(corrente.copy(fluxoDeCaixa = false), carteira)
+        assertNull(pronto().fluxo.conta)
+        cadastros.contas.value = listOf(corrente.copy(arquivada = true), carteira)
+        assertNull(pronto().fluxo.conta)
+
+        cadastros.contas.value = listOf(corrente, carteira)
+        viewModel.escolherConta(null)
+        assertNull(pronto().fluxo.conta)
+    }
+
+    @Test
+    fun `o previsto atrasado de antes da ancora entra no saldo do mes seguinte`() = runTest(despachante) {
+        cadastros.contas.value = listOf(corrente)
+        ancoras.lista.value = listOf(Ancora("corrente", hoje.minusDays(1), 1_000))
+        val atrasado = mercado.copy(id = "a1", data = LocalDate.of(2026, 12, 10), valorCentavos = -100, conta = "corrente")
+        repositorio.lancamentos.value = listOf(atrasado)
+        observar()
+        assertEquals(900L, pronto().fluxo.saldoFinal)
+
+        viewModel.proximoMes()
+        assertEquals(YearMonth.of(2027, 1), pronto().fluxo.mes)
+        assertEquals(900L, pronto().fluxo.saldoAnterior)
+    }
+
     private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {
         override val usuario = MutableStateFlow(inicial)
         override suspend fun entrarComGoogle(idToken: String) = Unit
@@ -433,6 +474,9 @@ class LancamentosViewModelTest {
             cortes += hid to data
             lancamentos.map { lista -> lista.filter { it.data.isAfter(data) } }.collect { emit(it) }
         }
+
+        override fun previstos(hid: String): Flow<List<Lancamento>> =
+            lancamentos.map { lista -> lista.filter { it.status == StatusLancamento.PREVISTO }.sortedBy { it.data } }
 
         override fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit) {
             if (recusar) aoFalhar() else salvos += hid to lancamento

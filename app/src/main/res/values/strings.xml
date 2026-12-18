@@ -8,10 +8,9 @@
 
     <string name="home_conectado_como">Conectado como %1$s</string>
     <string name="home_conectado">Conectado</string>
-    <string name="home_em_construcao">O fluxo de caixa chega nos próximos ciclos.</string>
     <string name="home_sair">Sair</string>
     <string name="home_cadastros">Cadastros</string>
-    <string name="home_lancamentos">Lançamentos</string>
+    <string name="home_lancamentos">Fluxo de caixa</string>
 
     <string name="comum_escolher">Escolher</string>
     <string name="comum_tentar_de_novo">Tentar de novo</string>
@@ -105,7 +104,7 @@
     <string name="cadastros_erro_nivel">A categoria não muda de nível depois de criada.</string>
     <string name="cadastros_erro_indisponivel">Os cadastros ainda não carregaram.</string>
 
-    <string name="lancamentos_titulo">Lançamentos</string>
+    <string name="lancamentos_titulo">Fluxo de caixa</string>
     <string name="lancamentos_voltar">Voltar</string>
     <string name="lancamentos_adicionar">Adicionar</string>
     <string name="lancamentos_mes_anterior">Mês anterior</string>
@@ -149,9 +148,20 @@
 
     <string name="lancamentos_falha_ao_conferir">O servidor recusou o saldo conferido.</string>
 
+    <string name="fluxo_todas">Todas · %1$s</string>
+    <string name="fluxo_conta">%1$s · %2$s</string>
+    <string name="fluxo_sem_conferencia">sem conferência</string>
+    <string name="fluxo_saldo_anterior">Saldo anterior</string>
+    <string name="fluxo_conta_sem_conferencia">Esta conta ainda não foi conferida. Confira para ver o saldo dela.</string>
+    <string name="fluxo_casa_sem_conferencia">Confira o saldo das contas para ver o saldo do mês.</string>
+    <!-- As colunas da planilha: o previsto é "a receber" ou "a pagar", e o realizado, "recebido" ou "pago". -->
+    <string name="fluxo_a_receber">a receber</string>
+    <string name="fluxo_recebido">recebido</string>
+    <string name="fluxo_a_pagar">a pagar</string>
+    <string name="fluxo_pago">pago</string>
+
     <string name="conferencia_nenhuma">Nenhum saldo conferido</string>
-    <string name="conferencia_no_banco">No banco, pelo app: %1$s</string>
-    <string name="conferencia_em">Conferido em %1$s</string>
+    <string name="conferencia_em">No banco hoje, pelo app. Conferido em %1$s.</string>
     <!-- Só aparece com pelo menos uma conta sem conferência. -->
     <plurals name="conferencia_contas_sem_conferencia">
         <item quantity="one">%d conta sem conferência</item>

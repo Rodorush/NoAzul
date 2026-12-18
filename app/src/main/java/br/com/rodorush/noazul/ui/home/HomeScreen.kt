@@ -27,7 +27,8 @@ import br.com.rodorush.noazul.ui.coletor.EstadoColetor
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 
 /**
- * Tela provisória depois do login, até o fluxo de caixa existir.
+ * Tela inicial depois do login: o estado do coletor e o caminho para o fluxo de caixa e os
+ * cadastros.
  *
  * @param coletor a seção do coletor de notificações, separada para o preview não depender do Koin.
  */
@@ -52,12 +53,6 @@ fun HomeScreen(
             text = usuario.nome?.let { stringResource(R.string.home_conectado_como, it) }
                 ?: stringResource(R.string.home_conectado),
             style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.home_em_construcao),
-            style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(16.dp))

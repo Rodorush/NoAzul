@@ -14,6 +14,12 @@ interface LancamentoRepository {
     fun depoisDe(hid: String, data: LocalDate): Flow<List<Lancamento>>
 
     /**
+     * Os lançamentos previstos da casa [hid], de qualquer data, em ordem de data. O saldo projetado
+     * conta o previsto atrasado, mesmo o de antes da âncora. Emite de novo a cada mudança.
+     */
+    fun previstos(hid: String): Flow<List<Lancamento>>
+
+    /**
      * Grava [lancamento] na casa [hid], criando um documento novo se o id estiver vazio. Do
      * importado grava só a categoria. Não espera o servidor: sem rede, a gravação fica no cache e já
      * aparece na lista.

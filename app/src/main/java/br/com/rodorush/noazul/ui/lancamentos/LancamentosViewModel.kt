@@ -6,8 +6,10 @@ import br.com.rodorush.noazul.auth.AuthRepository
 import br.com.rodorush.noazul.cadastro.CadastroRepository
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.casa.CasaRepository
+import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.AncoraRepository
 import br.com.rodorush.noazul.fluxo.Conferencia
+import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
@@ -39,7 +41,10 @@ sealed interface EstadoLancamentos {
 
     /**
      * Os lançamentos do [mes] na casa [hid], em ordem de data, as contas e categorias da casa,
-     * arquivadas incluídas, e a conferência do saldo de hoje.
+     * arquivadas incluídas, a conferência do saldo de hoje e o fluxo de caixa do [mes].
+     *
+     * @property fluxo o fluxo de caixa do [mes], no total ou na conta escolhida. A conta que saiu
+     * do fluxo de caixa ou foi arquivada volta ao total.
      */
     data class Pronto(
         val hid: String,
@@ -47,6 +52,7 @@ sealed interface EstadoLancamentos {
         val lancamentos: List<Lancamento>,
         val cadastros: Cadastros,
         val conferencia: Conferencia,
+        val fluxo: FluxoDoMes,
     ) : EstadoLancamentos
 }
 
@@ -67,8 +73,9 @@ sealed interface AvisoLancamentos {
 }
 
 /**
- * Lançamentos de um mês da casa de quem está logado, e a conferência do saldo. Começa no mês de
- * hoje. As listas seguem a conta: o ViewModel sobrevive à troca de conta, e a casa é da conta.
+ * O fluxo de caixa de um mês da casa de quem está logado, com os lançamentos e a conferência do
+ * saldo. Começa no mês de hoje, no total das contas do fluxo de caixa. As listas seguem a conta de
+ * quem está logado: o ViewModel sobrevive à troca de conta, e a casa é da conta.
  *
  * @param hoje o dia de hoje, trocado nos testes.
  */
@@ -84,6 +91,9 @@ class LancamentosViewModel(
 
     private val tentativas = MutableStateFlow(0)
     private val mes = MutableStateFlow(YearMonth.from(hoje()))
+
+    /** O id da conta escolhida no fluxo de caixa, ou `null` para o total. */
+    private val contaEscolhida = MutableStateFlow<String?>(null)
 
     val estado: StateFlow<EstadoLancamentos> =
         combine(auth.usuario.map { it?.uid }.distinctUntilChanged(), tentativas) { uid, _ -> uid }
@@ -110,6 +120,11 @@ class LancamentosViewModel(
 
     fun proximoMes() {
         mes.value = mes.value.plusMonths(1)
+    }
+
+    /** Mostra o fluxo de caixa só da conta [id], ou o total, com `null`. */
+    fun escolherConta(id: String?) {
+        contaEscolhida.value = id
     }
 
     /**
@@ -195,21 +210,33 @@ class LancamentosViewModel(
         val depois = combine(ancorasDaCasa, contasDaCasa) { a, c -> Conferencia.desde(a, c, hoje()) }
             .distinctUntilChanged()
             .flatMapLatest { desde -> repositorio.depoisDe(hid, desde) }
-        val conferir = combine(ancorasDaCasa, depois) { a, d -> a to d }
+        // O saldo do mês precisa também do previsto atrasado, de antes da âncora mais antiga.
+        val lidas = combine(ancorasDaCasa, depois, repositorio.previstos(hid)) { a, d, p -> Lidas(a, d, p) }
         emitAll(
-            combine(contasDaCasa, cadastros.categorias(hid), doMes, conferir) {
-                    contas, categorias, (m, lista), (lidas, posteriores) ->
+            combine(contasDaCasa, cadastros.categorias(hid), doMes, lidas, contaEscolhida) {
+                    contas, categorias, (m, lista), l, escolhida ->
                 uidDoPronto = uid
+                val ativas = contas.filter { it.fluxoDeCaixa && !it.arquivada }.map { it.id }
+                // O mês primeiro: a versão dele de um lançamento é a que a lista mostra.
+                val todos = (lista + l.posteriores + l.previstos).distinctBy { it.id }
                 EstadoLancamentos.Pronto(
                     hid = hid,
                     mes = m,
                     lancamentos = lista,
                     cadastros = Cadastros(contas = contas, categorias = categorias),
-                    conferencia = Conferencia.de(lidas, posteriores, contas, hoje()),
+                    conferencia = Conferencia.de(l.ancoras, l.posteriores, contas, hoje()),
+                    fluxo = FluxoDoMes.de(l.ancoras, todos, contas, m, escolhida?.takeIf { it in ativas }),
                 )
             },
         )
     }.catch { emit(EstadoLancamentos.Erro) }
+
+    /** O que a conferência e o saldo do mês leem além do mês: as âncoras e os lançamentos que movem o saldo. */
+    private data class Lidas(
+        val ancoras: List<Ancora>,
+        val posteriores: List<Lancamento>,
+        val previstos: List<Lancamento>,
+    )
 
     private companion object {
         /** Fora da tela por mais que isso, as listas param de ouvir o Firestore. */
