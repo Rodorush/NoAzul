@@ -16,6 +16,8 @@ class ValidacaoLancamentoTest {
             Conta("corrente", "Corrente", TipoConta.CAIXA, "p1"),
             Conta("antiga", "Antiga", TipoConta.CAIXA, "p1", arquivada = true),
             Conta("reserva", "Reserva", TipoConta.INVESTIMENTO, "p1"),
+            Conta("caixinha", "Caixinha", TipoConta.INVESTIMENTO, "p1", fluxoDeCaixa = true),
+            Conta("paralela", "Paralela", TipoConta.CAIXA, "p1", fluxoDeCaixa = false),
         ),
         categorias = listOf(
             Categoria("transporte", "Transporte"),
@@ -70,8 +72,24 @@ class ValidacaoLancamentoTest {
     }
 
     @Test
-    fun `a conta tem de ser caixa da casa, e a categoria tem de existir`() {
+    fun `o investimento marcado no fluxo de caixa recebe lancamento`() {
+        assertNull(validar(despesa.copy(conta = "caixinha")))
+    }
+
+    @Test
+    fun `o lancamento numa conta que saiu do fluxo de caixa se edita, mas nenhum passa para ela`() {
+        val naParalela = despesa.copy(id = "m1", conta = "paralela")
+        assertNull(validar(naParalela.copy(descricao = "Feira"), original = naParalela))
+        assertEquals(
+            ErroLancamento.CONTA_INVALIDA,
+            validar(despesa.copy(id = "m2", conta = "paralela"), original = despesa.copy(id = "m2", conta = "corrente")),
+        )
+    }
+
+    @Test
+    fun `a conta tem de ser do fluxo de caixa da casa, e a categoria tem de existir`() {
         assertEquals(ErroLancamento.CONTA_INVALIDA, validar(despesa.copy(conta = "reserva")))
+        assertEquals(ErroLancamento.CONTA_INVALIDA, validar(despesa.copy(conta = "paralela")))
         assertEquals(ErroLancamento.CONTA_INVALIDA, validar(despesa.copy(conta = "nao-existe")))
         assertEquals(ErroLancamento.CATEGORIA_INVALIDA, validar(despesa.copy(categoria = "nao-existe")))
     }

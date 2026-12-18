@@ -245,14 +245,14 @@ class LancamentosViewModelTest {
 
     @Test
     fun `o realizar recusado vira aviso, sem gravar`() = runTest(despachante) {
-        cadastros.contas.value = listOf(Conta("reserva", "Reserva", TipoConta.INVESTIMENTO, "p1"))
-        val naReserva = mercado.copy(conta = "reserva")
-        repositorio.lancamentos.value = listOf(naReserva)
+        // A categoria que não existe mais na casa: o lançamento não passa pela validação.
+        val semCategoria = mercado.copy(categoria = "sumiu")
+        repositorio.lancamentos.value = listOf(semCategoria)
         observar()
 
-        assertEquals(ErroLancamento.CONTA_INVALIDA, viewModel.realizar(naReserva))
+        assertEquals(ErroLancamento.CATEGORIA_INVALIDA, viewModel.realizar(semCategoria))
 
-        assertEquals(AvisoLancamentos.NaoRealizado(ErroLancamento.CONTA_INVALIDA), viewModel.aviso.value)
+        assertEquals(AvisoLancamentos.NaoRealizado(ErroLancamento.CATEGORIA_INVALIDA), viewModel.aviso.value)
         assertTrue(repositorio.salvos.isEmpty())
     }
 

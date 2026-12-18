@@ -94,7 +94,7 @@ class SaldoProjetadoTest {
     }
 
     @Test
-    fun `so as contas caixa entram - a ancora e o lancamento de investimento ficam de fora`() {
+    fun `so as contas do fluxo de caixa entram - a ancora e o lancamento de investimento ficam de fora`() {
         val p = projetar(
             listOf(Ancora("corrente", dia(1), 1_000), Ancora("reserva", dia(1), 50_000)),
             listOf(realizado(5, 9_000, conta = "reserva"), previsto(6, -200, conta = "corrente")),
@@ -160,9 +160,33 @@ class SaldoProjetadoTest {
     }
 
     @Test
-    fun `sem ancora de conta caixa nao ha saldo`() {
+    fun `sem ancora de conta do fluxo de caixa nao ha saldo`() {
         assertNull(projetar(emptyList(), listOf(previsto(5, -100))))
         assertNull(projetar(listOf(Ancora("reserva", dia(1), 1_000)), listOf(previsto(5, -100))))
+    }
+
+    @Test
+    fun `a marca decide o fluxo de caixa, nao o tipo`() {
+        val marcadas = listOf(
+            Conta("caixinha", "Caixinha", TipoConta.INVESTIMENTO, "p1", fluxoDeCaixa = true),
+            Conta("paralela", "Paralela", TipoConta.CAIXA, "p1", fluxoDeCaixa = false),
+        )
+        val p = SaldoProjetado.projetar(
+            listOf(Ancora("caixinha", dia(1), 5_000), Ancora("paralela", dia(1), 70_000)),
+            listOf(
+                previsto(5, -300, conta = "caixinha"),
+                previsto(6, -900, conta = "paralela"),
+                // Da conta fora do fluxo para a de dentro: é dinheiro entrando no fluxo.
+                lancamento(8, 1_000, StatusLancamento.PREVISTO, Natureza.TRANSFERENCIA, conta = "caixinha", contraConta = "paralela"),
+            ),
+            marcadas,
+            dia(1),
+            dia(31),
+        )!!
+        assertEquals(5_000, saldo(p, 1))
+        assertEquals(4_700, saldo(p, 5))
+        assertEquals(4_700, saldo(p, 6))
+        assertEquals(5_700, saldo(p, 8))
     }
 
     @Test(expected = IllegalArgumentException::class)

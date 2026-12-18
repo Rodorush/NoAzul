@@ -122,4 +122,19 @@ class ConferenciaTest {
         assertEquals(-12_000L, c.diferenca(-12_000))
         assertEquals(Ancora(null, dia(16), -12_000), c.novaAncora(-12_000))
     }
+
+    @Test
+    fun `a conferencia segue a marca do fluxo de caixa, nao o tipo`() {
+        val marcadas = listOf(
+            Conta("caixinha", "Caixinha", TipoConta.INVESTIMENTO, "p1", fluxoDeCaixa = true),
+            Conta("paralela", "Paralela", TipoConta.CAIXA, "p1", fluxoDeCaixa = false),
+        )
+        val c = Conferencia.de(
+            Ancora(null, dia(14), 100_000),
+            listOf(lancamento(15, -2_000, conta = "caixinha"), lancamento(16, -5_000, conta = "paralela")),
+            marcadas,
+            hoje,
+        )
+        assertEquals(98_000L, c.esperadoNoBanco)
+    }
 }

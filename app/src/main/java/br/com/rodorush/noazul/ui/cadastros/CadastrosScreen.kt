@@ -248,9 +248,11 @@ private fun linhas(aba: AbaCadastros, c: Cadastros, mostrarArquivados: Boolean):
             val caixa = stringResource(R.string.cadastros_tipo_caixa)
             val investimento = stringResource(R.string.cadastros_tipo_investimento)
             val detalhe = stringResource(R.string.cadastros_conta_detalhe)
+            val noFluxo = stringResource(R.string.cadastros_conta_no_fluxo)
             c.contas.filter(visivel).map {
                 val tipo = if (it.tipo == TipoConta.CAIXA) caixa else investimento
-                Linha(it.id, it.nome, detalhe.format(tipo, nomePessoa(it.titular)), it.arquivada)
+                val texto = detalhe.format(tipo, nomePessoa(it.titular)) + if (it.fluxoDeCaixa) " · $noFluxo" else ""
+                Linha(it.id, it.nome, texto, it.arquivada)
             }
         }
         AbaCadastros.CARTOES -> {
@@ -294,7 +296,7 @@ private fun vazio(aba: AbaCadastros): Int = when (aba) {
 @StringRes
 private fun faltaParaAdicionar(aba: AbaCadastros, c: Cadastros): Int? {
     val semPessoa = c.pessoas.all { it.arquivada }
-    val semContaCorrente = c.contas.none { it.tipo == TipoConta.CAIXA && !it.arquivada }
+    val semContaCorrente = c.contas.none { it.tipo == TipoConta.CAIXA && it.fluxoDeCaixa && !it.arquivada }
     return when {
         aba == AbaCadastros.CONTAS && semPessoa -> R.string.cadastros_falta_pessoa
         aba == AbaCadastros.CARTOES && semPessoa -> R.string.cadastros_falta_pessoa
@@ -441,6 +443,9 @@ private fun DialogoConta(
     val titulares = cadastros.pessoas.filter { !it.arquivada || it.id == original?.titular }
     var nome by rememberSaveable { mutableStateOf(original?.nome.orEmpty()) }
     var tipo by rememberSaveable { mutableStateOf(original?.tipo ?: TipoConta.CAIXA) }
+    // Na conta nova, até ser tocada, a marca acompanha o tipo escolhido.
+    var fluxo by rememberSaveable { mutableStateOf(original?.fluxoDeCaixa) }
+    val noFluxo = fluxo ?: (tipo == TipoConta.CAIXA)
     var titular by rememberSaveable { mutableStateOf(original?.titular ?: titulares.singleOrNull()?.id) }
     var erro by remember { mutableStateOf<ErroCadastro?>(null) }
     DialogoCadastro(
@@ -449,7 +454,7 @@ private fun DialogoConta(
         podeSalvar = ValidacaoCadastro.nome(nome.trim()) == null && titular != null,
         erro = erro,
         onSalvar = {
-            val conta = Conta(original?.id.orEmpty(), nome, tipo, titular.orEmpty(), original?.arquivada ?: false)
+            val conta = Conta(original?.id.orEmpty(), nome, tipo, titular.orEmpty(), original?.arquivada ?: false, noFluxo)
             erro = gravar(conta, onSalvar, onFechar)
         },
         onArquivar = { original?.let { erro = gravar(it.copy(arquivada = !it.arquivada), onSalvar, onFechar) } },
@@ -480,6 +485,19 @@ private fun DialogoConta(
             }
             if (original != null) Rotulo(stringResource(R.string.cadastros_tipo_fixo))
         }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .toggleable(value = noFluxo, role = Role.Switch, onValueChange = { fluxo = it })
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.cadastros_fluxo_de_caixa))
+                Rotulo(stringResource(R.string.cadastros_fluxo_de_caixa_dica))
+            }
+            Switch(checked = noFluxo, onCheckedChange = null)
+        }
         Seletor(stringResource(R.string.cadastros_titular), titulares.map { it.id to it.nome }, titular) { titular = it }
     }
 }
@@ -493,7 +511,7 @@ private fun DialogoCartao(
 ) {
     val titulares = cadastros.pessoas.filter { !it.arquivada || it.id == original?.titular }
     val contasCorrentes = cadastros.contas.filter {
-        it.tipo == TipoConta.CAIXA && (!it.arquivada || it.id == original?.contaDebito)
+        it.tipo == TipoConta.CAIXA && it.fluxoDeCaixa && (!it.arquivada || it.id == original?.contaDebito)
     }
     var nome by rememberSaveable { mutableStateOf(original?.nome.orEmpty()) }
     var titular by rememberSaveable { mutableStateOf(original?.titular ?: titulares.singleOrNull()?.id) }
@@ -624,6 +642,7 @@ private fun mensagem(erro: ErroCadastro): String = when (erro) {
     ErroCadastro.NOME_LONGO -> stringResource(R.string.cadastros_erro_nome_longo, ValidacaoCadastro.NOME_MAX)
     ErroCadastro.TITULAR_INVALIDO -> stringResource(R.string.cadastros_erro_titular)
     ErroCadastro.CONTA_DEBITO_INVALIDA -> stringResource(R.string.cadastros_erro_conta_debito)
+    ErroCadastro.CONTA_DEBITA_CARTAO -> stringResource(R.string.cadastros_erro_conta_debita_cartao)
     ErroCadastro.DIA_INVALIDO ->
         stringResource(R.string.cadastros_erro_dia, ValidacaoCadastro.DIA_MIN, ValidacaoCadastro.DIA_MAX)
     ErroCadastro.MAE_INVALIDA -> stringResource(R.string.cadastros_erro_mae)

@@ -1,7 +1,9 @@
 package br.com.rodorush.noazul.cadastro
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ValidacaoCadastroTest {
@@ -57,6 +59,42 @@ class ValidacaoCadastroTest {
             ValidacaoCadastro.validar(Conta("corrente", "Corrente", TipoConta.INVESTIMENTO, "ana"), base),
         )
         assertNull(ValidacaoCadastro.validar(Conta("corrente", "Conta da Ana", TipoConta.CAIXA, "bia"), base))
+    }
+
+    @Test
+    fun `a conta nasce no fluxo de caixa pelo tipo, e a marca nao depende dele`() {
+        assertTrue(Conta("", "Nova", TipoConta.CAIXA, "ana").fluxoDeCaixa)
+        assertFalse(Conta("", "Nova", TipoConta.INVESTIMENTO, "ana").fluxoDeCaixa)
+        assertNull(ValidacaoCadastro.validar(Conta("", "Caixinha", TipoConta.INVESTIMENTO, "ana", fluxoDeCaixa = true), base))
+        assertNull(ValidacaoCadastro.validar(Conta("reserva", "Reserva", TipoConta.INVESTIMENTO, "ana", fluxoDeCaixa = true), base))
+        assertNull(ValidacaoCadastro.validar(Conta("corrente", "Corrente", TipoConta.CAIXA, "ana", fluxoDeCaixa = false), base))
+    }
+
+    @Test
+    fun `a conta que debita um cartao ativo nao sai do fluxo de caixa`() {
+        val comCartoes = base.copy(
+            contas = base.contas + Conta("outra", "Outra", TipoConta.CAIXA, "ana"),
+            cartoes = listOf(cartao().copy(id = "k1"), cartao(contaDebito = "outra").copy(id = "k2", arquivada = true)),
+        )
+        assertEquals(
+            ErroCadastro.CONTA_DEBITA_CARTAO,
+            ValidacaoCadastro.validar(Conta("corrente", "Corrente", TipoConta.CAIXA, "ana", fluxoDeCaixa = false), comCartoes),
+        )
+        assertNull(ValidacaoCadastro.validar(Conta("corrente", "Corrente", TipoConta.CAIXA, "ana", arquivada = true), comCartoes))
+        // O cartão arquivado não prende a conta.
+        assertNull(ValidacaoCadastro.validar(Conta("outra", "Outra", TipoConta.CAIXA, "ana", fluxoDeCaixa = false), comCartoes))
+    }
+
+    @Test
+    fun `o cartao so debita em conta corrente do fluxo de caixa`() {
+        val contas = base.copy(
+            contas = base.contas + listOf(
+                Conta("paralela", "Paralela", TipoConta.CAIXA, "ana", fluxoDeCaixa = false),
+                Conta("caixinha", "Caixinha", TipoConta.INVESTIMENTO, "ana", fluxoDeCaixa = true),
+            ),
+        )
+        assertEquals(ErroCadastro.CONTA_DEBITO_INVALIDA, ValidacaoCadastro.validar(cartao(contaDebito = "paralela"), contas))
+        assertEquals(ErroCadastro.CONTA_DEBITO_INVALIDA, ValidacaoCadastro.validar(cartao(contaDebito = "caixinha"), contas))
     }
 
     @Test

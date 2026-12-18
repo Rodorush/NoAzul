@@ -6,6 +6,9 @@ enum class ErroCadastro {
     NOME_LONGO,
     TITULAR_INVALIDO,
     CONTA_DEBITO_INVALIDA,
+
+    /** A conta debita um cartão ativo e não pode sair do fluxo de caixa. */
+    CONTA_DEBITA_CARTAO,
     DIA_INVALIDO,
     MAE_INVALIDA,
     TIPO_IMUTAVEL,
@@ -51,13 +54,15 @@ object ValidacaoCadastro {
         return when {
             !titularExiste(conta.titular, base) -> ErroCadastro.TITULAR_INVALIDO
             anterior != null && anterior.tipo != conta.tipo -> ErroCadastro.TIPO_IMUTAVEL
+            !conta.fluxoDeCaixa && base.cartoes.any { !it.arquivada && it.contaDebito == conta.id } ->
+                ErroCadastro.CONTA_DEBITA_CARTAO
             else -> null
         }
     }
 
     private fun cartao(cartao: Cartao, base: Cadastros): ErroCadastro? = when {
         !titularExiste(cartao.titular, base) -> ErroCadastro.TITULAR_INVALIDO
-        base.contas.none { it.id == cartao.contaDebito && it.tipo == TipoConta.CAIXA } ->
+        base.contas.none { it.id == cartao.contaDebito && it.tipo == TipoConta.CAIXA && it.fluxoDeCaixa } ->
             ErroCadastro.CONTA_DEBITO_INVALIDA
         cartao.diaFechamento !in DIA_MIN..DIA_MAX || cartao.diaVencimento !in DIA_MIN..DIA_MAX ->
             ErroCadastro.DIA_INVALIDO

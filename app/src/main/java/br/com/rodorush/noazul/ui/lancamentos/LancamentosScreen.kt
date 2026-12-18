@@ -584,9 +584,9 @@ private fun DialogoLancamento(
     }
 }
 
-/** As contas correntes ativas, mais a do lançamento se ela foi arquivada. */
+/** As contas ativas do fluxo de caixa, de qualquer tipo, mais a do lançamento se ela foi arquivada ou saiu do fluxo. */
 private fun opcoesDeConta(contas: List<Conta>, atual: String?): List<Pair<String, String>> =
-    contas.filter { it.tipo == TipoConta.CAIXA && (!it.arquivada || it.id == atual) }.map { it.id to it.nome }
+    contas.filter { it.id == atual || (it.fluxoDeCaixa && !it.arquivada) }.map { it.id to it.nome }
 
 /** Cada categoria ativa seguida das subcategorias ativas dela, mais a do lançamento se foi arquivada. */
 @Composable

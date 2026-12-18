@@ -21,12 +21,15 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
     }
 
     override fun contas(hid: String): Flow<List<Conta>> = observar(hid, CONTAS) { d ->
+        val tipo = TipoConta.de(d.getString("tipo")) ?: return@observar null
         Conta(
             id = d.id,
             nome = d.getString("nome") ?: return@observar null,
-            tipo = TipoConta.de(d.getString("tipo")) ?: return@observar null,
+            tipo = tipo,
             titular = d.getString("titular") ?: return@observar null,
             arquivada = d.arquivada(),
+            // A conta gravada antes da marca segue o tipo, como a conta nova.
+            fluxoDeCaixa = d.getBoolean("fluxoDeCaixa") ?: (tipo == TipoConta.CAIXA),
         )
     }
 
@@ -55,6 +58,7 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
                 "tipo" to cadastro.tipo.valor,
                 "titular" to cadastro.titular,
                 "arquivada" to cadastro.arquivada,
+                "fluxoDeCaixa" to cadastro.fluxoDeCaixa,
             )
             is Cartao -> CARTOES to mapOf(
                 "nome" to cadastro.nome,

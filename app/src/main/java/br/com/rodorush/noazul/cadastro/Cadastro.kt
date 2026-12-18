@@ -37,10 +37,11 @@ enum class TipoConta(val valor: String) {
 }
 
 /**
- * Conta da casa. O saldo projetado cruza só as contas [TipoConta.CAIXA]. O tipo não muda depois de
- * criado.
+ * Conta da casa. O tipo não muda depois de criado.
  *
  * @property titular id da [Pessoa] dona da conta.
+ * @property fluxoDeCaixa se o saldo da conta entra no fluxo de caixa. Não depende do tipo: a conta
+ * corrente nasce no fluxo, e o investimento, fora dele, e a marca muda quando o casal quiser.
  */
 data class Conta(
     override val id: String,
@@ -48,6 +49,7 @@ data class Conta(
     val tipo: TipoConta,
     val titular: String,
     override val arquivada: Boolean = false,
+    val fluxoDeCaixa: Boolean = tipo == TipoConta.CAIXA,
 ) : Cadastro
 
 /**
@@ -55,7 +57,7 @@ data class Conta(
  * [diaVencimento]. Os dois dias vão de 1 a 31.
  *
  * @property titular id da [Pessoa] dona do cartão.
- * @property contaDebito id da [Conta] caixa onde a fatura é debitada.
+ * @property contaDebito id da [Conta] corrente, no fluxo de caixa, onde a fatura é debitada.
  */
 data class Cartao(
     override val id: String,

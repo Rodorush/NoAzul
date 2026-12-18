@@ -1,7 +1,6 @@
 package br.com.rodorush.noazul.lancamento
 
 import br.com.rodorush.noazul.cadastro.Cadastros
-import br.com.rodorush.noazul.cadastro.TipoConta
 import java.time.LocalDate
 
 /** O que impede um lançamento de ser salvo. */
@@ -45,8 +44,9 @@ object ValidacaoLancamento {
 
     /**
      * Primeiro erro de [lancamento] diante dos cadastros da casa, ou `null` se ele pode ser salvo.
-     * A conta e a categoria arquivadas continuam valendo, para o lançamento antigo que aponta para
-     * elas poder ser salvo de novo.
+     * A conta é do fluxo de caixa, de qualquer tipo. A conta e a categoria arquivadas continuam
+     * valendo, para o lançamento antigo que aponta para elas poder ser salvo de novo, e pelo mesmo
+     * motivo vale a conta que saiu do fluxo de caixa, se o lançamento já estava nela.
      *
      * @param original o lançamento como está gravado, ou `null` num lançamento novo.
      * @param hoje o dia de hoje: o realizado manual não tem data depois dele.
@@ -72,8 +72,8 @@ object ValidacaoLancamento {
                     !sinalCerto -> ErroLancamento.VALOR_INVALIDO
                     lancamento.status == StatusLancamento.REALIZADO && lancamento.data.isAfter(hoje) ->
                         ErroLancamento.REALIZADO_FUTURO
-                    lancamento.conta != null &&
-                        base.contas.none { it.id == lancamento.conta && it.tipo == TipoConta.CAIXA } ->
+                    lancamento.conta != null && lancamento.conta != original?.conta &&
+                        base.contas.none { it.id == lancamento.conta && it.fluxoDeCaixa } ->
                         ErroLancamento.CONTA_INVALIDA
                     !categoriaExiste(lancamento.categoria, base) -> ErroLancamento.CATEGORIA_INVALIDA
                     else -> null

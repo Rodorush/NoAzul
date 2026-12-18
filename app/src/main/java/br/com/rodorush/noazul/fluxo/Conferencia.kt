@@ -6,8 +6,8 @@ import br.com.rodorush.noazul.lancamento.StatusLancamento
 import java.time.LocalDate
 
 /**
- * A conferência do saldo do caixa todo no dia [hoje]: o casal informa o saldo das contas correntes
- * no banco, vê a diferença para o que o app espera e grava a âncora.
+ * A conferência do saldo do caixa todo no dia [hoje]: o casal informa a soma das contas do fluxo de
+ * caixa no banco, vê a diferença para o que o app espera e grava a âncora.
  *
  * A âncora vale no fim do dia dela, e o realizado com data até esse dia já está nela. Por isso a
  * conferência grava a âncora no fim de ontem: o saldo informado menos o que os realizados de hoje
@@ -38,10 +38,11 @@ data class Conferencia(
          *
          * @param lancamentos os lançamentos com data depois da [ancora], e os de hoje: os outros não
          * mudam a conta.
-         * @param contas as contas da casa, arquivadas incluídas: é por elas que se sabe o que é caixa.
+         * @param contas as contas da casa, arquivadas incluídas: é por elas que se sabe o que está no
+         * fluxo de caixa.
          */
         fun de(ancora: Ancora?, lancamentos: List<Lancamento>, contas: List<Conta>, hoje: LocalDate): Conferencia {
-            val caixa = SaldoProjetado.contasCaixa(contas)
+            val caixa = SaldoProjetado.contasDoFluxo(contas)
             val realizados = lancamentos.filter { it.status == StatusLancamento.REALIZADO }
             fun movido(nosDias: (LocalDate) -> Boolean) = realizados
                 .filter { nosDias(it.data) }
