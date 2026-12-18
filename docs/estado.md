@@ -8,10 +8,10 @@ Retrato de 18/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 - **Firebase:** projeto `no-azul-rodorush` no plano Blaze, com alerta de orçamento.
   - Login Google ativo.
   - App Android `br.com.rodorush.noazul` com o SHA-1 da chave de debug desta máquina.
-  - Firestore `(default)` em `southamerica-east1`. Só os membros leem a casa, o cliente só cria captura, e o membro cria e altera os cadastros, os lançamentos manuais e as âncoras, uma por conta por dia e a do caixa todo. No lançamento importado, o cliente muda só a categoria.
-  - As regras publicadas são as da `feat/c2-mvp` sem as recorrências, que estão no commit `38a7905` e ainda não foram publicadas: sem elas, a tela de recorrências recebe `PERMISSION_DENIED`.
+  - Firestore `(default)` em `southamerica-east1`, com as regras publicadas iguais ao `firestore.rules` da `feat/c2-mvp`, que está à frente da `main`. Só os membros leem a casa, o cliente só cria captura, e o membro cria e altera os cadastros, as recorrências, os lançamentos manuais e as âncoras, uma por conta por dia e a do caixa todo. No lançamento importado, o cliente muda só a categoria.
   - A casa do casal existe, por enquanto só com o uid do usuário. O segundo membro entra pelo `scripts/casa.mjs adicionar`.
   - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. No fluxo de caixa estão as 3 contas correntes e 1 das 4 caixinhas, que o casal marcou no app (medido em 18/12/2026). A pessoa do usuário está ligada ao uid dele, e a do segundo membro espera ele entrar no app.
+  - A casa tem 2 recorrências arquivadas, "Teste adb fixo" e "Teste adb util", do teste no aparelho, que o cliente não apaga. Elas não geram previsto.
   - A casa não tem lançamento. Ela tem as âncoras da primeira conferência real, uma por conta do fluxo e a do caixa todo, no fim de 17/12 (medido em 18/12/2026). O histórico da planilha volta na importação final, com ajuste, no C7.
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
@@ -24,7 +24,7 @@ Retrato de 18/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
     - Cada mês parte das conferências de até o fim dele, e o mês que acabou antes da primeira fica sem saldo.
   - Na `feat/c2-mvp`, o motor do saldo projetado (`fluxo/SaldoProjetado.kt`), no total e por conta, e o fluxo do mês linha a linha (`fluxo/FluxoDoMes.kt`). O teste de aceitação confere o saldo final, a última linha do fluxo e o menor saldo, com a data, nas 13 abas da planilha real.
   - Na `feat/c2-mvp`, a marca "Fluxo de caixa" em cada conta, que decide o que entra no saldo projetado, na conferência e no campo de conta do lançamento, qualquer que seja o tipo.
-  - Na `feat/c2-mvp`, as recorrências (`recorrencia/`), numa tela aberta pelo botão de repetir do fluxo de caixa. O previsto nasce até o fim do mês seguinte, num dia fixo ou no N-ésimo dia útil do calendário bancário. Salvar leva a mudança ao previsto futuro intocado e precisa de rede. Os testes unitários e de regra passam. Falta o teste no aparelho, que depende das regras publicadas.
+  - Na `feat/c2-mvp`, as recorrências (`recorrencia/`), numa tela aberta pelo botão de repetir do fluxo de caixa. O previsto nasce até o fim do mês seguinte, num dia fixo ou no N-ésimo dia útil do calendário bancário. Salvar leva a mudança ao previsto futuro intocado e precisa de rede.
   - Na `feat/c2-mvp`, a conferência conta a conta no topo do fluxo de caixa. O diálogo tem um campo por conta, com o que o app espera e a diferença, e só salva com todas preenchidas. Grava a âncora de cada conta e a do caixa todo no fim de ontem, num lote só.
   - No celular do usuário, o build da `feat/c2-mvp` está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago e XP.
   - No OnePlus 5 de teste (Android 10, sem app de banco), um build anterior ao merge do C1 está logado na conta do usuário, com acesso e bateria liberados, e grava em `captures` as notificações geradas pelo adb.
@@ -48,7 +48,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Publicar as regras das recorrências e rodar o teste no aparelho do cartão xMBT0f2x, em `Em andamento`. Depois, o cartão vai para `Em teste`.
+1. O OK do usuário no cartão das recorrências (xMBT0f2x), em `Em teste`.
 2. O próximo cartão do C2 no `Ciclo atual`.
 3. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
 
