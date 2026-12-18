@@ -158,14 +158,17 @@ class LancamentosViewModel(
     }
 
     /**
-     * Grava a âncora da conferência de hoje para o [saldoNoBanco], em centavos, com sinal.
+     * Grava as âncoras da conferência de hoje para os [saldos] no banco, um por conta.
      *
-     * @return `false` se a casa ainda não foi lida, e nada é gravado. A recusa do servidor chega
-     * depois, em [aviso].
+     * @param saldos o saldo de cada conta da conferência, pelo id, em centavos, com sinal.
+     * @return `false` se a casa ainda não foi lida ou se falta o saldo de alguma conta, e nada é
+     * gravado. A recusa do servidor chega depois, em [aviso].
      */
-    fun conferir(saldoNoBanco: Long): Boolean {
+    fun conferir(saldos: Map<String, Long>): Boolean {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return false
-        ancoras.gravar(pronto.hid, pronto.conferencia.novaAncora(saldoNoBanco)) {
+        val conferencia = pronto.conferencia
+        if (conferencia.contas.any { it.conta.id !in saldos }) return false
+        ancoras.gravar(pronto.hid, conferencia.novasAncoras(saldos)) {
             _aviso.value = AvisoLancamentos.FalhaAoConferir
         }
         return true
@@ -185,21 +188,24 @@ class LancamentosViewModel(
             return@flow
         }
         val doMes = mes.flatMapLatest { m -> repositorio.doMes(hid, m).map { m to it } }
-        // A conferência lê os lançamentos depois da âncora, e os de hoje mesmo com a âncora no futuro.
-        val conferir = ancoras.ultima(hid).flatMapLatest { ancora ->
-            val ontem = hoje().minusDays(1)
-            repositorio.depoisDe(hid, minOf(ancora?.data ?: ontem, ontem)).map { ancora to it }
-        }
+        val contasDaCasa = cadastros.contas(hid)
+        val ancorasDaCasa = ancoras.todas(hid)
+        // A conferência lê os lançamentos depois da âncora vigente mais antiga, e os de hoje mesmo
+        // com a âncora no futuro.
+        val depois = combine(ancorasDaCasa, contasDaCasa) { a, c -> Conferencia.desde(a, c, hoje()) }
+            .distinctUntilChanged()
+            .flatMapLatest { desde -> repositorio.depoisDe(hid, desde) }
+        val conferir = combine(ancorasDaCasa, depois) { a, d -> a to d }
         emitAll(
-            combine(cadastros.contas(hid), cadastros.categorias(hid), doMes, conferir) {
-                    contas, categorias, (m, lista), (ancora, depois) ->
+            combine(contasDaCasa, cadastros.categorias(hid), doMes, conferir) {
+                    contas, categorias, (m, lista), (lidas, posteriores) ->
                 uidDoPronto = uid
                 EstadoLancamentos.Pronto(
                     hid = hid,
                     mes = m,
                     lancamentos = lista,
                     cadastros = Cadastros(contas = contas, categorias = categorias),
-                    conferencia = Conferencia.de(ancora, depois, contas, hoje()),
+                    conferencia = Conferencia.de(lidas, posteriores, contas, hoje()),
                 )
             },
         )

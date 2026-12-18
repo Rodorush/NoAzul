@@ -310,53 +310,87 @@ class LancamentosViewModelTest {
         assertEquals(EstadoLancamentos.SemCasa, viewModel.estado.value)
     }
 
-    @Test
-    fun `a conferencia le os lancamentos depois da ancora e espera o saldo no banco`() = runTest(despachante) {
-        ancoras.ancora.value = Ancora(null, LocalDate.of(2026, 12, 10), 100_000)
-        val pago = mercado.copy(id = "m2", data = LocalDate.of(2026, 12, 12), status = StatusLancamento.REALIZADO)
-        val antes = mercado.copy(id = "m3", data = LocalDate.of(2026, 12, 9), status = StatusLancamento.REALIZADO)
-        repositorio.lancamentos.value = listOf(mercado, pago, antes)
-        observar()
-
-        assertEquals(listOf("casa1" to LocalDate.of(2026, 12, 10)), repositorio.cortes)
-        assertEquals(Ancora(null, LocalDate.of(2026, 12, 10), 100_000), pronto().conferencia.ancora)
-        assertEquals(100_000L - 12_345, pronto().conferencia.esperadoNoBanco)
-    }
+    private val corrente = Conta("corrente", "Corrente", TipoConta.CAIXA, "p1")
+    private val carteira = Conta("carteira", "Carteira", TipoConta.CAIXA, "p1")
 
     @Test
-    fun `sem ancora a conferencia le desde ontem, e a ancora gravada passa a valer`() = runTest(despachante) {
+    fun `a conferencia le os lancamentos depois da ancora vigente mais antiga e espera o saldo de cada conta`() =
+        runTest(despachante) {
+            cadastros.contas.value = listOf(corrente, carteira)
+            ancoras.lista.value = listOf(
+                Ancora("corrente", LocalDate.of(2026, 12, 5), 1),
+                Ancora("corrente", LocalDate.of(2026, 12, 10), 100_000),
+                Ancora("carteira", LocalDate.of(2026, 12, 12), 2_000),
+            )
+            val pago = mercado.copy(id = "m2", data = LocalDate.of(2026, 12, 12), status = StatusLancamento.REALIZADO, conta = "corrente")
+            val antes = mercado.copy(id = "m3", data = LocalDate.of(2026, 12, 9), status = StatusLancamento.REALIZADO, conta = "corrente")
+            repositorio.lancamentos.value = listOf(mercado, pago, antes)
+            observar()
+
+            assertEquals(listOf("casa1" to LocalDate.of(2026, 12, 10)), repositorio.cortes)
+            val conferencia = pronto().conferencia
+            assertEquals(
+                listOf("corrente" to 100_000L - 12_345, "carteira" to 2_000L),
+                conferencia.contas.map { it.conta.id to it.esperadoNoBanco },
+            )
+            assertEquals(100_000L - 12_345 + 2_000, conferencia.total)
+        }
+
+    @Test
+    fun `sem ancora a conferencia le desde ontem, e as ancoras gravadas passam a valer`() = runTest(despachante) {
+        cadastros.contas.value = listOf(corrente)
         observar()
         assertEquals(listOf("casa1" to hoje.minusDays(1)), repositorio.cortes)
-        assertNull(pronto().conferencia.esperadoNoBanco)
+        assertNull(pronto().conferencia.total)
+        assertNull(pronto().conferencia.contas.single().esperadoNoBanco)
 
-        ancoras.ancora.value = Ancora(null, hoje.minusDays(1), 5_000)
-        assertEquals(5_000L, pronto().conferencia.esperadoNoBanco)
+        ancoras.lista.value = listOf(Ancora("corrente", hoje.minusDays(1), 5_000), Ancora(null, hoje.minusDays(1), 0))
+        assertEquals(5_000L, pronto().conferencia.contas.single().esperadoNoBanco)
+        assertEquals(5_000L, pronto().conferencia.total)
     }
 
     @Test
-    fun `conferir grava a ancora de ontem, sem o realizado de hoje`() = runTest(despachante) {
-        val pagoHoje = mercado.copy(id = "m2", data = hoje, status = StatusLancamento.REALIZADO)
-        repositorio.lancamentos.value = listOf(mercado, pagoHoje)
-        observar()
+    fun `conferir grava a ancora de cada conta e a do caixa todo no fim de ontem, sem o realizado de hoje`() =
+        runTest(despachante) {
+            cadastros.contas.value = listOf(corrente, carteira)
+            val pagoHoje = mercado.copy(id = "m2", data = hoje, status = StatusLancamento.REALIZADO, conta = "corrente")
+            val semConta = mercado.copy(id = "m3", data = hoje, status = StatusLancamento.REALIZADO, valorCentavos = -500)
+            repositorio.lancamentos.value = listOf(mercado, pagoHoje, semConta)
+            observar()
 
-        assertTrue(viewModel.conferir(-10_000))
+            assertTrue(viewModel.conferir(mapOf("corrente" to -10_000L, "carteira" to 300L)))
 
-        assertEquals(listOf("casa1" to Ancora(null, hoje.minusDays(1), -10_000L + 12_345)), ancoras.gravadas)
-    }
+            val ontem = hoje.minusDays(1)
+            assertEquals(
+                listOf(
+                    "casa1" to listOf(
+                        Ancora("corrente", ontem, -10_000L + 12_345),
+                        Ancora("carteira", ontem, 300),
+                        Ancora(null, ontem, 500),
+                    ),
+                ),
+                ancoras.gravadas,
+            )
+        }
 
     @Test
-    fun `antes de ler a casa a conferencia nao grava, e a recusa do servidor vira aviso`() = runTest(despachante) {
-        casas.casas.clear()
-        observar()
-        assertFalse(viewModel.conferir(1_000))
-        assertTrue(ancoras.gravadas.isEmpty())
+    fun `sem a casa lida ou sem o saldo de todas as contas nada e gravado, e a recusa do servidor vira aviso`() =
+        runTest(despachante) {
+            cadastros.contas.value = listOf(corrente, carteira)
+            casas.casas.clear()
+            observar()
+            val saldos = mapOf("corrente" to 1_000L, "carteira" to 0L)
+            assertFalse(viewModel.conferir(saldos))
 
-        casas.casas["ana"] = "casa1"
-        viewModel.tentarDeNovo()
-        ancoras.recusar = true
-        assertTrue(viewModel.conferir(1_000))
-        assertEquals(AvisoLancamentos.FalhaAoConferir, viewModel.aviso.value)
-    }
+            casas.casas["ana"] = "casa1"
+            viewModel.tentarDeNovo()
+            assertFalse(viewModel.conferir(mapOf("corrente" to 1_000L)))
+            assertTrue(ancoras.gravadas.isEmpty())
+
+            ancoras.recusar = true
+            assertTrue(viewModel.conferir(saldos))
+            assertEquals(AvisoLancamentos.FalhaAoConferir, viewModel.aviso.value)
+        }
 
     private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {
         override val usuario = MutableStateFlow(inicial)
@@ -409,16 +443,16 @@ class LancamentosViewModelTest {
         }
     }
 
-    /** A âncora mais recente, a mesma para todas as casas. */
+    /** As âncoras, as mesmas para todas as casas. */
     private class AncoraRepositoryFalso : AncoraRepository {
-        val ancora = MutableStateFlow<Ancora?>(null)
-        val gravadas = mutableListOf<Pair<String, Ancora>>()
+        val lista = MutableStateFlow<List<Ancora>>(emptyList())
+        val gravadas = mutableListOf<Pair<String, List<Ancora>>>()
         var recusar = false
 
-        override fun ultima(hid: String): Flow<Ancora?> = ancora
+        override fun todas(hid: String): Flow<List<Ancora>> = lista
 
-        override fun gravar(hid: String, ancora: Ancora, aoFalhar: () -> Unit) {
-            if (recusar) aoFalhar() else gravadas += hid to ancora
+        override fun gravar(hid: String, ancoras: List<Ancora>, aoFalhar: () -> Unit) {
+            if (recusar) aoFalhar() else gravadas += hid to ancoras
         }
     }
 }

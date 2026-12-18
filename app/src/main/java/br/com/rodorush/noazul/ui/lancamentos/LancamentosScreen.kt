@@ -50,8 +50,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -65,6 +67,7 @@ import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.Conferencia
+import br.com.rodorush.noazul.fluxo.ContaNaConferencia
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
@@ -118,7 +121,8 @@ fun LancamentosRota(onVoltar: () -> Unit, viewModel: LancamentosViewModel = koin
  * saldo conferido e a conferência.
  *
  * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
- * @param onConferir grava a âncora para o saldo informado no banco, em centavos, com sinal.
+ * @param onConferir grava as âncoras para o saldo de cada conta no banco, pelo id, em centavos, com
+ * sinal.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -131,7 +135,7 @@ fun LancamentosScreen(
     onProximoMes: () -> Unit,
     onSalvar: (Lancamento) -> ErroLancamento?,
     onRealizar: (Lancamento) -> Unit,
-    onConferir: (Long) -> Unit,
+    onConferir: (Map<String, Long>) -> Unit,
     onApagar: (Lancamento) -> Unit,
     onDesfazer: () -> Unit,
     onTentarDeNovo: () -> Unit,
@@ -233,13 +237,13 @@ private fun novoEm(mes: YearMonth, hoje: LocalDate): LocalDate =
     if (YearMonth.from(hoje) == mes) hoje else mes.atDay(1)
 
 /**
- * O que o app espera no banco hoje e o dia da última conferência, com o botão de conferir. A âncora
- * vale no fim do dia anterior ao da conferência.
+ * O que o app espera no banco hoje, somando as contas do fluxo de caixa, e o dia da última
+ * conferência, com o botão de conferir. A âncora vale no fim do dia anterior ao da conferência.
  */
 @Composable
 private fun FaixaSaldo(conferencia: Conferencia, onConferir: () -> Unit) {
-    val ancora = conferencia.ancora
-    val esperado = conferencia.esperadoNoBanco
+    val total = conferencia.total
+    val dia = conferencia.ultimaConferencia
     Row(
         Modifier
             .fillMaxWidth()
@@ -247,18 +251,26 @@ private fun FaixaSaldo(conferencia: Conferencia, onConferir: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            if (ancora == null || esperado == null) {
+            if (total == null || dia == null) {
                 Text(stringResource(R.string.conferencia_nenhuma), style = MaterialTheme.typography.bodyLarge)
             } else {
                 Text(
-                    stringResource(R.string.conferencia_no_banco, Dinheiro.formatar(esperado)),
+                    stringResource(R.string.conferencia_no_banco, Dinheiro.formatar(total)),
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Text(
-                    stringResource(R.string.conferencia_em, ancora.data.plusDays(1).format(FORMATO_DIA)),
+                    stringResource(R.string.conferencia_em, dia.format(FORMATO_DIA)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val semConferencia = conferencia.contasSemConferencia
+                if (semConferencia > 0) {
+                    Text(
+                        pluralStringResource(R.plurals.conferencia_contas_sem_conferencia, semConferencia, semConferencia),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
         }
         TextButton(onClick = onConferir) { Text(stringResource(R.string.conferencia_conferir)) }
@@ -266,56 +278,71 @@ private fun FaixaSaldo(conferencia: Conferencia, onConferir: () -> Unit) {
 }
 
 /**
- * Conferência do saldo: o casal digita o saldo das contas correntes no banco e vê, antes de gravar,
- * a diferença para o que o app espera.
+ * Conferência dos saldos, conta a conta: o casal digita o saldo de cada conta do fluxo de caixa como
+ * o banco mostra e vê, antes de gravar, a diferença de cada uma e a do total. Todas as contas entram,
+ * e o Salvar só habilita com todos os campos preenchidos.
  *
- * @param onConferir recebe o saldo informado, em centavos, com sinal.
+ * @param onConferir recebe o saldo de cada conta, pelo id, em centavos, com sinal.
  */
 @Composable
-private fun DialogoConferencia(conferencia: Conferencia, onConferir: (Long) -> Unit, onFechar: () -> Unit) {
-    var texto by rememberSaveable { mutableStateOf("") }
-    val saldo = Dinheiro.centavosComSinalDe(texto)
-    val invalido = texto.isNotBlank() && saldo == null
-    val esperado = conferencia.esperadoNoBanco
-    val diferenca = saldo?.let(conferencia::diferenca)
+private fun DialogoConferencia(conferencia: Conferencia, onConferir: (Map<String, Long>) -> Unit, onFechar: () -> Unit) {
+    // O texto digitado em cada conta, pelo id.
+    var textos by rememberSaveable { mutableStateOf(mapOf<String, String>()) }
+    val saldos = conferencia.contas
+        .mapNotNull { c -> Dinheiro.centavosComSinalDe(textos[c.conta.id].orEmpty())?.let { c.conta.id to it } }
+        .toMap()
+    val completo = conferencia.contas.isNotEmpty() && saldos.size == conferencia.contas.size
+    val total = conferencia.total
+    val diferencaTotal = conferencia.diferencaTotal(saldos)
+    val algumaDiferenca = diferencaTotal?.let { it != 0L } == true ||
+        conferencia.contas.any { c -> saldos[c.conta.id]?.let(c::diferenca)?.let { it != 0L } == true }
 
     AlertDialog(
         onDismissRequest = onFechar,
         title = { Text(stringResource(R.string.conferencia_titulo)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    if (esperado == null) {
-                        stringResource(R.string.conferencia_primeira)
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (conferencia.contas.isEmpty()) {
+                    Text(stringResource(R.string.conferencia_sem_contas))
+                } else {
+                    Text(stringResource(R.string.conferencia_instrucao))
+                }
+                conferencia.contas.forEachIndexed { i, c ->
+                    CampoDaConta(
+                        c,
+                        texto = textos[c.conta.id].orEmpty(),
+                        ultimo = i == conferencia.contas.lastIndex,
+                        onTexto = { textos = textos + (c.conta.id to it) },
+                    )
+                }
+                if (total != null && conferencia.semConta != 0L) {
+                    Text(stringResource(R.string.conferencia_sem_conta, Dinheiro.formatar(conferencia.semConta)))
+                }
+                if (total != null) {
+                    Text(stringResource(R.string.conferencia_total, Dinheiro.formatar(total)))
+                }
+                if (diferencaTotal != null) {
+                    if (diferencaTotal == 0L) {
+                        Text(stringResource(R.string.conferencia_total_bate))
                     } else {
-                        stringResource(R.string.conferencia_esperado, Dinheiro.formatar(esperado))
-                    },
-                )
-                OutlinedTextField(
-                    value = texto,
-                    onValueChange = { texto = it },
-                    label = { Text(stringResource(R.string.conferencia_saldo)) },
-                    singleLine = true,
-                    isError = invalido,
-                    supportingText = if (invalido) {
-                        { Text(stringResource(R.string.conferencia_exemplo)) }
-                    } else {
-                        null
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (diferenca != null) {
-                    if (diferenca == 0L) {
-                        Text(stringResource(R.string.conferencia_bate))
-                    } else {
-                        val sinal = if (diferenca > 0) "+" else ""
                         Text(
-                            stringResource(R.string.conferencia_diferenca, sinal + Dinheiro.formatar(diferenca)),
+                            stringResource(R.string.conferencia_diferenca_total, comSinal(diferencaTotal)),
                             color = MaterialTheme.colorScheme.error,
                         )
+                    }
+                }
+                if (algumaDiferenca) {
+                    Text(
+                        stringResource(R.string.conferencia_dica),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (conferencia.semConta != 0L) {
                         Text(
-                            stringResource(R.string.conferencia_dica),
+                            stringResource(R.string.conferencia_dica_sem_conta),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -324,7 +351,7 @@ private fun DialogoConferencia(conferencia: Conferencia, onConferir: (Long) -> U
             }
         },
         confirmButton = {
-            TextButton(onClick = { saldo?.let(onConferir) }, enabled = saldo != null) {
+            TextButton(onClick = { if (completo) onConferir(saldos) }, enabled = completo) {
                 Text(stringResource(R.string.lancamentos_salvar))
             }
         },
@@ -333,6 +360,52 @@ private fun DialogoConferencia(conferencia: Conferencia, onConferir: (Long) -> U
         },
     )
 }
+
+/**
+ * O campo do saldo de uma conta na conferência, com o nome dela. Embaixo, o que o app espera e,
+ * depois de digitar, a diferença.
+ *
+ * @param ultimo se é o último campo: o teclado fecha em vez de passar ao próximo.
+ */
+@Composable
+private fun CampoDaConta(conta: ContaNaConferencia, texto: String, ultimo: Boolean, onTexto: (String) -> Unit) {
+    val saldo = Dinheiro.centavosComSinalDe(texto)
+    val invalido = texto.isNotBlank() && saldo == null
+    val esperado = conta.esperadoNoBanco
+    val diferenca = saldo?.let(conta::diferenca)
+    OutlinedTextField(
+        value = texto,
+        onValueChange = onTexto,
+        label = { Text(conta.conta.nome) },
+        singleLine = true,
+        isError = invalido,
+        supportingText = {
+            Column {
+                when {
+                    invalido -> Text(stringResource(R.string.conferencia_exemplo))
+                    esperado == null -> Text(stringResource(R.string.conferencia_primeira))
+                    else -> Text(stringResource(R.string.conferencia_esperado, Dinheiro.formatar(esperado)))
+                }
+                when {
+                    diferenca == null -> Unit
+                    diferenca == 0L -> Text(stringResource(R.string.conferencia_bate))
+                    else -> Text(
+                        stringResource(R.string.conferencia_diferenca, comSinal(diferenca)),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Decimal,
+            imeAction = if (ultimo) ImeAction.Done else ImeAction.Next,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** O valor em reais com o "+" na frente do positivo, como uma diferença. */
+private fun comSinal(centavos: Long): String = (if (centavos > 0) "+" else "") + Dinheiro.formatar(centavos)
 
 @Composable
 private fun SeletorMes(mes: YearMonth, onMesAnterior: () -> Unit, onProximoMes: () -> Unit) {
@@ -706,7 +779,7 @@ private fun LancamentosScreenPreview() {
                 YearMonth.from(dia),
                 lancamentos,
                 cadastros,
-                Conferencia.de(Ancora(null, dia.minusDays(1), 150_000), lancamentos, cadastros.contas, dia),
+                Conferencia.de(listOf(Ancora("c1", dia.minusDays(1), 150_000)), lancamentos, cadastros.contas, dia),
             ),
             aviso = null,
             hoje = dia,

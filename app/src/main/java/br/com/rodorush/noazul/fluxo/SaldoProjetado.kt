@@ -62,10 +62,7 @@ object SaldoProjetado {
     ): Projecao? {
         require(!fim.isBefore(inicio)) { "o fim vem antes do início" }
         val caixa = contasDoFluxo(contas)
-        val vigentes = ancoras
-            .filter { it.conta == null || it.conta in caixa }
-            .groupBy { it.conta }
-            .mapValues { (_, daConta) -> daConta.maxBy { it.data } }
+        val vigentes = vigentes(ancoras, caixa)
         if (vigentes.isEmpty()) return null
 
         val movimentos = mutableMapOf<LocalDate, Long>()
@@ -91,6 +88,15 @@ object SaldoProjetado {
                 .toList(),
         )
     }
+
+    /**
+     * A âncora mais recente de cada conta de [caixa] e a do caixa todo, na chave `null`. A âncora de
+     * conta fora de [caixa] não vale.
+     */
+    internal fun vigentes(ancoras: List<Ancora>, caixa: Set<String>): Map<String?, Ancora> = ancoras
+        .filter { it.conta == null || it.conta in caixa }
+        .groupBy { it.conta }
+        .mapValues { (_, daConta) -> daConta.maxBy { it.data } }
 
     /** Os ids das contas marcadas com "Fluxo de caixa", de qualquer tipo: só elas entram no saldo. */
     internal fun contasDoFluxo(contas: List<Conta>): Set<String> =

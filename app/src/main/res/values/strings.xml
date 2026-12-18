@@ -152,15 +152,26 @@
     <string name="conferencia_nenhuma">Nenhum saldo conferido</string>
     <string name="conferencia_no_banco">No banco, pelo app: %1$s</string>
     <string name="conferencia_em">Conferido em %1$s</string>
+    <!-- Só aparece com pelo menos uma conta sem conferência. -->
+    <plurals name="conferencia_contas_sem_conferencia">
+        <item quantity="one">%d conta sem conferência</item>
+        <item quantity="other">%d contas sem conferência</item>
+    </plurals>
     <string name="conferencia_conferir">Conferir</string>
-    <string name="conferencia_titulo">Conferir o saldo</string>
-    <string name="conferencia_esperado">O app espera no banco: %1$s</string>
-    <string name="conferencia_primeira">É a primeira conferência: o saldo informado vira o ponto de partida.</string>
-    <string name="conferencia_saldo">Soma das contas do fluxo de caixa agora</string>
+    <string name="conferencia_titulo">Conferir os saldos</string>
+    <string name="conferencia_instrucao">Digite o saldo de cada conta como o app do banco mostra agora. Todas entram, e a conta zerada vai com 0.</string>
+    <string name="conferencia_sem_contas">Nenhuma conta está no fluxo de caixa. Marque uma em Cadastros → Contas.</string>
+    <string name="conferencia_esperado">O app espera: %1$s</string>
+    <string name="conferencia_primeira">Primeira conferência: o saldo vira o ponto de partida.</string>
     <string name="conferencia_exemplo">Exemplo: 1.234,56, ou -50,00 no negativo</string>
     <string name="conferencia_diferenca">Diferença: %1$s</string>
-    <string name="conferencia_dica">A diferença é o que falta lançar ou marcar com ✓.</string>
     <string name="conferencia_bate">Bate com o app.</string>
+    <string name="conferencia_sem_conta">Sem conta, desde a última conferência: %1$s</string>
+    <string name="conferencia_total">Total pelo app: %1$s</string>
+    <string name="conferencia_diferenca_total">Diferença no total: %1$s</string>
+    <string name="conferencia_total_bate">O total bate com o app.</string>
+    <string name="conferencia_dica">A diferença é o que falta lançar ou marcar com ✓.</string>
+    <string name="conferencia_dica_sem_conta">A diferença de uma conta pode ser um lançamento sem conta: dê a conta a ele.</string>
 
     <string name="lancamentos_erro_descricao_vazia">Escreva a descrição.</string>
     <string name="lancamentos_erro_descricao_longa">A descrição tem até %1$d caracteres.</string>
