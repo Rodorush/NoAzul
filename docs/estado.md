@@ -11,7 +11,7 @@ Retrato de 18/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - Firestore `(default)` em `southamerica-east1`, com as regras publicadas iguais ao `firestore.rules` da `feat/c2-mvp`, que está à frente da `main`. Só os membros leem a casa, o cliente só cria captura, e o membro cria e altera os cadastros, os lançamentos manuais e as âncoras, uma por conta por dia e a do caixa todo. No lançamento importado, o cliente muda só a categoria.
   - A casa do casal existe, por enquanto só com o uid do usuário. O segundo membro entra pelo `scripts/casa.mjs adicionar`.
   - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. No fluxo de caixa estão as 3 contas correntes e 1 das 4 caixinhas, que o casal marcou no app (medido em 18/12/2026). A pessoa do usuário está ligada ao uid dele, e a do segundo membro espera ele entrar no app.
-  - A casa não tem lançamento nem âncora (medido em 18/12/2026). O histórico da planilha volta na importação final, com ajuste, no C7. A primeira âncora espera a primeira conferência real, pelo casal.
+  - A casa não tem lançamento. Ela tem as âncoras da primeira conferência real, uma por conta do fluxo e a do caixa todo, no fim de 17/12 (medido em 18/12/2026). O histórico da planilha volta na importação final, com ajuste, no C7.
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o texto e o canal, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
@@ -41,7 +41,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. A primeira conferência real, pelo casal: Lançamentos → Conferir, com o saldo de cada conta como o app do banco mostra. Antes, o casal confere quais caixinhas entram no fluxo (Cadastros → Contas → "Fluxo de caixa"). Depois, conferir em produção os ids das âncoras gravadas, sem ler valor, e que o diálogo reaberto mostra "Bate" em cada conta. O cartão da conferência conta a conta (sPc1iFpM) está em `Em teste` à espera disso.
+1. O cartão da conferência conta a conta (sPc1iFpM) está em `Em teste`, com a primeira conferência real conferida, e vai para `Concluído` com o OK do usuário. Conferir uma conta só, sem as outras, ficou no Backlog (6A68FkKC).
 2. A tela de fluxo de caixa (5cir8v9M), com o total e o saldo de cada conta.
 3. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
 
