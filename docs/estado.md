@@ -41,7 +41,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. O OK do cartão da marca "Fluxo de caixa" (7fWJqI1b), em teste, e o casal marcar no app as caixinhas que entram no fluxo.
+1. O casal marcar no app as caixinhas que entram no fluxo: Cadastros → Contas → a caixinha → "Fluxo de caixa" → Salvar.
 2. A conferência conta a conta (sPc1iFpM). Depois dela, a primeira conferência real, pelo casal.
 3. A tela de fluxo de caixa (5cir8v9M), com o total e o saldo de cada conta.
 4. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
