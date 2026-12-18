@@ -206,8 +206,11 @@ class LancamentosViewModel(
         val contasDaCasa = cadastros.contas(hid)
         val ancorasDaCasa = ancoras.todas(hid)
         // A conferência lê os lançamentos depois da âncora vigente mais antiga, e os de hoje mesmo
-        // com a âncora no futuro.
-        val depois = combine(ancorasDaCasa, contasDaCasa) { a, c -> Conferencia.desde(a, c, hoje()) }
+        // com a âncora no futuro. O fluxo de um mês passado pode partir de uma âncora mais antiga.
+        val depois = combine(ancorasDaCasa, contasDaCasa, mes) { a, c, m ->
+            val daConferencia = Conferencia.desde(a, c, hoje())
+            FluxoDoMes.desde(a, c, m)?.let { minOf(it, daConferencia) } ?: daConferencia
+        }
             .distinctUntilChanged()
             .flatMapLatest { desde -> repositorio.depoisDe(hid, desde) }
         // O saldo do mês precisa também do previsto atrasado, de antes da âncora mais antiga.

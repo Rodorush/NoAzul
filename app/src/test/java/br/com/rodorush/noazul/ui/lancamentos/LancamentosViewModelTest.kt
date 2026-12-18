@@ -433,6 +433,20 @@ class LancamentosViewModelTest {
         assertEquals(900L, pronto().fluxo.saldoAnterior)
     }
 
+    @Test
+    fun `o mes que acabou antes da ultima conferencia le desde a ancora dele`() = runTest(despachante) {
+        cadastros.contas.value = listOf(corrente)
+        ancoras.lista.value = listOf(Ancora("corrente", LocalDate.of(2026, 10, 15), 1_000), Ancora("corrente", hoje.minusDays(1), 5_000))
+        val outubro = mercado.copy(id = "o1", data = LocalDate.of(2026, 10, 20), status = StatusLancamento.REALIZADO, valorCentavos = -100, conta = "corrente")
+        repositorio.lancamentos.value = listOf(outubro)
+        observar()
+        assertEquals(5_000L, pronto().fluxo.saldoAnterior)
+
+        viewModel.mesAnterior()
+        assertEquals(LocalDate.of(2026, 10, 15), repositorio.cortes.last().second)
+        assertEquals(900L, pronto().fluxo.saldoAnterior)
+    }
+
     private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {
         override val usuario = MutableStateFlow(inicial)
         override suspend fun entrarComGoogle(idToken: String) = Unit

@@ -151,6 +151,33 @@ class FluxoDoMesTest {
     }
 
     @Test
+    fun `o mes parte das ancoras de ate o fim dele, como a aba da planilha com a sua conferencia`() {
+        val novembro = YearMonth.of(2026, 11)
+        val ancoras = listOf(Ancora(null, novembro.atDay(20), 1_000), Ancora(null, dia(17), 5_000))
+        val lancamentos = listOf(realizado(novembro.atDay(10), -300), realizado(novembro.atDay(25), -200), realizado(dia(5), -100))
+
+        val nov = FluxoDoMes.de(ancoras, lancamentos, contas, novembro)
+        assertEquals(1_000L, nov.saldoAnterior)
+        assertEquals(listOf(Triple(10, -300L, 1_000L), Triple(25, -200L, 800L)), nov.resumo())
+        assertEquals(5_000L, fluxo(ancoras, lancamentos).saldoAnterior)
+        // Outubro acabou antes da primeira conferência.
+        assertNull(FluxoDoMes.de(ancoras, lancamentos, contas, YearMonth.of(2026, 10)).saldoAnterior)
+    }
+
+    @Test
+    fun `o desde e o dia da ancora mais antiga que o mes usa`() {
+        val ancoras = listOf(
+            Ancora("corrente", LocalDate.of(2026, 10, 15), 1),
+            Ancora("corrente", LocalDate.of(2027, 1, 1), 2),
+            Ancora("carteira", dia(20), 3),
+            Ancora("reserva", LocalDate.of(2026, 9, 1), 4),
+        )
+        assertEquals(LocalDate.of(2026, 10, 15), FluxoDoMes.desde(ancoras, contas, dezembro))
+        assertEquals(dia(20), FluxoDoMes.desde(ancoras, contas, YearMonth.of(2027, 1)))
+        assertNull(FluxoDoMes.desde(ancoras, contas, YearMonth.of(2026, 9)))
+    }
+
+    @Test
     fun `o mes sem linha termina no saldo anterior`() {
         val f = fluxo(listOf(Ancora(null, dia(1), 1_000)), listOf(previsto(dia(1).plusMonths(1), -100)))
         assertEquals(emptyList<LinhaDoFluxo>(), f.linhas)

@@ -4,6 +4,7 @@ import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.StatusLancamento
+import java.time.LocalDate
 import java.time.YearMonth
 
 /** A coluna da planilha em que a linha cai, pelo status e pelo sinal do valor. */
@@ -35,9 +36,13 @@ data class LinhaDoFluxo(val lancamento: Lancamento, val valor: Long, val saldo: 
  * fluxo, no total; e a linha de conta fora do fluxo de caixa. A última linha de cada dia tem o
  * saldo projetado do dia.
  *
+ * O mês parte das âncoras de até o fim dele, como a aba da planilha parte da conferência dela. A
+ * conferência de um mês seguinte não muda o saldo de um mês que já acabou, e o mês que acabou antes
+ * da primeira conferência fica sem saldo.
+ *
  * @property conta a conta à vista, ou `null` para o total.
- * @property saldoAnterior o saldo projetado no fim do mês anterior. `null` sem âncora: no total, sem
- * nenhuma, e numa conta, sem a dela.
+ * @property saldoAnterior o saldo projetado no fim do mês anterior. `null` sem âncora até o fim do
+ * mês: no total, sem nenhuma, e numa conta, sem a dela.
  * @property linhas os lançamentos do mês, numa conta só os que mexem nela, em ordem de data. No
  * mesmo dia, as entradas vêm antes das saídas, para o saldo do meio do dia não ficar negativo à toa.
  */
@@ -56,9 +61,9 @@ data class FluxoDoMes(
         /**
          * O fluxo de caixa do [mes].
          *
-         * @param ancoras as âncoras da casa, de qualquer data: valem as mais recentes.
+         * @param ancoras as âncoras da casa, de qualquer data: valem as mais recentes até o fim do [mes].
          * @param lancamentos os lançamentos do [mes] e todos os que movem o saldo antes dele: os
-         * realizados depois da âncora mais antiga e os previstos de qualquer data. Sem id repetido.
+         * realizados com data depois de [desde] e os previstos de qualquer data. Sem id repetido.
          * @param contas as contas da casa, arquivadas incluídas: é por elas que se sabe o que está no
          * fluxo de caixa.
          * @param conta o id de uma conta do fluxo de caixa, ou `null` para o total delas.
@@ -70,10 +75,11 @@ data class FluxoDoMes(
             mes: YearMonth,
             conta: String? = null,
         ): FluxoDoMes {
+            val doMes = ateOFim(ancoras, mes)
             val caixa = SaldoProjetado.contasDoFluxo(contas)
-            val vigentes = SaldoProjetado.vigentes(ancoras, caixa, conta)
+            val vigentes = SaldoProjetado.vigentes(doMes, caixa, conta)
             val vespera = mes.atDay(1).minusDays(1)
-            val anterior = SaldoProjetado.projetar(ancoras, lancamentos, contas, vespera, vespera, conta)?.final?.saldoCentavos
+            val anterior = SaldoProjetado.projetar(doMes, lancamentos, contas, vespera, vespera, conta)?.final?.saldoCentavos
 
             var saldo = anterior
             val linhas = lancamentos
@@ -85,6 +91,18 @@ data class FluxoDoMes(
                     LinhaDoFluxo(l, valor, saldo)
                 }
             return FluxoDoMes(mes, conta, anterior, linhas)
+        }
+
+        /**
+         * O dia depois do qual o fluxo do [mes] precisa dos realizados: o da âncora mais antiga
+         * entre as que ele usa. `null` sem âncora até o fim do [mes].
+         */
+        fun desde(ancoras: List<Ancora>, contas: List<Conta>, mes: YearMonth): LocalDate? =
+            SaldoProjetado.vigentes(ateOFim(ancoras, mes), SaldoProjetado.contasDoFluxo(contas)).values.minOfOrNull { it.data }
+
+        private fun ateOFim(ancoras: List<Ancora>, mes: YearMonth): List<Ancora> {
+            val fim = mes.atEndOfMonth()
+            return ancoras.filter { !it.data.isAfter(fim) }
         }
 
         /**
