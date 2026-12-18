@@ -41,7 +41,7 @@ O app nasce de uma planilha de fluxo de caixa diário que funciona há anos, e m
 
 - **Partir do saldo real conferido.** O saldo de cada dia é o saldo atual mais o que ainda está **previsto** até aquela data. O que já foi **realizado** está no saldo do banco.
 - **Cartão é uma linha de fatura.** As compras alimentam a fatura prevista sozinhas, e o fluxo de caixa trabalha com a fatura.
-- **Caixa paga as despesas; investimento é patrimônio.** Conta corrente e carteira entram no fluxo de caixa. Conta de investimento entra só no patrimônio, e o dinheiro passa de uma para a outra por transferência (aporte e resgate).
+- **O fluxo de caixa é das contas marcadas.** Cada conta, corrente ou de investimento, entra no fluxo de caixa se tiver a marca "Fluxo de caixa": uma caixinha que paga as contas entra, e uma conta corrente parada fica fora. Todas compõem o patrimônio, e o dinheiro entra no fluxo ou sai dele por transferência (aporte e resgate).
 
 Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objetivo é o contrário:
 
@@ -69,7 +69,7 @@ O app não copia o formato da planilha: ele trabalha conta a conta, e a referên
 
 ### Lançamentos
 - Os lançamentos de um mês, em ordem de data, com as setas para o mês anterior e o seguinte. O previsto fica em amarelo, como a célula prevista da planilha.
-- **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta corrente e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto. O realizado é o que já está no banco, então não tem data futura.
+- **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta do fluxo de caixa e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto. O realizado é o que já está no banco, então não tem data futura.
 - **Realizar:** o ✓ marca o previsto como realizado, sem abrir o formulário. O previsto de data futura foi pago adiantado e passa para hoje. O atrasado mantém a data, porque o caso comum é marcar depois o que foi pago no dia.
 - **Apagar:** o lançamento feito à mão se apaga, e o aviso oferece Desfazer.
 - **Lançamento da planilha:** vem do import ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)), com a marca "planilha". Ele espelha a planilha. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
@@ -78,14 +78,15 @@ O app não copia o formato da planilha: ele trabalha conta a conta, e a referên
 
 ### Saldo conferido
 - No topo dos lançamentos fica o que o app espera no banco hoje, com o dia da última conferência.
-- **Conferir:** o casal digita o saldo das contas correntes no banco, e o app mostra a diferença para o que espera antes de gravar. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente.
+- **Conferir:** o casal digita a soma das contas do fluxo de caixa no banco, e o app mostra a diferença para o que espera antes de gravar. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente.
 - O saldo é o do caixa todo, como a linha 2 da planilha. Conferir de novo no mesmo dia troca o saldo daquele dia.
 
 ### Cadastros
 - Pessoas, contas, cartões e categorias da casa, numa aba cada, com criar, editar e arquivar. Nada se apaga: o item arquivado sai da lista e volta pela chave "Mostrar arquivados".
 - **Pessoa** é titular de contas e cartões. Ela existe antes de entrar no app, e o uid dela se liga pelo script ([Criar a casa do casal](#3-criar-a-casa-do-casal)). A lista mostra quantas contas e cartões ativos cada pessoa tem e se ela já entrou no app.
 - **Conta** é conta corrente (caixa) ou investimento. O tipo não muda depois de criada.
-- **Cartão** tem titular, dia de fechamento e de vencimento, e a conta corrente onde a fatura é debitada.
+- **Fluxo de caixa:** a chave da conta diz se o saldo dela entra no fluxo de caixa, qualquer que seja o tipo. A conta corrente nasce marcada, e o investimento, desmarcado; até ser tocada, a chave da conta nova acompanha o tipo escolhido. A marca muda quando o casal quiser, menos na conta que debita a fatura de um cartão ativo, que fica no fluxo. A lista mostra "no fluxo de caixa" nas contas marcadas.
+- **Cartão** tem titular, dia de fechamento e de vencimento, e a conta corrente do fluxo de caixa onde a fatura é debitada.
 - **Categoria** tem dois níveis: a subcategoria fica sob uma categoria de primeiro nível e pode trocar de categoria, mas nenhuma muda de nível depois de criada.
 - Sem rede, o cadastro já aparece na lista e sobe quando a conexão volta. Se o servidor recusar, o item volta ao que era, e a tela avisa.
 
@@ -142,11 +143,11 @@ Faturas → saldo projetado                     (planejado)
 Firestore: households/{hid}/anchors           ◄── conferência do saldo no app
 ```
 
-O saldo projetado do dia D soma as âncoras de saldo das contas caixa, os realizados depois da âncora e os previstos até D. A âncora é o saldo conferido no fim do dia dela, e o realizado com data até esse dia já está nela. O motor desse cálculo está em `fluxo/SaldoProjetado.kt`, e a tela do saldo projetado ainda não existe:
+O saldo projetado do dia D soma as âncoras de saldo das contas do fluxo de caixa, os realizados depois da âncora e os previstos até D. A âncora é o saldo conferido no fim do dia dela, e o realizado com data até esse dia já está nela. O motor desse cálculo está em `fluxo/SaldoProjetado.kt`, e a tela do saldo projetado ainda não existe:
 
-- Vale a âncora mais recente de cada conta caixa e a do caixa todo, que é a da planilha. O lançamento sem conta, ou de conta sem âncora própria, segue a do caixa todo.
+- Vale a âncora mais recente de cada conta do fluxo e a do caixa todo, que é a da planilha. O lançamento sem conta, ou de conta sem âncora própria, segue a do caixa todo.
 - O previsto entra na data dele, mesmo atrasado. O realizado entra só com data depois da âncora que ele segue.
-- O aporte é saída do caixa, e o resgate é entrada. A transferência entre contas caixa soma zero.
+- O aporte, de uma conta do fluxo para uma de fora, é saída, e o resgate é entrada. A transferência entre contas do fluxo soma zero.
 - O saldo é o do fim de cada dia. O menor saldo do período vem com a data, e no empate vale o primeiro dia.
 
 A âncora nasce da conferência no app (`fluxo/Conferencia.kt`) e fica em `households/{hid}/anchors`, uma por dia, com o id `caixa-AAAA-MM-DD`:
@@ -319,8 +320,8 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - **Regras do Firestore** em `firestore.rules`, testadas no emulador.
   - Só os membros leem a casa.
   - O cliente só cria captura, no formato do coletor e em nome de quem grava. Não altera nem apaga.
-  - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que o cartão debita numa conta caixa e que a subcategoria fica sob uma categoria de primeiro nível. O uid da pessoa só o admin grava.
-  - Nos lançamentos, o membro cria, altera e apaga o manual, de receita ou despesa. No importado, muda só a categoria, e só o import o grava e o remove. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é caixa e que a categoria existe.
+  - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que a marca do fluxo de caixa é booleana, que o cartão debita numa conta corrente do fluxo de caixa e que a subcategoria fica sob uma categoria de primeiro nível. O uid da pessoa só o admin grava.
+  - Nos lançamentos, o membro cria, altera e apaga o manual, de receita ou despesa. No importado, muda só a categoria, e só o import o grava e o remove. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é do fluxo de caixa e que a categoria existe. O lançamento que já estava numa conta que saiu do fluxo continua se alterando, sem trocar de conta.
   - Nas âncoras, o membro lê, cria e confere de novo no mesmo dia, e ninguém apaga. A regra confere a data, o valor inteiro e que o id é o da data.
   - O que não tem regra é negado.
 - **Escrita por cima das regras** só com credencial de admin. O `scripts/casa.mjs` e o `scripts/planilha.mjs` usam a sessão de dono da Firebase CLI, sem chave de conta de serviço: o primeiro para criar a casa, pôr membros e ligar a pessoa ao uid, e o segundo para gravar o histórico da planilha.
@@ -338,6 +339,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - O lançamento que veio da planilha muda só pela planilha. No app, só a categoria dele se edita.
 - O app lança à mão só receita e despesa. Fatura e transferência, por enquanto, vêm só do import.
 - A âncora é só do caixa todo: a conferência ainda não é conta a conta.
+- Que a conta que debita um cartão ativo fique no fluxo de caixa, só o app confere. A regra do Firestore não consulta os cartões.
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
 - A allowlist é fixa no código: um banco novo pede um build novo.
