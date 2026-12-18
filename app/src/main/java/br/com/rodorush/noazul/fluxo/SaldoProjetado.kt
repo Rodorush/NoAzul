@@ -48,10 +48,14 @@ object SaldoProjetado {
      *   quando esta é do fluxo. O aporte é saída, o resgate é entrada, e entre contas do fluxo a
      *   soma é zero.
      *
+     * Com uma [conta], o saldo é só o dela: vale a âncora dela e o que cada lançamento move nela. A
+     * âncora do caixa todo e o lançamento sem conta ficam de fora.
+     *
      * @param contas as contas da casa, arquivadas incluídas: é por elas que se sabe o que está no
      * fluxo de caixa.
-     * @return `null` sem âncora de conta do fluxo nem do caixa todo: sem saldo conferido, não há de
-     * onde partir.
+     * @param conta o id de uma conta do fluxo de caixa, ou `null` para o total delas.
+     * @return `null` sem âncora de onde partir: no total, sem âncora de conta do fluxo nem do caixa
+     * todo, e numa conta, sem a âncora dela ou com ela fora do fluxo de caixa.
      */
     fun projetar(
         ancoras: List<Ancora>,
@@ -59,21 +63,17 @@ object SaldoProjetado {
         contas: List<Conta>,
         inicio: LocalDate,
         fim: LocalDate,
+        conta: String? = null,
     ): Projecao? {
         require(!fim.isBefore(inicio)) { "o fim vem antes do início" }
         val caixa = contasDoFluxo(contas)
-        val vigentes = vigentes(ancoras, caixa)
+        val vigentes = vigentes(ancoras, caixa, conta)
         if (vigentes.isEmpty()) return null
 
         val movimentos = mutableMapOf<LocalDate, Long>()
         for (l in lancamentos) {
-            for ((conta, valor) in efeitosNoCaixa(l, caixa)) {
-                if (l.status == StatusLancamento.REALIZADO) {
-                    val ancora = vigentes[conta] ?: vigentes[null] ?: continue
-                    if (!l.data.isAfter(ancora.data)) continue
-                }
-                movimentos.merge(l.data, valor, Long::plus)
-            }
+            val m = movimento(l, vigentes, caixa, conta)
+            if (m != 0L) movimentos.merge(l.data, m, Long::plus)
         }
 
         var saldo = vigentes.values.sumOf { it.valorCentavos } +
@@ -92,9 +92,11 @@ object SaldoProjetado {
     /**
      * A âncora mais recente de cada conta de [caixa] e a do caixa todo, na chave `null`. A âncora de
      * conta fora de [caixa] não vale.
+     *
+     * @param conta o id de uma conta, para ficar só com a âncora dela, ou `null` para todas.
      */
-    internal fun vigentes(ancoras: List<Ancora>, caixa: Set<String>): Map<String?, Ancora> = ancoras
-        .filter { it.conta == null || it.conta in caixa }
+    internal fun vigentes(ancoras: List<Ancora>, caixa: Set<String>, conta: String? = null): Map<String?, Ancora> = ancoras
+        .filter { if (conta == null) it.conta == null || it.conta in caixa else it.conta == conta && conta in caixa }
         .groupBy { it.conta }
         .mapValues { (_, daConta) -> daConta.maxBy { it.data } }
 
@@ -111,4 +113,22 @@ object SaldoProjetado {
         val contra = l.contraConta
         if (l.natureza == Natureza.TRANSFERENCIA && contra != null && contra in caixa) add(contra to -l.valorCentavos)
     }
+
+    /**
+     * Quanto [l] move no saldo projetado: no total, ou só na [conta], quando ela vem. O realizado
+     * só move depois da âncora que ele segue, a da conta dele ou, sem ela, a do caixa todo, porque
+     * até ela ele já está no saldo conferido.
+     *
+     * @param vigentes as âncoras que [vigentes] devolve para a mesma [conta].
+     */
+    internal fun movimento(l: Lancamento, vigentes: Map<String?, Ancora>, caixa: Set<String>, conta: String?): Long =
+        efeitosNoCaixa(l, caixa)
+            .filter { (c, _) -> conta == null || c == conta }
+            .sumOf { (c, valor) ->
+                if (l.status == StatusLancamento.REALIZADO) {
+                    val ancora = vigentes[c] ?: vigentes[null]
+                    if (ancora == null || !l.data.isAfter(ancora.data)) return@sumOf 0L
+                }
+                valor
+            }
 }

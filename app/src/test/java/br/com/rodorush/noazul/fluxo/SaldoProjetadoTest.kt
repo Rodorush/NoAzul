@@ -36,8 +36,13 @@ class SaldoProjetadoTest {
     private fun realizado(d: Int, valor: Long, conta: String? = null) =
         lancamento(d, valor, StatusLancamento.REALIZADO, conta = conta)
 
-    private fun projetar(ancoras: List<Ancora>, lancamentos: List<Lancamento>, inicio: Int = 1, fim: Int = 31) =
-        SaldoProjetado.projetar(ancoras, lancamentos, contas, dia(inicio), dia(fim))
+    private fun projetar(
+        ancoras: List<Ancora>,
+        lancamentos: List<Lancamento>,
+        inicio: Int = 1,
+        fim: Int = 31,
+        conta: String? = null,
+    ) = SaldoProjetado.projetar(ancoras, lancamentos, contas, dia(inicio), dia(fim), conta)
 
     private fun saldo(projecao: Projecao?, d: Int) = projecao!!.dias.single { it.data == dia(d) }.saldoCentavos
 
@@ -187,6 +192,37 @@ class SaldoProjetadoTest {
         assertEquals(4_700, saldo(p, 5))
         assertEquals(4_700, saldo(p, 6))
         assertEquals(5_700, saldo(p, 8))
+    }
+
+    @Test
+    fun `numa conta, valem so a ancora dela e o que cada lancamento move nela`() {
+        val ancoras = listOf(Ancora("corrente", dia(1), 1_000), Ancora("carteira", dia(1), 300), Ancora(null, dia(1), 5_000))
+        val lancamentos = listOf(
+            previsto(5, -200, conta = "corrente"),
+            previsto(6, -50, conta = "carteira"),
+            previsto(7, -70),
+            realizado(1, -999, conta = "corrente"),
+            realizado(8, -100, conta = "corrente"),
+            // Pix da carteira para a corrente: sai de uma e chega na outra.
+            lancamento(9, -40, StatusLancamento.REALIZADO, Natureza.TRANSFERENCIA, conta = "carteira", contraConta = "corrente"),
+        )
+
+        val corrente = projetar(ancoras, lancamentos, conta = "corrente")!!
+        assertEquals(1_000, saldo(corrente, 1))
+        assertEquals(800, saldo(corrente, 5))
+        assertEquals(700, saldo(corrente, 8))
+        assertEquals(740, saldo(corrente, 9))
+        assertEquals(210, projetar(ancoras, lancamentos, conta = "carteira")!!.final.saldoCentavos)
+        // O total tem as duas contas, a âncora do caixa todo e o lançamento sem conta.
+        assertEquals(6_300 - 200 - 50 - 70 - 100, projetar(ancoras, lancamentos)!!.final.saldoCentavos)
+    }
+
+    @Test
+    fun `a conta sem ancora propria, ou fora do fluxo de caixa, nao tem saldo so dela`() {
+        // No total, a carteira segue a âncora do caixa todo. Sozinha, não tem de onde partir.
+        val ancoras = listOf(Ancora(null, dia(1), 1_000), Ancora("corrente", dia(1), 10), Ancora("reserva", dia(1), 50_000))
+        assertNull(projetar(ancoras, listOf(previsto(5, -100, conta = "carteira")), conta = "carteira"))
+        assertNull(projetar(ancoras, emptyList(), conta = "reserva"))
     }
 
     @Test(expected = IllegalArgumentException::class)

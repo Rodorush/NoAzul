@@ -28,7 +28,7 @@ class SaldoProjetadoPlanilhaTest {
     )
 
     @Test
-    fun `o saldo final e o menor saldo de cada aba sao os da planilha`() {
+    fun `o saldo final, a ultima linha do fluxo e o menor saldo de cada aba sao os da planilha`() {
         val arquivo = File("../dados-reais/planilha.json")
         assumeTrue("sem dados-reais/planilha.json", arquivo.exists())
         val abas = JSONObject(arquivo.readText()).getJSONArray("abas")
@@ -42,17 +42,15 @@ class SaldoProjetadoPlanilhaTest {
             val ancora = aba.getJSONObject("ancora")
             val linhas = aba.getJSONArray("lancamentos")
 
-            val projecao = SaldoProjetado.projetar(
-                listOf(Ancora(null, LocalDate.parse(ancora.getString("conferidaEm")), ancora.getLong("valorCentavos"))),
-                (0 until linhas.length()).map { lancamento(linhas.getJSONObject(it)) },
-                contas,
-                mes.atDay(1),
-                mes.atEndOfMonth(),
-            )!!
+            val ancoras = listOf(Ancora(null, LocalDate.parse(ancora.getString("conferidaEm")), ancora.getLong("valorCentavos")))
+            val lancamentos = (0 until linhas.length()).map { lancamento(linhas.getJSONObject(it)) }
+            val projecao = SaldoProjetado.projetar(ancoras, lancamentos, contas, mes.atDay(1), mes.atEndOfMonth())!!
+            val fluxo = FluxoDoMes.de(ancoras, lancamentos, contas, mes)
 
             val gabarito = aba.getJSONObject("saldoPlanilha")
             val menor = gabarito.getJSONObject("menor")
             assertEquals("saldo final da aba $nome", gabarito.getLong("finalCentavos"), projecao.final.saldoCentavos)
+            assertEquals("última linha do fluxo da aba $nome", gabarito.getLong("finalCentavos"), fluxo.saldoFinal)
             assertEquals(
                 "menor saldo da aba $nome",
                 SaldoDoDia(LocalDate.parse(menor.getString("data")), menor.getLong("valorCentavos")),
