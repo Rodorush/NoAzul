@@ -10,7 +10,8 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
 2. **O fluxo de caixa trabalha com faturas de cartão, não compra a compra.** A compra capturada alimenta a fatura prevista sem pedir confirmação.
 3. **Nada é obrigatório na entrada.** A categoria vem sugerida, e "sem categoria" é válido. Só vai para a caixa de entrada o que o parser não reconheceu.
 4. **O previsto nasce sozinho**, das recorrências. Valor variável sai da média ou da mediana do histórico.
-   - A recorrência cai num dia fixo do mês ou no N-ésimo dia útil, como o salário do quinto dia útil. Dia útil é de segunda a sexta, sem feriado nacional.
+   - A recorrência cai num dia fixo do mês ou no N-ésimo dia útil, como o salário do quinto dia útil. Dia útil é de segunda a sexta, fora o calendário bancário da ANBIMA: os feriados nacionais, a segunda e a terça de Carnaval, a Sexta-feira Santa e Corpus Christi. Feriado municipal não entra.
+   - O previsto nasce até o fim do mês seguinte, só com data de hoje em diante.
 5. **O fluxo de caixa soma as contas marcadas com "Fluxo de caixa".** Toda conta é `caixa` (na tela, "conta corrente": corrente, carteira) ou `investimento`, e tem a marca, que não depende do tipo. A conta corrente nasce marcada, o investimento nasce desmarcado, e a marca muda quando o casal quiser.
    - O saldo projetado soma só as contas marcadas, cada uma com o seu saldo, e o total é a soma delas. A conta desmarcada não paga despesa.
    - Patrimônio = todas as contas.

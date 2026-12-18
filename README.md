@@ -33,7 +33,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento. Por enquanto, o app Android faz login com Google, coleta as notificações dos apps de banco, sem interpretá-las ainda, lança à mão receitas e despesas previstas e realizadas, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento. Por enquanto, o app Android faz login com Google, coleta as notificações dos apps de banco, sem interpretá-las ainda, lança à mão receitas e despesas previstas e realizadas, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -77,6 +77,7 @@ O app não copia o formato da planilha: ele trabalha conta a conta, e a referên
 - **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta do fluxo de caixa e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto. O realizado é o que já está no banco, então não tem data futura.
 - **Realizar:** o ✓ marca o previsto como realizado, sem abrir o formulário. O previsto de data futura foi pago adiantado e passa para hoje. O atrasado mantém a data, porque o caso comum é marcar depois o que foi pago no dia.
 - **Apagar:** o lançamento feito à mão se apaga, e o aviso oferece Desfazer.
+- **Previsto da recorrência:** nasce das [Recorrências](#recorrências), com a marca "recorrente", e se realiza, se edita e se apaga como o lançado à mão. O botão de repetir, na barra, leva às recorrências.
 - **Lançamento da planilha:** vem do import ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)), com a marca "planilha". Ele espelha a planilha. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
 - O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas.
 - Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
@@ -86,6 +87,15 @@ O app não copia o formato da planilha: ele trabalha conta a conta, e a referên
 - **Conferir:** um campo por conta ativa do fluxo de caixa, com o nome dela. O casal digita o saldo de cada uma como o app do banco mostra, e o app mostra, antes de gravar, o que espera em cada conta, a diferença de cada uma e a do total. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente.
 - Todas as contas são conferidas juntas: o Salvar só habilita com todos os campos preenchidos, e a conta zerada vai com 0. Conferir de novo no mesmo dia troca os saldos daquele dia.
 - O realizado sem conta entra no total, fora dos campos. Quando ele explica a diferença de uma conta, o total bate, e basta dar a conta a ele.
+
+### Recorrências
+- O salário, o aluguel e as contas de todo mês, com valor, descrição e, opcionais, conta do fluxo de caixa e categoria, como no lançamento. Só receita e despesa se repetem, com valor fixo.
+- **O dia:** um dia fixo do mês, de 1 a 31, que no mês mais curto cai no último dia, ou o N-ésimo dia útil, de 1 a 23, como o salário do 5º dia útil. Dia útil é de segunda a sexta, fora os feriados nacionais e os dias sem expediente bancário (a segunda e a terça de Carnaval, a Sexta-feira Santa e Corpus Christi), como no calendário da ANBIMA. No mês com menos dias úteis, vale o último.
+- **O previsto nasce sozinho:** com o fluxo de caixa aberto, cada recorrência ativa grava o previsto até o fim do mês seguinte, só com data de hoje em diante, porque o que já passou está no saldo do banco. O mês que já nasceu não nasce de novo, nem depois de o previsto dele ser apagado.
+- **Mudar a recorrência** leva junto o previsto de data futura que ninguém editou. Se o dia novo já passou no mês, o previsto fica no dia dele e recebe o resto da mudança. O previsto editado, o realizado e o de data passada ficam como estão. Salvar precisa de rede: sem conexão, a tela avisa, e nada é gravado.
+- **Arquivar** apaga o previsto de data futura que ninguém editou, e **reativar** o devolve. Junto volta o previsto do mês corrente e do seguinte que tinha sido apagado à mão.
+- A recorrência numa conta que saiu do fluxo de caixa não gera e aparece na lista com aviso.
+- Nada se apaga: a recorrência arquivada sai da lista e volta pela chave "Mostrar arquivadas".
 
 ### Cadastros
 - Pessoas, contas, cartões e categorias da casa, numa aba cada, com criar, editar e arquivar. Nada se apaga: o item arquivado sai da lista e volta pela chave "Mostrar arquivados".
@@ -143,6 +153,7 @@ Cloud Function: parser por banco              (planejado, C2)
         ▼
 Firestore: households/{hid}/transactions      ◄── lançamento à mão no app
         │                                     ◄── import da planilha (scripts/planilha.mjs)
+        │                                     ◄── previsto das recorrências (households/{hid}/recurrences)
         ▼
 Saldo projetado → fluxo de caixa no app       ◄── faturas (planejado)
         ▲
@@ -164,6 +175,13 @@ A âncora nasce da conferência no app (`fluxo/Conferencia.kt`) e fica em `house
 - **A conferência grava a âncora de cada conta no fim de ontem:** o saldo informado menos o que os realizados de hoje movem na conta. Assim o realizado de hoje entra no saldo, lançado antes ou depois da conferência.
 - **A âncora do caixa todo guarda o que não tem âncora própria**, como o lançamento sem conta. A conferência a grava junto com as das contas, num lote só, com o oposto do que os realizados de hoje sem âncora própria movem, quase sempre zero. O realizado sem conta de até ontem já está nos saldos informados, e o de hoje em diante entra no total.
 - A âncora do caixa todo que veio antes, da planilha ou de uma conferência de campo único, perde a vigência na primeira conferência conta a conta.
+
+O previsto das recorrências nasce pelo `recorrencia/Recorrencias.kt`, e a recorrência fica em `households/{hid}/recurrences`:
+
+- **O previsto é um lançamento** em `transactions`, com o id `{recorrência}-AAAA-MM` e o campo `recorrencia`, que aponta para ela e não muda. O id fixo impede o mesmo mês de nascer duas vezes.
+- **`geradoAte`** guarda o último mês gerado. A geração segue nos meses depois dele, até o seguinte ao de hoje, e grava o novo `geradoAte` junto, numa transação que cria só o previsto que ainda não existe. Assim o mesmo mês gerado nos dois celulares não sobrescreve o previsto editado nem o realizado.
+- **Salvar a recorrência** é outra transação: relê no servidor a recorrência e o previsto já gerado e grava ela e o previsto que segue a mudança. O previsto intocado é o igual ao que a versão gravada gera no mesmo mês. Assim o previsto que o outro celular realizou não volta a previsto, e o `geradoAte` não anda para trás. Reativar volta o `geradoAte` ao mês anterior ao de hoje, para o previsto apagado no arquivamento renascer.
+- O dia útil sai de `recorrencia/DiasUteis.kt`, com os feriados móveis calculados a partir da Páscoa.
 
 ---
 
@@ -258,6 +276,7 @@ NoAzul/
 │   │   ├── casa/                 Casa do casal no Firestore
 │   │   ├── lancamento/           Lançamentos, a validação e o valor em reais
 │   │   ├── fluxo/                Saldo projetado, fluxo do mês, conferência e âncoras
+│   │   ├── recorrencia/          Recorrências, dias úteis e a geração do previsto
 │   │   ├── di/                   Módulos do Koin
 │   │   └── ui/                   Telas em Compose
 │   ├── src/test/                 Testes unitários (JUnit)
@@ -290,7 +309,7 @@ NoAzul/
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor, da validação dos cadastros e dos lançamentos, do valor em reais, do saldo projetado, da conferência e dos view models.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos e das recorrências, do valor em reais, do saldo projetado, da conferência, dos dias úteis, da geração do previsto e dos view models.
 
 O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final, a última linha do fluxo do mês e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
 
@@ -331,7 +350,8 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
   - Só os membros leem a casa.
   - O cliente só cria captura, no formato do coletor e em nome de quem grava. Não altera nem apaga.
   - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que a marca do fluxo de caixa é booleana, que o cartão debita numa conta corrente do fluxo de caixa e que a subcategoria fica sob uma categoria de primeiro nível. O uid da pessoa só o admin grava.
-  - Nos lançamentos, o membro cria, altera e apaga o manual, de receita ou despesa. No importado, muda só a categoria, e só o import o grava e o remove. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é do fluxo de caixa e que a categoria existe. O lançamento que já estava numa conta que saiu do fluxo continua se alterando, sem trocar de conta.
+  - Nos lançamentos, o membro cria, altera e apaga o manual, de receita ou despesa. No importado, muda só a categoria, e só o import o grava e o remove. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é do fluxo de caixa, que a categoria existe e que o vínculo com a recorrência aponta para uma recorrência da casa e não muda. O lançamento que já estava numa conta que saiu do fluxo continua se alterando, sem trocar de conta.
+  - Nas recorrências, o membro lê, cria e altera, e ninguém apaga. A regra confere a descrição, o valor inteiro com o sinal da natureza, que só receita e despesa se repetem, o dia no intervalo da regra, o último mês gerado no formato AAAA-MM, que a conta é do fluxo de caixa e que a categoria existe.
   - Nas âncoras, o membro lê, cria e confere de novo no mesmo dia, e ninguém apaga. A regra confere a data, o valor inteiro, que a conta, quando há, existe na casa e que o id junta a conta e a data.
   - O que não tem regra é negado.
 - **Escrita por cima das regras** só com credencial de admin. O `scripts/casa.mjs` e o `scripts/planilha.mjs` usam a sessão de dono da Firebase CLI, sem chave de conta de serviço: o primeiro para criar a casa, pôr membros e ligar a pessoa ao uid, e o segundo para gravar o histórico da planilha.
@@ -348,6 +368,9 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - O app ainda não interpreta as capturas. Os parsers e os lançamentos chegam no C2.
 - O lançamento que veio da planilha muda só pela planilha. No app, só a categoria dele se edita.
 - O app lança à mão só receita e despesa. Fatura e transferência, por enquanto, vêm só do import.
+- A recorrência tem valor fixo, e só receita e despesa se repetem. O valor pela média do histórico fica para o C3.
+- O previsto das recorrências nasce só até o fim do mês seguinte, e só com o fluxo de caixa aberto e com rede: sem conexão, ele espera a próxima abertura. Salvar a recorrência também precisa de rede.
+- O dia útil não conhece feriado estadual nem municipal: o previsto que cai num deles se corrige à mão.
 - A conta arquivada que continua marcada com "Fluxo de caixa" sai da conferência, mas a última âncora dela fica no total. Ao encerrar uma conta, desmarcar a marca.
 - Que a conta que debita um cartão ativo fique no fluxo de caixa, só o app confere. A regra do Firestore não consulta os cartões.
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
