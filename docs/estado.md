@@ -38,7 +38,7 @@ Retrato de 18/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-**C2, MVP Android**, aberto (etiqueta `C2 MVP`), com 16 cartões e 57 pontos, 6 deles e 22 pontos concluídos (medido em 18/12/2026). O objetivo é um fluxo de caixa sólido no app, conta a conta, com as categorias, conferido contra o saldo de cada conta no banco. A planilha segue em uso como referência aproximada. O trabalho do ciclo fica na branch `feat/c2-mvp`.
+**C2, MVP Android**, aberto (etiqueta `C2 MVP`), com 16 cartões e 57 pontos, 7 deles e 27 pontos concluídos (medido em 18/12/2026). O objetivo é um fluxo de caixa sólido no app, conta a conta, com as categorias, conferido contra o saldo de cada conta no banco. A planilha segue em uso como referência aproximada. O trabalho do ciclo fica na branch `feat/c2-mvp`.
 
 **C1, coletor de notificações**, também aberto (etiqueta `C1 Coletor`). Os 10 cartões e os 21 pontos estão concluídos, e o código está na `main`. Falta só o tempo de amostra: as capturas reais começaram em 13/12, e o ciclo fecha quando elas cobrirem de 1 a 2 semanas. O segundo celular, do outro membro da casa, entra só perto do uso beta.
 
@@ -46,7 +46,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. O OK da tela de fluxo de caixa (5cir8v9M), em `Em teste`. Depois, o próximo cartão do C2 no `Ciclo atual`.
+1. O próximo cartão do C2 no `Ciclo atual`, que abre com as recorrências manuais gerando o previsto (xMBT0f2x).
 2. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
 
 ## Em aberto
