@@ -144,6 +144,18 @@ function cartao(extra = {}) {
   };
 }
 
+/** Aporte manual válido, previsto, da corrente para a reserva, com os campos trocados por `extra`. */
+function transferencia(extra = {}) {
+  return lancamento({
+    descricao: 'Aporte',
+    valorCentavos: -30000,
+    natureza: 'transferencia',
+    conta: 'corrente',
+    contraConta: 'reserva',
+    ...extra,
+  });
+}
+
 /** Despesa manual válida, prevista, com os campos trocados por `extra`. */
 function lancamento(extra = {}) {
   return {
@@ -538,10 +550,40 @@ describe('lançamentos', () => {
     await assertFails(gravar('ana', `${T}/n1`, lancamento({ cartao: 'cartao1' })));
   });
 
-  test('o cliente não cria importado, fatura nem transferência', async () => {
+  test('o cliente não cria importado nem fatura', async () => {
     await assertFails(gravar('ana', `${T}/n1`, importado()));
     await assertFails(gravar('ana', `${T}/n2`, lancamento({ natureza: 'fatura' })));
-    await assertFails(gravar('ana', `${T}/n3`, lancamento({ natureza: 'transferencia', contraConta: 'reserva' })));
+    await assertFails(gravar('ana', `${T}/n3`, importado({ natureza: 'transferencia', conta: 'corrente', contraConta: 'reserva' })));
+  });
+
+  test('o membro lança aporte, resgate e transferência entre contas do fluxo', async () => {
+    await assertSucceeds(gravar('ana', `${T}/t1`, transferencia()));
+    await assertSucceeds(gravar('bia', `${T}/t2`, transferencia({ descricao: 'Resgate', valorCentavos: 10000 })));
+    await assertSucceeds(gravar('ana', `${T}/t3`, transferencia({ descricao: 'Pix', contraConta: 'caixinha' })));
+    await assertSucceeds(gravar('ana', `${T}/t4`, transferencia({ contraConta: 'paralela', status: 'realizado' })));
+  });
+
+  test('a transferência manual tem as duas contas, diferentes, e a conta é do fluxo', async () => {
+    const semConta = transferencia();
+    delete semConta.conta;
+    await assertFails(gravar('ana', `${T}/t1`, semConta));
+    await assertFails(gravar('ana', `${T}/t2`, transferencia({ contraConta: 'corrente' })));
+    await assertFails(gravar('ana', `${T}/t3`, transferencia({ contraConta: 'nao-existe' })));
+    await assertFails(gravar('ana', `${T}/t4`, transferencia({ conta: 'paralela' })));
+    await assertFails(gravar('ana', `${T}/t5`, transferencia({ conta: 'reserva', contraConta: 'corrente' })));
+    await assertFails(gravar('ana', `${T}/t6`, transferencia({ valorCentavos: 0 })));
+    const semContra = transferencia();
+    delete semContra.contraConta;
+    await assertFails(gravar('ana', `${T}/t7`, semContra));
+  });
+
+  test('o membro altera, realiza e apaga a transferência manual', async () => {
+    await assertSucceeds(gravar('ana', `${T}/t1`, transferencia()));
+    await assertSucceeds(updateDoc(doc(db('bia'), `${T}/t1`), { status: 'realizado', valorCentavos: 25000 }));
+    await assertSucceeds(updateDoc(doc(db('bia'), `${T}/t1`), { contraConta: 'caixinha' }));
+    await assertFails(updateDoc(doc(db('bia'), `${T}/t1`), { contraConta: 'corrente' }));
+    await assertFails(updateDoc(doc(db('bia'), `${T}/t1`), { natureza: 'despesa' }));
+    await assertSucceeds(deleteDoc(doc(db('ana'), `${T}/t1`)));
   });
 
   test('a contraConta vai na transferência e só nela', async () => {

@@ -142,10 +142,11 @@ service cloud.firestore {
 
     // Lançamento do fluxo de caixa, com o valor em centavos e o sinal do lado
     // do caixa: receita positiva, despesa e fatura negativas. A transferência,
-    // e só ela, tem a contraConta, a outra conta própria. A conta, opcional, é
-    // do fluxo de caixa (contaDoFluxo). Sem conta, o lançamento conta no caixa
-    // como um todo, como na planilha. O previsto gerado por uma recorrência
-    // aponta para ela em recorrencia.
+    // e só ela, tem a contraConta, a outra conta própria, de qualquer tipo, e
+    // o valor dela leva o sinal do lado da conta: o aporte sai, e o resgate
+    // entra. A conta, opcional, é do fluxo de caixa (contaDoFluxo). Sem conta,
+    // o lançamento conta no caixa como um todo, como na planilha. O previsto
+    // gerado por uma recorrência aponta para ela em recorrencia.
     function lancamentoValido(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem'])
@@ -165,11 +166,14 @@ service cloud.firestore {
         && (!('recorrencia' in d) || (idValido(d.recorrencia) && exists(doc(hid, 'recurrences', d.recorrencia))));
     }
 
-    // O cliente lança à mão só receita e despesa. Fatura e transferência
-    // chegam pelo import e abrem no cliente nos cartões delas.
+    // O cliente lança à mão receita, despesa e transferência. A transferência
+    // manual tem as duas contas, diferentes, e a conta é do lado do fluxo de
+    // caixa. A fatura chega pelo import e abre no cliente no cartão dela.
     function manualDoCliente() {
-      return request.resource.data.origem == 'manual'
-        && request.resource.data.natureza in ['receita', 'despesa'];
+      let d = request.resource.data;
+      return d.origem == 'manual'
+        && (d.natureza in ['receita', 'despesa']
+          || (d.natureza == 'transferencia' && 'conta' in d && d.contraConta != d.conta));
     }
 
     // Recorrência: a regra que gera o previsto todo mês, num dia fixo (1 a 31,
