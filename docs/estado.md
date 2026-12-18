@@ -15,10 +15,15 @@ Retrato de 18/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o texto e o canal, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
-  - Na `feat/c2-mvp`, a tela de cadastros de pessoas, contas, cartões e categorias, e a de lançamentos do mês, para lançar, marcar o previsto como realizado e apagar o manual, com desfazer.
-  - Na `feat/c2-mvp`, o motor do saldo projetado (`fluxo/SaldoProjetado.kt`), ainda sem tela. O teste de aceitação confere o saldo final e o menor saldo, com a data, nas 13 abas da planilha real.
+  - Na `feat/c2-mvp`, a tela de cadastros de pessoas, contas, cartões e categorias.
+  - Na `feat/c2-mvp`, a tela de fluxo de caixa do mês, no lugar da de lançamentos:
+    - Cada lançamento mostra a coluna da planilha (a receber, recebido, a pagar ou pago) e o saldo depois dele, a partir do saldo anterior, com o negativo em vermelho.
+    - No topo, "Todas" e cada conta ativa do fluxo, com o saldo de hoje no banco. Tocar numa conta filtra a lista e o saldo.
+    - Lança, marca o previsto como realizado e apaga o manual, com desfazer. O ✓ do previsto com data futura realiza com a data de hoje.
+    - Cada mês parte das conferências de até o fim dele, e o mês que acabou antes da primeira fica sem saldo.
+  - Na `feat/c2-mvp`, o motor do saldo projetado (`fluxo/SaldoProjetado.kt`), no total e por conta, e o fluxo do mês linha a linha (`fluxo/FluxoDoMes.kt`). O teste de aceitação confere o saldo final, a última linha do fluxo e o menor saldo, com a data, nas 13 abas da planilha real.
   - Na `feat/c2-mvp`, a marca "Fluxo de caixa" em cada conta, que decide o que entra no saldo projetado, na conferência e no campo de conta do lançamento, qualquer que seja o tipo.
-  - Na `feat/c2-mvp`, a conferência conta a conta no topo dos lançamentos. A faixa mostra o total das contas do fluxo de caixa, e o diálogo tem um campo por conta, com o que o app espera e a diferença, e só salva com todas preenchidas. Grava a âncora de cada conta e a do caixa todo no fim de ontem, num lote só. O ✓ do previsto com data futura realiza com a data de hoje.
+  - Na `feat/c2-mvp`, a conferência conta a conta no topo do fluxo de caixa. O diálogo tem um campo por conta, com o que o app espera e a diferença, e só salva com todas preenchidas. Grava a âncora de cada conta e a do caixa todo no fim de ontem, num lote só.
   - No celular do usuário, o build da `feat/c2-mvp` está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago e XP.
   - No OnePlus 5 de teste (Android 10, sem app de banco), um build anterior ao merge do C1 está logado na conta do usuário, com acesso e bateria liberados, e grava em `captures` as notificações geradas pelo adb.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
@@ -41,7 +46,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. A tela de fluxo de caixa (5cir8v9M), com o total e o saldo de cada conta.
+1. O OK da tela de fluxo de caixa (5cir8v9M), em `Em teste`. Depois, o próximo cartão do C2 no `Ciclo atual`.
 2. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
 
 ## Em aberto

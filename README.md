@@ -33,7 +33,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento. Por enquanto, o app Android faz login com Google, coleta as notificações dos apps de banco, sem interpretá-las ainda, lança à mão receitas e despesas previstas e realizadas e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento. Por enquanto, o app Android faz login com Google, coleta as notificações dos apps de banco, sem interpretá-las ainda, lança à mão receitas e despesas previstas e realizadas, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -65,10 +65,15 @@ O app não copia o formato da planilha: ele trabalha conta a conta, e a referên
 
 ### Tela inicial
 - Mostra o que falta liberar para o coletor funcionar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
-- Leva aos lançamentos e aos cadastros.
+- Leva ao fluxo de caixa e aos cadastros.
 
-### Lançamentos
-- Os lançamentos de um mês, em ordem de data, com as setas para o mês anterior e o seguinte. O previsto fica em amarelo, como a célula prevista da planilha.
+### Fluxo de caixa
+- O fluxo de caixa de um mês, como a aba da planilha: os lançamentos em ordem de data, com as setas para o mês anterior e o seguinte. O previsto fica em amarelo, como a célula prevista da planilha.
+- **Saldo linha a linha:** a primeira linha é o saldo anterior, o do fim do mês anterior, e cada lançamento mostra embaixo do valor o saldo depois dele. O saldo negativo fica em vermelho. No mesmo dia, as entradas vêm antes das saídas.
+- **A coluna da planilha:** cada lançamento diz onde cairia na planilha. O previsto é "a receber" ou "a pagar", e o realizado, "recebido" ou "pago".
+- **Por conta:** no topo, "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o saldo de hoje no banco. Tocar numa conta mostra só os lançamentos dela, com o saldo dela. O lançamento sem conta aparece só em "Todas". Com uma conta escolhida, o lançamento novo já vem nela.
+- O realizado com data até a âncora aparece com o valor e não muda o saldo, porque já está no saldo conferido, como o realizado na planilha. Em "Todas", o mesmo vale para a transferência entre contas do fluxo e para o lançamento de conta fora do fluxo.
+- Cada mês parte das conferências de até o fim dele, como a aba da planilha parte da conferência dela. O mês que acabou antes da primeira conferência fica sem saldo.
 - **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta do fluxo de caixa e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto. O realizado é o que já está no banco, então não tem data futura.
 - **Realizar:** o ✓ marca o previsto como realizado, sem abrir o formulário. O previsto de data futura foi pago adiantado e passa para hoje. O atrasado mantém a data, porque o caso comum é marcar depois o que foi pago no dia.
 - **Apagar:** o lançamento feito à mão se apaga, e o aviso oferece Desfazer.
@@ -77,7 +82,7 @@ O app não copia o formato da planilha: ele trabalha conta a conta, e a referên
 - Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
 
 ### Saldo conferido
-- No topo dos lançamentos fica o que o app espera no banco hoje, somando as contas do fluxo de caixa, com o dia da última conferência. A conta do fluxo que ainda não foi conferida aparece num aviso embaixo.
+- No topo do fluxo de caixa, cada conta do fluxo mostra o que o app espera no banco hoje, e "Todas", a soma delas. Embaixo fica o dia da última conferência, e a conta do fluxo que ainda não foi conferida aparece num aviso.
 - **Conferir:** um campo por conta ativa do fluxo de caixa, com o nome dela. O casal digita o saldo de cada uma como o app do banco mostra, e o app mostra, antes de gravar, o que espera em cada conta, a diferença de cada uma e a do total. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente.
 - Todas as contas são conferidas juntas: o Salvar só habilita com todos os campos preenchidos, e a conta zerada vai com 0. Conferir de novo no mesmo dia troca os saldos daquele dia.
 - O realizado sem conta entra no total, fora dos campos. Quando ele explica a diferença de uma conta, o total bate, e basta dar a conta a ele.
@@ -139,17 +144,19 @@ Cloud Function: parser por banco              (planejado, C2)
 Firestore: households/{hid}/transactions      ◄── lançamento à mão no app
         │                                     ◄── import da planilha (scripts/planilha.mjs)
         ▼
-Faturas → saldo projetado                     (planejado)
+Saldo projetado → fluxo de caixa no app       ◄── faturas (planejado)
         ▲
 Firestore: households/{hid}/anchors           ◄── conferência conta a conta no app
 ```
 
-O saldo projetado do dia D soma as âncoras de saldo das contas do fluxo de caixa, os realizados depois da âncora e os previstos até D. A âncora é o saldo conferido no fim do dia dela, e o realizado com data até esse dia já está nela. O motor desse cálculo está em `fluxo/SaldoProjetado.kt`, e a tela do saldo projetado ainda não existe:
+O saldo projetado do dia D soma as âncoras de saldo das contas do fluxo de caixa, os realizados depois da âncora e os previstos até D. A âncora é o saldo conferido no fim do dia dela, e o realizado com data até esse dia já está nela. O motor desse cálculo está em `fluxo/SaldoProjetado.kt`, e o fluxo do mês linha a linha, em `fluxo/FluxoDoMes.kt`:
 
 - Vale a âncora mais recente de cada conta do fluxo e a do caixa todo. O lançamento sem conta, ou de conta sem âncora própria, segue a do caixa todo.
 - O previsto entra na data dele, mesmo atrasado. O realizado entra só com data depois da âncora que ele segue.
 - O aporte, de uma conta do fluxo para uma de fora, é saída, e o resgate é entrada. A transferência entre contas do fluxo soma zero.
 - O saldo é o do fim de cada dia. O menor saldo do período vem com a data, e no empate vale o primeiro dia.
+- Numa conta só, vale a âncora dela e o que cada lançamento move nela, com a transferência que chega com o sinal trocado. A âncora do caixa todo e o lançamento sem conta ficam de fora, e a conta sem âncora própria não tem saldo só dela.
+- O fluxo do mês usa as âncoras de até o fim do mês, e a última linha de cada dia tem o saldo projetado do dia.
 
 A âncora nasce da conferência no app (`fluxo/Conferencia.kt`) e fica em `households/{hid}/anchors`, uma por conta por dia, com o id `conta-{id}-AAAA-MM-DD`, e a do caixa todo com o id `caixa-AAAA-MM-DD`:
 
@@ -250,7 +257,7 @@ NoAzul/
 │   │   ├── captura/              Coletor e allowlist
 │   │   ├── casa/                 Casa do casal no Firestore
 │   │   ├── lancamento/           Lançamentos, a validação e o valor em reais
-│   │   ├── fluxo/                Saldo projetado, conferência e âncoras
+│   │   ├── fluxo/                Saldo projetado, fluxo do mês, conferência e âncoras
 │   │   ├── di/                   Módulos do Koin
 │   │   └── ui/                   Telas em Compose
 │   ├── src/test/                 Testes unitários (JUnit)
@@ -285,7 +292,7 @@ NoAzul/
 
 `./gradlew test` roda os testes do coletor, da validação dos cadastros e dos lançamentos, do valor em reais, do saldo projetado, da conferência e dos view models.
 
-O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
+O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final, a última linha do fluxo do mês e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
 
 ```bash
 node scripts/planilha.mjs dados-reais/planilha.xlsx --json dados-reais/planilha.json
