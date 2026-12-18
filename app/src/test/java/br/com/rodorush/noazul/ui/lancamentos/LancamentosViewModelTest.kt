@@ -18,6 +18,10 @@ import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.recorrencia.Recorrencia
+import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
+import br.com.rodorush.noazul.recorrencia.RegraDoDia
+import br.com.rodorush.noazul.recorrencia.FalhaAoSalvar
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +56,8 @@ class LancamentosViewModelTest {
     private val cadastros = CadastroRepositoryFalso()
     private val repositorio = LancamentoRepositoryFalso()
     private val ancoras = AncoraRepositoryFalso()
-    private val viewModel by lazy { LancamentosViewModel(auth, casas, cadastros, repositorio, ancoras) { hoje } }
+    private val recorrencias = RecorrenciaRepositoryFalso()
+    private val viewModel by lazy { LancamentosViewModel(auth, casas, cadastros, repositorio, ancoras, recorrencias) { hoje } }
 
     private val mercado = Lancamento(
         id = "m1",
@@ -447,6 +452,70 @@ class LancamentosViewModelTest {
         assertEquals(900L, pronto().fluxo.saldoAnterior)
     }
 
+    private val aluguel = Recorrencia("aluguel", "Aluguel", -150_000, Natureza.DESPESA, RegraDoDia.DIA_FIXO, 25)
+
+    @Test
+    fun `o previsto das recorrencias por nascer e pedido uma vez, e a em dia ou arquivada nao`() = runTest(despachante) {
+        val emDia = aluguel.copy(id = "luz", geradoAte = YearMonth.of(2027, 1))
+        val arquivada = aluguel.copy(id = "velha", arquivada = true)
+        recorrencias.lista.value = listOf(aluguel, emDia, arquivada)
+        observar()
+        assertEquals(listOf(Triple("casa1", "aluguel", hoje)), recorrencias.geracoes.map { Triple(it.hid, it.id, it.hoje) })
+
+        // Com a geração em andamento, a nova emissão não pede de novo.
+        cadastros.contas.value = listOf(corrente)
+        assertEquals(1, recorrencias.geracoes.size)
+
+        // A geração terminou e gravou o mês: nada mais falta.
+        recorrencias.geracoes.single().aoTerminar()
+        recorrencias.lista.value = listOf(aluguel.copy(geradoAte = YearMonth.of(2027, 1)), emDia, arquivada)
+        assertEquals(1, recorrencias.geracoes.size)
+    }
+
+    @Test
+    fun `a geracao que falhou e pedida de novo na emissao seguinte`() = runTest(despachante) {
+        recorrencias.lista.value = listOf(aluguel)
+        observar()
+        recorrencias.geracoes.single().aoTerminar()
+
+        cadastros.contas.value = listOf(corrente)
+        assertEquals(2, recorrencias.geracoes.size)
+    }
+
+    @Test
+    fun `a recorrencia com a conta fora do fluxo de caixa nao gera`() = runTest(despachante) {
+        cadastros.contas.value = listOf(corrente.copy(fluxoDeCaixa = false))
+        recorrencias.lista.value = listOf(aluguel.copy(conta = "corrente"))
+        observar()
+        assertTrue(recorrencias.geracoes.isEmpty())
+
+        cadastros.contas.value = listOf(corrente)
+        assertEquals(listOf("aluguel"), recorrencias.geracoes.map { it.id })
+        assertEquals(listOf(corrente), recorrencias.geracoes.single().contas)
+    }
+
+    @Test
+    fun `a falha ao ler as recorrencias nao derruba o fluxo de caixa`() = runTest(despachante) {
+        recorrencias.falharLeitura = true
+        repositorio.lancamentos.value = listOf(mercado)
+        observar()
+
+        assertEquals(listOf("m1"), pronto().lancamentos.map { it.id })
+        assertTrue(recorrencias.geracoes.isEmpty())
+    }
+
+    @Test
+    fun `editar o previsto da recorrencia mantem o vinculo, e troca-lo nao grava`() = runTest(despachante) {
+        val gerado = mercado.copy(id = "aluguel-2026-12", recorrencia = "aluguel")
+        repositorio.lancamentos.value = listOf(gerado)
+        observar()
+
+        assertNull(viewModel.realizar(gerado))
+        assertEquals(ErroLancamento.RECORRENCIA_IMUTAVEL, viewModel.salvar(gerado.copy(recorrencia = null)))
+
+        assertEquals(listOf("casa1" to gerado.copy(status = StatusLancamento.REALIZADO, data = hoje)), repositorio.salvos)
+    }
+
     private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {
         override val usuario = MutableStateFlow(inicial)
         override suspend fun entrarComGoogle(idToken: String) = Unit
@@ -498,6 +567,26 @@ class LancamentosViewModelTest {
 
         override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) {
             if (recusar) aoFalhar() else apagados += hid to id
+        }
+    }
+
+    /** As recorrências, as mesmas para todas as casas. A geração fica pendente até o teste terminá-la. */
+    private class RecorrenciaRepositoryFalso : RecorrenciaRepository {
+        data class Geracao(val hid: String, val id: String, val contas: List<Conta>, val hoje: LocalDate, val aoTerminar: () -> Unit)
+
+        val lista = MutableStateFlow<List<Recorrencia>>(emptyList())
+        val geracoes = mutableListOf<Geracao>()
+        var falharLeitura = false
+
+        override fun todas(hid: String): Flow<List<Recorrencia>> = flow {
+            if (falharLeitura) throw IllegalStateException("leitura falhou")
+            lista.collect { emit(it) }
+        }
+
+        override fun salvar(hid: String, recorrencia: Recorrencia, hoje: LocalDate, aoFalhar: (FalhaAoSalvar) -> Unit) = Unit
+
+        override fun gerar(hid: String, id: String, contas: List<Conta>, hoje: LocalDate, aoTerminar: () -> Unit) {
+            geracoes += Geracao(hid, id, contas, hoje, aoTerminar)
         }
     }
 

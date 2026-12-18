@@ -38,7 +38,7 @@ enum class Natureza(val valor: String) {
 
 /** De onde o lançamento veio, com o valor gravado no Firestore. */
 enum class Origem(val valor: String) {
-    /** Lançado no app. */
+    /** Lançado no app, à mão ou pela recorrência. */
     MANUAL("manual"),
 
     /**
@@ -63,6 +63,8 @@ enum class Origem(val valor: String) {
  * na planilha.
  * @property categoria id da categoria ou da subcategoria, ou `null` para "sem categoria".
  * @property contraConta id da outra conta própria, só na [Natureza.TRANSFERENCIA].
+ * @property recorrencia id da recorrência que gerou o lançamento, ou `null` no que não veio de uma. O
+ * vínculo nasce com o lançamento e não muda, nem quando ele é editado ou realizado.
  */
 data class Lancamento(
     val id: String,
@@ -75,4 +77,5 @@ data class Lancamento(
     val conta: String? = null,
     val categoria: String? = null,
     val contraConta: String? = null,
+    val recorrencia: String? = null,
 )

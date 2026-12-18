@@ -46,7 +46,7 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
                 close(erro)
                 return@addSnapshotListener
             }
-            if (snapshot != null) trySend(snapshot.documents.mapNotNull(::ler))
+            if (snapshot != null) trySend(snapshot.documents.mapNotNull(::lancamentoDe))
         }
         awaitClose { registro.remove() }
     }
@@ -59,7 +59,7 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
         } else {
             val ref = if (lancamento.id.isEmpty()) documentos.document() else documentos.document(lancamento.id)
             // Sem merge: o documento inteiro é trocado, e tirar a conta ou a categoria funciona.
-            ref.set(dados(lancamento))
+            ref.set(camposDoLancamento(lancamento))
         }
         tarefa.addOnFailureListener { e ->
             // Só o tipo e o código: o lançamento carrega valores e descrições da família.
@@ -75,49 +75,60 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
         }
     }
 
-    private fun dados(l: Lancamento): Map<String, Any> = buildMap {
-        put(DATA, l.data.toString())
-        put("descricao", l.descricao)
-        put("valorCentavos", l.valorCentavos)
-        put(STATUS, l.status.valor)
-        put("natureza", l.natureza.valor)
-        put("origem", l.origem.valor)
-        l.conta?.let { put("conta", it) }
-        l.categoria?.let { put(CATEGORIA, it) }
-        l.contraConta?.let { put("contraConta", it) }
-    }
-
-    /** O lançamento do documento, ou `null` se algum campo obrigatório falta ou não é reconhecido. */
-    private fun ler(d: DocumentSnapshot): Lancamento? {
-        val data = try {
-            LocalDate.parse(d.getString(DATA) ?: return null)
-        } catch (_: DateTimeParseException) {
-            return null
-        }
-        return Lancamento(
-            id = d.id,
-            data = data,
-            descricao = d.getString("descricao") ?: return null,
-            valorCentavos = d.getLong("valorCentavos") ?: return null,
-            status = StatusLancamento.de(d.getString(STATUS)) ?: return null,
-            natureza = Natureza.de(d.getString("natureza")) ?: return null,
-            origem = Origem.de(d.getString("origem")) ?: return null,
-            conta = d.getString("conta"),
-            categoria = d.getString(CATEGORIA),
-            contraConta = d.getString("contraConta"),
-        )
-    }
-
-    private fun colecao(hid: String): CollectionReference =
-        db.collection("households").document(hid).collection(LANCAMENTOS)
+    private fun colecao(hid: String): CollectionReference = colecaoDeLancamentos(db, hid)
 
     private fun codigo(e: Exception) = (e as? FirebaseFirestoreException)?.code?.name ?: "-"
 
     private companion object {
         const val TAG = "FirestoreLancamentoRepo"
-        const val LANCAMENTOS = "transactions"
-        const val DATA = "data"
-        const val STATUS = "status"
-        const val CATEGORIA = "categoria"
     }
+}
+
+private const val DATA = "data"
+private const val STATUS = "status"
+private const val CATEGORIA = "categoria"
+private const val RECORRENCIA = "recorrencia"
+
+/** O lançamento do documento, ou `null` se ele não existe ou se algum campo obrigatório falta ou não é reconhecido. */
+internal fun lancamentoDe(d: DocumentSnapshot): Lancamento? {
+    if (!d.exists()) return null
+    val data = try {
+        LocalDate.parse(d.getString(DATA) ?: return null)
+    } catch (_: DateTimeParseException) {
+        return null
+    }
+    return Lancamento(
+        id = d.id,
+        data = data,
+        descricao = d.getString("descricao") ?: return null,
+        valorCentavos = d.getLong("valorCentavos") ?: return null,
+        status = StatusLancamento.de(d.getString(STATUS)) ?: return null,
+        natureza = Natureza.de(d.getString("natureza")) ?: return null,
+        origem = Origem.de(d.getString("origem")) ?: return null,
+        conta = d.getString("conta"),
+        categoria = d.getString(CATEGORIA),
+        contraConta = d.getString("contraConta"),
+        recorrencia = d.getString(RECORRENCIA),
+    )
+}
+
+/** `households/{hid}/transactions`, onde ficam os lançamentos da casa [hid]. */
+internal fun colecaoDeLancamentos(db: FirebaseFirestore, hid: String): CollectionReference =
+    db.collection("households").document(hid).collection("transactions")
+
+/**
+ * Os campos do lançamento, como `firestore.rules` aceita. Sem o id, que é o do documento, e sem os
+ * campos `null`: gravado sem merge, o documento perde a conta ou a categoria tirada.
+ */
+internal fun camposDoLancamento(l: Lancamento): Map<String, Any> = buildMap {
+    put(DATA, l.data.toString())
+    put("descricao", l.descricao)
+    put("valorCentavos", l.valorCentavos)
+    put(STATUS, l.status.valor)
+    put("natureza", l.natureza.valor)
+    put("origem", l.origem.valor)
+    l.conta?.let { put("conta", it) }
+    l.categoria?.let { put(CATEGORIA, it) }
+    l.contraConta?.let { put("contraConta", it) }
+    l.recorrencia?.let { put(RECORRENCIA, it) }
 }

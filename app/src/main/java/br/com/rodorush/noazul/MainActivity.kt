@@ -19,11 +19,12 @@ import br.com.rodorush.noazul.ui.coletor.ColetorSecaoRota
 import br.com.rodorush.noazul.ui.home.HomeScreen
 import br.com.rodorush.noazul.ui.lancamentos.LancamentosRota
 import br.com.rodorush.noazul.ui.login.LoginScreen
+import br.com.rodorush.noazul.ui.recorrencias.RecorrenciasRota
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Telas do app depois do login. */
-private enum class Tela { INICIO, CADASTROS, LANCAMENTOS }
+private enum class Tela { INICIO, CADASTROS, LANCAMENTOS, RECORRENCIAS }
 
 class MainActivity : ComponentActivity() {
 
@@ -54,7 +55,15 @@ class MainActivity : ComponentActivity() {
                             }
                             Tela.LANCAMENTOS -> {
                                 BackHandler { tela = Tela.INICIO }
-                                LancamentosRota(onVoltar = { tela = Tela.INICIO })
+                                LancamentosRota(
+                                    onVoltar = { tela = Tela.INICIO },
+                                    onRecorrencias = { tela = Tela.RECORRENCIAS },
+                                )
+                            }
+                            // As recorrências se abrem pelo fluxo de caixa, e o voltar leva a ele.
+                            Tela.RECORRENCIAS -> {
+                                BackHandler { tela = Tela.LANCAMENTOS }
+                                RecorrenciasRota(onVoltar = { tela = Tela.LANCAMENTOS })
                             }
                         }
                     }

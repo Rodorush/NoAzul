@@ -14,8 +14,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -32,7 +30,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -55,9 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -80,9 +75,15 @@ import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.ui.comum.CampoDescricao
 import br.com.rodorush.noazul.ui.comum.Mensagem
+import br.com.rodorush.noazul.ui.comum.Opcoes
 import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.Seletor
+import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
+import br.com.rodorush.noazul.ui.comum.opcoesDeCategoria
+import br.com.rodorush.noazul.ui.comum.opcoesDeConta
+import br.com.rodorush.noazul.ui.comum.textoNatureza
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import br.com.rodorush.noazul.ui.theme.corDoPrevisto
 import java.time.Instant
@@ -100,7 +101,7 @@ private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", BRASIL)
 
 /** A tela de lançamentos ligada ao [LancamentosViewModel]. */
 @Composable
-fun LancamentosRota(onVoltar: () -> Unit, viewModel: LancamentosViewModel = koinViewModel()) {
+fun LancamentosRota(onVoltar: () -> Unit, onRecorrencias: () -> Unit, viewModel: LancamentosViewModel = koinViewModel()) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val aviso by viewModel.aviso.collectAsStateWithLifecycle()
     LancamentosScreen(
@@ -108,6 +109,7 @@ fun LancamentosRota(onVoltar: () -> Unit, viewModel: LancamentosViewModel = koin
         aviso = aviso,
         hoje = LocalDate.now(),
         onVoltar = onVoltar,
+        onRecorrencias = onRecorrencias,
         onMesAnterior = viewModel::mesAnterior,
         onProximoMes = viewModel::proximoMes,
         onEscolherConta = viewModel::escolherConta,
@@ -125,7 +127,8 @@ fun LancamentosRota(onVoltar: () -> Unit, viewModel: LancamentosViewModel = koin
  * O fluxo de caixa de um mês, como a aba da planilha: os lançamentos em ordem de data, cada um com
  * o saldo depois dele, e o previsto destacado como a célula amarela. Lança à mão, marca o previsto
  * como realizado e apaga o manual, com desfazer. No topo, o saldo de hoje no banco no total e em
- * cada conta do fluxo de caixa, que escolhe o que a lista mostra, e a conferência.
+ * cada conta do fluxo de caixa, que escolhe o que a lista mostra, e a conferência. A barra leva às
+ * recorrências, de onde o previsto nasce sozinho.
  *
  * Os nomes seguem "Lancamentos" porque a tela nasceu como a lista de lançamentos do mês.
  *
@@ -141,6 +144,7 @@ fun LancamentosScreen(
     aviso: AvisoLancamentos?,
     hoje: LocalDate,
     onVoltar: () -> Unit,
+    onRecorrencias: () -> Unit,
     onMesAnterior: () -> Unit,
     onProximoMes: () -> Unit,
     onEscolherConta: (String?) -> Unit,
@@ -185,6 +189,11 @@ fun LancamentosScreen(
                 navigationIcon = {
                     IconButton(onClick = onVoltar) {
                         Icon(painterResource(R.drawable.ic_voltar), stringResource(R.string.lancamentos_voltar))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onRecorrencias) {
+                        Icon(painterResource(R.drawable.ic_recorrencias), stringResource(R.string.lancamentos_recorrencias))
                     }
                 },
             )
@@ -481,6 +490,7 @@ private fun ListaLancamentos(
 ) {
     val fluxo = pronto.fluxo
     val planilha = stringResource(R.string.lancamentos_planilha)
+    val recorrente = stringResource(R.string.lancamentos_recorrente)
     val nomes = nomesDasCategorias(pronto.cadastros.categorias)
     val fundoPrevisto = corDoPrevisto()
     // Cada mês abre no topo: a rolagem do mês anterior não passa para o seguinte.
@@ -505,6 +515,7 @@ private fun ListaLancamentos(
                 l.data.format(FORMATO_DIA),
                 textoColuna(linha.coluna),
                 planilha.takeIf { l.origem == Origem.IMPORT },
+                recorrente.takeIf { l.recorrencia != null },
                 l.categoria?.let { nomes[it] },
                 l.conta?.let { id -> pronto.cadastros.contas.firstOrNull { it.id == id }?.nome },
             ).joinToString(" · ")
@@ -575,17 +586,6 @@ private fun textoColuna(coluna: Coluna): String = stringResource(
         Coluna.PAGO -> R.string.fluxo_pago
     },
 )
-
-/** Nome de cada categoria por id. A subcategoria vem com a categoria: "Transporte › Uber". */
-@Composable
-private fun nomesDasCategorias(categorias: List<Categoria>): Map<String, String> {
-    val sub = stringResource(R.string.lancamentos_subcategoria)
-    val desconhecido = stringResource(R.string.lancamentos_desconhecido)
-    val porId = categorias.associateBy { it.id }
-    return categorias.associate { c ->
-        c.id to if (c.mae == null) c.nome else sub.format(porId[c.mae]?.nome ?: desconhecido, c.nome)
-    }
-}
 
 /**
  * Formulário do lançamento. O novo é sempre manual, de receita ou despesa. No importado, só a
@@ -702,6 +702,7 @@ private fun DialogoLancamento(
                             natureza = natureza,
                             conta = conta.ifEmpty { null },
                             categoria = categoria.ifEmpty { null },
+                            recorrencia = original?.recorrencia,
                         )
                     }
                     erro = onSalvar(novo)
@@ -747,94 +748,6 @@ private fun DialogoLancamento(
     }
 }
 
-/** As contas ativas do fluxo de caixa, de qualquer tipo, mais a do lançamento se ela foi arquivada ou saiu do fluxo. */
-private fun opcoesDeConta(contas: List<Conta>, atual: String?): List<Pair<String, String>> =
-    contas.filter { it.id == atual || (it.fluxoDeCaixa && !it.arquivada) }.map { it.id to it.nome }
-
-/** Cada categoria ativa seguida das subcategorias ativas dela, mais a do lançamento se foi arquivada. */
-@Composable
-private fun opcoesDeCategoria(categorias: List<Categoria>, atual: String?): List<Pair<String, String>> {
-    val nomes = nomesDasCategorias(categorias)
-    val visivel = { c: Categoria -> !c.arquivada || c.id == atual }
-    val filhas = categorias.filter { it.mae != null }.groupBy { it.mae }
-    return buildList {
-        categorias.filter { it.mae == null }.forEach { mae ->
-            if (visivel(mae)) add(mae.id to mae.nome)
-            filhas[mae.id].orEmpty().filter(visivel).forEach { add(it.id to nomes.getValue(it.id)) }
-        }
-        val idsMaes = categorias.filter { it.mae == null }.map { it.id }.toSet()
-        filhas.filterKeys { it !in idsMaes }.values.flatten().filter(visivel).forEach { add(it.id to nomes.getValue(it.id)) }
-    }
-}
-
-/** Escolha única entre poucas [opcoes], em botões de rádio. */
-@Composable
-private fun <T> Opcoes(
-    rotulo: String,
-    opcoes: List<T>,
-    escolhida: T,
-    texto: @Composable (T) -> String,
-    enabled: Boolean,
-    onEscolher: (T) -> Unit,
-) {
-    Column(Modifier.selectableGroup()) {
-        Rotulo(rotulo)
-        Row {
-            opcoes.forEach { opcao ->
-                Row(
-                    Modifier
-                        .selectable(
-                            selected = opcao == escolhida,
-                            enabled = enabled,
-                            role = Role.RadioButton,
-                            onClick = { onEscolher(opcao) },
-                        )
-                        .padding(vertical = 4.dp, horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = opcao == escolhida, onClick = null, enabled = enabled)
-                    Text(texto(opcao), Modifier.padding(start = 4.dp, end = 8.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CampoDescricao(descricao: String, enabled: Boolean, onDescricao: (String) -> Unit) {
-    val tamanho = descricao.trim().length
-    val longa = tamanho > ValidacaoLancamento.DESCRICAO_MAX
-    OutlinedTextField(
-        value = descricao,
-        onValueChange = onDescricao,
-        label = { Text(stringResource(R.string.lancamentos_descricao)) },
-        singleLine = true,
-        enabled = enabled,
-        isError = longa,
-        supportingText = {
-            Text(
-                if (longa) {
-                    stringResource(R.string.lancamentos_erro_descricao_longa, ValidacaoLancamento.DESCRICAO_MAX)
-                } else {
-                    stringResource(R.string.lancamentos_contador, tamanho, ValidacaoLancamento.DESCRICAO_MAX)
-                },
-            )
-        },
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
-
-@Composable
-private fun textoNatureza(natureza: Natureza): String = stringResource(
-    when (natureza) {
-        Natureza.RECEITA -> R.string.lancamentos_receita
-        Natureza.DESPESA -> R.string.lancamentos_despesa
-        Natureza.FATURA -> R.string.lancamentos_fatura
-        Natureza.TRANSFERENCIA -> R.string.lancamentos_transferencia
-    },
-)
-
 @Composable
 private fun mensagem(erro: ErroLancamento): String = when (erro) {
     ErroLancamento.DESCRICAO_VAZIA -> stringResource(R.string.lancamentos_erro_descricao_vazia)
@@ -846,6 +759,7 @@ private fun mensagem(erro: ErroLancamento): String = when (erro) {
     ErroLancamento.CATEGORIA_INVALIDA -> stringResource(R.string.lancamentos_erro_categoria)
     ErroLancamento.NATUREZA_INVALIDA -> stringResource(R.string.lancamentos_erro_natureza)
     ErroLancamento.IMPORTADO_IMUTAVEL -> stringResource(R.string.lancamentos_erro_importado)
+    ErroLancamento.RECORRENCIA_IMUTAVEL -> stringResource(R.string.lancamentos_erro_recorrencia)
     ErroLancamento.INDISPONIVEL -> stringResource(R.string.lancamentos_erro_indisponivel)
 }
 
@@ -876,6 +790,7 @@ private fun LancamentosScreenPreview() {
             aviso = null,
             hoje = dia,
             onVoltar = {},
+            onRecorrencias = {},
             onMesAnterior = {},
             onProximoMes = {},
             onEscolherConta = {},

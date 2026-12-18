@@ -22,6 +22,9 @@ enum class ErroLancamento {
     /** No importado, o app muda só a categoria: o resto se corrige na planilha. */
     IMPORTADO_IMUTAVEL,
 
+    /** O vínculo com a recorrência nasce com o lançamento e não muda. */
+    RECORRENCIA_IMUTAVEL,
+
     /** Os lançamentos ou os cadastros da casa ainda não foram lidos. */
     INDISPONIVEL,
 }
@@ -67,6 +70,7 @@ object ValidacaoLancamento {
         return when {
             lancamento.origem != Origem.MANUAL || lancamento.contraConta != null ||
                 lancamento.natureza !in setOf(Natureza.RECEITA, Natureza.DESPESA) -> ErroLancamento.NATUREZA_INVALIDA
+            lancamento.recorrencia != original?.recorrencia -> ErroLancamento.RECORRENCIA_IMUTAVEL
             else -> descricao(lancamento.descricao)
                 ?: when {
                     !sinalCerto -> ErroLancamento.VALOR_INVALIDO

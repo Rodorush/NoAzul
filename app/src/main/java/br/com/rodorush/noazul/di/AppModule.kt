@@ -18,11 +18,14 @@ import br.com.rodorush.noazul.fluxo.AncoraRepository
 import br.com.rodorush.noazul.fluxo.FirestoreAncoraRepository
 import br.com.rodorush.noazul.lancamento.FirestoreLancamentoRepository
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
+import br.com.rodorush.noazul.recorrencia.FirestoreRecorrenciaRepository
+import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
 import br.com.rodorush.noazul.ui.SessaoViewModel
 import br.com.rodorush.noazul.ui.cadastros.CadastrosViewModel
 import br.com.rodorush.noazul.ui.coletor.ColetorViewModel
 import br.com.rodorush.noazul.ui.lancamentos.LancamentosViewModel
 import br.com.rodorush.noazul.ui.login.LoginViewModel
+import br.com.rodorush.noazul.ui.recorrencias.RecorrenciasViewModel
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import org.koin.android.ext.koin.androidContext
@@ -41,6 +44,7 @@ val appModule = module {
     single<CadastroRepository> { FirestoreCadastroRepository(get()) }
     single<LancamentoRepository> { FirestoreLancamentoRepository(get()) }
     single<AncoraRepository> { FirestoreAncoraRepository(get()) }
+    single<RecorrenciaRepository> { FirestoreRecorrenciaRepository(get()) }
     single<PermissoesColetor> { PermissoesColetorAndroid(androidContext()) }
     // single: a memória das notificações repetidas vive enquanto o processo vive.
     single { Coletor(Allowlist.doBuild(BuildConfig.DEBUG), get(), get(), get()) }
@@ -50,5 +54,6 @@ val appModule = module {
     viewModelOf(::ColetorViewModel)
     viewModelOf(::CadastrosViewModel)
     // Sem o viewModelOf: o dia de hoje fica no valor padrão do construtor.
-    viewModel { LancamentosViewModel(get(), get(), get(), get(), get()) }
+    viewModel { LancamentosViewModel(get(), get(), get(), get(), get(), get()) }
+    viewModel { RecorrenciasViewModel(get(), get(), get(), get()) }
 }

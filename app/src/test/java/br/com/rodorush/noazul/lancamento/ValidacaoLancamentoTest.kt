@@ -50,6 +50,16 @@ class ValidacaoLancamentoTest {
     }
 
     @Test
+    fun `o vinculo com a recorrencia nao se poe, nao se troca e nao se tira`() {
+        val gerado = despesa.copy(id = "aluguel-2026-12", recorrencia = "aluguel")
+        assertNull(validar(gerado.copy(status = StatusLancamento.REALIZADO, data = hoje), gerado))
+        assertNull(validar(gerado.copy(valorCentavos = -1), gerado))
+        assertEquals(ErroLancamento.RECORRENCIA_IMUTAVEL, validar(gerado.copy(recorrencia = null), gerado))
+        assertEquals(ErroLancamento.RECORRENCIA_IMUTAVEL, validar(gerado.copy(recorrencia = "outra"), gerado))
+        assertEquals(ErroLancamento.RECORRENCIA_IMUTAVEL, validar(despesa.copy(id = "m1", recorrencia = "aluguel"), despesa.copy(id = "m1")))
+    }
+
+    @Test
     fun `conta e categoria arquivadas continuam valendo`() {
         assertNull(validar(despesa.copy(conta = "antiga", categoria = "velha")))
     }
