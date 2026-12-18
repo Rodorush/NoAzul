@@ -121,6 +121,21 @@ class SaldoProjetadoTest {
     }
 
     @Test
+    fun `o aporte e o resgate mudam o saldo do fluxo de caixa e nao o patrimonio`() {
+        val ancoras = listOf(Ancora("corrente", dia(1), 1_000), Ancora("reserva", dia(1), 5_000))
+        val transferencias = listOf(
+            lancamento(5, -400, StatusLancamento.PREVISTO, Natureza.TRANSFERENCIA, conta = "corrente", contraConta = "reserva"),
+            lancamento(9, 150, StatusLancamento.PREVISTO, Natureza.TRANSFERENCIA, conta = "corrente", contraConta = "reserva"),
+        )
+        val fluxo = projetar(ancoras, transferencias)
+        assertEquals(listOf(1_000L, 600L, 750L), listOf(4, 5, 9).map { saldo(fluxo, it) })
+        // O patrimônio soma todas as contas: é o saldo com todas marcadas no fluxo de caixa.
+        val todas = contas.map { it.copy(fluxoDeCaixa = true) }
+        val patrimonio = SaldoProjetado.projetar(ancoras, transferencias, todas, dia(1), dia(31))
+        assertEquals(listOf(6_000L, 6_000L, 6_000L), listOf(4, 5, 9).map { saldo(patrimonio, it) })
+    }
+
+    @Test
     fun `a transferencia entre caixas soma zero, e cada lado segue a ancora da sua conta`() {
         val ancoras = listOf(Ancora("corrente", dia(1), 1_000), Ancora("carteira", dia(10), 300))
         val pix = { d: Int, status: StatusLancamento ->

@@ -151,6 +151,51 @@ class LancamentosViewModelTest {
     }
 
     @Test
+    fun `a transferencia e gravada com as duas contas, e a de uma conta so nao`() = runTest(despachante) {
+        cadastros.contas.value = listOf(
+            Conta("corrente", "Corrente", TipoConta.CAIXA, "p1"),
+            Conta("reserva", "Reserva", TipoConta.INVESTIMENTO, "p1"),
+        )
+        observar()
+        val aporte = mercado.copy(
+            id = "",
+            descricao = "Aporte",
+            valorCentavos = -30_000,
+            natureza = Natureza.TRANSFERENCIA,
+            conta = "corrente",
+            contraConta = "reserva",
+        )
+
+        assertNull(viewModel.salvar(aporte))
+        assertEquals(ErroLancamento.CONTRA_CONTA_INVALIDA, viewModel.salvar(aporte.copy(contraConta = "corrente")))
+        assertEquals(ErroLancamento.CONTA_INVALIDA, viewModel.salvar(aporte.copy(conta = "reserva", contraConta = "corrente")))
+
+        assertEquals(listOf("casa1" to aporte), repositorio.salvos)
+    }
+
+    @Test
+    fun `realizar a transferencia prevista mantem as contas e o sinal`() = runTest(despachante) {
+        cadastros.contas.value = listOf(
+            Conta("corrente", "Corrente", TipoConta.CAIXA, "p1"),
+            Conta("reserva", "Reserva", TipoConta.INVESTIMENTO, "p1"),
+        )
+        val resgate = mercado.copy(
+            id = "t1",
+            descricao = "Resgate",
+            valorCentavos = 10_000,
+            natureza = Natureza.TRANSFERENCIA,
+            conta = "corrente",
+            contraConta = "reserva",
+        )
+        repositorio.lancamentos.value = listOf(resgate)
+        observar()
+
+        assertNull(viewModel.realizar(resgate))
+
+        assertEquals(listOf("casa1" to resgate.copy(status = StatusLancamento.REALIZADO, data = hoje)), repositorio.salvos)
+    }
+
+    @Test
     fun `antes de ler a casa, ou com o id fora da lista, nada e gravado`() = runTest(despachante) {
         casas.casas.clear()
         observar()

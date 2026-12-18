@@ -1,6 +1,8 @@
 package br.com.rodorush.noazul.ui.comum
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -40,6 +42,18 @@ internal fun nomesDasCategorias(categorias: List<Categoria>): Map<String, String
 internal fun opcoesDeConta(contas: List<Conta>, atual: String?): List<Pair<String, String>> =
     contas.filter { it.id == atual || (it.fluxoDeCaixa && !it.arquivada) }.map { it.id to it.nome }
 
+/**
+ * As contas ativas da casa, de qualquer tipo, com ou sem a marca do fluxo de caixa, mais a [atual] se
+ * foi arquivada: são as pontas de uma transferência. A conta sem a marca vem com "(fora do fluxo)".
+ */
+@Composable
+internal fun opcoesDeTransferencia(contas: List<Conta>, atual: String?): List<Pair<String, String>> {
+    val fora = stringResource(R.string.lancamentos_fora_do_fluxo)
+    return contas
+        .filter { it.id == atual || !it.arquivada }
+        .map { it.id to if (it.fluxoDeCaixa) it.nome else fora.format(it.nome) }
+}
+
 /** Cada categoria ativa seguida das subcategorias ativas dela, mais a [atual] se foi arquivada. */
 @Composable
 internal fun opcoesDeCategoria(categorias: List<Categoria>, atual: String?): List<Pair<String, String>> {
@@ -56,7 +70,8 @@ internal fun opcoesDeCategoria(categorias: List<Categoria>, atual: String?): Lis
     }
 }
 
-/** Escolha única entre poucas [opcoes], em botões de rádio. */
+/** Escolha única entre poucas [opcoes], em botões de rádio, que passam à linha de baixo quando não cabem. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun <T> Opcoes(
     rotulo: String,
@@ -68,7 +83,7 @@ internal fun <T> Opcoes(
 ) {
     Column(Modifier.selectableGroup()) {
         Rotulo(rotulo)
-        Row {
+        FlowRow {
             opcoes.forEach { opcao ->
                 Row(
                     Modifier

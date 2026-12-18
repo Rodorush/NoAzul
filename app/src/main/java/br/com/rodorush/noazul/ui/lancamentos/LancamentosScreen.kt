@@ -74,6 +74,7 @@ import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.ui.comum.CampoDescricao
 import br.com.rodorush.noazul.ui.comum.Mensagem
@@ -83,6 +84,7 @@ import br.com.rodorush.noazul.ui.comum.Seletor
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.comum.opcoesDeCategoria
 import br.com.rodorush.noazul.ui.comum.opcoesDeConta
+import br.com.rodorush.noazul.ui.comum.opcoesDeTransferencia
 import br.com.rodorush.noazul.ui.comum.textoNatureza
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import br.com.rodorush.noazul.ui.theme.corDoPrevisto
@@ -491,7 +493,13 @@ private fun ListaLancamentos(
     val fluxo = pronto.fluxo
     val planilha = stringResource(R.string.lancamentos_planilha)
     val recorrente = stringResource(R.string.lancamentos_recorrente)
+    val semConta = stringResource(R.string.lancamentos_sem_conta)
+    val desconhecido = stringResource(R.string.lancamentos_desconhecido)
+    val dePara = stringResource(R.string.lancamentos_de_para)
     val nomes = nomesDasCategorias(pronto.cadastros.categorias)
+    val nomeDaConta = { id: String? ->
+        if (id == null) semConta else pronto.cadastros.contas.firstOrNull { it.id == id }?.nome ?: desconhecido
+    }
     val fundoPrevisto = corDoPrevisto()
     // Cada mês abre no topo: a rolagem do mês anterior não passa para o seguinte.
     val rolagem = rememberSaveable(pronto.mes, saver = LazyListState.Saver) { LazyListState() }
@@ -517,7 +525,12 @@ private fun ListaLancamentos(
                 planilha.takeIf { l.origem == Origem.IMPORT },
                 recorrente.takeIf { l.recorrencia != null },
                 l.categoria?.let { nomes[it] },
-                l.conta?.let { id -> pronto.cadastros.contas.firstOrNull { it.id == id }?.nome },
+                if (l.natureza == Natureza.TRANSFERENCIA) {
+                    val (de, para) = Transferencia.deEPara(l)
+                    dePara.format(nomeDaConta(de), nomeDaConta(para))
+                } else {
+                    l.conta?.let(nomeDaConta)
+                },
             ).joinToString(" · ")
             ListItem(
                 headlineContent = { Text(l.descricao) },
@@ -588,8 +601,9 @@ private fun textoColuna(coluna: Coluna): String = stringResource(
 )
 
 /**
- * Formulário do lançamento. O novo é sempre manual, de receita ou despesa. No importado, só a
- * categoria se edita, e nada se apaga.
+ * Formulário do lançamento. O novo é sempre manual, de receita, despesa ou transferência. A
+ * transferência vai de uma conta para outra, sem categoria, e [Transferencia] decide como ela é
+ * gravada. No importado, só a categoria se edita, e nada se apaga.
  *
  * @param original o lançamento como está gravado, ou `null` num lançamento novo.
  * @param dataInicial o dia que o formulário mostra ao abrir.
@@ -617,6 +631,10 @@ private fun DialogoLancamento(
     var status by rememberSaveable { mutableStateOf(original?.status) }
     var conta by rememberSaveable { mutableStateOf((if (original != null) original.conta else contaInicial).orEmpty()) }
     var categoria by rememberSaveable { mutableStateOf(original?.categoria.orEmpty()) }
+    // As pontas da transferência como ela está gravada: o importado pode vir sem conta.
+    val pontasOriginais = original?.takeIf { it.natureza == Natureza.TRANSFERENCIA }?.let(Transferencia::deEPara)
+    var de by rememberSaveable { mutableStateOf(pontasOriginais?.first.orEmpty()) }
+    var para by rememberSaveable { mutableStateOf(pontasOriginais?.second.orEmpty()) }
     var escolhendoData by rememberSaveable { mutableStateOf(false) }
     var erro by remember { mutableStateOf<ErroLancamento?>(null) }
 
@@ -624,6 +642,7 @@ private fun DialogoLancamento(
     val statusEfetivo = status ?: if (dia.isAfter(hoje)) StatusLancamento.PREVISTO else StatusLancamento.REALIZADO
     val centavos = Dinheiro.centavosDe(valor)
     val valorInvalido = valor.isNotBlank() && centavos == null
+    val transferencia = natureza == Natureza.TRANSFERENCIA
 
     AlertDialog(
         onDismissRequest = onFechar,
@@ -633,11 +652,15 @@ private fun DialogoLancamento(
                 if (importado) Rotulo(stringResource(R.string.lancamentos_importado))
                 Opcoes(
                     rotulo = stringResource(R.string.lancamentos_natureza),
-                    opcoes = if (importado) listOf(natureza) else listOf(Natureza.DESPESA, Natureza.RECEITA),
+                    opcoes = if (importado) listOf(natureza) else listOf(Natureza.DESPESA, Natureza.RECEITA, Natureza.TRANSFERENCIA),
                     escolhida = natureza,
                     texto = { textoNatureza(it) },
                     enabled = editavel,
-                ) { natureza = it }
+                ) {
+                    // A conta já escolhida vira a origem da transferência.
+                    if (it == Natureza.TRANSFERENCIA && de.isEmpty()) de = conta
+                    natureza = it
+                }
                 OutlinedTextField(
                     value = valor,
                     onValueChange = { valor = it },
@@ -669,31 +692,69 @@ private fun DialogoLancamento(
                     },
                     enabled = editavel,
                 ) { status = it }
-                Seletor(
-                    stringResource(R.string.lancamentos_conta),
-                    listOf("" to stringResource(R.string.lancamentos_sem_conta)) + opcoesDeConta(cadastros.contas, original?.conta),
-                    conta,
-                    enabled = editavel,
-                ) { conta = it }
-                Seletor(
-                    stringResource(R.string.lancamentos_categoria),
-                    listOf("" to stringResource(R.string.lancamentos_sem_categoria)) +
-                        opcoesDeCategoria(cadastros.categorias, original?.categoria),
-                    categoria,
-                ) { categoria = it }
+                if (transferencia) {
+                    // Só o importado chega sem conta: o caixa todo, como na planilha.
+                    val semConta = if (importado) listOf("" to stringResource(R.string.lancamentos_sem_conta)) else emptyList()
+                    Seletor(
+                        stringResource(R.string.lancamentos_de),
+                        semConta + opcoesDeTransferencia(cadastros.contas, pontasOriginais?.first),
+                        de,
+                        enabled = editavel,
+                    ) { de = it }
+                    Seletor(
+                        stringResource(R.string.lancamentos_para),
+                        semConta + opcoesDeTransferencia(cadastros.contas, pontasOriginais?.second),
+                        para,
+                        enabled = editavel,
+                    ) { para = it }
+                } else {
+                    Seletor(
+                        stringResource(R.string.lancamentos_conta),
+                        listOf("" to stringResource(R.string.lancamentos_sem_conta)) + opcoesDeConta(cadastros.contas, original?.conta),
+                        conta,
+                        enabled = editavel,
+                    ) { conta = it }
+                }
+                // A transferência não é receita nem despesa. Só a importada mostra a categoria, que é o que se edita nela.
+                if (!transferencia || importado) {
+                    Seletor(
+                        stringResource(R.string.lancamentos_categoria),
+                        listOf("" to stringResource(R.string.lancamentos_sem_categoria)) +
+                            opcoesDeCategoria(cadastros.categorias, original?.categoria),
+                        categoria,
+                    ) { categoria = it }
+                }
                 erro?.let {
-                    Text(mensagem(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    val texto = if (transferencia && it == ErroLancamento.CONTA_INVALIDA) {
+                        stringResource(R.string.lancamentos_erro_conta_transferencia)
+                    } else {
+                        mensagem(it)
+                    }
+                    Text(texto, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    val novo = if (original != null && importado) {
-                        original.copy(categoria = categoria.ifEmpty { null })
-                    } else {
-                        val absoluto = centavos ?: 0
-                        Lancamento(
+                    val absoluto = centavos ?: 0
+                    val novo = when {
+                        original != null && importado -> original.copy(categoria = categoria.ifEmpty { null })
+                        transferencia -> {
+                            val gravacao = Transferencia.gravacao(de, para, absoluto, cadastros.contas, original)
+                            Lancamento(
+                                id = original?.id.orEmpty(),
+                                data = dia,
+                                descricao = descricao,
+                                valorCentavos = gravacao.valorCentavos,
+                                status = statusEfetivo,
+                                natureza = natureza,
+                                conta = gravacao.conta,
+                                contraConta = gravacao.contraConta,
+                                recorrencia = original?.recorrencia,
+                            )
+                        }
+                        else -> Lancamento(
                             id = original?.id.orEmpty(),
                             data = dia,
                             descricao = descricao,
@@ -708,7 +769,10 @@ private fun DialogoLancamento(
                     erro = onSalvar(novo)
                     if (erro == null) onFechar()
                 },
-                enabled = importado || (centavos != null && centavos > 0 && descricao.isNotBlank()),
+                enabled = importado || (
+                    centavos != null && centavos > 0 && descricao.isNotBlank() &&
+                        (!transferencia || (de.isNotEmpty() && para.isNotEmpty() && de != para))
+                    ),
             ) { Text(stringResource(R.string.lancamentos_salvar)) }
         },
         dismissButton = {
@@ -756,6 +820,7 @@ private fun mensagem(erro: ErroLancamento): String = when (erro) {
     ErroLancamento.VALOR_INVALIDO -> stringResource(R.string.lancamentos_erro_valor)
     ErroLancamento.REALIZADO_FUTURO -> stringResource(R.string.lancamentos_erro_realizado_futuro)
     ErroLancamento.CONTA_INVALIDA -> stringResource(R.string.lancamentos_erro_conta)
+    ErroLancamento.CONTRA_CONTA_INVALIDA -> stringResource(R.string.lancamentos_erro_contra_conta)
     ErroLancamento.CATEGORIA_INVALIDA -> stringResource(R.string.lancamentos_erro_categoria)
     ErroLancamento.NATUREZA_INVALIDA -> stringResource(R.string.lancamentos_erro_natureza)
     ErroLancamento.IMPORTADO_IMUTAVEL -> stringResource(R.string.lancamentos_erro_importado)

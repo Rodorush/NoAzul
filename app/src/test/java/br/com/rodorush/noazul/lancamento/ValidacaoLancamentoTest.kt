@@ -105,14 +105,54 @@ class ValidacaoLancamentoTest {
     }
 
     @Test
-    fun `o app nao lanca fatura, transferencia nem importado`() {
+    fun `o app nao lanca fatura nem importado, e a contraConta vai so na transferencia`() {
         assertEquals(ErroLancamento.NATUREZA_INVALIDA, validar(despesa.copy(natureza = Natureza.FATURA)))
-        assertEquals(
-            ErroLancamento.NATUREZA_INVALIDA,
-            validar(despesa.copy(natureza = Natureza.TRANSFERENCIA, contraConta = "reserva")),
-        )
         assertEquals(ErroLancamento.NATUREZA_INVALIDA, validar(despesa.copy(contraConta = "reserva")))
         assertEquals(ErroLancamento.NATUREZA_INVALIDA, validar(despesa.copy(origem = Origem.IMPORT)))
+        assertEquals(ErroLancamento.NATUREZA_INVALIDA, validar(aporte.copy(origem = Origem.IMPORT)))
+    }
+
+    private val aporte = despesa.copy(
+        descricao = "Aporte",
+        valorCentavos = -30_000,
+        natureza = Natureza.TRANSFERENCIA,
+        conta = "corrente",
+        contraConta = "reserva",
+    )
+
+    @Test
+    fun `aceita aporte, resgate e transferencia entre contas do fluxo`() {
+        assertNull(validar(aporte))
+        assertNull(validar(aporte.copy(descricao = "Resgate", valorCentavos = 10_000)))
+        assertNull(validar(aporte.copy(descricao = "Pix", contraConta = "caixinha")))
+        assertNull(validar(aporte.copy(conta = "caixinha", contraConta = "corrente", valorCentavos = 5_000)))
+    }
+
+    @Test
+    fun `a transferencia tem valor diferente de zero`() {
+        assertEquals(ErroLancamento.VALOR_INVALIDO, validar(aporte.copy(valorCentavos = 0)))
+    }
+
+    @Test
+    fun `a transferencia tem a conta do lado do fluxo de caixa`() {
+        assertEquals(ErroLancamento.CONTA_INVALIDA, validar(aporte.copy(conta = null)))
+        assertEquals(ErroLancamento.CONTA_INVALIDA, validar(aporte.copy(conta = "paralela")))
+        assertEquals(ErroLancamento.CONTA_INVALIDA, validar(aporte.copy(conta = "reserva", contraConta = "paralela")))
+    }
+
+    @Test
+    fun `a contraConta e outra conta da casa, de qualquer tipo`() {
+        assertEquals(ErroLancamento.CONTRA_CONTA_INVALIDA, validar(aporte.copy(contraConta = null)))
+        assertEquals(ErroLancamento.CONTRA_CONTA_INVALIDA, validar(aporte.copy(contraConta = "corrente")))
+        assertEquals(ErroLancamento.CONTRA_CONTA_INVALIDA, validar(aporte.copy(contraConta = "nao-existe")))
+        assertNull(validar(aporte.copy(contraConta = "paralela")))
+        assertNull(validar(aporte.copy(contraConta = "antiga")))
+    }
+
+    @Test
+    fun `a transferencia numa conta que saiu do fluxo de caixa se edita`() {
+        val naParalela = aporte.copy(id = "t1", conta = "paralela")
+        assertNull(validar(naParalela.copy(status = StatusLancamento.REALIZADO, data = hoje), original = naParalela))
     }
 
     @Test

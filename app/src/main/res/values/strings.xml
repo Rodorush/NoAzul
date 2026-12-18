@@ -133,6 +133,11 @@
     <string name="lancamentos_status">Status</string>
     <string name="lancamentos_conta">Conta</string>
     <string name="lancamentos_sem_conta">Sem conta</string>
+    <string name="lancamentos_de">De</string>
+    <string name="lancamentos_para">Para</string>
+    <string name="lancamentos_fora_do_fluxo">%1$s (fora do fluxo)</string>
+    <!-- A linha da transferência na lista: de onde o dinheiro sai e para onde vai. -->
+    <string name="lancamentos_de_para">%1$s → %2$s</string>
     <string name="lancamentos_categoria">Categoria</string>
     <string name="lancamentos_sem_categoria">Sem categoria</string>
     <string name="lancamentos_subcategoria">%1$s › %2$s</string>
@@ -190,8 +195,10 @@
     <string name="lancamentos_erro_valor">Digite um valor maior que zero.</string>
     <string name="lancamentos_erro_realizado_futuro">O realizado já está no banco: a data vai até hoje.</string>
     <string name="lancamentos_erro_conta">Escolha uma conta do fluxo de caixa.</string>
+    <string name="lancamentos_erro_conta_transferencia">Uma das duas contas tem de ser do fluxo de caixa.</string>
+    <string name="lancamentos_erro_contra_conta">Escolha duas contas diferentes.</string>
     <string name="lancamentos_erro_categoria">Escolha uma categoria que exista.</string>
-    <string name="lancamentos_erro_natureza">O app lança à mão só receita e despesa.</string>
+    <string name="lancamentos_erro_natureza">O app lança à mão receita, despesa e transferência.</string>
     <string name="lancamentos_erro_importado">No lançamento da planilha, só a categoria muda.</string>
     <string name="lancamentos_erro_recorrencia">O vínculo com a recorrência não muda.</string>
     <string name="lancamentos_erro_indisponivel">Os lançamentos ainda não carregaram.</string>
