@@ -120,19 +120,38 @@ service cloud.firestore {
       return v is string && v.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])');
     }
 
+    // Descrição visível de um lançamento ou de uma recorrência: não vazia e
+    // até 200 caracteres.
+    function descricaoValida(v) {
+      return v is string && v.trim().size() > 0 && v.size() <= 200;
+    }
+
+    // Conta opcional de um lançamento ou de uma recorrência: uma conta do
+    // fluxo de caixa, de qualquer tipo, porque a conta fora dele não paga
+    // despesa. O documento que já estava numa conta que saiu do fluxo
+    // continua se alterando, sem trocar de conta.
+    function contaDoFluxo(hid, d) {
+      return !('conta' in d) || (idValido(d.conta)
+        && ((resource != null && resource.data.get('conta', null) == d.conta)
+          || get(doc(hid, 'accounts', d.conta)).data.fluxoDeCaixa == true));
+    }
+
+    function categoriaDaCasa(hid, d) {
+      return !('categoria' in d) || (idValido(d.categoria) && exists(doc(hid, 'categories', d.categoria)));
+    }
+
     // Lançamento do fluxo de caixa, com o valor em centavos e o sinal do lado
     // do caixa: receita positiva, despesa e fatura negativas. A transferência,
     // e só ela, tem a contraConta, a outra conta própria. A conta, opcional, é
-    // uma conta do fluxo de caixa, de qualquer tipo: a conta fora dele não paga
-    // despesa. O lançamento que já estava numa conta que saiu do fluxo continua
-    // se alterando, sem trocar de conta. Sem conta, o lançamento conta no
-    // caixa como um todo, como na planilha.
+    // do fluxo de caixa (contaDoFluxo). Sem conta, o lançamento conta no caixa
+    // como um todo, como na planilha. O previsto gerado por uma recorrência
+    // aponta para ela em recorrencia.
     function lancamentoValido(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem'])
-        && d.keys().hasOnly(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem', 'conta', 'categoria', 'contraConta'])
+        && d.keys().hasOnly(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem', 'conta', 'categoria', 'contraConta', 'recorrencia'])
         && dataValida(d.data)
-        && d.descricao is string && d.descricao.trim().size() > 0 && d.descricao.size() <= 200
+        && descricaoValida(d.descricao)
         && d.valorCentavos is int && d.valorCentavos != 0
         && d.status in ['previsto', 'realizado']
         && d.origem in ['manual', 'import']
@@ -141,10 +160,9 @@ service cloud.firestore {
           || d.natureza == 'transferencia')
         && (d.natureza == 'transferencia') == ('contraConta' in d)
         && (!('contraConta' in d) || (idValido(d.contraConta) && exists(doc(hid, 'accounts', d.contraConta))))
-        && (!('conta' in d) || (idValido(d.conta)
-          && ((resource != null && resource.data.get('conta', null) == d.conta)
-            || get(doc(hid, 'accounts', d.conta)).data.fluxoDeCaixa == true)))
-        && (!('categoria' in d) || (idValido(d.categoria) && exists(doc(hid, 'categories', d.categoria))));
+        && contaDoFluxo(hid, d)
+        && categoriaDaCasa(hid, d)
+        && (!('recorrencia' in d) || (idValido(d.recorrencia) && exists(doc(hid, 'recurrences', d.recorrencia))));
     }
 
     // O cliente lança à mão só receita e despesa. Fatura e transferência
@@ -152,6 +170,26 @@ service cloud.firestore {
     function manualDoCliente() {
       return request.resource.data.origem == 'manual'
         && request.resource.data.natureza in ['receita', 'despesa'];
+    }
+
+    // Recorrência: a regra que gera o previsto todo mês, num dia fixo (1 a 31,
+    // e no mês mais curto o último dia) ou no N-ésimo dia útil (1 a 23). Só
+    // receita e despesa recorrem, com o sinal da natureza, como no lançamento.
+    // A conta, opcional, é do fluxo de caixa (contaDoFluxo). geradoAte,
+    // "AAAA-MM", é o último mês já gerado: o app gera só os meses depois dele.
+    function recorrenciaValida(hid) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['descricao', 'valorCentavos', 'natureza', 'regra', 'dia', 'arquivada'])
+        && d.keys().hasOnly(['descricao', 'valorCentavos', 'natureza', 'regra', 'dia', 'arquivada', 'conta', 'categoria', 'geradoAte'])
+        && descricaoValida(d.descricao)
+        && d.valorCentavos is int
+        && ((d.natureza == 'receita' && d.valorCentavos > 0) || (d.natureza == 'despesa' && d.valorCentavos < 0))
+        && d.dia is int
+        && ((d.regra == 'fixo' && d.dia >= 1 && d.dia <= 31) || (d.regra == 'util' && d.dia >= 1 && d.dia <= 23))
+        && d.arquivada is bool
+        && (!('geradoAte' in d) || (d.geradoAte is string && d.geradoAte.matches('[0-9]{4}-(0[1-9]|1[0-2])')))
+        && contaDoFluxo(hid, d)
+        && categoriaDaCasa(hid, d);
     }
 
     // Âncora: o saldo conferido no banco, que vale no fim do dia data. O valor
@@ -215,15 +253,24 @@ service cloud.firestore {
 
       // Lançamentos: o membro lê, cria, altera e apaga o manual. O importado
       // espelha a planilha: o cliente muda nele só a categoria, e só o import
-      // (admin) o grava e o remove.
+      // (admin) o grava e o remove. O vínculo com a recorrência nasce com o
+      // lançamento e não muda.
       match /transactions/{lancamentoId} {
         allow read: if membro(hid);
         allow create: if membro(hid) && lancamentoValido(hid) && manualDoCliente();
         allow update: if membro(hid) && lancamentoValido(hid)
+          && request.resource.data.get('recorrencia', null) == resource.data.get('recorrencia', null)
           && ((resource.data.origem == 'manual' && manualDoCliente())
             || (resource.data.origem == 'import'
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categoria'])));
         allow delete: if membro(hid) && resource.data.origem == 'manual';
+      }
+
+      // Recorrências: o membro lê, cria e altera, e ninguém apaga, como nos
+      // cadastros: o previsto gerado aponta para a recorrência dele.
+      match /recurrences/{recorrenciaId} {
+        allow read: if membro(hid);
+        allow create, update: if membro(hid) && recorrenciaValida(hid);
       }
 
       // Âncoras: o membro lê, cria e confere de novo no mesmo dia, por cima.

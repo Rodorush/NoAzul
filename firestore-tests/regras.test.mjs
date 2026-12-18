@@ -16,6 +16,7 @@ import {
   getDoc,
   getDocs,
   query,
+  runTransaction,
   setDoc,
   setLogLevel,
   Timestamp,
@@ -84,6 +85,14 @@ beforeEach(async () => {
       importado({ descricao: 'Aporte', natureza: 'transferencia', contraConta: 'reserva', valorCentavos: 0 }),
     );
     await setDoc(doc(db, `${CASA}/anchors/caixa-2026-12-16`), ancora());
+    await setDoc(doc(db, `${CASA}/recurrences/aluguel`), recorrencia({ geradoAte: '2027-01' }));
+    // Gravada quando a conta paralela ainda estava no fluxo de caixa.
+    await setDoc(doc(db, `${CASA}/recurrences/rec-paralela`), recorrencia({ descricao: 'Academia', conta: 'paralela' }));
+    // O previsto que a recorrência aluguel gerou para janeiro.
+    await setDoc(
+      doc(db, `${CASA}/transactions/aluguel-2027-01`),
+      lancamento({ data: '2027-01-10', descricao: 'Aluguel', valorCentavos: -150000, recorrencia: 'aluguel' }),
+    );
     // Documentos abaixo de um cadastro, alcançáveis por um id com "/".
     await setDoc(doc(db, `${CASA}/accounts/corrente/sub/falsa`), conta());
     await setDoc(doc(db, `${CASA}/categories/lazer/sub/falsa`), { nome: 'Falsa', arquivada: false });
@@ -156,6 +165,11 @@ function importado(extra = {}) {
 /** Âncora válida do caixa todo, com os campos trocados por `extra`. Com `conta`, é a âncora da conta. */
 function ancora(extra = {}) {
   return { data: '2026-12-16', valorCentavos: 100000, ...extra };
+}
+
+/** Recorrência válida: despesa todo dia 10, com os campos trocados por `extra`. */
+function recorrencia(extra = {}) {
+  return { descricao: 'Aluguel', valorCentavos: -150000, natureza: 'despesa', regra: 'fixo', dia: 10, arquivada: false, ...extra };
 }
 
 /** Grava `dados` em `caminho` como `uid`, criando o documento. */
@@ -585,6 +599,166 @@ describe('lançamentos', () => {
 
   test('o lançamento numa casa que não existe é negado', async () => {
     await assertFails(gravar('ana', 'households/naoexiste/transactions/n1', lancamento()));
+  });
+
+  test('o previsto nasce com o vínculo de uma recorrência da casa', async () => {
+    await assertSucceeds(gravar('ana', `${T}/aluguel-2027-02`, lancamento({ data: '2027-02-10', recorrencia: 'aluguel' })));
+    await assertFails(gravar('ana', `${T}/n1`, lancamento({ recorrencia: 'nao-existe' })));
+    await assertFails(gravar('ana', `${T}/n2`, lancamento({ recorrencia: 'aluguel/x/y' })));
+    await assertFails(gravar('ana', `${T}/n3`, lancamento({ recorrencia: 123 })));
+    // A recorrência é da casa: a da outra casa não serve.
+    await assertFails(gravar('caio', 'households/casa2/transactions/n1', lancamento({ recorrencia: 'aluguel' })));
+  });
+
+  test('o previsto da recorrência se realiza, se edita e se apaga, com o vínculo intacto', async () => {
+    await assertSucceeds(updateDoc(doc(db('bia'), `${T}/aluguel-2027-01`), { status: 'realizado', data: '2026-12-18' }));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${T}/aluguel-2027-01`), { valorCentavos: -160000, categoria: 'lazer' }));
+    await assertSucceeds(deleteDoc(doc(db('ana'), `${T}/aluguel-2027-01`)));
+  });
+
+  test('o vínculo com a recorrência não se põe, não se troca e não se tira', async () => {
+    await assertFails(updateDoc(doc(db('ana'), `${T}/manual1`), { recorrencia: 'aluguel' }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/aluguel-2027-01`), { recorrencia: 'rec-paralela' }));
+    await assertFails(gravar('ana', `${T}/aluguel-2027-01`, lancamento({ data: '2027-01-10', descricao: 'Aluguel', valorCentavos: -150000 })));
+  });
+});
+
+describe('recorrências', () => {
+  const R = `${CASA}/recurrences`;
+
+  test('os dois membros leem as recorrências, pelo get e pela coleção inteira', async () => {
+    await assertSucceeds(getDoc(doc(db('bia'), `${R}/aluguel`)));
+    const snap = await assertSucceeds(getDocs(collection(db('ana'), R)));
+    assert.deepEqual(snap.docs.map((d) => d.id).sort(), ['aluguel', 'rec-paralela']);
+  });
+
+  test('o membro cria a de dia fixo e a de dia útil, com conta do fluxo e categoria opcionais', async () => {
+    await assertSucceeds(gravar('ana', `${R}/r1`, recorrencia()));
+    await assertSucceeds(
+      gravar('bia', `${R}/r2`, recorrencia({ descricao: 'Salário', natureza: 'receita', valorCentavos: 500000, regra: 'util', dia: 5 })),
+    );
+    await assertSucceeds(gravar('ana', `${R}/r3`, recorrencia({ conta: 'corrente', categoria: 'uber', geradoAte: '2027-01' })));
+    await assertSucceeds(gravar('ana', `${R}/r4`, recorrencia({ conta: 'caixinha', categoria: 'transporte' })));
+  });
+
+  test('o membro edita, arquiva e avança o último mês gerado', async () => {
+    await assertSucceeds(updateDoc(doc(db('ana'), `${R}/aluguel`), { valorCentavos: -160000, dia: 31 }));
+    await assertSucceeds(updateDoc(doc(db('bia'), `${R}/aluguel`), { arquivada: true }));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${R}/aluguel`), { geradoAte: '2027-02' }));
+  });
+
+  test('o valor é inteiro, com o sinal da natureza, e só receita e despesa recorrem', async () => {
+    await assertFails(gravar('ana', `${R}/n1`, recorrencia({ valorCentavos: 0 })));
+    await assertFails(gravar('ana', `${R}/n2`, recorrencia({ valorCentavos: -1500.5 })));
+    await assertFails(gravar('ana', `${R}/n3`, recorrencia({ valorCentavos: '-150000' })));
+    await assertFails(gravar('ana', `${R}/n4`, recorrencia({ valorCentavos: 150000 })));
+    await assertFails(gravar('ana', `${R}/n5`, recorrencia({ natureza: 'receita' })));
+    await assertFails(gravar('ana', `${R}/n6`, recorrencia({ natureza: 'fatura' })));
+    await assertFails(gravar('ana', `${R}/n7`, recorrencia({ natureza: 'transferencia' })));
+  });
+
+  test('o dia fixo vai de 1 a 31, e o dia útil, de 1 a 23', async () => {
+    await assertSucceeds(gravar('ana', `${R}/n1`, recorrencia({ dia: 1 })));
+    await assertSucceeds(gravar('ana', `${R}/n2`, recorrencia({ dia: 31 })));
+    await assertSucceeds(gravar('ana', `${R}/n3`, recorrencia({ regra: 'util', dia: 23 })));
+    await assertFails(gravar('ana', `${R}/n4`, recorrencia({ dia: 0 })));
+    await assertFails(gravar('ana', `${R}/n5`, recorrencia({ dia: 32 })));
+    await assertFails(gravar('ana', `${R}/n6`, recorrencia({ regra: 'util', dia: 0 })));
+    await assertFails(gravar('ana', `${R}/n7`, recorrencia({ regra: 'util', dia: 24 })));
+    await assertFails(gravar('ana', `${R}/n8`, recorrencia({ dia: '10' })));
+    await assertFails(gravar('ana', `${R}/n9`, recorrencia({ dia: 10.5 })));
+    await assertFails(gravar('ana', `${R}/n10`, recorrencia({ regra: 'semanal' })));
+  });
+
+  test('a descrição tem de 1 a 200 caracteres, sem ser só espaço', async () => {
+    await assertSucceeds(gravar('ana', `${R}/n1`, recorrencia({ descricao: 'ç'.repeat(200) })));
+    await assertFails(gravar('ana', `${R}/n2`, recorrencia({ descricao: 'd'.repeat(201) })));
+    await assertFails(gravar('ana', `${R}/n3`, recorrencia({ descricao: '  ' })));
+  });
+
+  test('o último mês gerado vem como AAAA-MM', async () => {
+    for (const geradoAte of ['2026-13', '2026-00', '2026-1', '2026-12-01', '12/2026']) {
+      await assertFails(gravar('ana', `${R}/x${geradoAte.replace(/\W/g, '')}`, recorrencia({ geradoAte })));
+    }
+    await assertFails(gravar('ana', `${R}/n1`, recorrencia({ geradoAte: 202612 })));
+  });
+
+  test('a conta tem de ser do fluxo de caixa da casa, e a categoria tem de existir', async () => {
+    await assertFails(gravar('ana', `${R}/n1`, recorrencia({ conta: 'reserva' })));
+    await assertFails(gravar('ana', `${R}/n2`, recorrencia({ conta: 'paralela' })));
+    await assertFails(gravar('ana', `${R}/n3`, recorrencia({ conta: 'nao-existe' })));
+    await assertFails(gravar('ana', `${R}/n4`, recorrencia({ conta: 'corrente/sub/falsa' })));
+    await assertFails(gravar('ana', `${R}/n5`, recorrencia({ categoria: 'nao-existe' })));
+    await assertFails(gravar('ana', `${R}/n6`, recorrencia({ categoria: 'lazer/sub/falsa' })));
+  });
+
+  test('a recorrência numa conta que saiu do fluxo de caixa se altera, mas nenhuma passa para ela', async () => {
+    await assertSucceeds(updateDoc(doc(db('ana'), `${R}/rec-paralela`), { arquivada: true }));
+    await assertFails(updateDoc(doc(db('ana'), `${R}/aluguel`), { conta: 'paralela' }));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${R}/rec-paralela`), { conta: 'corrente' }));
+  });
+
+  test('a recorrência sem campo obrigatório ou com campo a mais é negada', async () => {
+    for (const campo of ['descricao', 'valorCentavos', 'natureza', 'regra', 'dia', 'arquivada']) {
+      const dados = recorrencia();
+      delete dados[campo];
+      await assertFails(gravar('ana', `${R}/sem-${campo}`, dados));
+    }
+    await assertFails(gravar('ana', `${R}/n1`, recorrencia({ status: 'previsto' })));
+    await assertFails(gravar('ana', `${R}/n2`, recorrencia({ arquivada: 'nao' })));
+  });
+
+  test('a geração grava os previstos e o último mês gerado juntos, numa transação', async () => {
+    const ana = db('ana');
+    await assertSucceeds(
+      runTransaction(ana, async (t) => {
+        await t.get(doc(ana, `${R}/aluguel`));
+        await t.get(doc(ana, `${CASA}/transactions/aluguel-2027-02`));
+        t.set(doc(ana, `${CASA}/transactions/aluguel-2027-02`), lancamento({ data: '2027-02-10', recorrencia: 'aluguel' }));
+        t.update(doc(ana, `${R}/aluguel`), { geradoAte: '2027-02' });
+      }),
+    );
+    const snap = await getDoc(doc(ana, `${R}/aluguel`));
+    assert.equal(snap.data().geradoAte, '2027-02');
+  });
+
+  test('salvar troca a recorrência e o previsto dela juntos, numa transação, e o arquivamento apaga o previsto', async () => {
+    const ana = db('ana');
+    const previsto = `${CASA}/transactions/aluguel-2027-01`;
+    await assertSucceeds(
+      runTransaction(ana, async (t) => {
+        await t.get(doc(ana, `${R}/aluguel`));
+        await t.get(doc(ana, previsto));
+        t.set(doc(ana, `${R}/aluguel`), recorrencia({ valorCentavos: -160000, geradoAte: '2027-01' }));
+        t.set(doc(ana, previsto), lancamento({ data: '2027-01-10', descricao: 'Aluguel', valorCentavos: -160000, recorrencia: 'aluguel' }));
+      }),
+    );
+    await assertSucceeds(
+      runTransaction(ana, async (t) => {
+        await t.get(doc(ana, `${R}/aluguel`));
+        await t.get(doc(ana, previsto));
+        t.set(doc(ana, `${R}/aluguel`), recorrencia({ valorCentavos: -160000, geradoAte: '2027-01', arquivada: true }));
+        t.delete(doc(ana, previsto));
+      }),
+    );
+    assert.equal((await getDoc(doc(ana, previsto))).exists(), false);
+  });
+
+  test('ninguém apaga a recorrência', async () => {
+    await assertFails(deleteDoc(doc(db('ana'), `${R}/aluguel`)));
+  });
+
+  test('quem não é membro e o anônimo não leem nem gravam', async () => {
+    await assertFails(getDoc(doc(db('caio'), `${R}/aluguel`)));
+    await assertFails(getDocs(collection(db('caio'), R)));
+    await assertFails(gravar('caio', `${R}/n1`, recorrencia()));
+    await assertFails(updateDoc(doc(db('caio'), `${R}/aluguel`), { arquivada: true }));
+    await assertFails(getDoc(doc(db(), `${R}/aluguel`)));
+    await assertFails(gravar(undefined, `${R}/n1`, recorrencia()));
+  });
+
+  test('a recorrência numa casa que não existe é negada', async () => {
+    await assertFails(gravar('ana', 'households/naoexiste/recurrences/r1', recorrencia()));
   });
 });
 
