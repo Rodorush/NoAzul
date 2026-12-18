@@ -15,14 +15,13 @@ import {
   doc,
   getDoc,
   getDocs,
-  limit,
-  orderBy,
   query,
   setDoc,
   setLogLevel,
   Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 
 // casa1 é de ana e bia. caio é membro só da casa2, então é o "não membro"
@@ -154,7 +153,7 @@ function importado(extra = {}) {
   return lancamento({ data: '2026-11-05', descricao: 'Luz', valorCentavos: -9870, status: 'realizado', origem: 'import', ...extra });
 }
 
-/** Âncora válida do caixa todo, com os campos trocados por `extra`. */
+/** Âncora válida do caixa todo, com os campos trocados por `extra`. Com `conta`, é a âncora da conta. */
 function ancora(extra = {}) {
   return { data: '2026-12-16', valorCentavos: 100000, ...extra };
 }
@@ -592,10 +591,9 @@ describe('lançamentos', () => {
 describe('âncoras', () => {
   const A = `${CASA}/anchors`;
 
-  test('os dois membros leem a âncora, pelo get e pela consulta da mais recente', async () => {
+  test('os dois membros leem as âncoras, pelo get e pela coleção inteira', async () => {
     await assertSucceeds(getDoc(doc(db('bia'), `${A}/caixa-2026-12-16`)));
-    const q = query(collection(db('ana'), A), orderBy('data', 'desc'), limit(1));
-    const snap = await assertSucceeds(getDocs(q));
+    const snap = await assertSucceeds(getDocs(collection(db('ana'), A)));
     assert.deepEqual(snap.docs.map((d) => d.id), ['caixa-2026-12-16']);
   });
 
@@ -632,6 +630,44 @@ describe('âncoras', () => {
       await assertFails(gravar('ana', `${A}/caixa-2026-12-16`, dados));
     }
     await assertFails(gravar('ana', `${A}/caixa-2026-12-16`, ancora({ conta: 'corrente' })));
+  });
+
+  test('o membro grava a âncora de cada conta, de qualquer tipo e marca, e a regrava no mesmo dia', async () => {
+    for (const conta of ['corrente', 'caixinha', 'paralela', 'reserva']) {
+      await assertSucceeds(gravar('ana', `${A}/conta-${conta}-2026-12-16`, ancora({ conta })));
+    }
+    await assertSucceeds(gravar('bia', `${A}/conta-corrente-2026-12-16`, ancora({ conta: 'corrente', valorCentavos: -300 })));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${A}/conta-corrente-2026-12-16`), { valorCentavos: 0 }));
+  });
+
+  test('a âncora de conta é negada com conta que não existe ou id que não bate', async () => {
+    await assertFails(gravar('ana', `${A}/conta-nao-existe-2026-12-16`, ancora({ conta: 'nao-existe' })));
+    await assertFails(gravar('ana', `${A}/conta-a b-2026-12-16`, ancora({ conta: 'a b' })));
+    await assertFails(gravar('ana', `${A}/conta-123-2026-12-16`, ancora({ conta: 123 })));
+    await assertFails(gravar('ana', `${A}/conta-caixinha-2026-12-16`, ancora({ conta: 'corrente' })));
+    await assertFails(gravar('ana', `${A}/conta-corrente-2026-12-17`, ancora({ conta: 'corrente' })));
+    await assertFails(gravar('ana', `${A}/corrente-2026-12-16`, ancora({ conta: 'corrente' })));
+    await assertFails(gravar('ana', `${A}/conta-corrente-2026-12-16`, ancora()));
+    // A conta é da casa: a da outra casa não serve.
+    await assertFails(gravar('caio', 'households/casa2/anchors/conta-corrente-2026-12-16', ancora({ conta: 'corrente' })));
+  });
+
+  test('a conferência grava as âncoras das contas e a do caixa todo num lote só', async () => {
+    const ana = db('ana');
+    const lote = writeBatch(ana);
+    for (const conta of ['corrente', 'caixinha']) {
+      lote.set(doc(ana, `${A}/conta-${conta}-2026-12-17`), ancora({ conta, data: '2026-12-17' }));
+    }
+    lote.set(doc(ana, `${A}/caixa-2026-12-17`), ancora({ data: '2026-12-17', valorCentavos: 0 }));
+    await assertSucceeds(lote.commit());
+
+    // Uma âncora recusada derruba o lote inteiro.
+    const ruim = writeBatch(ana);
+    ruim.set(doc(ana, `${A}/conta-corrente-2026-12-18`), ancora({ conta: 'corrente', data: '2026-12-18' }));
+    ruim.set(doc(ana, `${A}/conta-nao-existe-2026-12-18`), ancora({ conta: 'nao-existe', data: '2026-12-18' }));
+    await assertFails(ruim.commit());
+    const snap = await getDoc(doc(ana, `${A}/conta-corrente-2026-12-18`));
+    assert.equal(snap.exists(), false);
   });
 
   test('ninguém apaga a âncora', async () => {

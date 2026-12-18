@@ -154,16 +154,23 @@ service cloud.firestore {
         && request.resource.data.natureza in ['receita', 'despesa'];
     }
 
-    // Âncora do caixa todo: o saldo conferido no banco, que vale no fim do dia
-    // data. O valor em centavos pode ser zero ou negativo. O id é o da data,
-    // para haver uma âncora por dia e a mais recente não ficar ambígua.
-    function ancoraValida(id) {
+    // Âncora: o saldo conferido no banco, que vale no fim do dia data. O valor
+    // em centavos pode ser zero ou negativo. Com conta, é o saldo daquela
+    // conta, de qualquer tipo e com ou sem a marca do fluxo de caixa: o motor
+    // do saldo filtra pela marca. Sem conta, é a âncora do caixa todo, que
+    // guarda o que não tem âncora própria, como o lançamento sem conta. O id
+    // junta a conta e a data, para haver uma âncora por conta por dia e a mais
+    // recente não ficar ambígua.
+    function ancoraValida(hid, id) {
       let d = request.resource.data;
       return d.keys().hasAll(['data', 'valorCentavos'])
-        && d.keys().hasOnly(['data', 'valorCentavos'])
+        && d.keys().hasOnly(['data', 'valorCentavos', 'conta'])
         && dataValida(d.data)
         && d.valorCentavos is int
-        && id == 'caixa-' + d.data;
+        && ((!('conta' in d) && id == 'caixa-' + d.data)
+          || ('conta' in d && idValido(d.conta)
+            && id == 'conta-' + d.conta + '-' + d.data
+            && exists(doc(hid, 'accounts', d.conta))));
     }
 
     // Só os membros leem a casa, pelo get ou pela consulta filtrada por
@@ -220,10 +227,11 @@ service cloud.firestore {
       }
 
       // Âncoras: o membro lê, cria e confere de novo no mesmo dia, por cima.
+      // A conferência grava as das contas e a do caixa todo num lote só.
       // Ninguém apaga, para guardar o histórico das conferências.
       match /anchors/{ancoraId} {
         allow read: if membro(hid);
-        allow create, update: if membro(hid) && ancoraValida(ancoraId);
+        allow create, update: if membro(hid) && ancoraValida(hid, ancoraId);
       }
     }
   }
