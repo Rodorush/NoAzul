@@ -33,7 +33,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento. Por enquanto, o app Android faz login com Google, coleta as notificações dos apps de banco, sem interpretá-las ainda, lança à mão receitas e despesas previstas e realizadas, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento. Por enquanto, o app Android faz login com Google, coleta as notificações dos apps de banco, sem interpretá-las ainda, lança à mão receitas, despesas e transferências, previstas e realizadas, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -75,11 +75,16 @@ O app não copia o formato da planilha: ele trabalha conta a conta, e a referên
 - O realizado com data até a âncora aparece com o valor e não muda o saldo, porque já está no saldo conferido, como o realizado na planilha. Em "Todas", o mesmo vale para a transferência entre contas do fluxo e para o lançamento de conta fora do fluxo.
 - Cada mês parte das conferências de até o fim dele, como a aba da planilha parte da conferência dela. O mês que acabou antes da primeira conferência fica sem saldo.
 - **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta do fluxo de caixa e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto. O realizado é o que já está no banco, então não tem data futura.
+- **Transferência:** de uma conta para outra da casa, com De e Para no lugar da conta e da categoria. É um lançamento só, que mexe nas duas contas, e não é receita nem despesa.
+  - As duas contas são diferentes, e pelo menos uma é do fluxo de caixa. A outra pode ser de qualquer tipo, e a conta fora do fluxo aparece com "(fora do fluxo)".
+  - O Pix entre contas do fluxo sai de uma e entra na outra, e o total não muda. O aporte, para uma conta fora do fluxo, tira do total, e o resgate põe.
+  - Na lista, a linha mostra "De → Para". Numa conta, ela aparece com o lado dela: "a pagar" ou "pago" na conta de onde o dinheiro sai, e "a receber" ou "recebido" na conta onde ele entra.
+  - Com uma conta escolhida no topo, o De da transferência nova já vem nela.
 - **Realizar:** o ✓ marca o previsto como realizado, sem abrir o formulário. O previsto de data futura foi pago adiantado e passa para hoje. O atrasado mantém a data, porque o caso comum é marcar depois o que foi pago no dia.
 - **Apagar:** o lançamento feito à mão se apaga, e o aviso oferece Desfazer.
 - **Previsto da recorrência:** nasce das [Recorrências](#recorrências), com a marca "recorrente", e se realiza, se edita e se apaga como o lançado à mão. O botão de repetir, na barra, leva às recorrências.
 - **Lançamento da planilha:** vem do import ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)), com a marca "planilha". Ele espelha a planilha. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
-- O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas.
+- O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas. A transferência é gravada na conta do lado do fluxo de caixa, com a outra em `contraConta`, e o valor leva o sinal dessa conta: o aporte é negativo, e o resgate, positivo (`lancamento/Transferencia.kt`).
 - Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
 
 ### Saldo conferido
@@ -350,7 +355,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
   - Só os membros leem a casa.
   - O cliente só cria captura, no formato do coletor e em nome de quem grava. Não altera nem apaga.
   - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que a marca do fluxo de caixa é booleana, que o cartão debita numa conta corrente do fluxo de caixa e que a subcategoria fica sob uma categoria de primeiro nível. O uid da pessoa só o admin grava.
-  - Nos lançamentos, o membro cria, altera e apaga o manual, de receita ou despesa. No importado, muda só a categoria, e só o import o grava e o remove. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é do fluxo de caixa, que a categoria existe e que o vínculo com a recorrência aponta para uma recorrência da casa e não muda. O lançamento que já estava numa conta que saiu do fluxo continua se alterando, sem trocar de conta.
+  - Nos lançamentos, o membro cria, altera e apaga o manual, de receita, despesa ou transferência. A transferência manual tem as duas contas, diferentes, e a conta do lado do fluxo de caixa. No importado, muda só a categoria, e só o import o grava e o remove. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é do fluxo de caixa, que a categoria existe e que o vínculo com a recorrência aponta para uma recorrência da casa e não muda. O lançamento que já estava numa conta que saiu do fluxo continua se alterando, sem trocar de conta.
   - Nas recorrências, o membro lê, cria e altera, e ninguém apaga. A regra confere a descrição, o valor inteiro com o sinal da natureza, que só receita e despesa se repetem, o dia no intervalo da regra, o último mês gerado no formato AAAA-MM, que a conta é do fluxo de caixa e que a categoria existe.
   - Nas âncoras, o membro lê, cria e confere de novo no mesmo dia, e ninguém apaga. A regra confere a data, o valor inteiro, que a conta, quando há, existe na casa e que o id junta a conta e a data.
   - O que não tem regra é negado.
@@ -367,7 +372,8 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - A captura existe só no Android: o iOS não deixa um app ler notificações de outros apps.
 - O app ainda não interpreta as capturas. Os parsers e os lançamentos chegam no C2.
 - O lançamento que veio da planilha muda só pela planilha. No app, só a categoria dele se edita.
-- O app lança à mão só receita e despesa. Fatura e transferência, por enquanto, vêm só do import.
+- A fatura, por enquanto, vem só do import. As faturas das compras do cartão chegam no C2.
+- A transferência se lança à mão. Juntar num lançamento só os dois avisos de push do mesmo Pix, o enviado e o recebido, fica para os parsers.
 - A recorrência tem valor fixo, e só receita e despesa se repetem. O valor pela média do histórico fica para o C3.
 - O previsto das recorrências nasce só até o fim do mês seguinte, e só com o fluxo de caixa aberto e com rede: sem conexão, ele espera a próxima abertura. Salvar a recorrência também precisa de rede.
 - O dia útil não conhece feriado estadual nem municipal: o previsto que cai num deles se corrige à mão.
