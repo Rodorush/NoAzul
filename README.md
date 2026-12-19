@@ -33,7 +33,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento. Por enquanto, o app Android faz login com Google, coleta as notificações dos apps de banco, sem interpretá-las ainda, lança à mão receitas, despesas e transferências, previstas e realizadas, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento. Por enquanto, o app Android faz login com Google, coleta as notificações dos apps de banco, sem interpretá-las ainda, lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -74,7 +74,7 @@ O app não copia o formato da planilha: ele trabalha conta a conta, e a referên
 - **Por conta:** no topo, "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o saldo de hoje no banco. Tocar numa conta mostra só os lançamentos dela, com o saldo dela. O lançamento sem conta aparece só em "Todas". Com uma conta escolhida, o lançamento novo já vem nela.
 - O realizado com data até a âncora aparece com o valor e não muda o saldo, porque já está no saldo conferido, como o realizado na planilha. Em "Todas", o mesmo vale para a transferência entre contas do fluxo e para o lançamento de conta fora do fluxo.
 - Cada mês parte das conferências de até o fim dele, como a aba da planilha parte da conferência dela. O mês que acabou antes da primeira conferência fica sem saldo.
-- **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta do fluxo de caixa e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto. O realizado é o que já está no banco, então não tem data futura.
+- **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta do fluxo de caixa e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto. O realizado é o que já está no banco, então não tem data futura. O tipo "Cartão" lança uma compra, que vai para a fatura do cartão ([Faturas do cartão](#faturas-do-cartão)).
 - **Transferência:** de uma conta para outra da casa, com De e Para no lugar da conta e da categoria. É um lançamento só, que mexe nas duas contas, e não é receita nem despesa.
   - As duas contas são diferentes, e pelo menos uma é do fluxo de caixa. A outra pode ser de qualquer tipo, e a conta fora do fluxo aparece com "(fora do fluxo)".
   - O Pix entre contas do fluxo sai de uma e entra na outra, e o total não muda. O aporte, para uma conta fora do fluxo, tira do total, e o resgate põe.
@@ -86,6 +86,16 @@ O app não copia o formato da planilha: ele trabalha conta a conta, e a referên
 - **Lançamento da planilha:** vem do import ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)), com a marca "planilha". Ele espelha a planilha. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
 - O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas. A transferência é gravada na conta do lado do fluxo de caixa, com a outra em `contraConta`, e o valor leva o sinal dessa conta: o aporte é negativo, e o resgate, positivo (`lancamento/Transferencia.kt`).
 - Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
+
+### Faturas do cartão
+- **Compra no cartão:** o botão de adicionar tem o tipo "Cartão", com cartão, valor, data, descrição, parcelas e categoria opcional. A compra não vira linha do fluxo de caixa: a linha é a fatura do cartão.
+- **A fatura da compra:** a que fecha depois dela. A compra do dia do fechamento já vai para a fatura seguinte. O formulário mostra o vencimento da fatura em que a compra entra.
+- **Vencimento:** no dia do cartão, no mês do fechamento se o vencimento vem depois dele, e no mês seguinte se não. O dia 31 cai no último dia do mês mais curto. O vencimento fora de dia útil passa para o dia útil seguinte, pelo mesmo calendário das recorrências.
+- **Parcelas:** a compra parcelada põe uma parcela em cada fatura seguida, com o resto dos centavos na primeira. A parcelada que já corria antes do app entra com as parcelas que faltam e a data de hoje.
+- **A linha da fatura:** "Fatura" e o nome do cartão, no vencimento, na conta de débito do cartão, prevista, com "fecha em" ou "fechada em". O valor é a soma das parcelas do ciclo e muda sozinho com a compra nova. O ✓ marca a fatura como paga, como os outros previstos.
+- **Tocar na fatura** mostra o fechamento, o vencimento, a conta de débito e as compras, com a parcela de cada uma. Tocar numa compra a abre para editar ou apagar, com Desfazer.
+- **Valor do banco:** trocar o valor da fatura e salvar grava a fatura com ele. Daí em diante, a compra nova do ciclo não muda mais a fatura, e o formulário mostra quanto as compras somam. "Voltar às compras" apaga o valor gravado e oferece Desfazer.
+- O cartão arquivado continua com as faturas das compras dele.
 
 ### Saldo conferido
 - No topo do fluxo de caixa, cada conta do fluxo mostra o que o app espera no banco hoje, e "Todas", a soma delas. Embaixo fica o dia da última conferência, e a conta do fluxo que ainda não foi conferida aparece num aviso.
@@ -160,7 +170,7 @@ Firestore: households/{hid}/transactions      ◄── lançamento à mão no a
         │                                     ◄── import da planilha (scripts/planilha.mjs)
         │                                     ◄── previsto das recorrências (households/{hid}/recurrences)
         ▼
-Saldo projetado → fluxo de caixa no app       ◄── faturas (planejado)
+Saldo projetado → fluxo de caixa no app       ◄── faturas, das compras em households/{hid}/purchases
         ▲
 Firestore: households/{hid}/anchors           ◄── conferência conta a conta no app
 ```
@@ -187,6 +197,12 @@ O previsto das recorrências nasce pelo `recorrencia/Recorrencias.kt`, e a recor
 - **`geradoAte`** guarda o último mês gerado. A geração segue nos meses depois dele, até o seguinte ao de hoje, e grava o novo `geradoAte` junto, numa transação que cria só o previsto que ainda não existe. Assim o mesmo mês gerado nos dois celulares não sobrescreve o previsto editado nem o realizado.
 - **Salvar a recorrência** é outra transação: relê no servidor a recorrência e o previsto já gerado e grava ela e o previsto que segue a mudança. O previsto intocado é o igual ao que a versão gravada gera no mesmo mês. Assim o previsto que o outro celular realizou não volta a previsto, e o `geradoAte` não anda para trás. Reativar volta o `geradoAte` ao mês anterior ao de hoje, para o previsto apagado no arquivamento renascer.
 - O dia útil sai de `recorrencia/DiasUteis.kt`, com os feriados móveis calculados a partir da Páscoa.
+
+A fatura de cada cartão nasce pelo `fatura/Faturas.kt`, e a compra fica em `households/{hid}/purchases`:
+
+- **A fatura que é a soma das compras não é gravada.** O app a calcula das compras e dos cartões e a junta aos lançamentos antes do saldo projetado, como um previsto na conta de débito do cartão. A compra que os parsers vão gravar entra do mesmo jeito.
+- **A fatura gravada** fica em `transactions`, com o id `fatura-{cartão}-AAAA-MM`, do mês do vencimento, e o campo `cartao`. Ela nasce do ✓ ou do valor do banco e toma o lugar da soma das compras. O id fixo deixa uma fatura por cartão por mês, mesmo com os dois celulares gravando.
+- **O valor da compra** é a compra inteira, negativo como a despesa, e a parcela sai da divisão pelo número de parcelas.
 
 ---
 
@@ -281,6 +297,7 @@ NoAzul/
 │   │   ├── casa/                 Casa do casal no Firestore
 │   │   ├── lancamento/           Lançamentos, a validação e o valor em reais
 │   │   ├── fluxo/                Saldo projetado, fluxo do mês, conferência e âncoras
+│   │   ├── fatura/               Compras no cartão, faturas e a validação da compra
 │   │   ├── recorrencia/          Recorrências, dias úteis e a geração do previsto
 │   │   ├── di/                   Módulos do Koin
 │   │   └── ui/                   Telas em Compose
@@ -314,7 +331,7 @@ NoAzul/
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos e das recorrências, do valor em reais, do saldo projetado, da conferência, dos dias úteis, da geração do previsto e dos view models.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, da conferência, dos dias úteis, da geração do previsto, das faturas e dos view models.
 
 O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final, a última linha do fluxo do mês e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
 
@@ -355,7 +372,8 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
   - Só os membros leem a casa.
   - O cliente só cria captura, no formato do coletor e em nome de quem grava. Não altera nem apaga.
   - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que a marca do fluxo de caixa é booleana, que o cartão debita numa conta corrente do fluxo de caixa e que a subcategoria fica sob uma categoria de primeiro nível. O uid da pessoa só o admin grava.
-  - Nos lançamentos, o membro cria, altera e apaga o manual, de receita, despesa ou transferência. A transferência manual tem as duas contas, diferentes, e a conta do lado do fluxo de caixa. No importado, muda só a categoria, e só o import o grava e o remove. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é do fluxo de caixa, que a categoria existe e que o vínculo com a recorrência aponta para uma recorrência da casa e não muda. O lançamento que já estava numa conta que saiu do fluxo continua se alterando, sem trocar de conta.
+  - Nos lançamentos, o membro cria, altera e apaga o manual, de receita, despesa ou transferência. A transferência manual tem as duas contas, diferentes, e a conta do lado do fluxo de caixa. No importado, muda só a categoria, e só o import o grava e o remove. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é do fluxo de caixa, que a categoria existe e que o vínculo com a recorrência aponta para uma recorrência da casa e não muda. O lançamento que já estava numa conta que saiu do fluxo continua se alterando, sem trocar de conta. O membro grava também a fatura do cartão, com o cartão da casa, a conta e o id `fatura-{cartão}-AAAA-MM`, e só a fatura tem o cartão.
+  - Nas compras no cartão, o membro lê, cria, altera e apaga a que lançou à mão. A regra confere o cartão da casa, a data, a descrição, o valor inteiro e negativo, as parcelas de 1 a 48, com pelo menos um centavo cada, e que a categoria existe. A compra de outra origem, que a Cloud Function vai gravar, o cliente não muda.
   - Nas recorrências, o membro lê, cria e altera, e ninguém apaga. A regra confere a descrição, o valor inteiro com o sinal da natureza, que só receita e despesa se repetem, o dia no intervalo da regra, o último mês gerado no formato AAAA-MM, que a conta é do fluxo de caixa e que a categoria existe.
   - Nas âncoras, o membro lê, cria e confere de novo no mesmo dia, e ninguém apaga. A regra confere a data, o valor inteiro, que a conta, quando há, existe na casa e que o id junta a conta e a data.
   - O que não tem regra é negado.
@@ -372,7 +390,9 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - A captura existe só no Android: o iOS não deixa um app ler notificações de outros apps.
 - O app ainda não interpreta as capturas. Os parsers e os lançamentos chegam no C2.
 - O lançamento que veio da planilha muda só pela planilha. No app, só a categoria dele se edita.
-- A fatura, por enquanto, vem só do import. As faturas das compras do cartão chegam no C2.
+- A primeira fatura de cada cartão tem só as compras lançadas no app. A diferença para o banco se corrige no valor da fatura.
+- O estorno ainda não entra: a compra é sempre negativa.
+- O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje.
 - A transferência se lança à mão. Juntar num lançamento só os dois avisos de push do mesmo Pix, o enviado e o recebido, fica para os parsers.
 - A recorrência tem valor fixo, e só receita e despesa se repetem. O valor pela média do histórico fica para o C3.
 - O previsto das recorrências nasce só até o fim do mês seguinte, e só com o fluxo de caixa aberto e com rede: sem conexão, ele espera a próxima abertura. Salvar a recorrência também precisa de rede.
