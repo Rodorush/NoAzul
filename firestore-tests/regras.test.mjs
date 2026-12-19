@@ -65,6 +65,7 @@ beforeEach(async () => {
     await setDoc(doc(db, `${CASA}/accounts/caixinha`), conta({ nome: 'Caixinha', tipo: 'investimento' }));
     await setDoc(doc(db, `${CASA}/accounts/paralela`), conta({ nome: 'Paralela', fluxoDeCaixa: false }));
     await setDoc(doc(db, `${CASA}/cards/cartao1`), cartao());
+    await setDoc(doc(db, `${CASA}/cards/cartao2`), cartao({ nome: 'Outro Cartão', diaFechamento: 25, diaVencimento: 5 }));
     await setDoc(doc(db, `${CASA}/categories/transporte`), { nome: 'Transporte', arquivada: false });
     await setDoc(doc(db, `${CASA}/categories/uber`), { nome: 'Uber', mae: 'transporte', arquivada: false });
     await setDoc(doc(db, `${CASA}/categories/lazer`), { nome: 'Lazer', arquivada: false });
@@ -93,6 +94,11 @@ beforeEach(async () => {
       doc(db, `${CASA}/transactions/aluguel-2027-01`),
       lancamento({ data: '2027-01-10', descricao: 'Aluguel', valorCentavos: -150000, recorrencia: 'aluguel' }),
     );
+    // A fatura de janeiro do cartao1, gravada pelo cliente com o valor do banco.
+    await setDoc(doc(db, `${CASA}/transactions/fatura-cartao1-2027-01`), fatura());
+    await setDoc(doc(db, `${CASA}/purchases/compra1`), compra());
+    // A compra que a Cloud Function grava a partir da captura.
+    await setDoc(doc(db, `${CASA}/purchases/capturada`), compra({ origem: 'captura' }));
     // Documentos abaixo de um cadastro, alcançáveis por um id com "/".
     await setDoc(doc(db, `${CASA}/accounts/corrente/sub/falsa`), conta());
     await setDoc(doc(db, `${CASA}/categories/lazer/sub/falsa`), { nome: 'Falsa', arquivada: false });
@@ -172,6 +178,27 @@ function lancamento(extra = {}) {
 /** Despesa importada da planilha, realizada, com os campos trocados por `extra`. */
 function importado(extra = {}) {
   return lancamento({ data: '2026-11-05', descricao: 'Luz', valorCentavos: -9870, status: 'realizado', origem: 'import', ...extra });
+}
+
+/**
+ * Fatura do cartao1 que vence em janeiro de 2027, prevista, gravada pelo cliente com o valor do banco,
+ * com os campos trocados por `extra`.
+ */
+function fatura(extra = {}) {
+  return lancamento({
+    data: '2027-01-11',
+    descricao: 'Fatura Cartão Exemplo',
+    valorCentavos: -45678,
+    natureza: 'fatura',
+    conta: 'corrente',
+    cartao: 'cartao1',
+    ...extra,
+  });
+}
+
+/** Compra manual válida no cartao1, à vista, com os campos trocados por `extra`. */
+function compra(extra = {}) {
+  return { cartao: 'cartao1', data: '2026-12-18', descricao: 'Mercado', valorCentavos: -12345, parcelas: 1, origem: 'manual', ...extra };
 }
 
 /** Âncora válida do caixa todo, com os campos trocados por `extra`. Com `conta`, é a âncora da conta. */
@@ -550,10 +577,44 @@ describe('lançamentos', () => {
     await assertFails(gravar('ana', `${T}/n1`, lancamento({ cartao: 'cartao1' })));
   });
 
-  test('o cliente não cria importado nem fatura', async () => {
+  test('o cliente não cria importado nem fatura sem cartão', async () => {
     await assertFails(gravar('ana', `${T}/n1`, importado()));
     await assertFails(gravar('ana', `${T}/n2`, lancamento({ natureza: 'fatura' })));
     await assertFails(gravar('ana', `${T}/n3`, importado({ natureza: 'transferencia', conta: 'corrente', contraConta: 'reserva' })));
+    await assertFails(gravar('ana', `${T}/n4`, importado({ natureza: 'fatura' })));
+  });
+
+  test('o membro grava, paga e apaga a fatura do cartão, no id do mês dela', async () => {
+    await assertSucceeds(gravar('ana', `${T}/fatura-cartao1-2027-02`, fatura({ data: '2027-02-10' })));
+    await assertSucceeds(gravar('bia', `${T}/fatura-cartao2-2027-01`, fatura({ cartao: 'cartao2', status: 'realizado', data: '2026-12-18' })));
+    await assertSucceeds(updateDoc(doc(db('bia'), `${T}/fatura-cartao1-2027-01`), { status: 'realizado', data: '2026-12-18' }));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${T}/fatura-cartao1-2027-01`), { valorCentavos: -50000 }));
+    await assertSucceeds(deleteDoc(doc(db('ana'), `${T}/fatura-cartao1-2027-01`)));
+  });
+
+  test('a fatura do cliente tem cartão da casa, conta do fluxo e o id fatura-{cartao}-AAAA-MM', async () => {
+    const semCartao = fatura();
+    delete semCartao.cartao;
+    await assertFails(gravar('ana', `${T}/fatura-cartao1-2027-02`, semCartao));
+    const semConta = fatura();
+    delete semConta.conta;
+    await assertFails(gravar('ana', `${T}/fatura-cartao1-2027-02`, semConta));
+    for (const id of ['f1', 'fatura-cartao2-2027-02', 'fatura-cartao1-2027-13', 'fatura-cartao1-2027-2', 'fatura-cartao1-2027-02-x']) {
+      await assertFails(gravar('ana', `${T}/${id}`, fatura()));
+    }
+    await assertFails(gravar('ana', `${T}/fatura-nao-existe-2027-02`, fatura({ cartao: 'nao-existe' })));
+    await assertFails(gravar('ana', `${T}/fatura-cartao1-2027-02`, fatura({ valorCentavos: 100 })));
+    await assertFails(gravar('ana', `${T}/fatura-cartao1-2027-02`, fatura({ conta: 'reserva' })));
+    await assertFails(gravar('ana', `${T}/fatura-cartao1-2027-02`, fatura({ recorrencia: 'aluguel' })));
+    // O cartão é da casa: o da outra casa não serve.
+    await assertFails(gravar('caio', 'households/casa2/transactions/fatura-cartao1-2027-02', fatura()));
+  });
+
+  test('a fatura não troca de cartão, e o cartão vai só na fatura', async () => {
+    await assertFails(updateDoc(doc(db('ana'), `${T}/fatura-cartao1-2027-01`), { cartao: 'cartao2' }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/fatura-cartao1-2027-01`), { natureza: 'despesa' }));
+    await assertFails(gravar('ana', `${T}/t1`, transferencia({ cartao: 'cartao1' })));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/manual1`), { cartao: 'cartao1' }));
   });
 
   test('o membro lança aporte, resgate e transferência entre contas do fluxo', async () => {
@@ -662,6 +723,92 @@ describe('lançamentos', () => {
     await assertFails(updateDoc(doc(db('ana'), `${T}/manual1`), { recorrencia: 'aluguel' }));
     await assertFails(updateDoc(doc(db('ana'), `${T}/aluguel-2027-01`), { recorrencia: 'rec-paralela' }));
     await assertFails(gravar('ana', `${T}/aluguel-2027-01`, lancamento({ data: '2027-01-10', descricao: 'Aluguel', valorCentavos: -150000 })));
+  });
+});
+
+describe('compras', () => {
+  const C = `${CASA}/purchases`;
+
+  test('os dois membros leem as compras, pelo get e pela coleção inteira', async () => {
+    await assertSucceeds(getDoc(doc(db('bia'), `${C}/compra1`)));
+    const snap = await assertSucceeds(getDocs(collection(db('ana'), C)));
+    assert.deepEqual(snap.docs.map((d) => d.id).sort(), ['capturada', 'compra1']);
+  });
+
+  test('o membro cria a compra à vista e a parcelada, com categoria opcional', async () => {
+    await assertSucceeds(gravar('ana', `${C}/c1`, compra()));
+    await assertSucceeds(gravar('bia', `${C}/c2`, compra({ cartao: 'cartao2', parcelas: 12, valorCentavos: -120000, categoria: 'uber' })));
+    await assertSucceeds(gravar('ana', `${C}/c3`, compra({ parcelas: 48, categoria: 'transporte' })));
+  });
+
+  test('o valor é a compra inteira, negativo, com pelo menos um centavo por parcela', async () => {
+    await assertSucceeds(gravar('ana', `${C}/c1`, compra({ parcelas: 2, valorCentavos: -2 })));
+    await assertFails(gravar('ana', `${C}/c2`, compra({ parcelas: 3, valorCentavos: -2 })));
+    for (const valorCentavos of [0, 100, -12.5, '-100']) {
+      await assertFails(gravar('ana', `${C}/v${String(valorCentavos).replace(/\W/g, '')}`, compra({ valorCentavos })));
+    }
+  });
+
+  test('as parcelas vão de 1 a 48, inteiras', async () => {
+    for (const parcelas of [0, 49, 2.5, '2']) {
+      await assertFails(gravar('ana', `${C}/p${String(parcelas).replace(/\W/g, '')}`, compra({ parcelas })));
+    }
+  });
+
+  test('o cartão e a categoria têm de existir na casa', async () => {
+    await assertFails(gravar('ana', `${C}/c1`, compra({ cartao: 'nao-existe' })));
+    await assertFails(gravar('ana', `${C}/c2`, compra({ cartao: 'cartao1/x/y' })));
+    await assertFails(gravar('ana', `${C}/c3`, compra({ categoria: 'nao-existe' })));
+    // O cartão é da casa: o da outra casa não serve.
+    await assertFails(gravar('caio', 'households/casa2/purchases/c1', compra()));
+  });
+
+  test('a data vem como AAAA-MM-DD, e a descrição tem de 1 a 200 caracteres', async () => {
+    await assertFails(gravar('ana', `${C}/c1`, compra({ data: '18/12/2026' })));
+    await assertFails(gravar('ana', `${C}/c2`, compra({ data: '2026-12-32' })));
+    await assertSucceeds(gravar('ana', `${C}/c3`, compra({ descricao: 'ç'.repeat(200) })));
+    await assertFails(gravar('ana', `${C}/c4`, compra({ descricao: 'd'.repeat(201) })));
+    await assertFails(gravar('ana', `${C}/c5`, compra({ descricao: ' ' })));
+  });
+
+  test('a compra sem campo obrigatório ou com campo a mais é negada', async () => {
+    for (const campo of ['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem']) {
+      const dados = compra();
+      delete dados[campo];
+      await assertFails(gravar('ana', `${C}/sem-${campo}`, dados));
+    }
+    await assertFails(gravar('ana', `${C}/c1`, compra({ conta: 'corrente' })));
+  });
+
+  test('o cliente cria só a compra manual', async () => {
+    await assertFails(gravar('ana', `${C}/c1`, compra({ origem: 'captura' })));
+    await assertFails(gravar('ana', `${C}/c2`, compra({ origem: 'import' })));
+  });
+
+  test('o membro altera e apaga a compra manual, que não muda de origem', async () => {
+    await assertSucceeds(updateDoc(doc(db('bia'), `${C}/compra1`), { valorCentavos: -999, parcelas: 3, categoria: 'lazer' }));
+    await assertSucceeds(gravar('ana', `${C}/compra1`, compra({ cartao: 'cartao2' })));
+    await assertFails(updateDoc(doc(db('ana'), `${C}/compra1`), { origem: 'captura' }));
+    await assertSucceeds(deleteDoc(doc(db('ana'), `${C}/compra1`)));
+  });
+
+  test('o cliente não altera nem apaga a compra capturada', async () => {
+    await assertFails(updateDoc(doc(db('ana'), `${C}/capturada`), { categoria: 'lazer' }));
+    await assertFails(gravar('ana', `${C}/capturada`, compra()));
+    await assertFails(deleteDoc(doc(db('ana'), `${C}/capturada`)));
+  });
+
+  test('quem não é membro e o anônimo não leem, criam, alteram nem apagam', async () => {
+    await assertFails(getDoc(doc(db('caio'), `${C}/compra1`)));
+    await assertFails(getDocs(collection(db('caio'), C)));
+    await assertFails(gravar('caio', `${C}/c1`, compra()));
+    await assertFails(updateDoc(doc(db('caio'), `${C}/compra1`), { parcelas: 2 }));
+    await assertFails(deleteDoc(doc(db('caio'), `${C}/compra1`)));
+    await assertFails(getDoc(doc(db(), `${C}/compra1`)));
+  });
+
+  test('a compra numa casa que não existe é negada', async () => {
+    await assertFails(gravar('ana', 'households/naoexiste/purchases/c1', compra()));
   });
 });
 

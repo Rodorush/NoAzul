@@ -146,11 +146,12 @@ service cloud.firestore {
     // o valor dela leva o sinal do lado da conta: o aporte sai, e o resgate
     // entra. A conta, opcional, é do fluxo de caixa (contaDoFluxo). Sem conta,
     // o lançamento conta no caixa como um todo, como na planilha. O previsto
-    // gerado por uma recorrência aponta para ela em recorrencia.
+    // gerado por uma recorrência aponta para ela em recorrencia. Só a fatura
+    // tem o cartao, e a importada vem sem ele.
     function lancamentoValido(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem'])
-        && d.keys().hasOnly(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem', 'conta', 'categoria', 'contraConta', 'recorrencia'])
+        && d.keys().hasOnly(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem', 'conta', 'categoria', 'contraConta', 'recorrencia', 'cartao'])
         && dataValida(d.data)
         && descricaoValida(d.descricao)
         && d.valorCentavos is int && d.valorCentavos != 0
@@ -163,17 +164,40 @@ service cloud.firestore {
         && (!('contraConta' in d) || (idValido(d.contraConta) && exists(doc(hid, 'accounts', d.contraConta))))
         && contaDoFluxo(hid, d)
         && categoriaDaCasa(hid, d)
-        && (!('recorrencia' in d) || (idValido(d.recorrencia) && exists(doc(hid, 'recurrences', d.recorrencia))));
+        && (!('recorrencia' in d) || (idValido(d.recorrencia) && exists(doc(hid, 'recurrences', d.recorrencia))))
+        && (!('cartao' in d) || (d.natureza == 'fatura' && idValido(d.cartao) && exists(doc(hid, 'cards', d.cartao))));
     }
 
     // O cliente lança à mão receita, despesa e transferência. A transferência
     // manual tem as duas contas, diferentes, e a conta é do lado do fluxo de
-    // caixa. A fatura chega pelo import e abre no cliente no cartão dela.
-    function manualDoCliente() {
+    // caixa. A fatura do cliente é a que ele paga ou corrige com o valor do
+    // banco: ela tem o cartão e a conta, e o id fatura-{cartao}-AAAA-MM, do mês
+    // do vencimento, deixa uma só por cartão por mês. A fatura sem cartão chega
+    // pelo import.
+    function manualDoCliente(id) {
       let d = request.resource.data;
       return d.origem == 'manual'
         && (d.natureza in ['receita', 'despesa']
-          || (d.natureza == 'transferencia' && 'conta' in d && d.contraConta != d.conta));
+          || (d.natureza == 'transferencia' && 'conta' in d && d.contraConta != d.conta)
+          || (d.natureza == 'fatura' && 'cartao' in d && 'conta' in d && !('recorrencia' in d)
+            && id.matches('fatura-' + d.cartao + '-[0-9]{4}-(0[1-9]|1[0-2])')));
+    }
+
+    // Compra no cartão de crédito. Ela não é linha do fluxo de caixa: a fatura
+    // do cartão é a soma das compras do ciclo, e o app a calcula. O valor é a
+    // compra inteira, negativo como a despesa, e a compra parcelada põe uma
+    // parcela em cada fatura, com pelo menos um centavo cada.
+    function compraValida(hid) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem'])
+        && d.keys().hasOnly(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem', 'categoria'])
+        && idValido(d.cartao) && exists(doc(hid, 'cards', d.cartao))
+        && dataValida(d.data)
+        && descricaoValida(d.descricao)
+        && d.valorCentavos is int && d.valorCentavos < 0
+        && d.parcelas is int && d.parcelas >= 1 && d.parcelas <= 48
+        && d.parcelas + d.valorCentavos <= 0
+        && categoriaDaCasa(hid, d);
     }
 
     // Recorrência: a regra que gera o previsto todo mês, num dia fixo (1 a 31,
@@ -261,12 +285,23 @@ service cloud.firestore {
       // lançamento e não muda.
       match /transactions/{lancamentoId} {
         allow read: if membro(hid);
-        allow create: if membro(hid) && lancamentoValido(hid) && manualDoCliente();
+        allow create: if membro(hid) && lancamentoValido(hid) && manualDoCliente(lancamentoId);
         allow update: if membro(hid) && lancamentoValido(hid)
           && request.resource.data.get('recorrencia', null) == resource.data.get('recorrencia', null)
-          && ((resource.data.origem == 'manual' && manualDoCliente())
+          && ((resource.data.origem == 'manual' && manualDoCliente(lancamentoId))
             || (resource.data.origem == 'import'
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categoria'])));
+        allow delete: if membro(hid) && resource.data.origem == 'manual';
+      }
+
+      // Compras no cartão: o membro lê, cria, altera e apaga a que lançou à mão.
+      // A compra de outra origem, que a Cloud Function grava pelo Admin SDK, o
+      // cliente não muda.
+      match /purchases/{compraId} {
+        allow read: if membro(hid);
+        allow create: if membro(hid) && compraValida(hid) && request.resource.data.origem == 'manual';
+        allow update: if membro(hid) && compraValida(hid)
+          && resource.data.origem == 'manual' && request.resource.data.origem == 'manual';
         allow delete: if membro(hid) && resource.data.origem == 'manual';
       }
 
