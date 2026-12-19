@@ -20,6 +20,13 @@ interface LancamentoRepository {
     fun previstos(hid: String): Flow<List<Lancamento>>
 
     /**
+     * As faturas de cartão gravadas na casa [hid], de qualquer data: as que o casal pagou ou corrigiu
+     * com o valor do banco. Ficam de fora a fatura importada, sem cartão, e a que ainda é só a soma das
+     * compras, que não é gravada. Emite de novo a cada mudança.
+     */
+    fun faturas(hid: String): Flow<List<Lancamento>>
+
+    /**
      * Grava [lancamento] na casa [hid], criando um documento novo se o id estiver vazio. Do
      * importado grava só a categoria. Não espera o servidor: sem rede, a gravação fica no cache e já
      * aparece na lista.

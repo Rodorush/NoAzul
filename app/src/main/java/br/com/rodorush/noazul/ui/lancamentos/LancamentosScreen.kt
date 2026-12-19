@@ -18,8 +18,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -28,7 +26,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -38,7 +35,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +59,10 @@ import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.TipoConta
+import br.com.rodorush.noazul.fatura.Compra
+import br.com.rodorush.noazul.fatura.ErroCompra
+import br.com.rodorush.noazul.fatura.Fatura
+import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.Coluna
 import br.com.rodorush.noazul.fluxo.Conferencia
@@ -76,6 +76,7 @@ import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.ui.comum.CampoData
 import br.com.rodorush.noazul.ui.comum.CampoDescricao
 import br.com.rodorush.noazul.ui.comum.Mensagem
 import br.com.rodorush.noazul.ui.comum.Opcoes
@@ -88,18 +89,15 @@ import br.com.rodorush.noazul.ui.comum.opcoesDeTransferencia
 import br.com.rodorush.noazul.ui.comum.textoNatureza
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import br.com.rodorush.noazul.ui.theme.corDoPrevisto
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import org.koin.compose.viewmodel.koinViewModel
 
 private val BRASIL: Locale = Locale.forLanguageTag("pt-BR")
 private val FORMATO_MES = DateTimeFormatter.ofPattern("LLLL 'de' yyyy", BRASIL)
-private val FORMATO_DIA = DateTimeFormatter.ofPattern("dd/MM", BRASIL)
-private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", BRASIL)
+internal val FORMATO_DIA: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM", BRASIL)
 
 /** A tela de lançamentos ligada ao [LancamentosViewModel]. */
 @Composable
@@ -119,6 +117,9 @@ fun LancamentosRota(onVoltar: () -> Unit, onRecorrencias: () -> Unit, viewModel:
         onRealizar = { viewModel.realizar(it) },
         onConferir = { viewModel.conferir(it) },
         onApagar = viewModel::apagar,
+        onSalvarCompra = viewModel::salvarCompra,
+        onApagarCompra = viewModel::apagarCompra,
+        onVoltarAsCompras = viewModel::voltarAsCompras,
         onDesfazer = viewModel::desfazer,
         onTentarDeNovo = viewModel::tentarDeNovo,
         onAvisoVisto = viewModel::avisoVisto,
@@ -132,12 +133,17 @@ fun LancamentosRota(onVoltar: () -> Unit, onRecorrencias: () -> Unit, viewModel:
  * cada conta do fluxo de caixa, que escolhe o que a lista mostra, e a conferência. A barra leva às
  * recorrências, de onde o previsto nasce sozinho.
  *
+ * A compra no cartão entra pelo mesmo botão de adicionar e não vira linha: a linha é a fatura do
+ * cartão, que soma as compras do ciclo. Tocar na fatura mostra as compras e deixa pôr o valor do banco.
+ *
  * Os nomes seguem "Lancamentos" porque a tela nasceu como a lista de lançamentos do mês.
  *
  * @param onEscolherConta mostra só a conta do id, ou o total, com `null`.
  * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
  * @param onConferir grava as âncoras para o saldo de cada conta no banco, pelo id, em centavos, com
  * sinal.
+ * @param onSalvarCompra grava a compra e devolve o erro que impediu a gravação, ou `null`.
+ * @param onVoltarAsCompras apaga o valor gravado da fatura, que volta à soma das compras.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -154,12 +160,18 @@ fun LancamentosScreen(
     onRealizar: (Lancamento) -> Unit,
     onConferir: (Map<String, Long>) -> Unit,
     onApagar: (Lancamento) -> Unit,
+    onSalvarCompra: (Compra) -> ErroCompra?,
+    onApagarCompra: (Compra) -> Unit,
+    onVoltarAsCompras: (Fatura) -> Unit,
     onDesfazer: () -> Unit,
     onTentarDeNovo: () -> Unit,
     onAvisoVisto: () -> Unit,
 ) {
     // Id do lançamento aberto no formulário: vazio num lançamento novo, null sem formulário.
     var editando by rememberSaveable { mutableStateOf<String?>(null) }
+    // Ids da fatura e da compra abertas, ou null. A compra abre por cima da fatura dela.
+    var faturaAberta by rememberSaveable { mutableStateOf<String?>(null) }
+    var compraAberta by rememberSaveable { mutableStateOf<String?>(null) }
     var conferindo by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val textoAviso = when (aviso) {
@@ -167,13 +179,17 @@ fun LancamentosScreen(
         AvisoLancamentos.FalhaAoApagar -> stringResource(R.string.lancamentos_falha_ao_apagar)
         AvisoLancamentos.FalhaAoConferir -> stringResource(R.string.lancamentos_falha_ao_conferir)
         is AvisoLancamentos.Apagado -> stringResource(R.string.lancamentos_apagado)
+        is AvisoLancamentos.CompraApagada -> stringResource(R.string.lancamentos_compra_apagada)
+        is AvisoLancamentos.VoltouAsCompras -> stringResource(R.string.faturas_voltou_as_compras)
         is AvisoLancamentos.NaoRealizado -> mensagem(aviso.erro)
         null -> null
     }
     val desfazer = stringResource(R.string.lancamentos_desfazer)
     LaunchedEffect(aviso) {
         if (textoAviso != null) {
-            val resultado = if (aviso is AvisoLancamentos.Apagado) {
+            val desfazivel = aviso is AvisoLancamentos.Apagado || aviso is AvisoLancamentos.CompraApagada ||
+                aviso is AvisoLancamentos.VoltouAsCompras
+            val resultado = if (desfazivel) {
                 snackbar.showSnackbar(textoAviso, actionLabel = desfazer, duration = SnackbarDuration.Long)
             } else {
                 snackbar.showSnackbar(textoAviso)
@@ -224,7 +240,7 @@ fun LancamentosScreen(
                     FaixaContas(estado.conferencia, estado.fluxo.conta, onEscolherConta)
                     FaixaConferencia(estado.conferencia, onConferir = { conferindo = true })
                     SeletorMes(estado.mes, onMesAnterior, onProximoMes)
-                    ListaLancamentos(estado, onEditar = { editando = it }, onRealizar = onRealizar)
+                    ListaLancamentos(estado, hoje, onEditar = { editando = it }, onFatura = { faturaAberta = it }, onRealizar = onRealizar)
                 }
             }
         }
@@ -246,12 +262,56 @@ fun LancamentosScreen(
         val fechar = { editando = null }
         if (id.isEmpty()) {
             // Com uma conta escolhida, o lançamento novo já vem nela.
-            DialogoLancamento(null, pronto.cadastros, novoEm(pronto.mes, hoje), hoje, onSalvar, onApagar, fechar, pronto.fluxo.conta)
+            DialogoLancamento(
+                null,
+                pronto.cadastros,
+                novoEm(pronto.mes, hoje),
+                hoje,
+                onSalvar,
+                onApagar,
+                fechar,
+                pronto.fluxo.conta,
+                onSalvarCompra = onSalvarCompra,
+            )
         } else {
             // O id que saiu da lista não mostra nada, para não virar um lançamento novo.
             pronto.lancamentos.firstOrNull { it.id == id }?.let {
                 DialogoLancamento(it, pronto.cadastros, it.data, hoje, onSalvar, onApagar, fechar)
             }
+        }
+    }
+
+    val idFatura = faturaAberta
+    if (pronto != null && idFatura != null) {
+        // A fatura que sumiu, como a da última compra apagada, fecha o diálogo.
+        pronto.faturas.firstOrNull { it.id == idFatura }?.let {
+            DialogoFatura(
+                fatura = it,
+                cadastros = pronto.cadastros,
+                hoje = hoje,
+                onSalvar = onSalvar,
+                onVoltarAsCompras = onVoltarAsCompras,
+                onAbrirCompra = { compra -> compraAberta = compra },
+                onFechar = { faturaAberta = null },
+            )
+        }
+    }
+
+    val idCompra = compraAberta
+    if (pronto != null && idCompra != null) {
+        pronto.compras.firstOrNull { it.id == idCompra }?.let {
+            DialogoLancamento(
+                null,
+                pronto.cadastros,
+                it.data,
+                hoje,
+                onSalvar,
+                onApagar,
+                onFechar = { compraAberta = null },
+                compraOriginal = it,
+                onSalvarCompra = onSalvarCompra,
+                onApagarCompra = onApagarCompra,
+            )
         }
     }
 }
@@ -487,10 +547,13 @@ private fun SeletorMes(mes: YearMonth, onMesAnterior: () -> Unit, onProximoMes: 
 @Composable
 private fun ListaLancamentos(
     pronto: EstadoLancamentos.Pronto,
+    hoje: LocalDate,
     onEditar: (String) -> Unit,
+    onFatura: (String) -> Unit,
     onRealizar: (Lancamento) -> Unit,
 ) {
     val fluxo = pronto.fluxo
+    val faturas = pronto.faturas.associateBy { it.id }
     val planilha = stringResource(R.string.lancamentos_planilha)
     val recorrente = stringResource(R.string.lancamentos_recorrente)
     val semConta = stringResource(R.string.lancamentos_sem_conta)
@@ -519,9 +582,11 @@ private fun ListaLancamentos(
         items(fluxo.linhas, key = { it.lancamento.id }) { linha ->
             val l = linha.lancamento
             val ehPrevisto = l.status == StatusLancamento.PREVISTO
+            val fatura = faturas[l.id]?.takeIf { l.cartao != null }
             val detalhe = listOfNotNull(
                 l.data.format(FORMATO_DIA),
                 textoColuna(linha.coluna),
+                fatura?.takeIf { ehPrevisto }?.let { textoFechamento(it, hoje) },
                 planilha.takeIf { l.origem == Origem.IMPORT },
                 recorrente.takeIf { l.recorrencia != null },
                 l.categoria?.let { nomes[it] },
@@ -555,11 +620,18 @@ private fun ListaLancamentos(
                 } else {
                     ListItemDefaults.colors()
                 },
-                modifier = Modifier.clickable { onEditar(l.id) },
+                modifier = Modifier.clickable { if (fatura != null) onFatura(l.id) else onEditar(l.id) },
             )
         }
     }
 }
+
+/** "fecha em 15/12" enquanto a fatura recebe compras, e "fechada em 15/12" depois. */
+@Composable
+internal fun textoFechamento(fatura: Fatura, hoje: LocalDate): String = stringResource(
+    if (fatura.aberta(hoje)) R.string.fluxo_fatura_fecha else R.string.fluxo_fatura_fechada,
+    fatura.fechamento.format(FORMATO_DIA),
+)
 
 /**
  * A primeira linha da lista: o saldo do fim do mês anterior, de onde o saldo das linhas parte. Sem
@@ -601,15 +673,18 @@ private fun textoColuna(coluna: Coluna): String = stringResource(
 )
 
 /**
- * Formulário do lançamento. O novo é sempre manual, de receita, despesa ou transferência. A
+ * Formulário do lançamento e da compra no cartão. O lançamento novo é sempre manual, de receita,
+ * despesa ou transferência, e o tipo "Cartão" faz dele uma compra, que vai para a fatura do cartão. A
  * transferência vai de uma conta para outra, sem categoria, e [Transferencia] decide como ela é
- * gravada. No importado, só a categoria se edita, e nada se apaga.
+ * gravada. No importado, só a categoria se edita, e nada se apaga. O lançamento não vira compra, nem a
+ * compra vira lançamento.
  *
- * @param original o lançamento como está gravado, ou `null` num lançamento novo.
+ * @param original o lançamento como está gravado, ou `null` num lançamento novo ou numa compra.
  * @param dataInicial o dia que o formulário mostra ao abrir.
  * @param contaInicial a conta do lançamento novo ao abrir, ou `null` para sem conta.
+ * @param compraOriginal a compra como está gravada, quando o formulário abre uma compra.
+ * @param onSalvarCompra grava a compra e devolve o erro que impediu a gravação, ou `null`.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DialogoLancamento(
     original: Lancamento?,
@@ -620,46 +695,65 @@ private fun DialogoLancamento(
     onApagar: (Lancamento) -> Unit,
     onFechar: () -> Unit,
     contaInicial: String? = null,
+    compraOriginal: Compra? = null,
+    onSalvarCompra: (Compra) -> ErroCompra? = { null },
+    onApagarCompra: (Compra) -> Unit = {},
 ) {
     val importado = original?.origem == Origem.IMPORT
     val editavel = !importado
     var natureza by rememberSaveable { mutableStateOf(original?.natureza ?: Natureza.DESPESA) }
-    var valor by rememberSaveable { mutableStateOf(original?.valorCentavos?.let(Dinheiro::paraEditar).orEmpty()) }
+    // A compra no cartão, que não é uma natureza de lançamento.
+    var naCompra by rememberSaveable { mutableStateOf(compraOriginal != null) }
+    val valorOriginal = original?.valorCentavos ?: compraOriginal?.valorCentavos
+    var valor by rememberSaveable { mutableStateOf(valorOriginal?.let(Dinheiro::paraEditar).orEmpty()) }
     var data by rememberSaveable { mutableStateOf(dataInicial.toString()) }
-    var descricao by rememberSaveable { mutableStateOf(original?.descricao.orEmpty()) }
+    var descricao by rememberSaveable { mutableStateOf((original?.descricao ?: compraOriginal?.descricao).orEmpty()) }
     // No lançamento novo, o status segue a data até ser escolhido: futuro é previsto.
     var status by rememberSaveable { mutableStateOf(original?.status) }
     var conta by rememberSaveable { mutableStateOf((if (original != null) original.conta else contaInicial).orEmpty()) }
-    var categoria by rememberSaveable { mutableStateOf(original?.categoria.orEmpty()) }
+    var categoria by rememberSaveable { mutableStateOf((original?.categoria ?: compraOriginal?.categoria).orEmpty()) }
     // As pontas da transferência como ela está gravada: o importado pode vir sem conta.
     val pontasOriginais = original?.takeIf { it.natureza == Natureza.TRANSFERENCIA }?.let(Transferencia::deEPara)
     var de by rememberSaveable { mutableStateOf(pontasOriginais?.first.orEmpty()) }
     var para by rememberSaveable { mutableStateOf(pontasOriginais?.second.orEmpty()) }
-    var escolhendoData by rememberSaveable { mutableStateOf(false) }
+    var cartao by rememberSaveable { mutableStateOf(compraOriginal?.cartao.orEmpty()) }
+    var parcelas by rememberSaveable { mutableStateOf((compraOriginal?.parcelas ?: 1).toString()) }
     var erro by remember { mutableStateOf<ErroLancamento?>(null) }
+    var erroCompra by remember { mutableStateOf<ErroCompra?>(null) }
 
     val dia = LocalDate.parse(data)
     val statusEfetivo = status ?: if (dia.isAfter(hoje)) StatusLancamento.PREVISTO else StatusLancamento.REALIZADO
     val centavos = Dinheiro.centavosDe(valor)
     val valorInvalido = valor.isNotBlank() && centavos == null
-    val transferencia = natureza == Natureza.TRANSFERENCIA
+    val transferencia = !naCompra && natureza == Natureza.TRANSFERENCIA
+    val numeroDeParcelas = parcelas.trim().toIntOrNull()?.takeIf { it in 1..ValidacaoCompra.PARCELAS_MAX }
+    // O tipo Cartão é a opção null: a compra não é uma natureza de lançamento.
+    val tipos: List<Natureza?> = when {
+        importado -> listOf(natureza)
+        compraOriginal != null -> listOf(null)
+        original != null -> listOf(Natureza.DESPESA, Natureza.RECEITA, Natureza.TRANSFERENCIA)
+        else -> listOf(Natureza.DESPESA, Natureza.RECEITA, Natureza.TRANSFERENCIA, null)
+    }
 
     AlertDialog(
         onDismissRequest = onFechar,
-        title = { Text(original?.descricao ?: stringResource(R.string.lancamentos_novo)) },
+        title = { Text(original?.descricao ?: compraOriginal?.descricao ?: stringResource(R.string.lancamentos_novo)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (importado) Rotulo(stringResource(R.string.lancamentos_importado))
                 Opcoes(
                     rotulo = stringResource(R.string.lancamentos_natureza),
-                    opcoes = if (importado) listOf(natureza) else listOf(Natureza.DESPESA, Natureza.RECEITA, Natureza.TRANSFERENCIA),
-                    escolhida = natureza,
-                    texto = { textoNatureza(it) },
+                    opcoes = tipos,
+                    escolhida = if (naCompra) null else natureza,
+                    texto = { tipo -> if (tipo == null) stringResource(R.string.lancamentos_cartao) else textoNatureza(tipo) },
                     enabled = editavel,
                 ) {
-                    // A conta já escolhida vira a origem da transferência.
-                    if (it == Natureza.TRANSFERENCIA && de.isEmpty()) de = conta
-                    natureza = it
+                    naCompra = it == null
+                    if (it != null) {
+                        // A conta já escolhida vira a origem da transferência.
+                        if (it == Natureza.TRANSFERENCIA && de.isEmpty()) de = conta
+                        natureza = it
+                    }
                 }
                 OutlinedTextField(
                     value = valor,
@@ -676,22 +770,21 @@ private fun DialogoLancamento(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Column {
-                    Rotulo(stringResource(R.string.lancamentos_data))
-                    OutlinedButton(onClick = { escolhendoData = true }, enabled = editavel, modifier = Modifier.fillMaxWidth()) {
-                        Text(dia.format(FORMATO_DATA))
-                    }
-                }
+                CampoData(dia, editavel) { data = it.toString() }
                 CampoDescricao(descricao, editavel) { descricao = it }
-                Opcoes(
-                    rotulo = stringResource(R.string.lancamentos_status),
-                    opcoes = StatusLancamento.entries,
-                    escolhida = statusEfetivo,
-                    texto = {
-                        stringResource(if (it == StatusLancamento.PREVISTO) R.string.lancamentos_previsto else R.string.lancamentos_realizado)
-                    },
-                    enabled = editavel,
-                ) { status = it }
+                if (naCompra) {
+                    CamposDaCompra(cadastros, compraOriginal, cartao, parcelas, numeroDeParcelas, dia, { cartao = it }) { parcelas = it }
+                } else {
+                    Opcoes(
+                        rotulo = stringResource(R.string.lancamentos_status),
+                        opcoes = StatusLancamento.entries,
+                        escolhida = statusEfetivo,
+                        texto = {
+                            stringResource(if (it == StatusLancamento.PREVISTO) R.string.lancamentos_previsto else R.string.lancamentos_realizado)
+                        },
+                        enabled = editavel,
+                    ) { status = it }
+                }
                 if (transferencia) {
                     // Só o importado chega sem conta: o caixa todo, como na planilha.
                     val semConta = if (importado) listOf("" to stringResource(R.string.lancamentos_sem_conta)) else emptyList()
@@ -707,7 +800,7 @@ private fun DialogoLancamento(
                         para,
                         enabled = editavel,
                     ) { para = it }
-                } else {
+                } else if (!naCompra) {
                     Seletor(
                         stringResource(R.string.lancamentos_conta),
                         listOf("" to stringResource(R.string.lancamentos_sem_conta)) + opcoesDeConta(cadastros.contas, original?.conta),
@@ -720,24 +813,38 @@ private fun DialogoLancamento(
                     Seletor(
                         stringResource(R.string.lancamentos_categoria),
                         listOf("" to stringResource(R.string.lancamentos_sem_categoria)) +
-                            opcoesDeCategoria(cadastros.categorias, original?.categoria),
+                            opcoesDeCategoria(cadastros.categorias, original?.categoria ?: compraOriginal?.categoria),
                         categoria,
                     ) { categoria = it }
                 }
-                erro?.let {
-                    val texto = if (transferencia && it == ErroLancamento.CONTA_INVALIDA) {
-                        stringResource(R.string.lancamentos_erro_conta_transferencia)
-                    } else {
-                        mensagem(it)
-                    }
-                    Text(texto, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                val texto = when {
+                    naCompra -> erroCompra?.let { mensagemCompra(it) }
+                    transferencia && erro == ErroLancamento.CONTA_INVALIDA -> stringResource(R.string.lancamentos_erro_conta_transferencia)
+                    else -> erro?.let { mensagem(it) }
                 }
+                texto?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
                     val absoluto = centavos ?: 0
+                    if (naCompra) {
+                        erroCompra = onSalvarCompra(
+                            Compra(
+                                id = compraOriginal?.id.orEmpty(),
+                                cartao = cartao,
+                                data = dia,
+                                descricao = descricao,
+                                valorCentavos = -absoluto,
+                                parcelas = numeroDeParcelas ?: 0,
+                                categoria = categoria.ifEmpty { null },
+                                origem = compraOriginal?.origem ?: Origem.MANUAL,
+                            ),
+                        )
+                        if (erroCompra == null) onFechar()
+                        return@TextButton
+                    }
                     val novo = when {
                         original != null && importado -> original.copy(categoria = categoria.ifEmpty { null })
                         transferencia -> {
@@ -771,7 +878,8 @@ private fun DialogoLancamento(
                 },
                 enabled = importado || (
                     centavos != null && centavos > 0 && descricao.isNotBlank() &&
-                        (!transferencia || (de.isNotEmpty() && para.isNotEmpty() && de != para))
+                        (!transferencia || (de.isNotEmpty() && para.isNotEmpty() && de != para)) &&
+                        (!naCompra || (cartao.isNotEmpty() && numeroDeParcelas != null))
                     ),
             ) { Text(stringResource(R.string.lancamentos_salvar)) }
         },
@@ -783,37 +891,20 @@ private fun DialogoLancamento(
                         onFechar()
                     }) { Text(stringResource(R.string.lancamentos_apagar)) }
                 }
+                if (compraOriginal != null && compraOriginal.origem == Origem.MANUAL) {
+                    TextButton(onClick = {
+                        onApagarCompra(compraOriginal)
+                        onFechar()
+                    }) { Text(stringResource(R.string.lancamentos_apagar)) }
+                }
                 TextButton(onClick = onFechar) { Text(stringResource(R.string.lancamentos_cancelar)) }
             }
         },
     )
-
-    if (escolhendoData) {
-        // O DatePicker conta o dia em milissegundos UTC, à meia-noite.
-        val estadoData = rememberDatePickerState(
-            initialSelectedDateMillis = dia.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
-        )
-        DatePickerDialog(
-            onDismissRequest = { escolhendoData = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    estadoData.selectedDateMillis?.let {
-                        data = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()
-                    }
-                    escolhendoData = false
-                }) { Text(stringResource(R.string.lancamentos_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { escolhendoData = false }) { Text(stringResource(R.string.lancamentos_cancelar)) }
-            },
-        ) {
-            DatePicker(estadoData)
-        }
-    }
 }
 
 @Composable
-private fun mensagem(erro: ErroLancamento): String = when (erro) {
+internal fun mensagem(erro: ErroLancamento): String = when (erro) {
     ErroLancamento.DESCRICAO_VAZIA -> stringResource(R.string.lancamentos_erro_descricao_vazia)
     ErroLancamento.DESCRICAO_LONGA ->
         stringResource(R.string.lancamentos_erro_descricao_longa, ValidacaoLancamento.DESCRICAO_MAX)
@@ -826,6 +917,7 @@ private fun mensagem(erro: ErroLancamento): String = when (erro) {
     ErroLancamento.IMPORTADO_IMUTAVEL -> stringResource(R.string.lancamentos_erro_importado)
     ErroLancamento.RECORRENCIA_IMUTAVEL -> stringResource(R.string.lancamentos_erro_recorrencia)
     ErroLancamento.INDISPONIVEL -> stringResource(R.string.lancamentos_erro_indisponivel)
+    ErroLancamento.CARTAO_INVALIDO -> stringResource(R.string.lancamentos_erro_cartao)
 }
 
 @Preview(showBackground = true)
@@ -863,6 +955,9 @@ private fun LancamentosScreenPreview() {
             onRealizar = {},
             onConferir = {},
             onApagar = {},
+            onSalvarCompra = { null },
+            onApagarCompra = {},
+            onVoltarAsCompras = {},
             onDesfazer = {},
             onTentarDeNovo = {},
             onAvisoVisto = {},

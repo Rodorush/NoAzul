@@ -126,6 +126,11 @@
     <string name="lancamentos_despesa">Despesa</string>
     <string name="lancamentos_fatura">Fatura</string>
     <string name="lancamentos_transferencia">Transferência</string>
+    <string name="lancamentos_cartao">Cartão</string>
+    <string name="lancamentos_parcelas">Parcelas</string>
+    <string name="lancamentos_parcelas_dica">De 1 a %1$d.</string>
+    <string name="lancamentos_compra_na_fatura">Entra na fatura que vence em %1$s.</string>
+    <string name="lancamentos_compra_nas_faturas">Uma parcela em cada fatura, de %1$s a %2$s.</string>
     <string name="lancamentos_valor">Valor</string>
     <string name="lancamentos_valor_exemplo">Exemplo: 1.234,56</string>
     <string name="lancamentos_data">Data</string>
@@ -149,6 +154,7 @@
     <string name="lancamentos_ok">OK</string>
 
     <string name="lancamentos_apagado">Lançamento apagado.</string>
+    <string name="lancamentos_compra_apagada">Compra apagada.</string>
     <string name="lancamentos_desfazer">Desfazer</string>
     <string name="lancamentos_falha_ao_salvar">O servidor recusou a gravação, e o lançamento voltou ao que era.</string>
     <string name="lancamentos_falha_ao_apagar">O servidor recusou apagar, e o lançamento voltou à lista.</string>
@@ -166,6 +172,18 @@
     <string name="fluxo_recebido">recebido</string>
     <string name="fluxo_a_pagar">a pagar</string>
     <string name="fluxo_pago">pago</string>
+    <!-- A compra do dia do fechamento já vai para a fatura seguinte. -->
+    <string name="fluxo_fatura_fecha">fecha em %1$s</string>
+    <string name="fluxo_fatura_fechada">fechada em %1$s</string>
+
+    <string name="faturas_datas">%1$s · vence em %2$s · debitada em %3$s</string>
+    <string name="faturas_valor_dica">A soma das compras. Troque pelo valor do banco quando ele for diferente.</string>
+    <string name="faturas_valor_gravado">Valor gravado: a compra nova deste ciclo não muda mais a fatura. As compras somam %1$s.</string>
+    <string name="faturas_compras">Compras</string>
+    <string name="faturas_sem_compras">Nenhuma compra lançada nesta fatura.</string>
+    <string name="faturas_parcela">%1$s %2$d/%3$d</string>
+    <string name="faturas_voltar_as_compras">Voltar às compras</string>
+    <string name="faturas_voltou_as_compras">A fatura voltou à soma das compras.</string>
 
     <string name="conferencia_nenhuma">Nenhum saldo conferido</string>
     <string name="conferencia_em">No banco hoje, pelo app. Conferido em %1$s.</string>
@@ -202,6 +220,11 @@
     <string name="lancamentos_erro_importado">No lançamento da planilha, só a categoria muda.</string>
     <string name="lancamentos_erro_recorrencia">O vínculo com a recorrência não muda.</string>
     <string name="lancamentos_erro_indisponivel">Os lançamentos ainda não carregaram.</string>
+    <string name="lancamentos_erro_cartao">Esta fatura não bate com um cartão da casa.</string>
+    <string name="compras_erro_parcelas">As parcelas vão de 1 a %1$d, com pelo menos um centavo cada.</string>
+    <string name="compras_erro_cartao">Escolha um cartão ativo da casa.</string>
+    <string name="compras_erro_origem">A compra que veio do aviso do banco não muda aqui.</string>
+    <string name="compras_erro_indisponivel">As compras ainda não carregaram.</string>
 
     <string name="recorrencias_titulo">Recorrências</string>
     <string name="recorrencias_voltar">Voltar</string>

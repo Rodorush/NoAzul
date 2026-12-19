@@ -22,9 +22,12 @@ enum class ErroLancamento {
 
     /**
      * O app lança à mão receita, despesa e transferência, e só a transferência tem a contraConta. A
-     * fatura nasce das compras do cartão.
+     * fatura, e só ela, tem o cartão: ela nasce das compras dele.
      */
     NATUREZA_INVALIDA,
+
+    /** Na fatura, o cartão não é da casa, ou o id e a conta não são os da fatura dele. */
+    CARTAO_INVALIDO,
 
     /** No importado, o app muda só a categoria: o resto se corrige na planilha. */
     IMPORTADO_IMUTAVEL,
@@ -61,6 +64,10 @@ object ValidacaoLancamento {
      * A transferência tem a conta, do lado do fluxo de caixa, e a contraConta, outra conta da casa,
      * de qualquer tipo, como [Transferencia] grava.
      *
+     * A fatura gravada pelo app é a que o casal paga ou corrige com o valor do banco. Ela tem o cartão,
+     * o id `fatura-{cartão}-AAAA-MM` do mês do vencimento e a conta de débito do cartão, ou a que ela já
+     * tinha.
+     *
      * @param original o lançamento como está gravado, ou `null` num lançamento novo.
      * @param hoje o dia de hoje: o realizado manual não tem data depois dele.
      */
@@ -73,16 +80,17 @@ object ValidacaoLancamento {
             }
         }
         val transferencia = lancamento.natureza == Natureza.TRANSFERENCIA
+        val fatura = lancamento.natureza == Natureza.FATURA
         val sinalCerto = when (lancamento.natureza) {
             Natureza.RECEITA -> lancamento.valorCentavos > 0
-            Natureza.DESPESA -> lancamento.valorCentavos < 0
+            Natureza.DESPESA, Natureza.FATURA -> lancamento.valorCentavos < 0
             Natureza.TRANSFERENCIA -> lancamento.valorCentavos != 0L
-            Natureza.FATURA -> false
         }
         return when {
-            lancamento.origem != Origem.MANUAL || lancamento.natureza == Natureza.FATURA ||
+            lancamento.origem != Origem.MANUAL || fatura != (lancamento.cartao != null) ||
                 (lancamento.contraConta != null && !transferencia) -> ErroLancamento.NATUREZA_INVALIDA
             lancamento.recorrencia != original?.recorrencia -> ErroLancamento.RECORRENCIA_IMUTAVEL
+            fatura && !faturaDoCartao(lancamento, base, original) -> ErroLancamento.CARTAO_INVALIDO
             else -> descricao(lancamento.descricao)
                 ?: when {
                     !sinalCerto -> ErroLancamento.VALOR_INVALIDO
@@ -97,6 +105,16 @@ object ValidacaoLancamento {
                     else -> null
                 }
         }
+    }
+
+    /**
+     * O cartão da fatura é da casa, arquivado ou não, o id é o da fatura dele num mês e a conta é a de
+     * débito do cartão, ou a que a fatura gravada já tinha.
+     */
+    private fun faturaDoCartao(l: Lancamento, base: Cadastros, original: Lancamento?): Boolean {
+        val cartao = base.cartoes.firstOrNull { it.id == l.cartao } ?: return false
+        val id = Regex("fatura-${Regex.escape(cartao.id)}-[0-9]{4}-(0[1-9]|1[0-2])")
+        return l.id.matches(id) && (l.conta == cartao.contaDebito || (original != null && l.conta == original.conta))
     }
 
     /** A contraConta é outra conta da casa, de qualquer tipo, arquivada ou não. */

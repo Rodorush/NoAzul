@@ -65,6 +65,8 @@ enum class Origem(val valor: String) {
  * @property contraConta id da outra conta própria, só na [Natureza.TRANSFERENCIA].
  * @property recorrencia id da recorrência que gerou o lançamento, ou `null` no que não veio de uma. O
  * vínculo nasce com o lançamento e não muda, nem quando ele é editado ou realizado.
+ * @property cartao id do cartão, só na [Natureza.FATURA] que nasce das compras dele. A fatura importada
+ * vem sem cartão.
  */
 data class Lancamento(
     val id: String,
@@ -78,4 +80,5 @@ data class Lancamento(
     val categoria: String? = null,
     val contraConta: String? = null,
     val recorrencia: String? = null,
+    val cartao: String? = null,
 )

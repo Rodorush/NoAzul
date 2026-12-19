@@ -1,6 +1,7 @@
 package br.com.rodorush.noazul.lancamento
 
 import br.com.rodorush.noazul.cadastro.Cadastros
+import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.TipoConta
@@ -24,6 +25,10 @@ class ValidacaoLancamentoTest {
             Categoria("uber", "Uber", mae = "transporte"),
             Categoria("velha", "Velha", arquivada = true),
         ),
+        cartoes = listOf(
+            Cartao("nu", "Nubank", "p1", contaDebito = "corrente", diaFechamento = 20, diaVencimento = 28),
+            Cartao("velho", "Velho", "p1", contaDebito = "corrente", diaFechamento = 5, diaVencimento = 12, arquivada = true),
+        ),
     )
 
     private val despesa = Lancamento(
@@ -38,6 +43,16 @@ class ValidacaoLancamentoTest {
     private val importado = despesa.copy(id = "imp-1", status = StatusLancamento.REALIZADO, origem = Origem.IMPORT)
 
     private val hoje = LocalDate.of(2026, 12, 17)
+
+    /** A fatura de dezembro do cartão nu, como nasce das compras. */
+    private val fatura = despesa.copy(
+        id = "fatura-nu-2026-12",
+        data = LocalDate.of(2026, 12, 28),
+        descricao = "Fatura Nubank",
+        natureza = Natureza.FATURA,
+        conta = "corrente",
+        cartao = "nu",
+    )
 
     private fun validar(l: Lancamento, original: Lancamento? = null) = ValidacaoLancamento.validar(l, base, original, hoje)
 
@@ -196,5 +211,34 @@ class ValidacaoLancamentoTest {
     fun `a transferencia importada aceita a categoria`() {
         val aporte = importado.copy(descricao = "Aporte", natureza = Natureza.TRANSFERENCIA, contraConta = "reserva")
         assertNull(validar(aporte.copy(categoria = "transporte"), original = aporte))
+    }
+
+    @Test
+    fun `aceita a fatura do cartao, prevista ou paga, no id do mes dela`() {
+        assertNull(validar(fatura))
+        assertNull(validar(fatura.copy(valorCentavos = -99_999), fatura))
+        assertNull(validar(fatura.copy(status = StatusLancamento.REALIZADO, data = hoje)))
+        assertNull(validar(fatura.copy(id = "fatura-velho-2027-01", cartao = "velho")))
+    }
+
+    @Test
+    fun `a fatura tem cartao da casa, o id dele e a conta de debito`() {
+        assertEquals(ErroLancamento.CARTAO_INVALIDO, validar(fatura.copy(id = "fatura-nao-existe-2026-12", cartao = "nao-existe")))
+        for (id in listOf("f1", "fatura-nu-2026-13", "fatura-nu-2026-1", "fatura-velho-2026-12", "fatura-nu-2026-12-x")) {
+            assertEquals(id, ErroLancamento.CARTAO_INVALIDO, validar(fatura.copy(id = id)))
+        }
+        assertEquals(ErroLancamento.CARTAO_INVALIDO, validar(fatura.copy(conta = "caixinha")))
+        assertEquals(ErroLancamento.CARTAO_INVALIDO, validar(fatura.copy(conta = null)))
+        // A gravada numa conta que deixou de ser a de débito continua nela.
+        val antiga = fatura.copy(conta = "caixinha")
+        assertNull(validar(antiga.copy(valorCentavos = -1), antiga))
+    }
+
+    @Test
+    fun `a fatura tem o valor negativo, e o cartao vai so nela`() {
+        assertEquals(ErroLancamento.VALOR_INVALIDO, validar(fatura.copy(valorCentavos = 100)))
+        assertEquals(ErroLancamento.NATUREZA_INVALIDA, validar(despesa.copy(cartao = "nu")))
+        assertEquals(ErroLancamento.NATUREZA_INVALIDA, validar(fatura.copy(cartao = null)))
+        assertEquals(ErroLancamento.RECORRENCIA_IMUTAVEL, validar(fatura.copy(recorrencia = "aluguel")))
     }
 }

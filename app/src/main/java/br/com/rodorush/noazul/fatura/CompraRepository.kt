@@ -1,0 +1,25 @@
+package br.com.rodorush.noazul.fatura
+
+import kotlinx.coroutines.flow.Flow
+
+/** As compras no cartão da casa. */
+interface CompraRepository {
+
+    /** As compras da casa [hid], de qualquer data. Emite de novo a cada mudança. */
+    fun todas(hid: String): Flow<List<Compra>>
+
+    /**
+     * Grava [compra] na casa [hid], criando um documento novo se o id estiver vazio. Não espera o
+     * servidor: sem rede, a gravação fica no cache e já aparece na fatura.
+     *
+     * @param aoFalhar chamado se o servidor recusar a gravação. A fatura então volta ao que era.
+     */
+    fun salvar(hid: String, compra: Compra, aoFalhar: () -> Unit)
+
+    /**
+     * Apaga a compra [id] da casa [hid]. As regras só deixam apagar a manual.
+     *
+     * @param aoFalhar chamado se o servidor recusar. A compra então volta à fatura.
+     */
+    fun apagar(hid: String, id: String, aoFalhar: () -> Unit)
+}

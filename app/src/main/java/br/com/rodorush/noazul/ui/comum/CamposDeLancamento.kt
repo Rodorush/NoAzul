@@ -9,10 +9,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -20,10 +30,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import br.com.rodorush.noazul.R
+import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
 
 // Campos do formulário do lançamento que o da recorrência também usa.
 
@@ -37,6 +55,10 @@ internal fun nomesDasCategorias(categorias: List<Categoria>): Map<String, String
         c.id to if (c.mae == null) c.nome else sub.format(porId[c.mae]?.nome ?: desconhecido, c.nome)
     }
 }
+
+/** Os cartões ativos da casa, mais o [atual] se ele foi arquivado. */
+internal fun opcoesDeCartao(cartoes: List<Cartao>, atual: String?): List<Pair<String, String>> =
+    cartoes.filter { it.id == atual || !it.arquivada }.map { it.id to it.nome }
 
 /** As contas ativas do fluxo de caixa, de qualquer tipo, mais a [atual] se ela foi arquivada ou saiu do fluxo. */
 internal fun opcoesDeConta(contas: List<Conta>, atual: String?): List<Pair<String, String>> =
@@ -128,6 +150,39 @@ internal fun CampoDescricao(descricao: String, enabled: Boolean = true, onDescri
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** O dia do lançamento, num botão que abre o calendário. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CampoData(dia: LocalDate, enabled: Boolean = true, onDia: (LocalDate) -> Unit) {
+    var escolhendo by rememberSaveable { mutableStateOf(false) }
+    Column {
+        Rotulo(stringResource(R.string.lancamentos_data))
+        OutlinedButton(onClick = { escolhendo = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+            Text(dia.format(FORMATO_DATA))
+        }
+    }
+    if (escolhendo) {
+        // O DatePicker conta o dia em milissegundos UTC, à meia-noite.
+        val estado = rememberDatePickerState(
+            initialSelectedDateMillis = dia.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { escolhendo = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    estado.selectedDateMillis?.let { onDia(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+                    escolhendo = false
+                }) { Text(stringResource(R.string.lancamentos_ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { escolhendo = false }) { Text(stringResource(R.string.lancamentos_cancelar)) }
+            },
+        ) {
+            DatePicker(estado)
+        }
+    }
 }
 
 @Composable

@@ -65,6 +65,9 @@ object DiasUteis {
 
     fun ehDiaUtil(dia: LocalDate): Boolean = diaUtil(dia, feriados(dia.year))
 
+    /** O [dia], se ele é dia útil, ou o primeiro dia útil depois dele. */
+    fun proximoUtil(dia: LocalDate): LocalDate = generateSequence(dia) { it.plusDays(1) }.first(::ehDiaUtil)
+
     /**
      * O [n]-ésimo dia útil do [mes], a partir de 1. Se o mês tem menos de [n] dias úteis, vale o
      * último dele.

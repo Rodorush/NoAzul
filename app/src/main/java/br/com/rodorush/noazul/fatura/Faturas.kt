@@ -1,0 +1,155 @@
+package br.com.rodorush.noazul.fatura
+
+import br.com.rodorush.noazul.cadastro.Cartao
+import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.Origem
+import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.recorrencia.DiasUteis
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeParseException
+
+/**
+ * Uma parcela de [compra] dentro de uma fatura.
+ *
+ * @property parcela qual das [Compra.parcelas] ela é, a partir de 1.
+ * @property valorCentavos o valor da parcela, negativo como a compra.
+ */
+data class ItemDaFatura(val compra: Compra, val parcela: Int, val valorCentavos: Long)
+
+/**
+ * A fatura do [cartao] que vence no [mes].
+ *
+ * @property fechamento o dia em que ela fecha: a compra desse dia em diante vai para a seguinte.
+ * @property vencimento o dia em que ela sai da conta de débito: o dia do cartão, ou o dia útil seguinte.
+ * @property itens as parcelas das compras do ciclo, em ordem de data.
+ * @property gravada a fatura que o casal pagou ou corrigiu com o valor do banco, ou `null` enquanto ela
+ * é a soma das compras.
+ */
+data class Fatura(
+    val cartao: Cartao,
+    val mes: YearMonth,
+    val fechamento: LocalDate,
+    val vencimento: LocalDate,
+    val itens: List<ItemDaFatura>,
+    val gravada: Lancamento?,
+) {
+
+    val id: String get() = Faturas.idDe(cartao.id, mes)
+
+    /** O que as compras do ciclo somam, negativo. */
+    val somaCentavos: Long get() = itens.sumOf { it.valorCentavos }
+
+    /**
+     * A fatura como ela é antes de ser gravada: prevista, no vencimento, na conta de débito do cartão,
+     * com a soma das compras.
+     */
+    val derivada: Lancamento
+        get() = Lancamento(
+            id = id,
+            data = vencimento,
+            descricao = Faturas.descricao(cartao),
+            valorCentavos = somaCentavos,
+            status = StatusLancamento.PREVISTO,
+            natureza = Natureza.FATURA,
+            origem = Origem.MANUAL,
+            conta = cartao.contaDebito,
+            cartao = cartao.id,
+        )
+
+    /** A linha do fluxo de caixa: a [gravada], quando há, ou a [derivada]. */
+    val lancamento: Lancamento get() = gravada ?: derivada
+
+    /** Se a fatura ainda recebe compras no dia [hoje]. */
+    fun aberta(hoje: LocalDate): Boolean = hoje.isBefore(fechamento)
+}
+
+/**
+ * As faturas dos cartões, que nascem das compras. A compra cai na fatura que fecha depois dela, e a do
+ * dia do fechamento já vai para a seguinte. A fatura vence no dia do cartão, ou no dia útil seguinte, e
+ * é identificada pelo mês do vencimento. A compra parcelada põe uma parcela em cada fatura seguida.
+ */
+object Faturas {
+
+    /** O id da fatura do [cartao] que vence no [mes], que é também o do documento quando ela é gravada. */
+    fun idDe(cartao: String, mes: YearMonth): String = "fatura-$cartao-$mes"
+
+    fun descricao(cartao: Cartao): String = "Fatura ${cartao.nome}"
+
+    /** O mês da fatura em que cai a compra do dia [data]. */
+    fun mesDaCompra(cartao: Cartao, data: LocalDate): YearMonth {
+        val mes = YearMonth.from(data)
+        val mesDoFechamento = if (data.isBefore(diaNoMes(mes, cartao.diaFechamento))) mes else mes.plusMonths(1)
+        return if (venceNoMesDoFechamento(cartao)) mesDoFechamento else mesDoFechamento.plusMonths(1)
+    }
+
+    /** O dia em que fecha a fatura do [cartao] que vence no [mes]. */
+    fun fechamento(cartao: Cartao, mes: YearMonth): LocalDate =
+        diaNoMes(if (venceNoMesDoFechamento(cartao)) mes else mes.minusMonths(1), cartao.diaFechamento)
+
+    /** O dia em que vence a fatura do [cartao] do [mes]: o dia do cartão, ou o dia útil seguinte. */
+    fun vencimento(cartao: Cartao, mes: YearMonth): LocalDate = DiasUteis.proximoUtil(diaNoMes(mes, cartao.diaVencimento))
+
+    /**
+     * As parcelas da [compra], cada uma com o mês da fatura dela. O valor de cada uma é a compra dividida
+     * pelas parcelas, e o resto dos centavos vai na primeira.
+     */
+    fun parcelas(compra: Compra, cartao: Cartao): List<Pair<YearMonth, ItemDaFatura>> {
+        val n = compra.parcelas.coerceAtLeast(1)
+        val base = compra.valorCentavos / n
+        val resto = compra.valorCentavos - base * n
+        val primeira = mesDaCompra(cartao, compra.data)
+        return (1..n).map { i ->
+            primeira.plusMonths(i - 1L) to ItemDaFatura(compra, i, if (i == 1) base + resto else base)
+        }
+    }
+
+    /**
+     * As faturas dos [cartoes] com compra ou com fatura gravada, em ordem de vencimento. A compra e a
+     * fatura gravada de cartão que não está em [cartoes] ficam de fora.
+     *
+     * @param cartoes os cartões da casa, arquivados incluídos: o cartão arquivado continua com as
+     * faturas das compras dele.
+     * @param gravadas os lançamentos de fatura da casa. Valem os que têm cartão e o id da fatura.
+     */
+    fun de(compras: List<Compra>, cartoes: List<Cartao>, gravadas: List<Lancamento>): List<Fatura> {
+        val porId = cartoes.associateBy { it.id }
+        val itens = compras
+            .flatMap { c -> porId[c.cartao]?.let { parcelas(c, it) }.orEmpty().map { (mes, item) -> (c.cartao to mes) to item } }
+            .groupBy({ it.first }, { it.second })
+        val dasGravadas = gravadas.mapNotNull { l -> chaveDaGravada(l)?.let { it to l } }.toMap()
+        return (itens.keys + dasGravadas.keys)
+            .mapNotNull { chave ->
+                val (id, mes) = chave
+                val cartao = porId[id] ?: return@mapNotNull null
+                Fatura(
+                    cartao = cartao,
+                    mes = mes,
+                    fechamento = fechamento(cartao, mes),
+                    vencimento = vencimento(cartao, mes),
+                    itens = itens[chave].orEmpty().sortedBy { it.compra.data },
+                    gravada = dasGravadas[chave],
+                )
+            }
+            .sortedWith(compareBy({ it.vencimento }, { it.cartao.nome }))
+    }
+
+    /** O cartão e o mês da fatura gravada [l], tirados do id, ou `null` se ele não é o de uma fatura. */
+    private fun chaveDaGravada(l: Lancamento): Pair<String, YearMonth>? {
+        val cartao = l.cartao ?: return null
+        if (l.natureza != Natureza.FATURA) return null
+        val mes = try {
+            YearMonth.parse(l.id.removePrefix("fatura-$cartao-"))
+        } catch (_: DateTimeParseException) {
+            return null
+        }
+        return (cartao to mes).takeIf { l.id == idDe(cartao, mes) }
+    }
+
+    /** Se a fatura vence no mesmo mês em que fecha. Senão, ela vence no mês seguinte. */
+    private fun venceNoMesDoFechamento(cartao: Cartao) = cartao.diaVencimento > cartao.diaFechamento
+
+    /** O [dia] no [mes], ou o último dia do mês, se ele for mais curto. */
+    private fun diaNoMes(mes: YearMonth, dia: Int): LocalDate = mes.atDay(minOf(dia, mes.lengthOfMonth()))
+}

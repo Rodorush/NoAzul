@@ -38,6 +38,12 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
             lista.sortedBy { it.data }
         }
 
+    // Só a igualdade num campo, como em previstos: basta o índice automático.
+    override fun faturas(hid: String): Flow<List<Lancamento>> =
+        ouvir("faturas", colecao(hid).whereEqualTo(NATUREZA, Natureza.FATURA.valor)).map { lista ->
+            lista.filter { it.cartao != null }
+        }
+
     /** Os lançamentos de [consulta], de novo a cada mudança. A falha fecha o fluxo, com [nome] no log. */
     private fun ouvir(nome: String, consulta: Query): Flow<List<Lancamento>> = callbackFlow {
         val registro = consulta.addSnapshotListener { snapshot, erro ->
@@ -88,6 +94,8 @@ private const val DATA = "data"
 private const val STATUS = "status"
 private const val CATEGORIA = "categoria"
 private const val RECORRENCIA = "recorrencia"
+private const val NATUREZA = "natureza"
+private const val CARTAO = "cartao"
 
 /** O lançamento do documento, ou `null` se ele não existe ou se algum campo obrigatório falta ou não é reconhecido. */
 internal fun lancamentoDe(d: DocumentSnapshot): Lancamento? {
@@ -103,12 +111,13 @@ internal fun lancamentoDe(d: DocumentSnapshot): Lancamento? {
         descricao = d.getString("descricao") ?: return null,
         valorCentavos = d.getLong("valorCentavos") ?: return null,
         status = StatusLancamento.de(d.getString(STATUS)) ?: return null,
-        natureza = Natureza.de(d.getString("natureza")) ?: return null,
+        natureza = Natureza.de(d.getString(NATUREZA)) ?: return null,
         origem = Origem.de(d.getString("origem")) ?: return null,
         conta = d.getString("conta"),
         categoria = d.getString(CATEGORIA),
         contraConta = d.getString("contraConta"),
         recorrencia = d.getString(RECORRENCIA),
+        cartao = d.getString(CARTAO),
     )
 }
 
@@ -125,10 +134,11 @@ internal fun camposDoLancamento(l: Lancamento): Map<String, Any> = buildMap {
     put("descricao", l.descricao)
     put("valorCentavos", l.valorCentavos)
     put(STATUS, l.status.valor)
-    put("natureza", l.natureza.valor)
+    put(NATUREZA, l.natureza.valor)
     put("origem", l.origem.valor)
     l.conta?.let { put("conta", it) }
     l.categoria?.let { put(CATEGORIA, it) }
     l.contraConta?.let { put("contraConta", it) }
     l.recorrencia?.let { put(RECORRENCIA, it) }
+    l.cartao?.let { put(CARTAO, it) }
 }

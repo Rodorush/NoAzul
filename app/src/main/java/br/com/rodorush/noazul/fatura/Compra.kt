@@ -1,0 +1,26 @@
+package br.com.rodorush.noazul.fatura
+
+import br.com.rodorush.noazul.lancamento.Origem
+import java.time.LocalDate
+
+/**
+ * Compra no cartão de crédito. Ela não é linha do fluxo de caixa: a fatura do cartão soma as compras
+ * do ciclo ([Faturas]), e é a fatura que entra no fluxo.
+ *
+ * @property id id do documento no Firestore. Vazio numa compra nova, que ganha o id ao ser salva.
+ * @property cartao id do cartão.
+ * @property data o dia da compra, que decide em que fatura ela cai.
+ * @property valorCentavos a compra inteira, negativa como a despesa, mesmo na parcelada.
+ * @property parcelas em quantas faturas seguidas a compra se divide, de 1 a [ValidacaoCompra.PARCELAS_MAX].
+ * @property categoria id da categoria ou da subcategoria, ou `null` para "sem categoria".
+ */
+data class Compra(
+    val id: String,
+    val cartao: String,
+    val data: LocalDate,
+    val descricao: String,
+    val valorCentavos: Long,
+    val parcelas: Int = 1,
+    val categoria: String? = null,
+    val origem: Origem = Origem.MANUAL,
+)
