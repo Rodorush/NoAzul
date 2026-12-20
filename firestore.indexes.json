@@ -1,0 +1,11 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "captures",
+      "fieldPath": "expiraEm",
+      "ttl": true,
+      "indexes": []
+    }
+  ]
+}

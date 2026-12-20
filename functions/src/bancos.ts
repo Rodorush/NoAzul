@@ -1,0 +1,50 @@
+import type { Parser } from './tipos.js';
+import { bradesco } from './parsers/bradesco.js';
+import { inter } from './parsers/inter.js';
+import { mercadoPago } from './parsers/mercadopago.js';
+import { nubank } from './parsers/nubank.js';
+import { xp } from './parsers/xp.js';
+
+/** O que a Function sabe de um pacote da allowlist do app. */
+export interface Banco {
+  /**
+   * O id do banco, o mesmo do campo `banco` da conta e do cartão. Tem de bater com o enum `Banco` do
+   * app (`app/.../cadastro/Cadastro.kt`).
+   */
+  banco: string;
+  /** Os canais da notificação que só trazem propaganda. A captura deles é ignorada sem ler o texto. */
+  propaganda?: string[];
+  /** Os canais que só trazem aviso sem dinheiro movido, como o lembrete de pagamento. */
+  informativos?: string[];
+  /** O parser dos avisos do banco. Sem ele, a captura com valor fica para a caixa de entrada. */
+  parser?: Parser;
+}
+
+/**
+ * Os bancos de `captura/Allowlist.kt`, pelo pacote. Os canais vêm das capturas reais e da lista de
+ * canais de cada app nos ajustes do Android. O parser só existe para o banco que já avisou.
+ */
+export const BANCOS: Record<string, Banco> = {
+  'com.nu.production': {
+    banco: 'nubank',
+    propaganda: ['NUBANK_NOTIFICATION_CHANNEL_PROMOTIONS', 'NUBANK_NOTIFICATION_CHANNEL_DEFAULT'],
+    informativos: ['NUBANK_NOTIFICATION_CHANNEL_TRANSACTION_REMINDERS'],
+    parser: nubank,
+  },
+  'br.com.intermedium': { banco: 'inter', propaganda: ['sales_force_channel'], parser: inter },
+  'com.mercadopago.wallet': { banco: 'mercadopago', propaganda: ['500', '700'], parser: mercadoPago },
+  'com.bradesco': { banco: 'bradesco', propaganda: ['crm_notifications'], parser: bradesco },
+  'br.com.xp.carteira': { banco: 'xp', propaganda: ['AJOPushChannel'], parser: xp },
+  'br.com.bb.android': { banco: 'bb' },
+  'com.itau': { banco: 'itau' },
+  'com.itaucard.activity': { banco: 'itau' },
+  'br.gov.caixa.tem': { banco: 'caixa' },
+  'com.picpay': { banco: 'picpay' },
+  'com.paypal.android.p2pmobile': { banco: 'paypal' },
+};
+
+/** A Carteira do Google repete o aviso do banco: ela fica para o cartão da deduplicação (9PcmgQ6J). */
+export const CARTEIRA = 'com.google.android.apps.walletnfcrel';
+
+/** O pacote do `adb shell cmd notification post`, que o app grava só no build debug. */
+export const SHELL = 'com.android.shell';

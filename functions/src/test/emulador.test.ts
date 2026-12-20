@@ -1,0 +1,138 @@
+// A Function no emulador, com o Firestore do emulador: rodar com `npm run test:emulador`, que sobe os
+// dois com o projeto demo-noazul. Pulado fora do emulador. Os dados são sintéticos.
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import { deleteApp, initializeApp, type App } from 'firebase-admin/app';
+import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { VIDA_DA_IGNORADA_MS } from '../processar.js';
+
+const NO_EMULADOR = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
+const NUBANK = 'com.nu.production';
+const INSTANTE = Date.UTC(2026, 11, 16, 12, 0, 0);
+
+let app: App;
+let db: Firestore;
+let casa: FirebaseFirestore.DocumentReference;
+
+function captura(extra: Record<string, unknown> = {}) {
+  return {
+    pacote: NUBANK,
+    titulo: 'Compra no crédito aprovada',
+    texto: 'Compra de R$ 12,34 APROVADA em LOJA EXEMPLO para o cartão com final 1234.',
+    canal: 'NUBANK_NOTIFICATION_CHANNEL_TRANSACTION_UPDATES',
+    postedAt: Timestamp.fromMillis(INSTANTE),
+    userId: 'ana',
+    status: 'nova',
+    ...extra,
+  };
+}
+
+/** Grava a captura e espera a Function tirá-la de `nova`. */
+async function interpretada(id: string, dados: Record<string, unknown>): Promise<FirebaseFirestore.DocumentData> {
+  const ref = casa.collection('captures').doc(id);
+  await ref.set(dados);
+  return esperar(ref);
+}
+
+async function esperar(ref: FirebaseFirestore.DocumentReference): Promise<FirebaseFirestore.DocumentData> {
+  // A primeira chamada carrega a Function, o que leva quase 30 s com o código no /mnt/c do WSL.
+  for (let i = 0; i < 600; i++) {
+    const d = (await ref.get()).data();
+    if (d && d.status !== 'nova') return d;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`a captura ${ref.id} continuou nova`);
+}
+
+describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emulador' }, () => {
+  before(async () => {
+    app = initializeApp({ projectId: 'demo-noazul' }, 'emulador');
+    db = getFirestore(app);
+    casa = db.collection('households').doc('casa1');
+    await casa.set({ memberIds: ['ana'] });
+    await casa.collection('accounts').doc('nu').set({ nome: 'Nubank', tipo: 'caixa', titular: 'p', arquivada: false, fluxoDeCaixa: true, banco: 'nubank' });
+    await casa.collection('cards').doc('nu-gold').set({
+      nome: 'Nubank', titular: 'p', contaDebito: 'nu', diaFechamento: 3, diaVencimento: 10, arquivada: false, banco: 'nubank', finais: '1234,5678',
+    });
+  });
+
+  after(async () => {
+    if (app) await deleteApp(app);
+  });
+
+  test('a compra no crédito vira compra na fatura do cartão', async () => {
+    const d = await interpretada('compra1', captura());
+    assert.equal(d.status, 'lancada');
+    assert.equal(d.lancamento, 'purchases/cap-compra1');
+    const compra = (await casa.collection('purchases').doc('cap-compra1').get()).data();
+    assert.deepEqual(compra, {
+      cartao: 'nu-gold', data: '2026-12-16', descricao: 'LOJA EXEMPLO', valorCentavos: -1234, parcelas: 1, origem: 'captura', captura: 'compra1',
+    });
+  });
+
+  test('a transferência recebida vira receita realizada na conta', async () => {
+    const d = await interpretada('pix1', captura({
+      titulo: 'Transferência recebida',
+      texto: 'Você recebeu uma transferência de R$ 50,00 de FULANA EXEMPLO 12345678901.',
+      canal: 'NUBANK_NOTIFICATION_CHANNEL_TRANSFER_IN_STATUS',
+      postedAt: Timestamp.fromMillis(INSTANTE + 60_000),
+    }));
+    assert.equal(d.status, 'lancada');
+    const lancamento = (await casa.collection('transactions').doc('cap-pix1').get()).data();
+    assert.equal(lancamento?.descricao, 'Transferência de FULANA EXEMPLO');
+    assert.equal(lancamento?.valorCentavos, 5000);
+    assert.equal(lancamento?.natureza, 'receita');
+    assert.equal(lancamento?.conta, 'nu');
+  });
+
+  test('a propaganda vira ignorada, com o prazo para se apagar', async () => {
+    const d = await interpretada('promo1', captura({ canal: 'NUBANK_NOTIFICATION_CHANNEL_PROMOTIONS', postedAt: Timestamp.fromMillis(INSTANTE + 120_000) }));
+    assert.equal(d.status, 'ignorada');
+    assert.equal(d.motivo, 'propaganda');
+    assert.equal((d.expiraEm as Timestamp).toMillis(), INSTANTE + 120_000 + VIDA_DA_IGNORADA_MS);
+  });
+
+  test('o mesmo aviso em até 10 s é duplicado, e em 25 s é outra compra', async () => {
+    const base = INSTANTE + 600_000;
+    const texto = 'Compra de R$ 9,99 APROVADA em CAFE EXEMPLO para o cartão com final 5678.';
+    assert.equal((await interpretada('rep1', captura({ texto, postedAt: Timestamp.fromMillis(base) }))).status, 'lancada');
+    const repetida = await interpretada('rep2', captura({ texto, postedAt: Timestamp.fromMillis(base + 5_000) }));
+    assert.equal(repetida.status, 'duplicada');
+    assert.equal(repetida.duplicadaDe, 'rep1');
+    assert.ok(repetida.expiraEm);
+    assert.equal((await interpretada('rep3', captura({ texto, postedAt: Timestamp.fromMillis(base + 30_000) }))).status, 'lancada');
+    assert.ok((await casa.collection('purchases').doc('cap-rep3').get()).exists);
+    assert.ok(!(await casa.collection('purchases').doc('cap-rep2').get()).exists);
+  });
+
+  test('sem o cartão, fica semCadastro, e o reprocessamento lança depois do cadastro', async () => {
+    const dados = captura({
+      pacote: 'br.com.intermedium',
+      titulo: 'Compra no crédito',
+      texto: 'Olá, Fulano. Você acaba de comprar R$ 21,45 em Exemplo EXEMPLO * PENDING. A compra foi no crédito nacional, com o cartão final 4321.',
+      canal: 'fcm_fallback_notification_channel',
+      postedAt: Timestamp.fromMillis(INSTANTE + 900_000),
+    });
+    const d = await interpretada('inter1', dados);
+    assert.equal(d.status, 'semCadastro');
+    assert.equal(d.motivo, 'semCartao');
+
+    await casa.collection('cards').doc('inter').set({
+      nome: 'Inter', titular: 'p', contaDebito: 'nu', diaFechamento: 3, diaVencimento: 10, arquivada: false, banco: 'inter', finais: '4321',
+    });
+    const ref = casa.collection('captures').doc('inter1');
+    await ref.update({ status: 'nova', reprocessarEm: Timestamp.now() });
+    const depois = await esperar(ref);
+    assert.equal(depois.status, 'lancada');
+    assert.equal((await casa.collection('purchases').doc('cap-inter1').get()).data()?.cartao, 'inter');
+  });
+
+  test('o reprocessamento não troca o que já foi lançado, nem a categoria posta', async () => {
+    const compra = casa.collection('purchases').doc('cap-compra1');
+    await compra.update({ categoria: 'lazer' });
+    const ref = casa.collection('captures').doc('compra1');
+    await ref.update({ status: 'nova', reprocessarEm: Timestamp.now() });
+    assert.equal((await esperar(ref)).status, 'lancada');
+    assert.equal((await compra.get()).data()?.categoria, 'lazer');
+  });
+});

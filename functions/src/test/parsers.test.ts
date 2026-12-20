@@ -1,0 +1,162 @@
+// Parsers de cada banco, com fixtures sintéticas no formato dos avisos reais: nomes, valores e
+// finais são inventados.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { bradesco } from '../parsers/bradesco.js';
+import { inter } from '../parsers/inter.js';
+import { mercadoPago } from '../parsers/mercadopago.js';
+import { nubank } from '../parsers/nubank.js';
+import { xp } from '../parsers/xp.js';
+import { centavos, temValor } from '../valor.js';
+
+describe('valor', () => {
+  test('lê o valor com e sem milhar, com e sem centavos', () => {
+    assert.equal(centavos('4.321', '09'), 432109);
+    assert.equal(centavos('3210', '98'), 321098);
+    assert.equal(centavos('187'), 18700);
+    assert.equal(centavos('12', '5'), 1250);
+    assert.equal(centavos('1.234.567', '89'), 123456789);
+  });
+
+  test('sabe se o texto tem valor em reais', () => {
+    assert.ok(temValor('Compra de R$ 1,00'));
+    assert.ok(temValor('R$1.500'));
+    assert.ok(!temValor('Aumente seu limite com 7% de cashback'));
+  });
+});
+
+describe('Nubank', () => {
+  test('compra no crédito, com o final do cartão', () => {
+    assert.deepEqual(
+      nubank('Compra no crédito aprovada', 'Compra de R$ 1.250,90 APROVADA em PADARIA EXEMPLO 12 para o cartão com final 1234.'),
+      { tipo: 'credito', valorCentavos: 125090, estabelecimento: 'PADARIA EXEMPLO 12', final: '1234' },
+    );
+  });
+
+  test('compra no débito, sem final', () => {
+    assert.deepEqual(nubank('Compra no débito aprovada', 'Compra de R$ 7,80 em LojaExemplo'), {
+      tipo: 'debito',
+      valorCentavos: 780,
+      estabelecimento: 'LojaExemplo',
+    });
+    // O mesmo texto com outro título não é a compra no débito.
+    assert.equal(nubank('Outro título', 'Compra de R$ 7,80 em LojaExemplo'), null);
+  });
+
+  test('transferência recebida, sem o CPF do fim do nome', () => {
+    assert.deepEqual(
+      nubank('Transferência recebida', 'Você recebeu uma transferência de R$ 310,00 de FULANA DE TAL EXEMPLO 12345678901.'),
+      { tipo: 'entrada', valorCentavos: 31000, descricao: 'Transferência de FULANA DE TAL EXEMPLO' },
+    );
+    assert.deepEqual(
+      nubank('Transferência recebida', 'Você recebeu uma transferência de R$ 26,00 de BELTRANO EXEMPLO.'),
+      { tipo: 'entrada', valorCentavos: 2600, descricao: 'Transferência de BELTRANO EXEMPLO' },
+    );
+  });
+
+  test('transferência da própria pessoa, sem nome', () => {
+    assert.deepEqual(nubank('Transferência recebida', 'Recebemos sua transferência de R$ 4.000,04.'), {
+      tipo: 'entrada',
+      valorCentavos: 400004,
+      descricao: 'Transferência recebida',
+    });
+  });
+
+  test('o aviso sem formato conhecido não é reconhecido', () => {
+    assert.equal(nubank('Seu saldo aumentou! 💰', 'Identificamos transferências na sua conta conectada.'), null);
+  });
+});
+
+describe('Inter', () => {
+  test('compra no crédito, nacional e internacional', () => {
+    assert.deepEqual(
+      inter('Compra no crédito', 'Olá, Fulano. Você acaba de comprar R$ 21,45 em Exemplo EXEMPLO * PENDING. A compra foi no crédito nacional, com o cartão final 4321.'),
+      { tipo: 'credito', valorCentavos: 2145, estabelecimento: 'Exemplo EXEMPLO * PENDING', final: '4321' },
+    );
+    assert.equal(
+      (inter('Compra no crédito', 'Olá, Fulano. Você acaba de comprar R$ 9,00 em LOJA. A compra foi no crédito internacional, com o cartão final 4321.') as { final: string }).final,
+      '4321',
+    );
+  });
+
+  test('a propaganda com valor não é compra', () => {
+    assert.equal(inter('Oferta', 'Garanta 7% de cashback em compras a partir de R$ 50.'), null);
+  });
+});
+
+describe('Mercado Pago', () => {
+  test('compra no cartão de crédito, pelo título, sem final', () => {
+    assert.deepEqual(mercadoPago('Você pagou R$ 207,30 a 12.345.678 FULANO DE T', 'O valor vai entrar na próxima fatura do seu Cartão Mercado Pago.'), {
+      tipo: 'credito',
+      valorCentavos: 20730,
+      estabelecimento: '12.345.678 FULANO DE T',
+    });
+    assert.deepEqual(mercadoPago('Você pagou R$ 187 a LOJA EXEMPLO', 'O valor vai entrar na próxima fatura do seu Cartão Mercado Pago.'), {
+      tipo: 'credito',
+      valorCentavos: 18700,
+      estabelecimento: 'LOJA EXEMPLO',
+    });
+  });
+
+  test('o cashback entra na conta', () => {
+    assert.deepEqual(mercadoPago('Você ganhou R$ 0,47 de cashback', 'Continue usando seu Cartão de Crédito Mercado Pago para ganhar mais.'), {
+      tipo: 'entrada',
+      valorCentavos: 47,
+      descricao: 'Cashback Mercado Pago',
+    });
+  });
+
+  test('a fatura fechada e a propaganda com valor são informativas', () => {
+    assert.equal(mercadoPago('Você já pode pagar seu cartão', 'A fatura fechou e vence em 21 de dezembro'), 'informativo');
+    assert.equal(mercadoPago('Vai deixar o prêmio passar?', 'Concorra ao prêmio de R$ 800 mil.'), 'informativo');
+    assert.equal(mercadoPago('Você tem um empréstimo pré-aprovado!', 'Aproveite seus R$ 1.500.'), 'informativo');
+    assert.equal(mercadoPago('Compre, raspe e ganhe mais!', 'A partir de R$ 50 no Mercado Livre.'), 'informativo');
+  });
+
+  test('o pagamento sem a fatura do cartão não é reconhecido', () => {
+    assert.equal(mercadoPago('Você pagou R$ 11,00 a LOJA', 'O dinheiro saiu da sua conta.'), null);
+  });
+});
+
+describe('Bradesco', () => {
+  test('compra no débito, com o final do cartão', () => {
+    assert.deepEqual(bradesco('BRADESCO', 'Você fez uma compra com seu cartão de débito final 9876, de R$ 11,00, em: ESTACIONAMENTO EX.'), {
+      tipo: 'debito',
+      valorCentavos: 1100,
+      estabelecimento: 'ESTACIONAMENTO EX',
+      final: '9876',
+    });
+  });
+
+  test('Pix recebido e enviado', () => {
+    assert.deepEqual(bradesco('Pix recebido', 'Você recebeu um Pix de R$ 11,00 de Fulana de Tal'), {
+      tipo: 'entrada',
+      valorCentavos: 1100,
+      descricao: 'Pix de Fulana de Tal',
+    });
+    assert.deepEqual(bradesco('Pix enviado', 'Você enviou um Pix de R$ 4.321,09 pra Beltrano Exemplo'), {
+      tipo: 'saida',
+      valorCentavos: 432109,
+      descricao: 'Pix para Beltrano Exemplo',
+    });
+  });
+
+  test('TED recebida, só com o banco de origem', () => {
+    assert.deepEqual(bradesco('BRADESCO', 'Você recebeu uma transferência (TED) de R$ 3210,98 do banco 999, agência 12, conta 345678.'), {
+      tipo: 'entrada',
+      valorCentavos: 321098,
+      descricao: 'TED do banco 999',
+    });
+  });
+
+  test('o aviso sem formato conhecido não é reconhecido', () => {
+    assert.equal(bradesco('BRADESCO', 'Vimos que você transferiu dinheiro para outro banco.'), null);
+  });
+});
+
+describe('XP', () => {
+  test('o aviso da fatura é informativo', () => {
+    assert.equal(xp('Cartão XP', 'Sua fatura de dezembro possui saldo menor ou igual a R$ 10. Por isso, você não precisará pagá-la.'), 'informativo');
+    assert.equal(xp('Cartão XP', 'Outro aviso com R$ 10.'), null);
+  });
+});
