@@ -68,5 +68,17 @@ class ValidacaoCompraTest {
         assertEquals(ErroCompra.ORIGEM_INVALIDA, validar(compra.copy(origem = Origem.IMPORT)))
         val importada = compra.copy(id = "c1", origem = Origem.IMPORT)
         assertEquals(ErroCompra.ORIGEM_INVALIDA, validar(importada.copy(origem = Origem.MANUAL), importada))
+        assertEquals(ErroCompra.ORIGEM_INVALIDA, validar(compra.copy(origem = Origem.CAPTURA, captura = "x1")))
+    }
+
+    @Test
+    fun `na compra do push muda so a categoria`() {
+        val doPush = compra.copy(id = "cap-x1", origem = Origem.CAPTURA, captura = "x1")
+        assertNull(validar(doPush.copy(categoria = "transporte"), doPush))
+        assertNull(validar(doPush.copy(categoria = null), doPush.copy(categoria = "transporte")))
+        assertEquals(ErroCompra.ORIGEM_INVALIDA, validar(doPush.copy(valorCentavos = -1), doPush))
+        assertEquals(ErroCompra.ORIGEM_INVALIDA, validar(doPush.copy(parcelas = 2), doPush))
+        assertEquals(ErroCompra.ORIGEM_INVALIDA, validar(doPush.copy(origem = Origem.MANUAL, captura = null), doPush))
+        assertEquals(ErroCompra.CATEGORIA_INVALIDA, validar(doPush.copy(categoria = "nao-existe"), doPush))
     }
 }

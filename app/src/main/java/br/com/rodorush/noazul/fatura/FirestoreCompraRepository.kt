@@ -2,10 +2,12 @@ package br.com.rodorush.noazul.fatura
 
 import br.com.rodorush.customlogs.Log
 import br.com.rodorush.noazul.lancamento.Origem
+import br.com.rodorush.noazul.lancamento.camposDoPush
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.SetOptions
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import kotlinx.coroutines.channels.awaitClose
@@ -34,8 +36,15 @@ class FirestoreCompraRepository(private val db: FirebaseFirestore) : CompraRepos
     override fun salvar(hid: String, compra: Compra, aoFalhar: () -> Unit) {
         val compras = colecao(hid)
         val ref = if (compra.id.isEmpty()) compras.document() else compras.document(compra.id)
-        // Sem merge: o documento inteiro é trocado, e tirar a categoria funciona.
-        ref.set(camposDaCompra(compra)).addOnFailureListener { e ->
+        val tarefa = if (compra.origem == Origem.CAPTURA) {
+            // A do push muda só a categoria. Com merge, a mesma gravação troca a categoria da que existe
+            // e recria a apagada, no desfazer.
+            ref.set(camposDoPush(camposDaCompra(compra)), SetOptions.merge())
+        } else {
+            // Sem merge: o documento inteiro é trocado, e tirar a categoria funciona.
+            ref.set(camposDaCompra(compra))
+        }
+        tarefa.addOnFailureListener { e ->
             // Só o tipo e o código: a compra carrega valores e descrições da família.
             Log.w(TAG, "salvar: falhou (${e::class.java.simpleName}, ${codigo(e)})")
             aoFalhar()
@@ -76,6 +85,7 @@ internal fun compraDe(d: DocumentSnapshot): Compra? {
         parcelas = d.getLong("parcelas")?.toInt() ?: return null,
         categoria = d.getString("categoria"),
         origem = Origem.de(d.getString("origem")) ?: return null,
+        captura = d.getString("captura"),
     )
 }
 
@@ -91,4 +101,5 @@ internal fun camposDaCompra(c: Compra): Map<String, Any> = buildMap {
     put("parcelas", c.parcelas.toLong())
     put("origem", c.origem.valor)
     c.categoria?.let { put("categoria", it) }
+    c.captura?.let { put("captura", it) }
 }

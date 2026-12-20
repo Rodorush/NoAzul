@@ -556,6 +556,7 @@ private fun ListaLancamentos(
     val faturas = pronto.faturas.associateBy { it.id }
     val planilha = stringResource(R.string.lancamentos_planilha)
     val recorrente = stringResource(R.string.lancamentos_recorrente)
+    val doPush = stringResource(R.string.lancamentos_do_push)
     val semConta = stringResource(R.string.lancamentos_sem_conta)
     val desconhecido = stringResource(R.string.lancamentos_desconhecido)
     val dePara = stringResource(R.string.lancamentos_de_para)
@@ -588,6 +589,7 @@ private fun ListaLancamentos(
                 textoColuna(linha.coluna),
                 fatura?.takeIf { ehPrevisto }?.let { textoFechamento(it, hoje) },
                 planilha.takeIf { l.origem == Origem.IMPORT },
+                doPush.takeIf { l.origem == Origem.CAPTURA },
                 recorrente.takeIf { l.recorrencia != null },
                 l.categoria?.let { nomes[it] },
                 if (l.natureza == Natureza.TRANSFERENCIA) {
@@ -700,7 +702,10 @@ private fun DialogoLancamento(
     onApagarCompra: (Compra) -> Unit = {},
 ) {
     val importado = original?.origem == Origem.IMPORT
-    val editavel = !importado
+    val doPush = original?.origem == Origem.CAPTURA || compraOriginal?.origem == Origem.CAPTURA
+    // No importado e no do push, só a categoria muda.
+    val soCategoria = importado || doPush
+    val editavel = !soCategoria
     var natureza by rememberSaveable { mutableStateOf(original?.natureza ?: Natureza.DESPESA) }
     // A compra no cartão, que não é uma natureza de lançamento.
     var naCompra by rememberSaveable { mutableStateOf(compraOriginal != null) }
@@ -729,8 +734,8 @@ private fun DialogoLancamento(
     val numeroDeParcelas = parcelas.trim().toIntOrNull()?.takeIf { it in 1..ValidacaoCompra.PARCELAS_MAX }
     // O tipo Cartão é a opção null: a compra não é uma natureza de lançamento.
     val tipos: List<Natureza?> = when {
-        importado -> listOf(natureza)
         compraOriginal != null -> listOf(null)
+        soCategoria -> listOf(natureza)
         original != null -> listOf(Natureza.DESPESA, Natureza.RECEITA, Natureza.TRANSFERENCIA)
         else -> listOf(Natureza.DESPESA, Natureza.RECEITA, Natureza.TRANSFERENCIA, null)
     }
@@ -741,6 +746,7 @@ private fun DialogoLancamento(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (importado) Rotulo(stringResource(R.string.lancamentos_importado))
+                if (doPush) Rotulo(stringResource(R.string.lancamentos_veio_do_push))
                 Opcoes(
                     rotulo = stringResource(R.string.lancamentos_natureza),
                     opcoes = tipos,
@@ -773,7 +779,7 @@ private fun DialogoLancamento(
                 CampoData(dia, editavel) { data = it.toString() }
                 CampoDescricao(descricao, editavel) { descricao = it }
                 if (naCompra) {
-                    CamposDaCompra(cadastros, compraOriginal, cartao, parcelas, numeroDeParcelas, dia, { cartao = it }) { parcelas = it }
+                    CamposDaCompra(cadastros, compraOriginal, cartao, parcelas, numeroDeParcelas, dia, editavel, { cartao = it }) { parcelas = it }
                 } else {
                     Opcoes(
                         rotulo = stringResource(R.string.lancamentos_status),
@@ -808,8 +814,8 @@ private fun DialogoLancamento(
                         enabled = editavel,
                     ) { conta = it }
                 }
-                // A transferência não é receita nem despesa. Só a importada mostra a categoria, que é o que se edita nela.
-                if (!transferencia || importado) {
+                // A transferência não é receita nem despesa. Só a que não se edita mostra a categoria, que é o que muda nela.
+                if (!transferencia || soCategoria) {
                     Seletor(
                         stringResource(R.string.lancamentos_categoria),
                         listOf("" to stringResource(R.string.lancamentos_sem_categoria)) +
@@ -829,6 +835,11 @@ private fun DialogoLancamento(
             TextButton(
                 onClick = {
                     val absoluto = centavos ?: 0
+                    if (naCompra && compraOriginal != null && doPush) {
+                        erroCompra = onSalvarCompra(compraOriginal.copy(categoria = categoria.ifEmpty { null }))
+                        if (erroCompra == null) onFechar()
+                        return@TextButton
+                    }
                     if (naCompra) {
                         erroCompra = onSalvarCompra(
                             Compra(
@@ -846,7 +857,7 @@ private fun DialogoLancamento(
                         return@TextButton
                     }
                     val novo = when {
-                        original != null && importado -> original.copy(categoria = categoria.ifEmpty { null })
+                        original != null && soCategoria -> original.copy(categoria = categoria.ifEmpty { null })
                         transferencia -> {
                             val gravacao = Transferencia.gravacao(de, para, absoluto, cadastros.contas, original)
                             Lancamento(
@@ -876,7 +887,7 @@ private fun DialogoLancamento(
                     erro = onSalvar(novo)
                     if (erro == null) onFechar()
                 },
-                enabled = importado || (
+                enabled = soCategoria || (
                     centavos != null && centavos > 0 && descricao.isNotBlank() &&
                         (!transferencia || (de.isNotEmpty() && para.isNotEmpty() && de != para)) &&
                         (!naCompra || (cartao.isNotEmpty() && numeroDeParcelas != null))
@@ -885,13 +896,13 @@ private fun DialogoLancamento(
         },
         dismissButton = {
             Row {
-                if (original != null && original.origem == Origem.MANUAL) {
+                if (original != null && original.origem != Origem.IMPORT) {
                     TextButton(onClick = {
                         onApagar(original)
                         onFechar()
                     }) { Text(stringResource(R.string.lancamentos_apagar)) }
                 }
-                if (compraOriginal != null && compraOriginal.origem == Origem.MANUAL) {
+                if (compraOriginal != null) {
                     TextButton(onClick = {
                         onApagarCompra(compraOriginal)
                         onFechar()
@@ -915,6 +926,7 @@ internal fun mensagem(erro: ErroLancamento): String = when (erro) {
     ErroLancamento.CATEGORIA_INVALIDA -> stringResource(R.string.lancamentos_erro_categoria)
     ErroLancamento.NATUREZA_INVALIDA -> stringResource(R.string.lancamentos_erro_natureza)
     ErroLancamento.IMPORTADO_IMUTAVEL -> stringResource(R.string.lancamentos_erro_importado)
+    ErroLancamento.DO_PUSH_IMUTAVEL -> stringResource(R.string.lancamentos_erro_do_push)
     ErroLancamento.RECORRENCIA_IMUTAVEL -> stringResource(R.string.lancamentos_erro_recorrencia)
     ErroLancamento.INDISPONIVEL -> stringResource(R.string.lancamentos_erro_indisponivel)
     ErroLancamento.CARTAO_INVALIDO -> stringResource(R.string.lancamentos_erro_cartao)

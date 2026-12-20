@@ -9,15 +9,16 @@ interface CompraRepository {
     fun todas(hid: String): Flow<List<Compra>>
 
     /**
-     * Grava [compra] na casa [hid], criando um documento novo se o id estiver vazio. Não espera o
-     * servidor: sem rede, a gravação fica no cache e já aparece na fatura.
+     * Grava [compra] na casa [hid], criando um documento novo se o id estiver vazio. A do push vai com
+     * merge, que troca só a categoria da que existe e recria a apagada. Não espera o servidor: sem
+     * rede, a gravação fica no cache e já aparece na fatura.
      *
      * @param aoFalhar chamado se o servidor recusar a gravação. A fatura então volta ao que era.
      */
     fun salvar(hid: String, compra: Compra, aoFalhar: () -> Unit)
 
     /**
-     * Apaga a compra [id] da casa [hid]. As regras só deixam apagar a manual.
+     * Apaga a compra [id] da casa [hid]. As regras só deixam apagar a manual e a do push.
      *
      * @param aoFalhar chamado se o servidor recusar. A compra então volta à fatura.
      */

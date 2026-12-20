@@ -193,6 +193,19 @@ class ValidacaoLancamentoTest {
     }
 
     @Test
+    fun `no lancado pelo push muda so a categoria`() {
+        val doPush = despesa.copy(id = "cap-x1", status = StatusLancamento.REALIZADO, origem = Origem.CAPTURA, captura = "x1")
+        assertNull(validar(doPush.copy(categoria = "uber"), original = doPush))
+        assertNull(validar(doPush.copy(categoria = null), original = doPush.copy(categoria = "uber")))
+        assertEquals(ErroLancamento.DO_PUSH_IMUTAVEL, validar(doPush.copy(valorCentavos = -1), original = doPush))
+        assertEquals(ErroLancamento.DO_PUSH_IMUTAVEL, validar(doPush.copy(descricao = "Outra"), original = doPush))
+        assertEquals(ErroLancamento.DO_PUSH_IMUTAVEL, validar(doPush.copy(origem = Origem.MANUAL), original = doPush))
+        assertEquals(ErroLancamento.CATEGORIA_INVALIDA, validar(doPush.copy(categoria = "nao-existe"), original = doPush))
+        // O app não cria o do push: ele chega pela Cloud Function.
+        assertEquals(ErroLancamento.NATUREZA_INVALIDA, validar(doPush.copy(id = "")))
+    }
+
+    @Test
     fun `o realizado manual nao tem data depois de hoje, e o previsto futuro vale`() {
         val realizada = despesa.copy(status = StatusLancamento.REALIZADO)
         assertEquals(ErroLancamento.REALIZADO_FUTURO, validar(realizada))

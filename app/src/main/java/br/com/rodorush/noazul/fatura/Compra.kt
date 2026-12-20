@@ -13,6 +13,8 @@ import java.time.LocalDate
  * @property valorCentavos a compra inteira, negativa como a despesa, mesmo na parcelada.
  * @property parcelas em quantas faturas seguidas a compra se divide, de 1 a [ValidacaoCompra.PARCELAS_MAX].
  * @property categoria id da categoria ou da subcategoria, ou `null` para "sem categoria".
+ * @property captura id da captura de onde a compra veio, só na [Origem.CAPTURA]. O id do documento é
+ * `cap-{captura}`.
  */
 data class Compra(
     val id: String,
@@ -23,4 +25,5 @@ data class Compra(
     val parcelas: Int = 1,
     val categoria: String? = null,
     val origem: Origem = Origem.MANUAL,
+    val captura: String? = null,
 )

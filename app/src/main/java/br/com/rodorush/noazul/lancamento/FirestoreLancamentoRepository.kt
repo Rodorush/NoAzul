@@ -7,6 +7,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.SetOptions
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeParseException
@@ -62,6 +63,10 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
         val tarefa = if (lancamento.origem == Origem.IMPORT) {
             // O importado espelha a planilha: o cliente muda nele só a categoria.
             documentos.document(lancamento.id).update(CATEGORIA, lancamento.categoria ?: FieldValue.delete())
+        } else if (lancamento.origem == Origem.CAPTURA) {
+            // O do push muda só a categoria. Com merge, a mesma gravação troca a categoria do que existe
+            // e recria o apagado, no desfazer.
+            documentos.document(lancamento.id).set(camposDoPush(camposDoLancamento(lancamento)), SetOptions.merge())
         } else {
             val ref = if (lancamento.id.isEmpty()) documentos.document() else documentos.document(lancamento.id)
             // Sem merge: o documento inteiro é trocado, e tirar a conta ou a categoria funciona.
@@ -96,6 +101,7 @@ private const val CATEGORIA = "categoria"
 private const val RECORRENCIA = "recorrencia"
 private const val NATUREZA = "natureza"
 private const val CARTAO = "cartao"
+private const val CAPTURA = "captura"
 
 /** O lançamento do documento, ou `null` se ele não existe ou se algum campo obrigatório falta ou não é reconhecido. */
 internal fun lancamentoDe(d: DocumentSnapshot): Lancamento? {
@@ -118,6 +124,7 @@ internal fun lancamentoDe(d: DocumentSnapshot): Lancamento? {
         contraConta = d.getString("contraConta"),
         recorrencia = d.getString(RECORRENCIA),
         cartao = d.getString(CARTAO),
+        captura = d.getString(CAPTURA),
     )
 }
 
@@ -141,4 +148,12 @@ internal fun camposDoLancamento(l: Lancamento): Map<String, Any> = buildMap {
     l.contraConta?.let { put("contraConta", it) }
     l.recorrencia?.let { put(RECORRENCIA, it) }
     l.cartao?.let { put(CARTAO, it) }
+    l.captura?.let { put(CAPTURA, it) }
 }
+
+/**
+ * Os [campos] do que veio do push para gravar com merge: sem categoria, ela sai do documento, e o
+ * resto fica igual ao que está lá.
+ */
+internal fun camposDoPush(campos: Map<String, Any>): Map<String, Any> =
+    if (CATEGORIA in campos) campos else campos + (CATEGORIA to FieldValue.delete())

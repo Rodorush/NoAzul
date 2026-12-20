@@ -28,15 +28,16 @@ interface LancamentoRepository {
 
     /**
      * Grava [lancamento] na casa [hid], criando um documento novo se o id estiver vazio. Do
-     * importado grava só a categoria. Não espera o servidor: sem rede, a gravação fica no cache e já
-     * aparece na lista.
+     * importado grava só a categoria. O do push vai com merge, que troca só a categoria do que existe
+     * e recria o apagado. Não espera o servidor: sem rede, a gravação fica no cache e já aparece na
+     * lista.
      *
      * @param aoFalhar chamado se o servidor recusar a gravação. A lista então volta ao que era.
      */
     fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit)
 
     /**
-     * Apaga o lançamento [id] da casa [hid]. As regras só deixam apagar o manual.
+     * Apaga o lançamento [id] da casa [hid]. As regras só deixam apagar o manual e o do push.
      *
      * @param aoFalhar chamado se o servidor recusar. O lançamento então volta à lista.
      */

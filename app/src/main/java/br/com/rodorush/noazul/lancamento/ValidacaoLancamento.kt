@@ -32,6 +32,9 @@ enum class ErroLancamento {
     /** No importado, o app muda só a categoria: o resto se corrige na planilha. */
     IMPORTADO_IMUTAVEL,
 
+    /** No lançamento do push, só a categoria muda. */
+    DO_PUSH_IMUTAVEL,
+
     /** O vínculo com a recorrência nasce com o lançamento e não muda. */
     RECORRENCIA_IMUTAVEL,
 
@@ -72,9 +75,10 @@ object ValidacaoLancamento {
      * @param hoje o dia de hoje: o realizado manual não tem data depois dele.
      */
     fun validar(lancamento: Lancamento, base: Cadastros, original: Lancamento?, hoje: LocalDate): ErroLancamento? {
-        if (original?.origem == Origem.IMPORT) {
+        if (original?.origem == Origem.IMPORT || original?.origem == Origem.CAPTURA) {
             return when {
-                lancamento.copy(categoria = original.categoria) != original -> ErroLancamento.IMPORTADO_IMUTAVEL
+                lancamento.copy(categoria = original.categoria) != original ->
+                    if (original.origem == Origem.IMPORT) ErroLancamento.IMPORTADO_IMUTAVEL else ErroLancamento.DO_PUSH_IMUTAVEL
                 !categoriaExiste(lancamento.categoria, base) -> ErroLancamento.CATEGORIA_INVALIDA
                 else -> null
             }

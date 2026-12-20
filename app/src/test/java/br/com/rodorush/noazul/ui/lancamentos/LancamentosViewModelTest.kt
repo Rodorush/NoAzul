@@ -339,6 +339,31 @@ class LancamentosViewModelTest {
     }
 
     @Test
+    fun `o do push muda so a categoria, se apaga e o desfazer o devolve`() = runTest(despachante) {
+        val pix = mercado.copy(
+            id = "cap-x1",
+            descricao = "Pix de Fulano",
+            valorCentavos = 5_000,
+            status = StatusLancamento.REALIZADO,
+            natureza = Natureza.RECEITA,
+            origem = Origem.CAPTURA,
+            captura = "x1",
+        )
+        repositorio.lancamentos.value = listOf(pix)
+        cadastros.categorias.value = listOf(Categoria("casa", "Casa"))
+        observar()
+
+        assertEquals(ErroLancamento.DO_PUSH_IMUTAVEL, viewModel.salvar(pix.copy(valorCentavos = 1)))
+        assertNull(viewModel.salvar(pix.copy(categoria = "casa")))
+        viewModel.apagar(pix)
+        assertEquals(listOf("casa1" to "cap-x1"), repositorio.apagados)
+        assertEquals(AvisoLancamentos.Apagado(pix), viewModel.aviso.value)
+        viewModel.desfazer()
+
+        assertEquals(listOf("casa1" to pix.copy(categoria = "casa"), "casa1" to pix), repositorio.salvos)
+    }
+
+    @Test
     fun `a recusa do servidor vira aviso`() = runTest(despachante) {
         repositorio.lancamentos.value = listOf(mercado)
         observar()
@@ -684,6 +709,22 @@ class LancamentosViewModelTest {
         compras.recusar = true
         viewModel.apagarCompra(feira)
         assertEquals(AvisoLancamentos.FalhaAoApagar, viewModel.aviso.value)
+    }
+
+    @Test
+    fun `a compra do push muda so a categoria, se apaga e o desfazer a devolve`() = runTest(despachante) {
+        val doPush = feira.copy(id = "cap-x2", origem = Origem.CAPTURA, captura = "x2")
+        comCompras(doPush)
+        cadastros.categorias.value = listOf(Categoria("casa", "Casa"))
+        observar()
+
+        assertEquals(ErroCompra.ORIGEM_INVALIDA, viewModel.salvarCompra(doPush.copy(valorCentavos = -1)))
+        assertNull(viewModel.salvarCompra(doPush.copy(categoria = "casa")))
+        viewModel.apagarCompra(doPush)
+        assertEquals(listOf("casa1" to "cap-x2"), compras.apagadas)
+        viewModel.desfazer()
+
+        assertEquals(listOf("casa1" to doPush.copy(categoria = "casa"), "casa1" to doPush), compras.salvas)
     }
 
     private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {

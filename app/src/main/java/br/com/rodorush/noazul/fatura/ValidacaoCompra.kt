@@ -19,7 +19,10 @@ enum class ErroCompra {
     CARTAO_INVALIDO,
     CATEGORIA_INVALIDA,
 
-    /** O app grava só a compra lançada à mão. A capturada chega pela Cloud Function. */
+    /**
+     * O app cria só a compra lançada à mão. A do push chega pela Cloud Function, e nela o app muda só
+     * a categoria.
+     */
     ORIGEM_INVALIDA,
 
     /** As compras ou os cadastros da casa ainda não foram lidos. */
@@ -42,6 +45,13 @@ object ValidacaoCompra {
      * @param original a compra como está gravada, ou `null` numa compra nova.
      */
     fun validar(compra: Compra, base: Cadastros, original: Compra?): ErroCompra? {
+        if (original?.origem == Origem.CAPTURA) {
+            return when {
+                compra.copy(categoria = original.categoria) != original -> ErroCompra.ORIGEM_INVALIDA
+                compra.categoria != null && base.categorias.none { it.id == compra.categoria } -> ErroCompra.CATEGORIA_INVALIDA
+                else -> null
+            }
+        }
         val descricao = ValidacaoLancamento.descricao(compra.descricao)
         return when {
             compra.origem != Origem.MANUAL || (original != null && original.origem != Origem.MANUAL) -> ErroCompra.ORIGEM_INVALIDA

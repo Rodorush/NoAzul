@@ -200,10 +200,10 @@ class LancamentosViewModel(
         return null
     }
 
-    /** Apaga a compra manual e avisa com a opção de desfazer. A capturada não se apaga pelo app. */
+    /** Apaga a compra manual ou a do push e avisa com a opção de desfazer. */
     fun apagarCompra(compra: Compra) {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return
-        if (compra.origem != Origem.MANUAL || compra.id.isEmpty()) return
+        if (compra.origem !in APAGAVEIS || compra.id.isEmpty()) return
         val hid = pronto.hid
         desfazerApagado = { compras.salvar(hid, compra) { _aviso.value = AvisoLancamentos.FalhaAoSalvar } }
         // O aviso vem antes: a recusa do servidor chega depois e toma o lugar dele.
@@ -236,12 +236,12 @@ class LancamentosViewModel(
         }
 
     /**
-     * Apaga o lançamento manual e avisa com a opção de desfazer. O importado não se apaga pelo app, e a
-     * fatura do cartão volta às compras por [voltarAsCompras].
+     * Apaga o lançamento manual ou o do push e avisa com a opção de desfazer. O importado não se apaga
+     * pelo app, e a fatura do cartão volta às compras por [voltarAsCompras].
      */
     fun apagar(lancamento: Lancamento) {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return
-        if (lancamento.origem != Origem.MANUAL || lancamento.id.isEmpty() || ehFatura(lancamento)) return
+        if (lancamento.origem !in APAGAVEIS || lancamento.id.isEmpty() || ehFatura(lancamento)) return
         val hid = pronto.hid
         desfazerApagado = { repositorio.salvar(hid, lancamento) { _aviso.value = AvisoLancamentos.FalhaAoSalvar } }
         // O aviso vem antes: a recusa do servidor chega depois e toma o lugar dele.
@@ -356,5 +356,8 @@ class LancamentosViewModel(
     private companion object {
         /** Fora da tela por mais que isso, as listas param de ouvir o Firestore. */
         const val PARADA_MS = 5_000L
+
+        /** O que o app apaga: o lançado à mão e o que veio do push. O importado sai só pelo import. */
+        val APAGAVEIS = setOf(Origem.MANUAL, Origem.CAPTURA)
     }
 }

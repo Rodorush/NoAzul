@@ -36,6 +36,7 @@ import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.ui.comum.CampoData
@@ -132,6 +133,7 @@ internal fun DialogoFatura(
                 if (fatura.itens.isEmpty()) {
                     Text(stringResource(R.string.faturas_sem_compras), style = MaterialTheme.typography.bodyMedium)
                 }
+                val doPush = stringResource(R.string.lancamentos_do_push)
                 fatura.itens.forEach { item ->
                     val compra = item.compra
                     val nome = if (compra.parcelas > 1) {
@@ -139,9 +141,10 @@ internal fun DialogoFatura(
                     } else {
                         compra.descricao
                     }
+                    val detalhe = listOfNotNull(compra.data.format(FORMATO_DATA), doPush.takeIf { compra.origem == Origem.CAPTURA })
                     ListItem(
                         headlineContent = { Text(nome) },
-                        supportingContent = { Text(compra.data.format(FORMATO_DATA)) },
+                        supportingContent = { Text(detalhe.joinToString(" · ")) },
                         trailingContent = { Text(Dinheiro.formatar(item.valorCentavos)) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.clickable { onAbrirCompra(compra.id) },
@@ -188,12 +191,16 @@ internal fun CamposDaCompra(
     parcelas: String,
     numeroDeParcelas: Int?,
     dia: LocalDate,
+    enabled: Boolean,
     onCartao: (String) -> Unit,
     onParcelas: (String) -> Unit,
 ) {
-    Seletor(stringResource(R.string.lancamentos_cartao), opcoesDeCartao(cadastros.cartoes, original?.cartao), cartao.ifEmpty { null }) {
-        onCartao(it)
-    }
+    Seletor(
+        stringResource(R.string.lancamentos_cartao),
+        opcoesDeCartao(cadastros.cartoes, original?.cartao),
+        cartao.ifEmpty { null },
+        enabled = enabled,
+    ) { onCartao(it) }
     val doCartao = cadastros.cartoes.firstOrNull { it.id == cartao }
     val invalidas = parcelas.isNotBlank() && numeroDeParcelas == null
     val dica = when {
@@ -214,6 +221,7 @@ internal fun CamposDaCompra(
         onValueChange = onParcelas,
         label = { Text(stringResource(R.string.lancamentos_parcelas)) },
         singleLine = true,
+        enabled = enabled,
         isError = invalidas,
         supportingText = dica?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

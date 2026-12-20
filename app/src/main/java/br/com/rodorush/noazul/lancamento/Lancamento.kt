@@ -46,6 +46,12 @@ enum class Origem(val valor: String) {
      * nele só a categoria.
      */
     IMPORT("import"),
+
+    /**
+     * Veio do aviso do banco: a Cloud Function o grava a partir da captura. Valor, data e descrição
+     * vêm do banco: o app muda nele só a categoria, e o apaga.
+     */
+    CAPTURA("captura"),
     ;
 
     companion object {
@@ -67,6 +73,8 @@ enum class Origem(val valor: String) {
  * vínculo nasce com o lançamento e não muda, nem quando ele é editado ou realizado.
  * @property cartao id do cartão, só na [Natureza.FATURA] que nasce das compras dele. A fatura importada
  * vem sem cartão.
+ * @property captura id da captura de onde o lançamento veio, só na [Origem.CAPTURA]. O id do documento
+ * é `cap-{captura}`.
  */
 data class Lancamento(
     val id: String,
@@ -81,4 +89,5 @@ data class Lancamento(
     val contraConta: String? = null,
     val recorrencia: String? = null,
     val cartao: String? = null,
+    val captura: String? = null,
 )

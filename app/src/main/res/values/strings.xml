@@ -126,6 +126,7 @@
     <string name="lancamentos_realizado">Realizado</string>
     <string name="lancamentos_planilha">planilha</string>
     <string name="lancamentos_recorrente">recorrente</string>
+    <string name="lancamentos_do_push">push</string>
     <string name="lancamentos_recorrencias">Recorrências</string>
     <string name="lancamentos_realizar">Marcar como realizado</string>
     <string name="lancamentos_desconhecido">(não encontrado)</string>
@@ -156,6 +157,7 @@
     <string name="lancamentos_categoria">Categoria</string>
     <string name="lancamentos_sem_categoria">Sem categoria</string>
     <string name="lancamentos_subcategoria">%1$s › %2$s</string>
+    <string name="lancamentos_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui muda só a categoria.</string>
     <string name="lancamentos_importado">Veio da planilha. Data, valor e status se corrigem nela, e aqui muda só a categoria.</string>
     <string name="lancamentos_contador">%1$d/%2$d</string>
     <string name="lancamentos_salvar">Salvar</string>
@@ -228,12 +230,13 @@
     <string name="lancamentos_erro_categoria">Escolha uma categoria que exista.</string>
     <string name="lancamentos_erro_natureza">O app lança à mão receita, despesa e transferência.</string>
     <string name="lancamentos_erro_importado">No lançamento da planilha, só a categoria muda.</string>
+    <string name="lancamentos_erro_do_push">No que veio do aviso do banco, só a categoria muda.</string>
     <string name="lancamentos_erro_recorrencia">O vínculo com a recorrência não muda.</string>
     <string name="lancamentos_erro_indisponivel">Os lançamentos ainda não carregaram.</string>
     <string name="lancamentos_erro_cartao">Esta fatura não bate com um cartão da casa.</string>
     <string name="compras_erro_parcelas">As parcelas vão de 1 a %1$d, com pelo menos um centavo cada.</string>
     <string name="compras_erro_cartao">Escolha um cartão ativo da casa.</string>
-    <string name="compras_erro_origem">A compra que veio do aviso do banco não muda aqui.</string>
+    <string name="compras_erro_origem">Na compra que veio do aviso do banco, só a categoria muda.</string>
     <string name="compras_erro_indisponivel">As compras ainda não carregaram.</string>
 
     <string name="recorrencias_titulo">Recorrências</string>
