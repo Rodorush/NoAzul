@@ -314,7 +314,7 @@ node scripts/capturas.mjs reprocessar <hid> [--status nova,naoEntendida,semCadas
 node scripts/capturas.mjs exportar <hid> [--saida <json>]
 ```
 
-O `reprocessar` mostra quantas capturas voltariam a `nova`, e nada muda sem `--gravar`. A captura lançada fica fora do padrão, e a Function não troca o que já lançou. O `exportar` grava as capturas em `dados-reais/capturas.json`, a entrada do teste dos parsers com o dado real.
+O `reprocessar` mostra quantas capturas voltariam a `nova`, e nada muda sem `--gravar`. A captura lançada fica fora do padrão: voltando a `nova`, ela recria o que o casal apagou. A Function não troca o que já lançou. O `exportar` grava as capturas em `dados-reais/capturas.json`, a entrada do teste dos parsers com o dado real.
 
 ---
 
@@ -389,7 +389,7 @@ Roda a cada escrita numa captura e só segue quando a captura fica com o status 
    - o aviso sem valor em reais é `ignorada`, com o motivo `informativo`;
    - o resto é `naoEntendida`.
 4. **Destino** (`functions/src/lancar.ts`): a compra no crédito vai para o cartão ativo do banco com o final do aviso entre os finais dele, ou, sem final, para o único cartão ativo do banco. O resto vai para a conta corrente ativa do banco no fluxo de caixa. Sem um deles, ou com mais de um, a captura fica `semCadastro`, com o motivo.
-5. **Gravação:** a compra vai para `purchases/cap-{id}`, à vista, e o resto para `transactions/cap-{id}`, realizado, com a data do aviso no fuso de Brasília. Os dois têm `origem: 'captura'` e `captura` com o id dela. O documento nasce só se ainda não existe: o reprocessamento não troca a categoria posta no app nem devolve o que o casal apagou. A captura fica `lancada`, com o caminho do documento em `lancamento`.
+5. **Gravação:** a compra vai para `purchases/cap-{id}`, à vista, e o resto para `transactions/cap-{id}`, realizado, com a data do aviso no fuso de Brasília. Os dois têm `origem: 'captura'` e `captura` com o id dela. O documento nasce só se ainda não existe: o reprocessamento não troca a categoria posta no app. A captura fica `lancada`, com o caminho do documento em `lancamento`. A `lancada` que volta a `nova` recria o documento que o casal apagou, e por isso o `reprocessar` a deixa de fora, a não ser que o `--status` a peça.
 
 O banco sai do pacote da notificação (`functions/src/bancos.ts`), com o mesmo id do campo `banco` da conta e do cartão no app. Os parsers (`functions/src/parsers/`) cobrem só os formatos vistos em capturas reais:
 

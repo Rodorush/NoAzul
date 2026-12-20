@@ -9,8 +9,8 @@
 // O reprocessar volta a `nova` as capturas dos status pedidos, e a escrita
 // dispara de novo a Cloud Function interpretarCaptura. Serve para a captura
 // que um parser novo passa a entender e para a que ganhou o cadastro que
-// faltava. A Function não troca o que já foi lançado, então a captura lançada
-// fica fora do padrão. Nada é gravado sem --gravar.
+// faltava. A captura lançada fica fora do padrão: voltando a `nova`, ela
+// recria o que o casal apagou no app. Nada é gravado sem --gravar.
 //
 // Uso:
 //   node scripts/capturas.mjs exportar <hid> [--saida <json>]
