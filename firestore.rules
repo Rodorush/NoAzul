@@ -152,6 +152,22 @@ service cloud.firestore {
       return !('categoria' in d) || (idValido(d.categoria) && exists(doc(hid, 'categories', d.categoria)));
     }
 
+    // O que veio do push (origem 'captura') aponta para a captura de onde
+    // veio, e só ele tem o campo captura.
+    function vinculoDaCaptura(d) {
+      return (d.origem == 'captura') == ('captura' in d)
+        && (!('captura' in d) || idValido(d.captura));
+    }
+
+    // O cliente cria o que veio do push só para desfazer o apagar: o id é o
+    // que a Cloud Function dá, cap-{captura}, e a captura existe na casa.
+    function desfazCaptura(hid, id) {
+      let d = request.resource.data;
+      return d.origem == 'captura'
+        && id == 'cap-' + d.captura
+        && exists(doc(hid, 'captures', d.captura));
+    }
+
     // Lançamento do fluxo de caixa, com o valor em centavos e o sinal do lado
     // do caixa: receita positiva, despesa e fatura negativas. A transferência,
     // e só ela, tem a contraConta, a outra conta própria, de qualquer tipo, e
@@ -163,12 +179,13 @@ service cloud.firestore {
     function lancamentoValido(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem'])
-        && d.keys().hasOnly(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem', 'conta', 'categoria', 'contraConta', 'recorrencia', 'cartao'])
+        && d.keys().hasOnly(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem', 'conta', 'categoria', 'contraConta', 'recorrencia', 'cartao', 'captura'])
         && dataValida(d.data)
         && descricaoValida(d.descricao)
         && d.valorCentavos is int && d.valorCentavos != 0
         && d.status in ['previsto', 'realizado']
-        && d.origem in ['manual', 'import']
+        && d.origem in ['manual', 'import', 'captura']
+        && vinculoDaCaptura(d)
         && ((d.natureza == 'receita' && d.valorCentavos > 0)
           || (d.natureza in ['despesa', 'fatura'] && d.valorCentavos < 0)
           || d.natureza == 'transferencia')
@@ -202,7 +219,9 @@ service cloud.firestore {
     function compraValida(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem'])
-        && d.keys().hasOnly(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem', 'categoria'])
+        && d.keys().hasOnly(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem', 'categoria', 'captura'])
+        && d.origem in ['manual', 'captura']
+        && vinculoDaCaptura(d)
         && idValido(d.cartao) && exists(doc(hid, 'cards', d.cartao))
         && dataValida(d.data)
         && descricaoValida(d.descricao)
@@ -293,28 +312,36 @@ service cloud.firestore {
 
       // Lançamentos: o membro lê, cria, altera e apaga o manual. O importado
       // espelha a planilha: o cliente muda nele só a categoria, e só o import
-      // (admin) o grava e o remove. O vínculo com a recorrência nasce com o
-      // lançamento e não muda.
+      // (admin) o grava e o remove. O que veio do push, que a Cloud Function
+      // grava pelo Admin SDK, muda só a categoria e se apaga, e o cliente o
+      // recria só para desfazer o apagar. O vínculo com a recorrência nasce
+      // com o lançamento e não muda.
       match /transactions/{lancamentoId} {
         allow read: if membro(hid);
-        allow create: if membro(hid) && lancamentoValido(hid) && manualDoCliente(lancamentoId);
+        allow create: if membro(hid) && lancamentoValido(hid)
+          && (manualDoCliente(lancamentoId)
+            || (desfazCaptura(hid, lancamentoId) && request.resource.data.natureza in ['receita', 'despesa']
+              && !('recorrencia' in request.resource.data)));
         allow update: if membro(hid) && lancamentoValido(hid)
           && request.resource.data.get('recorrencia', null) == resource.data.get('recorrencia', null)
           && ((resource.data.origem == 'manual' && manualDoCliente(lancamentoId))
-            || (resource.data.origem == 'import'
+            || (resource.data.origem in ['import', 'captura']
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categoria'])));
-        allow delete: if membro(hid) && resource.data.origem == 'manual';
+        allow delete: if membro(hid) && resource.data.origem in ['manual', 'captura'];
       }
 
       // Compras no cartão: o membro lê, cria, altera e apaga a que lançou à mão.
-      // A compra de outra origem, que a Cloud Function grava pelo Admin SDK, o
-      // cliente não muda.
+      // Na compra do push, que a Cloud Function grava pelo Admin SDK, o cliente
+      // muda só a categoria e a apaga, e a recria só para desfazer o apagar.
       match /purchases/{compraId} {
         allow read: if membro(hid);
-        allow create: if membro(hid) && compraValida(hid) && request.resource.data.origem == 'manual';
+        allow create: if membro(hid) && compraValida(hid)
+          && (request.resource.data.origem == 'manual' || desfazCaptura(hid, compraId));
         allow update: if membro(hid) && compraValida(hid)
-          && resource.data.origem == 'manual' && request.resource.data.origem == 'manual';
-        allow delete: if membro(hid) && resource.data.origem == 'manual';
+          && ((resource.data.origem == 'manual' && request.resource.data.origem == 'manual')
+            || (resource.data.origem == 'captura'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categoria'])));
+        allow delete: if membro(hid) && resource.data.origem in ['manual', 'captura'];
       }
 
       // Recorrências: o membro lê, cria e altera, e ninguém apaga, como nos

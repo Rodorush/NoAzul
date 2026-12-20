@@ -52,6 +52,7 @@ beforeEach(async () => {
     await setDoc(doc(db, CASA), { memberIds: ['ana', 'bia'] });
     await setDoc(doc(db, 'households/casa2'), { memberIds: ['caio'] });
     await setDoc(doc(db, `${CASA}/captures/c0`), captura());
+    await setDoc(doc(db, `${CASA}/captures/c1`), captura({ texto: 'Pix recebido de R$ 50,00' }));
     // Coleção da casa ainda sem regra, para o teste do "resto".
     await setDoc(doc(db, `${CASA}/invoices/f0`), { descricao: 'x' });
     await setDoc(doc(db, 'outros/x'), { campo: 1 });
@@ -97,8 +98,9 @@ beforeEach(async () => {
     // A fatura de janeiro do cartao1, gravada pelo cliente com o valor do banco.
     await setDoc(doc(db, `${CASA}/transactions/fatura-cartao1-2027-01`), fatura());
     await setDoc(doc(db, `${CASA}/purchases/compra1`), compra());
-    // A compra que a Cloud Function grava a partir da captura.
-    await setDoc(doc(db, `${CASA}/purchases/capturada`), compra({ origem: 'captura' }));
+    // A compra e o lançamento que a Cloud Function grava a partir da captura.
+    await setDoc(doc(db, `${CASA}/purchases/cap-c0`), doPush());
+    await setDoc(doc(db, `${CASA}/transactions/cap-c1`), lancadoPeloPush());
     // Documentos abaixo de um cadastro, alcançáveis por um id com "/".
     await setDoc(doc(db, `${CASA}/accounts/corrente/sub/falsa`), conta());
     await setDoc(doc(db, `${CASA}/categories/lazer/sub/falsa`), { nome: 'Falsa', arquivada: false });
@@ -199,6 +201,26 @@ function fatura(extra = {}) {
 /** Compra manual válida no cartao1, à vista, com os campos trocados por `extra`. */
 function compra(extra = {}) {
   return { cartao: 'cartao1', data: '2026-12-18', descricao: 'Mercado', valorCentavos: -12345, parcelas: 1, origem: 'manual', ...extra };
+}
+
+/** Compra que a Cloud Function grava da captura c0, com os campos trocados por `extra`. */
+function doPush(extra = {}) {
+  return compra({ descricao: 'LOJA EXEMPLO', valorCentavos: -1234, origem: 'captura', captura: 'c0', ...extra });
+}
+
+/** Receita realizada que a Cloud Function grava da captura c1, com os campos trocados por `extra`. */
+function lancadoPeloPush(extra = {}) {
+  return lancamento({
+    data: '2026-11-18',
+    descricao: 'Pix de Fulano',
+    valorCentavos: 5000,
+    status: 'realizado',
+    natureza: 'receita',
+    conta: 'corrente',
+    origem: 'captura',
+    captura: 'c1',
+    ...extra,
+  });
 }
 
 /** Âncora válida do caixa todo, com os campos trocados por `extra`. Com `conta`, é a âncora da conta. */
@@ -710,6 +732,39 @@ describe('lançamentos', () => {
     await assertFails(updateDoc(doc(db('ana'), `${T}/imp1`), { categoria: 'nao-existe' }));
   });
 
+  test('no lançado pelo push, o cliente põe, troca e tira só a categoria', async () => {
+    await assertSucceeds(updateDoc(doc(db('ana'), `${T}/cap-c1`), { categoria: 'lazer' }));
+    await assertSucceeds(updateDoc(doc(db('bia'), `${T}/cap-c1`), { categoria: 'uber' }));
+    await assertSucceeds(gravar('ana', `${T}/cap-c1`, lancadoPeloPush()));
+  });
+
+  test('no lançado pelo push, o cliente não muda valor, status, data, descrição, conta nem origem', async () => {
+    await assertFails(updateDoc(doc(db('ana'), `${T}/cap-c1`), { valorCentavos: 1 }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/cap-c1`), { status: 'previsto' }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/cap-c1`), { data: '2026-11-19' }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/cap-c1`), { descricao: 'Outro' }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/cap-c1`), { conta: 'caixinha' }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/cap-c1`), { origem: 'manual' }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/manual1`), { origem: 'captura', captura: 'c1' }));
+  });
+
+  test('o membro apaga o lançado pelo push e o recria, como desfazer', async () => {
+    await assertSucceeds(deleteDoc(doc(db('bia'), `${T}/cap-c1`)));
+    await assertSucceeds(gravar('ana', `${T}/cap-c1`, lancadoPeloPush({ categoria: 'lazer' })));
+  });
+
+  test('o lançado pelo push só se recria com o id cap- de uma captura da casa, como receita ou despesa', async () => {
+    await assertFails(gravar('ana', `${T}/outro`, lancadoPeloPush()));
+    await assertFails(gravar('ana', `${T}/cap-c9`, lancadoPeloPush({ captura: 'c9' })));
+    await assertFails(gravar('ana', `${T}/cap-c0`, lancadoPeloPush()));
+    await assertFails(gravar('ana', `${T}/cap-c1`, lancadoPeloPush({ natureza: 'transferencia', valorCentavos: -5000, contraConta: 'reserva' })));
+    await assertFails(gravar('ana', `${T}/cap-c1`, lancadoPeloPush({ recorrencia: 'aluguel' })));
+    const semCaptura = lancadoPeloPush();
+    delete semCaptura.captura;
+    await assertFails(gravar('ana', `${T}/cap-c1`, semCaptura));
+    await assertFails(gravar('ana', `${T}/n1`, lancamento({ captura: 'c1' })));
+  });
+
   test('o membro apaga o manual, e ninguém apaga o importado', async () => {
     await assertSucceeds(deleteDoc(doc(db('bia'), `${T}/manual1`)));
     await assertFails(deleteDoc(doc(db('ana'), `${T}/imp1`)));
@@ -756,7 +811,7 @@ describe('compras', () => {
   test('os dois membros leem as compras, pelo get e pela coleção inteira', async () => {
     await assertSucceeds(getDoc(doc(db('bia'), `${C}/compra1`)));
     const snap = await assertSucceeds(getDocs(collection(db('ana'), C)));
-    assert.deepEqual(snap.docs.map((d) => d.id).sort(), ['capturada', 'compra1']);
+    assert.deepEqual(snap.docs.map((d) => d.id).sort(), ['cap-c0', 'compra1']);
   });
 
   test('o membro cria a compra à vista e a parcelada, com categoria opcional', async () => {
@@ -816,10 +871,35 @@ describe('compras', () => {
     await assertSucceeds(deleteDoc(doc(db('ana'), `${C}/compra1`)));
   });
 
-  test('o cliente não altera nem apaga a compra capturada', async () => {
-    await assertFails(updateDoc(doc(db('ana'), `${C}/capturada`), { categoria: 'lazer' }));
-    await assertFails(gravar('ana', `${C}/capturada`, compra()));
-    await assertFails(deleteDoc(doc(db('ana'), `${C}/capturada`)));
+  test('na compra do push, o cliente põe, troca e tira só a categoria', async () => {
+    await assertSucceeds(updateDoc(doc(db('ana'), `${C}/cap-c0`), { categoria: 'lazer' }));
+    await assertSucceeds(updateDoc(doc(db('bia'), `${C}/cap-c0`), { categoria: 'uber' }));
+    await assertSucceeds(gravar('ana', `${C}/cap-c0`, doPush()));
+  });
+
+  test('na compra do push, o cliente não muda valor, data, descrição, cartão, parcelas nem origem', async () => {
+    await assertFails(updateDoc(doc(db('ana'), `${C}/cap-c0`), { valorCentavos: -1 }));
+    await assertFails(updateDoc(doc(db('ana'), `${C}/cap-c0`), { data: '2026-12-19' }));
+    await assertFails(updateDoc(doc(db('ana'), `${C}/cap-c0`), { descricao: 'Outra' }));
+    await assertFails(updateDoc(doc(db('ana'), `${C}/cap-c0`), { cartao: 'cartao2' }));
+    await assertFails(updateDoc(doc(db('ana'), `${C}/cap-c0`), { parcelas: 2 }));
+    await assertFails(gravar('ana', `${C}/cap-c0`, compra()));
+    await assertFails(updateDoc(doc(db('ana'), `${C}/compra1`), { origem: 'captura', captura: 'c0' }));
+  });
+
+  test('o membro apaga a compra do push e a recria, como desfazer', async () => {
+    await assertSucceeds(deleteDoc(doc(db('ana'), `${C}/cap-c0`)));
+    await assertSucceeds(gravar('bia', `${C}/cap-c0`, doPush({ categoria: 'lazer' })));
+  });
+
+  test('a compra do push só se recria com o id cap- de uma captura da casa', async () => {
+    await assertFails(gravar('ana', `${C}/outro`, doPush()));
+    await assertFails(gravar('ana', `${C}/cap-c9`, doPush({ captura: 'c9' })));
+    await assertFails(gravar('ana', `${C}/cap-c1`, doPush()));
+    const semCaptura = doPush();
+    delete semCaptura.captura;
+    await assertFails(gravar('ana', `${C}/cap-c0`, semCaptura));
+    await assertFails(gravar('ana', `${C}/c1`, compra({ captura: 'c0' })));
   });
 
   test('quem não é membro e o anônimo não leem, criam, alteram nem apagam', async () => {
