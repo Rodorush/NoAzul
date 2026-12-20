@@ -124,7 +124,26 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
     await ref.update({ status: 'nova', reprocessarEm: Timestamp.now() });
     const depois = await esperar(ref);
     assert.equal(depois.status, 'lancada');
+    assert.equal(depois.motivo, undefined);
     assert.equal((await casa.collection('purchases').doc('cap-inter1').get()).data()?.cartao, 'inter');
+  });
+
+  test('a duplicada reprocessada sem a original vira lançada e perde o prazo de TTL', async () => {
+    const base = INSTANTE + 1_200_000;
+    const texto = 'Compra de R$ 4,20 APROVADA em BANCA EXEMPLO para o cartão com final 1234.';
+    await interpretada('orig1', captura({ texto, postedAt: Timestamp.fromMillis(base) }));
+    const ref = casa.collection('captures').doc('rep9');
+    const repetida = await interpretada('rep9', captura({ texto, postedAt: Timestamp.fromMillis(base + 3_000) }));
+    assert.equal(repetida.status, 'duplicada');
+    assert.ok(repetida.expiraEm);
+
+    await casa.collection('captures').doc('orig1').delete();
+    await ref.update({ status: 'nova', reprocessarEm: Timestamp.now() });
+    const depois = await esperar(ref);
+    assert.equal(depois.status, 'lancada');
+    assert.equal(depois.lancamento, 'purchases/cap-rep9');
+    assert.equal(depois.expiraEm, undefined);
+    assert.equal(depois.duplicadaDe, undefined);
   });
 
   test('o reprocessamento não troca o que já foi lançado, nem a categoria posta', async () => {

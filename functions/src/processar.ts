@@ -21,9 +21,34 @@ function cartaoDe(id: string, d: FirebaseFirestore.DocumentData): Cartao {
   return { id, banco: d.banco, finais, arquivada: d.arquivada === true };
 }
 
+/** Os campos que a captura recebe com o resultado. Cada um vale só para alguns status. */
+interface CamposDoResultado {
+  status: 'duplicada' | 'ignorada' | 'naoEntendida' | 'semCadastro' | 'lancada';
+  motivo?: string;
+  duplicadaDe?: string;
+  lancamento?: string;
+  expiraEm?: Timestamp;
+}
+
+/**
+ * A escrita do resultado na captura. O campo que o status novo não usa sai, para a captura
+ * reprocessada não ficar com o motivo, a origem da duplicata, o lançamento ou o prazo de TTL do
+ * resultado anterior.
+ */
+function resultado(campos: CamposDoResultado) {
+  return {
+    motivo: FieldValue.delete(),
+    duplicadaDe: FieldValue.delete(),
+    lancamento: FieldValue.delete(),
+    expiraEm: FieldValue.delete(),
+    ...campos,
+    processadaEm: FieldValue.serverTimestamp(),
+  };
+}
+
 /**
  * Interpreta a captura `households/{hid}/captures/{id}` com status `nova`, numa transação, e grava o
- * resultado nela. A captura que não está `nova` não muda.
+ * resultado nela, sem os campos do resultado anterior. A captura que não está `nova` não muda.
  *
  * - O aviso igual a outro do mesmo app, com até [JANELA_DUPLICATA_MS] depois dele, vira `duplicada`.
  * - A propaganda, o aviso sem dinheiro e o do teste viram `ignorada`, com o `motivo`.
@@ -46,7 +71,6 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
       canal: snap.get('canal') as string | undefined,
     };
     const expiraEm = Timestamp.fromMillis(postedAt.toMillis() + VIDA_DA_IGNORADA_MS);
-    const processadaEm = FieldValue.serverTimestamp();
 
     // A anterior vence pelo instante e, no empate, pelo id: as duas capturas chegam à mesma resposta.
     const vizinhas = await tx.get(
@@ -64,7 +88,7 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
       return mesma && antes;
     });
     if (anterior) {
-      tx.update(ref, { status: 'duplicada', duplicadaDe: anterior.id, expiraEm, processadaEm });
+      tx.update(ref, resultado({ status: 'duplicada', duplicadaDe: anterior.id, expiraEm }));
       return { status: 'duplicada' };
     }
 
@@ -73,10 +97,10 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
       case 'semParser':
         return { status: 'nova' };
       case 'ignorada':
-        tx.update(ref, { status: 'ignorada', motivo: classificacao.motivo, expiraEm, processadaEm });
+        tx.update(ref, resultado({ status: 'ignorada', motivo: classificacao.motivo, expiraEm }));
         return { status: 'ignorada', motivo: classificacao.motivo };
       case 'naoEntendida':
-        tx.update(ref, { status: 'naoEntendida', processadaEm });
+        tx.update(ref, resultado({ status: 'naoEntendida' }));
         return { status: 'naoEntendida' };
     }
 
@@ -93,13 +117,13 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
       cartoes.docs.map((d) => cartaoDe(d.id, d.data())),
     );
     if ('semCadastro' in lancamento) {
-      tx.update(ref, { status: 'semCadastro', motivo: lancamento.semCadastro, processadaEm });
+      tx.update(ref, resultado({ status: 'semCadastro', motivo: lancamento.semCadastro }));
       return { status: 'semCadastro', motivo: lancamento.semCadastro };
     }
     const destino = casa.collection(lancamento.colecao).doc(lancamento.id);
     // O reprocessamento não troca o que já foi lançado, nem a categoria posta no app.
     if (!(await tx.get(destino)).exists) tx.create(destino, lancamento.dados);
-    tx.update(ref, { status: 'lancada', lancamento: `${lancamento.colecao}/${lancamento.id}`, processadaEm });
+    tx.update(ref, resultado({ status: 'lancada', lancamento: `${lancamento.colecao}/${lancamento.id}` }));
     return { status: 'lancada' };
   });
 }
