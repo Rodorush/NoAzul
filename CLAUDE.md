@@ -38,6 +38,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
   - O repositório pode vir a ser público.
 - **Captura de push.** O app Android grava o texto bruto do que passa pela allowlist de pacotes. Fora a allowlist, descarta só o resumo de grupo, a notificação sem título nem texto e a repetição da mesma notificação, sem interpretar o texto. Toda interpretação fica na Cloud Function, para um banco que muda o texto ser corrigido sem reinstalar o app.
   - O `com.android.shell`, pacote do `adb shell cmd notification post`, entra na allowlist só no build debug.
+  - Parser só para formato visto numa captura real, com a fixture sintética no formato dela.
 - **Regras do Firestore** em `firestore.rules`, com teste em `firestore-tests/` na mesma mudança.
   - Coleção nova da casa nasce negada e abre no cartão que a cria, com teste.
   - O cliente não muda `memberIds`. Quem grava com credencial de admin não passa pelas regras: a Cloud Function, pelo Admin SDK, e o `scripts/casa.mjs`, pela sessão da Firebase CLI.
