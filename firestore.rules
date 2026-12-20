@@ -71,6 +71,13 @@ service cloud.firestore {
         && cadastroValido(d);
     }
 
+    // Banco opcional de uma conta ou de um cartão: o id que a Cloud Function
+    // usa para achar onde o aviso do push cai. A lista dos bancos fica no app
+    // e na Function; a regra confere só o formato.
+    function bancoValido(d) {
+      return !('banco' in d) || (d.banco is string && d.banco.matches('[a-z]{1,20}'));
+    }
+
     // O tipo não muda depois de criado: a conta caixa que debita um cartão
     // não pode virar investimento. A marca fluxoDeCaixa, que decide se o saldo
     // da conta entra no fluxo de caixa, não depende do tipo e muda quando o
@@ -79,10 +86,11 @@ service cloud.firestore {
     function contaValida(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa'])
-        && d.keys().hasOnly(['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa'])
+        && d.keys().hasOnly(['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa', 'banco'])
         && cadastroValido(d)
         && d.tipo in ['caixa', 'investimento']
         && d.fluxoDeCaixa is bool
+        && bancoValido(d)
         && pessoaDaCasa(hid, d.titular);
     }
 
@@ -90,12 +98,16 @@ service cloud.firestore {
       return v is int && v >= 1 && v <= 31;
     }
 
-    // O cartão só debita a fatura em conta caixa do fluxo de caixa.
+    // O cartão só debita a fatura em conta caixa do fluxo de caixa. Os
+    // finais, opcionais, são os 4 últimos dígitos de cada cartão da mesma
+    // fatura, num texto como "0001,5678": a regra não percorre lista.
     function cartaoValido(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['nome', 'titular', 'contaDebito', 'diaFechamento', 'diaVencimento', 'arquivada'])
-        && d.keys().hasOnly(['nome', 'titular', 'contaDebito', 'diaFechamento', 'diaVencimento', 'arquivada'])
+        && d.keys().hasOnly(['nome', 'titular', 'contaDebito', 'diaFechamento', 'diaVencimento', 'arquivada', 'banco', 'finais'])
         && cadastroValido(d)
+        && bancoValido(d)
+        && (!('finais' in d) || (d.finais is string && d.finais.matches('[0-9]{4}(,[0-9]{4}){0,9}')))
         && pessoaDaCasa(hid, d.titular)
         && diaDoMes(d.diaFechamento)
         && diaDoMes(d.diaVencimento)

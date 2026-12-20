@@ -413,6 +413,16 @@ describe('contas', () => {
     await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/accounts/corrente`), { arquivada: true }));
   });
 
+  test('o banco é opcional, em letras minúsculas, e muda depois de criada', async () => {
+    await assertSucceeds(gravar('ana', `${CASA}/accounts/c1`, conta({ banco: 'nubank' })));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/accounts/corrente`), { banco: 'mercadopago' }));
+    await assertFails(gravar('ana', `${CASA}/accounts/c2`, conta({ banco: 'Nubank' })));
+    await assertFails(gravar('ana', `${CASA}/accounts/c3`, conta({ banco: '' })));
+    await assertFails(gravar('ana', `${CASA}/accounts/c4`, conta({ banco: 'a'.repeat(21) })));
+    await assertFails(gravar('ana', `${CASA}/accounts/c5`, conta({ banco: 1 })));
+    await assertFails(gravar('ana', `${CASA}/accounts/c6`, conta({ finais: '1234' })));
+  });
+
   test('a conta sem campo obrigatório ou com campo a mais é negada', async () => {
     for (const campo of ['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa']) {
       const dados = conta();
@@ -453,6 +463,20 @@ describe('cartões', () => {
     await assertFails(gravar('ana', `${CASA}/cards/k3`, cartao({ diaVencimento: 32 })));
     await assertFails(gravar('ana', `${CASA}/cards/k4`, cartao({ diaFechamento: 2.5 })));
     await assertFails(gravar('ana', `${CASA}/cards/k5`, cartao({ diaVencimento: '10' })));
+  });
+
+  test('o banco e os finais são opcionais, e os finais têm 4 dígitos cada, até 10', async () => {
+    await assertSucceeds(gravar('ana', `${CASA}/cards/k1`, cartao({ banco: 'nubank', finais: '0001,5678' })));
+    await assertSucceeds(gravar('ana', `${CASA}/cards/k2`, cartao({ finais: '1234' })));
+    await assertSucceeds(gravar('ana', `${CASA}/cards/k3`, cartao({ finais: Array(10).fill('1234').join(',') })));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/cards/cartao1`), { banco: 'inter', finais: '0002' }));
+    await assertFails(gravar('ana', `${CASA}/cards/k4`, cartao({ finais: Array(11).fill('1234').join(',') })));
+    for (const finais of ['123', '12345', '0001, 5678', '0001,', ',0001', 'abcd', '']) {
+      await assertFails(gravar('ana', `${CASA}/cards/k5`, cartao({ finais })));
+    }
+    await assertFails(gravar('ana', `${CASA}/cards/k6`, cartao({ finais: ['0001'] })));
+    await assertFails(gravar('ana', `${CASA}/cards/k7`, cartao({ banco: 'Inter' })));
+    await assertFails(gravar('ana', `${CASA}/cards/k8`, cartao({ final: '0001' })));
   });
 
   test('o titular do cartão tem de ser pessoa da casa', async () => {
