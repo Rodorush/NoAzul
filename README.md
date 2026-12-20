@@ -402,7 +402,7 @@ O banco sai do pacote da notificação (`functions/src/bancos.ts`), com o mesmo 
 
 O aviso da fatura do Mercado Pago e da XP e a propaganda do canal geral do Mercado Pago são `informativo`. Os outros bancos da allowlist ainda não têm parser.
 
-**O status da captura:** `lancada`, `ignorada` (com o `motivo`: `propaganda`, `informativo` ou `teste`), `duplicada`, `semCadastro` (com o `motivo`: `semCartao`, `cartaoAmbiguo`, `semConta`, `contaAmbigua` ou `contaForaDoFluxo`) e `naoEntendida`. A Function grava também o `processadaEm`.
+**O status da captura:** `lancada`, `ignorada` (com o `motivo`: `propaganda`, `informativo` ou `teste`), `duplicada`, `semCadastro` (com o `motivo`: `semCartao`, `cartaoAmbiguo`, `semConta`, `contaAmbigua` ou `contaForaDoFluxo`) e `naoEntendida`. A Function grava também o `processadaEm`. A cada leitura, a captura fica só com os campos do resultado novo: a reprocessada perde o motivo, a origem da duplicata, o lançamento e o `expiraEm` do resultado anterior.
 
 **TTL.** A captura `ignorada` e a `duplicada` levam o `expiraEm`, 30 dias depois do aviso, e o Firestore a apaga pela política de TTL do `firestore.indexes.json`. As outras ficam.
 
