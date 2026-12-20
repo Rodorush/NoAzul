@@ -47,7 +47,7 @@ Retrato de 20/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-**C2, MVP Android**, aberto (etiqueta `C2 MVP`), com 18 cartões e 64 pontos, 10 deles e 40 pontos concluídos (medido em 20/12/2026). O banco e os finais nos cadastros (C1mHNs26) e os parsers por banco (D5zP5D5T) estão em teste. O objetivo é um fluxo de caixa sólido no app, conta a conta, com as categorias, conferido contra o saldo de cada conta no banco. A planilha segue em uso como referência aproximada. O trabalho do ciclo fica na branch `feat/c2-mvp`.
+**C2, MVP Android**, aberto (etiqueta `C2 MVP`), com 18 cartões e 64 pontos, 12 deles e 50 pontos concluídos (medido em 20/12/2026). O objetivo é um fluxo de caixa sólido no app, conta a conta, com as categorias, conferido contra o saldo de cada conta no banco. A planilha segue em uso como referência aproximada. O trabalho do ciclo fica na branch `feat/c2-mvp`.
 
 **C1, coletor de notificações**, também aberto (etiqueta `C1 Coletor`). Os 10 cartões e os 21 pontos estão concluídos, e o código está na `main`. Falta só o tempo de amostra: as capturas reais começaram em 13/12, e o ciclo fecha quando elas cobrirem de 1 a 2 semanas. O segundo celular, do outro membro da casa, entra só perto do uso beta.
 
