@@ -9,12 +9,13 @@ Retrato de 20/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - Login Google ativo.
   - App Android `br.com.rodorush.noazul` com o SHA-1 da chave de debug desta máquina.
   - Firestore `(default)` em `southamerica-east1`. Só os membros leem a casa, o cliente só cria captura, e o membro cria e altera os cadastros, as recorrências, os lançamentos manuais, transferência e fatura do cartão incluídas, as compras manuais no cartão e as âncoras, uma por conta por dia e a do caixa todo. No lançamento importado, o cliente muda só a categoria.
-  - As regras publicadas ainda não aceitam o banco e os finais nos cadastros nem a compra e o lançamento do push. O `firestore.rules` da `feat/c2-mvp` os aceita e espera o deploy, junto com o `firestore.indexes.json`, que liga o TTL das capturas.
-  - Nenhuma Cloud Function publicada. A `interpretarCaptura`, em `functions/`, espera o deploy na `feat/c2-mvp`.
+  - As regras publicadas são as do `firestore.rules` da `feat/c2-mvp`, com o TTL das capturas do `firestore.indexes.json`.
+  - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`. O Artifact Registry da região apaga as imagens com mais de 1 dia.
   - A casa do casal existe, por enquanto só com o uid do usuário. O segundo membro entra pelo `scripts/casa.mjs adicionar`.
   - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. No fluxo de caixa estão as 3 contas correntes e 1 das 4 caixinhas, que o casal marcou no app (medido em 18/12/2026). A pessoa do usuário está ligada ao uid dele, e a do segundo membro espera ele entrar no app.
-  - A casa não tem lançamento, recorrência nem compra no cartão (medido em 19/12/2026). As contas e o cartão ainda não têm o banco, e não há cartão do Nubank nem conta ou cartão do Inter.
-  - A casa tem 114 capturas reais, de 13/12 a 20/12, todas `nova` (medido em 20/12/2026). Ela tem as âncoras da primeira conferência real, uma por conta do fluxo e a do caixa todo, no fim de 17/12 (medido em 18/12/2026). O histórico da planilha volta na importação final, com ajuste, no C7.
+  - A casa não tem recorrência nem lançamento à mão. Os 24 lançamentos e as 9 compras no cartão vieram do push (medido em 20/12/2026).
+  - As 3 contas correntes e o cartão Mercado Pago têm o banco. Não há cartão do Nubank nem conta ou cartão do Inter.
+  - A casa tem 115 capturas reais, de 13/12 a 20/12: 33 lançadas, 19 `semCadastro` das compras no Nubank e no Inter, 17 `nova` da Carteira do Google e o resto ignorado ou duplicado (medido em 20/12/2026). Ela tem as âncoras da primeira conferência real, uma por conta do fluxo e a do caixa todo, no fim de 17/12 (medido em 18/12/2026). O histórico da planilha volta na importação final, com ajuste, no C7.
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o texto e o canal, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
@@ -46,7 +47,7 @@ Retrato de 20/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-**C2, MVP Android**, aberto (etiqueta `C2 MVP`), com 18 cartões e 64 pontos, 10 deles e 40 pontos concluídos (medido em 20/12/2026). Em andamento, o banco e os finais nos cadastros (C1mHNs26) e os parsers por banco (D5zP5D5T), os dois com o código na branch e à espera do deploy. O objetivo é um fluxo de caixa sólido no app, conta a conta, com as categorias, conferido contra o saldo de cada conta no banco. A planilha segue em uso como referência aproximada. O trabalho do ciclo fica na branch `feat/c2-mvp`.
+**C2, MVP Android**, aberto (etiqueta `C2 MVP`), com 18 cartões e 64 pontos, 10 deles e 40 pontos concluídos (medido em 20/12/2026). O banco e os finais nos cadastros (C1mHNs26) estão em teste. Os parsers por banco (D5zP5D5T) estão publicados, e falta o teste no aparelho. O objetivo é um fluxo de caixa sólido no app, conta a conta, com as categorias, conferido contra o saldo de cada conta no banco. A planilha segue em uso como referência aproximada. O trabalho do ciclo fica na branch `feat/c2-mvp`.
 
 **C1, coletor de notificações**, também aberto (etiqueta `C1 Coletor`). Os 10 cartões e os 21 pontos estão concluídos, e o código está na `main`. Falta só o tempo de amostra: as capturas reais começaram em 13/12, e o ciclo fecha quando elas cobrirem de 1 a 2 semanas. O segundo celular, do outro membro da casa, entra só perto do uso beta.
 
@@ -54,8 +55,8 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Publicar as regras e o TTL (`firebase deploy --only firestore`) e testar no aparelho o banco nas contas e no cartão Mercado Pago. Depois o casal cadastra o cartão do Nubank e a conta e o cartão do Inter, com os finais.
-2. Instalar o build do push, publicar a Function (`FUNCTIONS_DISCOVERY_TIMEOUT=120 firebase deploy --only functions`), reprocessar as capturas pelo `scripts/capturas.mjs` e testar no aparelho.
+1. O casal cadastra o cartão do Nubank e a conta e o cartão do Inter, com os finais, e as capturas `semCadastro` se reprocessam (`scripts/capturas.mjs reprocessar <hid> --status semCadastro --gravar`).
+2. O teste do D5zP5D5T no aparelho: apagar e desfazer o que veio do push, e o próximo aviso real chegando ao app sozinho.
 3. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
 
 ## Em aberto
