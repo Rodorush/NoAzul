@@ -10,6 +10,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "gcp-build": "",
     "test": "tsc && node --test \"lib/test/*.test.js\"",
     "test:emulador": "tsc && FUNCTIONS_DISCOVERY_TIMEOUT=120 firebase emulators:exec --only firestore,functions --project demo-noazul \"node --test lib/test/emulador.test.js\""
   },
