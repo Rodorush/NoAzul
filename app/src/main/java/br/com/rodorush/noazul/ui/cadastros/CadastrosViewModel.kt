@@ -64,6 +64,9 @@ class CadastrosViewModel(
     private val _aviso = MutableStateFlow<AvisoCadastros?>(null)
     val aviso: StateFlow<AvisoCadastros?> = _aviso.asStateFlow()
 
+    /** A conta do último [EstadoCadastros.Pronto] emitido. */
+    private var uidDoPronto: String? = null
+
     /** Lê de novo a casa e os cadastros, depois de a casa não ser achada ou de a leitura falhar. */
     fun tentarDeNovo() {
         tentativas.value++
@@ -89,7 +92,9 @@ class CadastrosViewModel(
     }
 
     private fun daConta(uid: String): Flow<EstadoCadastros> = flow {
-        emit(EstadoCadastros.Carregando)
+        // A volta à tela, depois de a lista parar de ouvir, recomeça daqui. Sem o carregando, o
+        // formulário aberto não perde o que foi digitado. A conta nova carrega.
+        if (uidDoPronto != uid || estado.value !is EstadoCadastros.Pronto) emit(EstadoCadastros.Carregando)
         val hid = casas.casaDe(uid)
         if (hid == null) {
             emit(EstadoCadastros.SemCasa)
@@ -102,6 +107,7 @@ class CadastrosViewModel(
                 repositorio.cartoes(hid),
                 repositorio.categorias(hid),
             ) { pessoas, contas, cartoes, categorias ->
+                uidDoPronto = uid
                 EstadoCadastros.Pronto(
                     hid,
                     Cadastros(

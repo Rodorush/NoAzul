@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -84,13 +85,31 @@ class CadastrosViewModelTest {
     }
 
     @Test
-    fun `a troca de conta le os cadastros da casa da conta nova`() = runTest(despachante) {
+    fun `a volta a tela depois da parada nao passa pelo carregando`() = runTest(despachante) {
+        repositorio.dados("casa1").pessoas.value = listOf(Pessoa("p1", "Ana"))
+        val primeira = backgroundScope.launch { viewModel.estado.collect {} }
+        assertEquals("casa1", pronto().hid)
+        primeira.cancel()
+        advanceTimeBy(6_000)
+
+        val vistos = mutableListOf<EstadoCadastros>()
+        backgroundScope.launch { viewModel.estado.collect { vistos += it } }
+
+        assertTrue(vistos.none { it is EstadoCadastros.Carregando })
+        assertEquals(listOf("Ana"), pronto().cadastros.pessoas.map { it.nome })
+    }
+
+    @Test
+    fun `a troca de conta passa pelo carregando e le os cadastros da casa da conta nova`() = runTest(despachante) {
         casas.casas["bia"] = "casa2"
         repositorio.dados("casa2").pessoas.value = listOf(Pessoa("p9", "Caio"))
-        observar()
+        val vistos = mutableListOf<EstadoCadastros>()
+        backgroundScope.launch { viewModel.estado.collect { vistos += it } }
         assertEquals("casa1", pronto().hid)
+        vistos.clear()
 
         auth.usuario.value = Usuario(uid = "bia", nome = null)
+        assertEquals(EstadoCadastros.Carregando, vistos.first())
         assertEquals("casa2", pronto().hid)
         assertEquals(listOf("Caio"), pronto().cadastros.pessoas.map { it.nome })
 
