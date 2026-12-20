@@ -65,6 +65,7 @@
     <string name="cadastros_conta_detalhe">%1$s · %2$s</string>
     <string name="cadastros_conta_no_fluxo">no fluxo de caixa</string>
     <string name="cadastros_cartao_detalhe">%1$s · fecha dia %2$d, vence dia %3$d · débito em %4$s</string>
+    <string name="cadastros_cartao_finais">finais %1$s</string>
     <string name="cadastros_categoria_primeiro_nivel">Categoria</string>
     <string name="cadastros_categoria_sub">Subcategoria de %1$s</string>
     <string name="cadastros_desconhecido">(não encontrado)</string>
@@ -84,6 +85,12 @@
     <string name="cadastros_conta_debito">Débito da fatura</string>
     <string name="cadastros_dia_fechamento">Dia do fechamento</string>
     <string name="cadastros_dia_vencimento">Dia do vencimento</string>
+    <string name="cadastros_banco">Banco</string>
+    <string name="cadastros_banco_nenhum">Nenhum</string>
+    <string name="cadastros_banco_dica">É por ele que o aviso do banco acha onde cair.</string>
+    <string name="cadastros_finais">Finais do cartão</string>
+    <string name="cadastros_finais_exemplo">0001, 5678</string>
+    <string name="cadastros_finais_dica">Os 4 últimos dígitos de cada cartão desta fatura, como o físico e o virtual.</string>
     <string name="cadastros_mae">Dentro de</string>
     <string name="cadastros_mae_nenhuma">Nenhuma: é uma categoria</string>
     <string name="cadastros_nivel_fixo">É uma categoria. O nível não muda depois de criada.</string>
@@ -99,6 +106,9 @@
     <string name="cadastros_erro_conta_debito">Escolha uma conta corrente do fluxo de caixa para o débito.</string>
     <string name="cadastros_erro_conta_debita_cartao">Esta conta debita a fatura de um cartão ativo e não sai do fluxo de caixa.</string>
     <string name="cadastros_erro_dia">O dia vai de %1$d a %2$d.</string>
+    <string name="cadastros_erro_finais">Cada final tem 4 dígitos, separados por vírgula.</string>
+    <string name="cadastros_erro_finais_max">O cartão tem até %1$d finais, de 4 dígitos cada.</string>
+    <string name="cadastros_erro_final_repetido">Um destes finais já é de outro cartão ativo do mesmo banco.</string>
     <string name="cadastros_erro_mae">Escolha uma categoria de primeiro nível.</string>
     <string name="cadastros_erro_tipo">O tipo da conta não muda depois de criada.</string>
     <string name="cadastros_erro_nivel">A categoria não muda de nível depois de criada.</string>

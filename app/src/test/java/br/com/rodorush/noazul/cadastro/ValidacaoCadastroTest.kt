@@ -112,6 +112,43 @@ class ValidacaoCadastroTest {
     }
 
     @Test
+    fun `os finais digitados saem na ordem, sem repetir, separados por virgula ou espaco`() {
+        assertEquals(listOf("0001", "5678"), ValidacaoCadastro.finais("0001, 5678"))
+        assertEquals(listOf("0001", "5678"), ValidacaoCadastro.finais(" 0001,5678 0001 "))
+        assertEquals(emptyList<String>(), ValidacaoCadastro.finais(""))
+        assertEquals(emptyList<String>(), ValidacaoCadastro.finais(" , "))
+        assertNull(ValidacaoCadastro.finais("006"))
+        assertNull(ValidacaoCadastro.finais("00061"))
+        assertNull(ValidacaoCadastro.finais("0001, 56a8"))
+    }
+
+    @Test
+    fun `o cartao tem ate 10 finais de 4 digitos, sem repetir`() {
+        val dez = (1..10).map { "%04d".format(it) }
+        assertNull(ValidacaoCadastro.validar(cartao().copy(finais = dez), base))
+        assertNull(ValidacaoCadastro.validar(cartao().copy(banco = Banco.NUBANK, finais = listOf("0001")), base))
+        assertEquals(ErroCadastro.FINAIS_INVALIDOS, ValidacaoCadastro.validar(cartao().copy(finais = dez + "0011"), base))
+        assertEquals(ErroCadastro.FINAIS_INVALIDOS, ValidacaoCadastro.validar(cartao().copy(finais = listOf("123")), base))
+        assertEquals(ErroCadastro.FINAIS_INVALIDOS, ValidacaoCadastro.validar(cartao().copy(finais = listOf("0001", "0001")), base))
+    }
+
+    @Test
+    fun `o final nao se repete em dois cartoes ativos do mesmo banco`() {
+        val nubank = Cartao("nu", "Nubank", "ana", "corrente", 3, 10, banco = Banco.NUBANK, finais = listOf("0001", "5678"))
+        val arquivado = Cartao("velho", "Antigo", "ana", "corrente", 3, 10, arquivada = true, banco = Banco.INTER, finais = listOf("0002"))
+        val comCartoes = base.copy(cartoes = listOf(nubank, arquivado))
+        val novo = cartao().copy(banco = Banco.NUBANK, finais = listOf("5678"))
+
+        assertEquals(ErroCadastro.FINAL_REPETIDO, ValidacaoCadastro.validar(novo, comCartoes))
+        // O mesmo cartão, editado, não colide com ele mesmo.
+        assertNull(ValidacaoCadastro.validar(nubank.copy(nome = "Nubank Gold"), comCartoes))
+        // Outro banco, cartão arquivado ou cartão novo arquivado não colidem.
+        assertNull(ValidacaoCadastro.validar(novo.copy(banco = Banco.INTER), comCartoes))
+        assertNull(ValidacaoCadastro.validar(cartao().copy(banco = Banco.INTER, finais = listOf("0002")), comCartoes))
+        assertNull(ValidacaoCadastro.validar(novo.copy(arquivada = true), comCartoes))
+    }
+
+    @Test
     fun `o titular do cartao tem de ser pessoa da casa`() {
         assertEquals(ErroCadastro.TITULAR_INVALIDO, ValidacaoCadastro.validar(cartao().copy(titular = "caio"), base))
     }

@@ -59,6 +59,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.rodorush.noazul.R
+import br.com.rodorush.noazul.cadastro.Banco
 import br.com.rodorush.noazul.cadastro.Cadastro
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Cartao
@@ -251,15 +252,21 @@ private fun linhas(aba: AbaCadastros, c: Cadastros, mostrarArquivados: Boolean):
             val noFluxo = stringResource(R.string.cadastros_conta_no_fluxo)
             c.contas.filter(visivel).map {
                 val tipo = if (it.tipo == TipoConta.CAIXA) caixa else investimento
-                val texto = detalhe.format(tipo, nomePessoa(it.titular)) + if (it.fluxoDeCaixa) " · $noFluxo" else ""
-                Linha(it.id, it.nome, texto, it.arquivada)
+                val partes = listOfNotNull(detalhe.format(tipo, nomePessoa(it.titular)), it.banco?.nome, if (it.fluxoDeCaixa) noFluxo else null)
+                Linha(it.id, it.nome, partes.joinToString(" · "), it.arquivada)
             }
         }
         AbaCadastros.CARTOES -> {
             val detalhe = stringResource(R.string.cadastros_cartao_detalhe)
+            val finais = stringResource(R.string.cadastros_cartao_finais)
             c.cartoes.filter(visivel).map { k ->
                 val conta = c.contas.firstOrNull { it.id == k.contaDebito }?.nome ?: desconhecido
-                Linha(k.id, k.nome, detalhe.format(nomePessoa(k.titular), k.diaFechamento, k.diaVencimento, conta), k.arquivada)
+                val partes = listOfNotNull(
+                    k.banco?.nome,
+                    detalhe.format(nomePessoa(k.titular), k.diaFechamento, k.diaVencimento, conta),
+                    k.finais.takeIf { it.isNotEmpty() }?.let { finais.format(it.joinToString(", ")) },
+                )
+                Linha(k.id, k.nome, partes.joinToString(" · "), k.arquivada)
             }
         }
         AbaCadastros.CATEGORIAS -> {
@@ -447,6 +454,8 @@ private fun DialogoConta(
     var fluxo by rememberSaveable { mutableStateOf(original?.fluxoDeCaixa) }
     val noFluxo = fluxo ?: (tipo == TipoConta.CAIXA)
     var titular by rememberSaveable { mutableStateOf(original?.titular ?: titulares.singleOrNull()?.id) }
+    // Vazio quando não há banco.
+    var banco by rememberSaveable { mutableStateOf(original?.banco?.valor.orEmpty()) }
     var erro by remember { mutableStateOf<ErroCadastro?>(null) }
     DialogoCadastro(
         titulo = original?.nome ?: stringResource(R.string.cadastros_nova_conta),
@@ -454,7 +463,7 @@ private fun DialogoConta(
         podeSalvar = ValidacaoCadastro.nome(nome.trim()) == null && titular != null,
         erro = erro,
         onSalvar = {
-            val conta = Conta(original?.id.orEmpty(), nome, tipo, titular.orEmpty(), original?.arquivada ?: false, noFluxo)
+            val conta = Conta(original?.id.orEmpty(), nome, tipo, titular.orEmpty(), original?.arquivada ?: false, noFluxo, Banco.de(banco))
             erro = gravar(conta, onSalvar, onFechar)
         },
         onArquivar = { original?.let { erro = gravar(it.copy(arquivada = !it.arquivada), onSalvar, onFechar) } },
@@ -499,6 +508,7 @@ private fun DialogoConta(
             Switch(checked = noFluxo, onCheckedChange = null)
         }
         Seletor(stringResource(R.string.cadastros_titular), titulares.map { it.id to it.nome }, titular) { titular = it }
+        SeletorBanco(banco) { banco = it }
     }
 }
 
@@ -518,12 +528,17 @@ private fun DialogoCartao(
     var contaDebito by rememberSaveable { mutableStateOf(original?.contaDebito ?: contasCorrentes.singleOrNull()?.id) }
     var fechamento by rememberSaveable { mutableStateOf(original?.diaFechamento?.toString().orEmpty()) }
     var vencimento by rememberSaveable { mutableStateOf(original?.diaVencimento?.toString().orEmpty()) }
+    // No cartão novo, até ser tocado, o banco é o da conta de débito. Vazio é sem banco.
+    var bancoEscolhido by rememberSaveable { mutableStateOf(original?.let { it.banco?.valor.orEmpty() }) }
+    val banco = bancoEscolhido ?: cadastros.contas.firstOrNull { it.id == contaDebito }?.banco?.valor.orEmpty()
+    var finais by rememberSaveable { mutableStateOf(original?.finais?.joinToString(", ").orEmpty()) }
+    val listaDeFinais = ValidacaoCadastro.finais(finais)
     var erro by remember { mutableStateOf<ErroCadastro?>(null) }
     DialogoCadastro(
         titulo = original?.nome ?: stringResource(R.string.cadastros_novo_cartao),
         original = original,
         podeSalvar = ValidacaoCadastro.nome(nome.trim()) == null && titular != null && contaDebito != null &&
-            diaValido(fechamento) && diaValido(vencimento),
+            diaValido(fechamento) && diaValido(vencimento) && listaDeFinais != null,
         erro = erro,
         onSalvar = {
             val cartao = Cartao(
@@ -534,6 +549,8 @@ private fun DialogoCartao(
                 diaFechamento = fechamento.toIntOrNull() ?: 0,
                 diaVencimento = vencimento.toIntOrNull() ?: 0,
                 arquivada = original?.arquivada ?: false,
+                banco = Banco.de(banco),
+                finais = listaDeFinais.orEmpty(),
             )
             erro = gravar(cartao, onSalvar, onFechar)
         },
@@ -547,7 +564,40 @@ private fun DialogoCartao(
         }
         CampoDia(stringResource(R.string.cadastros_dia_fechamento), fechamento) { fechamento = it }
         CampoDia(stringResource(R.string.cadastros_dia_vencimento), vencimento) { vencimento = it }
+        SeletorBanco(banco) { bancoEscolhido = it }
+        CampoFinais(finais, invalido = listaDeFinais == null) { finais = it }
     }
+}
+
+/** O banco da conta ou do cartão, com "Nenhum" no id vazio. */
+@Composable
+private fun SeletorBanco(banco: String, onBanco: (String) -> Unit) {
+    Column {
+        Seletor(
+            stringResource(R.string.cadastros_banco),
+            listOf("" to stringResource(R.string.cadastros_banco_nenhum)) + Banco.entries.map { it.valor to it.nome },
+            banco,
+            onEscolher = onBanco,
+        )
+        Rotulo(stringResource(R.string.cadastros_banco_dica))
+    }
+}
+
+@Composable
+private fun CampoFinais(finais: String, invalido: Boolean, onFinais: (String) -> Unit) {
+    OutlinedTextField(
+        value = finais,
+        onValueChange = { novo -> if (novo.all { it.isDigit() || it == ',' || it == ' ' }) onFinais(novo) },
+        label = { Text(stringResource(R.string.cadastros_finais)) },
+        placeholder = { Text(stringResource(R.string.cadastros_finais_exemplo)) },
+        singleLine = true,
+        isError = invalido,
+        supportingText = {
+            Text(stringResource(if (invalido) R.string.cadastros_erro_finais else R.string.cadastros_finais_dica))
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
@@ -645,6 +695,8 @@ private fun mensagem(erro: ErroCadastro): String = when (erro) {
     ErroCadastro.CONTA_DEBITA_CARTAO -> stringResource(R.string.cadastros_erro_conta_debita_cartao)
     ErroCadastro.DIA_INVALIDO ->
         stringResource(R.string.cadastros_erro_dia, ValidacaoCadastro.DIA_MIN, ValidacaoCadastro.DIA_MAX)
+    ErroCadastro.FINAIS_INVALIDOS -> stringResource(R.string.cadastros_erro_finais_max, ValidacaoCadastro.FINAIS_MAX)
+    ErroCadastro.FINAL_REPETIDO -> stringResource(R.string.cadastros_erro_final_repetido)
     ErroCadastro.MAE_INVALIDA -> stringResource(R.string.cadastros_erro_mae)
     ErroCadastro.TIPO_IMUTAVEL -> stringResource(R.string.cadastros_erro_tipo)
     ErroCadastro.NIVEL_IMUTAVEL -> stringResource(R.string.cadastros_erro_nivel)

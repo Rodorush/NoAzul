@@ -37,11 +37,36 @@ enum class TipoConta(val valor: String) {
 }
 
 /**
+ * Banco de uma conta ou de um cartão, com o id gravado no Firestore. É por ele que a Cloud Function
+ * acha a conta ou o cartão do aviso do push: os ids têm de bater com os de `functions/src/bancos.ts`.
+ * Há um por banco da [br.com.rodorush.noazul.captura.Allowlist], e o Itaucard é o [ITAU].
+ */
+enum class Banco(val valor: String, val nome: String) {
+    NUBANK("nubank", "Nubank"),
+    INTER("inter", "Inter"),
+    MERCADO_PAGO("mercadopago", "Mercado Pago"),
+    BRADESCO("bradesco", "Bradesco"),
+    BANCO_DO_BRASIL("bb", "Banco do Brasil"),
+    ITAU("itau", "Itaú"),
+    XP("xp", "XP"),
+    CAIXA("caixa", "Caixa"),
+    PICPAY("picpay", "PicPay"),
+    PAYPAL("paypal", "PayPal"),
+    ;
+
+    companion object {
+        fun de(valor: String?): Banco? = entries.firstOrNull { it.valor == valor }
+    }
+}
+
+/**
  * Conta da casa. O tipo não muda depois de criado.
  *
  * @property titular id da [Pessoa] dona da conta.
  * @property fluxoDeCaixa se o saldo da conta entra no fluxo de caixa. Não depende do tipo: a conta
  * corrente nasce no fluxo, e o investimento, fora dele, e a marca muda quando o casal quiser.
+ * @property banco onde a conta fica, ou `null` quando não foi dito. Sem ele, o aviso do push não acha
+ * a conta.
  */
 data class Conta(
     override val id: String,
@@ -50,6 +75,7 @@ data class Conta(
     val titular: String,
     override val arquivada: Boolean = false,
     val fluxoDeCaixa: Boolean = tipo == TipoConta.CAIXA,
+    val banco: Banco? = null,
 ) : Cadastro
 
 /**
@@ -58,6 +84,9 @@ data class Conta(
  *
  * @property titular id da [Pessoa] dona do cartão.
  * @property contaDebito id da [Conta] corrente, no fluxo de caixa, onde a fatura é debitada.
+ * @property banco o emissor do cartão, ou `null` quando não foi dito.
+ * @property finais os 4 últimos dígitos de cada cartão da mesma fatura, como o físico e o virtual. O
+ * aviso do push que traz o final cai no cartão do mesmo banco que tem esse final.
  */
 data class Cartao(
     override val id: String,
@@ -67,6 +96,8 @@ data class Cartao(
     val diaFechamento: Int,
     val diaVencimento: Int,
     override val arquivada: Boolean = false,
+    val banco: Banco? = null,
+    val finais: List<String> = emptyList(),
 ) : Cadastro
 
 /**

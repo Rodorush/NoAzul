@@ -10,6 +10,12 @@ enum class ErroCadastro {
     /** A conta debita um cartão ativo e não pode sair do fluxo de caixa. */
     CONTA_DEBITA_CARTAO,
     DIA_INVALIDO,
+
+    /** Um final sem 4 dígitos, ou mais de [ValidacaoCadastro.FINAIS_MAX] finais. */
+    FINAIS_INVALIDOS,
+
+    /** O final já é de outro cartão ativo do mesmo banco, e o aviso do push não saberia qual é. */
+    FINAL_REPETIDO,
     MAE_INVALIDA,
     TIPO_IMUTAVEL,
     NIVEL_IMUTAVEL,
@@ -29,6 +35,20 @@ object ValidacaoCadastro {
 
     const val DIA_MIN = 1
     const val DIA_MAX = 31
+
+    /** Quantos finais um cartão tem no máximo, como na regra do Firestore. */
+    const val FINAIS_MAX = 10
+
+    private val FINAL = Regex("[0-9]{4}")
+
+    /**
+     * Os finais digitados, como `"0001, 5678"`, na ordem e sem repetir, ou `null` quando algum não
+     * tem 4 dígitos. Vírgula, espaço e ponto e vírgula separam.
+     */
+    fun finais(texto: String): List<String>? {
+        val partes = texto.split(',', ';', ' ').map(String::trim).filter(String::isNotEmpty).distinct()
+        return partes.takeIf { lista -> lista.all { FINAL.matches(it) } }
+    }
 
     /** Erro do nome, que já chega sem espaço nas pontas, ou `null` se ele vale. */
     fun nome(nome: String): ErroCadastro? = when {
@@ -66,6 +86,11 @@ object ValidacaoCadastro {
             ErroCadastro.CONTA_DEBITO_INVALIDA
         cartao.diaFechamento !in DIA_MIN..DIA_MAX || cartao.diaVencimento !in DIA_MIN..DIA_MAX ->
             ErroCadastro.DIA_INVALIDO
+        cartao.finais.size > FINAIS_MAX || cartao.finais.any { !FINAL.matches(it) } ||
+            cartao.finais.distinct().size != cartao.finais.size -> ErroCadastro.FINAIS_INVALIDOS
+        !cartao.arquivada && cartao.finais.isNotEmpty() && base.cartoes.any { outro ->
+            outro.id != cartao.id && !outro.arquivada && outro.banco == cartao.banco && outro.finais.any { it in cartao.finais }
+        } -> ErroCadastro.FINAL_REPETIDO
         else -> null
     }
 

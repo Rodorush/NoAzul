@@ -3,6 +3,7 @@ package br.com.rodorush.noazul.cadastro
 import br.com.rodorush.customlogs.Log
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.SetOptions
@@ -30,6 +31,7 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
             arquivada = d.arquivada(),
             // A conta gravada antes da marca segue o tipo, como a conta nova.
             fluxoDeCaixa = d.getBoolean("fluxoDeCaixa") ?: (tipo == TipoConta.CAIXA),
+            banco = Banco.de(d.getString("banco")),
         )
     }
 
@@ -42,6 +44,8 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
             diaFechamento = d.getLong("diaFechamento")?.toInt() ?: return@observar null,
             diaVencimento = d.getLong("diaVencimento")?.toInt() ?: return@observar null,
             arquivada = d.arquivada(),
+            banco = Banco.de(d.getString("banco")),
+            finais = d.getString("finais")?.split(',')?.filter(String::isNotEmpty).orEmpty(),
         )
     }
 
@@ -53,12 +57,15 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
         val (colecao, dados) = when (cadastro) {
             // Sem o uid: só o admin o grava, e o merge mantém o que já está lá.
             is Pessoa -> PESSOAS to mapOf("nome" to cadastro.nome, "arquivada" to cadastro.arquivada)
+            // O banco e os finais vazios saem do documento, e não ficam como texto vazio, que a
+            // regra recusa.
             is Conta -> CONTAS to mapOf(
                 "nome" to cadastro.nome,
                 "tipo" to cadastro.tipo.valor,
                 "titular" to cadastro.titular,
                 "arquivada" to cadastro.arquivada,
                 "fluxoDeCaixa" to cadastro.fluxoDeCaixa,
+                "banco" to (cadastro.banco?.valor ?: FieldValue.delete()),
             )
             is Cartao -> CARTOES to mapOf(
                 "nome" to cadastro.nome,
@@ -67,6 +74,8 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
                 "diaFechamento" to cadastro.diaFechamento.toLong(),
                 "diaVencimento" to cadastro.diaVencimento.toLong(),
                 "arquivada" to cadastro.arquivada,
+                "banco" to (cadastro.banco?.valor ?: FieldValue.delete()),
+                "finais" to (cadastro.finais.takeIf { it.isNotEmpty() }?.joinToString(",") ?: FieldValue.delete()),
             )
             is Categoria -> CATEGORIAS to buildMap {
                 put("nome", cadastro.nome)
