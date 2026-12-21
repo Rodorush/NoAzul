@@ -2,15 +2,16 @@ import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
 import { classificar } from './classificar.js';
 import { lancar } from './lancar.js';
 import type { Cartao, Conta } from './tipos.js';
-
-/** Dois avisos iguais do mesmo app com até esse intervalo são o mesmo aviso repetido. */
-export const JANELA_DUPLICATA_MS = 10_000;
+import { JANELA_CARTEIRA_MS, carteiraSemPar, parDaCarteira, repeticaoDe, type Vizinha } from './vizinhas.js';
 
 /** A captura ignorada ou duplicada se apaga depois disso, pela política de TTL do campo `expiraEm`. */
 export const VIDA_DA_IGNORADA_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** O que aconteceu com a captura, para o log, sem texto nem valor. */
-export type Resultado = { status: string; motivo?: string };
+/**
+ * O que aconteceu com a captura, para o log, sem texto nem valor. O `carteira` é o id da captura da
+ * Carteira do Google que o aviso do banco absorveu.
+ */
+export type Resultado = { status: string; motivo?: string; carteira?: string };
 
 function contaDe(id: string, d: FirebaseFirestore.DocumentData): Conta {
   return { id, tipo: d.tipo, banco: d.banco, fluxoDeCaixa: d.fluxoDeCaixa === true, arquivada: d.arquivada === true };
@@ -19,6 +20,24 @@ function contaDe(id: string, d: FirebaseFirestore.DocumentData): Conta {
 function cartaoDe(id: string, d: FirebaseFirestore.DocumentData): Cartao {
   const finais = typeof d.finais === 'string' ? d.finais.split(',').filter(Boolean) : [];
   return { id, banco: d.banco, finais, arquivada: d.arquivada === true };
+}
+
+function vizinhaDe(d: FirebaseFirestore.QueryDocumentSnapshot): Vizinha {
+  return {
+    id: d.id,
+    pacote: String(d.get('pacote')),
+    titulo: d.get('titulo') as string | undefined,
+    texto: String(d.get('texto')),
+    canal: d.get('canal') as string | undefined,
+    postedAtMs: (d.get('postedAt') as Timestamp).toMillis(),
+    status: String(d.get('status')),
+    duplicadaDe: d.get('duplicadaDe') as string | undefined,
+  };
+}
+
+/** O fim do prazo de TTL da captura ignorada ou duplicada postada em [postedAtMs]. */
+function expiraEmDe(postedAtMs: number): Timestamp {
+  return Timestamp.fromMillis(postedAtMs + VIDA_DA_IGNORADA_MS);
 }
 
 /** Os campos que a captura recebe com o resultado. Cada um vale só para alguns status. */
@@ -50,13 +69,16 @@ function resultado(campos: CamposDoResultado) {
  * Interpreta a captura `households/{hid}/captures/{id}` com status `nova`, numa transação, e grava o
  * resultado nela, sem os campos do resultado anterior. A captura que não está `nova` não muda.
  *
- * - O aviso igual a outro do mesmo app, com até [JANELA_DUPLICATA_MS] depois dele, vira `duplicada`.
+ * - O aviso igual a outro do mesmo app, com até 10 s depois dele, vira `duplicada` (`repeticaoDe`).
+ * - O aviso da Carteira do Google vira `duplicada` do aviso do banco da mesma operação (`parDaCarteira`)
+ *   ou, sem ele, `naoEntendida`, para a caixa de entrada.
  * - A propaganda, o aviso sem dinheiro e o do teste viram `ignorada`, com o `motivo`.
  * - O aviso reconhecido vira compra ou lançamento com o id `cap-{id}`, criado só se ainda não existe, e
  *   a captura vira `lancada`. Sem a conta ou o cartão, ela vira `semCadastro`, com o `motivo`, e vai
  *   para a caixa de entrada do app.
- * - O resto vira `naoEntendida`, também para a caixa de entrada, e o pacote sem parser, como a Carteira
- *   do Google, fica `nova`.
+ * - O resto vira `naoEntendida`, também para a caixa de entrada.
+ * - O aviso do banco lançado, `semCadastro` ou `naoEntendida` absorve a captura da Carteira que chegou
+ *   antes dele e ficou sem par (`carteiraSemPar`): ela vira `duplicada` dele, na mesma transação.
  */
 export async function processar(db: Firestore, hid: string, id: string): Promise<Resultado | null> {
   const casa = db.collection('households').doc(hid);
@@ -71,38 +93,53 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
       texto: String(snap.get('texto')),
       canal: snap.get('canal') as string | undefined,
     };
-    const expiraEm = Timestamp.fromMillis(postedAt.toMillis() + VIDA_DA_IGNORADA_MS);
+    const instante = postedAt.toMillis();
+    const expiraEm = expiraEmDe(instante);
 
-    // A anterior vence pelo instante e, no empate, pelo id: as duas capturas chegam à mesma resposta.
-    const vizinhas = await tx.get(
+    // Duas janelas da Carteira para cada lado: a captura da Carteira já pareada com o aviso do banco
+    // vizinho também entra, para o par ser de um para um.
+    const vizinhas = (await tx.get(
       casa
         .collection('captures')
-        .where('postedAt', '>=', Timestamp.fromMillis(postedAt.toMillis() - JANELA_DUPLICATA_MS))
-        .where('postedAt', '<=', postedAt),
-    );
-    const anterior = vizinhas.docs.find((d) => {
-      if (d.id === id) return false;
-      const mesma = d.get('pacote') === captura.pacote && d.get('texto') === captura.texto
-        && (d.get('titulo') ?? '') === (captura.titulo ?? '');
-      const instante = (d.get('postedAt') as Timestamp).toMillis();
-      const antes = instante < postedAt.toMillis() || (instante === postedAt.toMillis() && d.id < id);
-      return mesma && antes;
-    });
+        .where('postedAt', '>=', Timestamp.fromMillis(instante - 2 * JANELA_CARTEIRA_MS))
+        .where('postedAt', '<=', Timestamp.fromMillis(instante + 2 * JANELA_CARTEIRA_MS)),
+    )).docs.map(vizinhaDe);
+    const esta: Vizinha = { id, ...captura, postedAtMs: instante, status: 'nova' };
+
+    const anterior = repeticaoDe(esta, vizinhas);
     if (anterior) {
       tx.update(ref, resultado({ status: 'duplicada', duplicadaDe: anterior.id, expiraEm }));
       return { status: 'duplicada' };
     }
 
+    /** Marca como duplicada desta captura a da Carteira que chegou antes e ficou sem par. Vai depois das leituras. */
+    const absorverCarteira = (): { carteira?: string } => {
+      const carteira = carteiraSemPar(esta, vizinhas);
+      if (!carteira) return {};
+      tx.update(
+        casa.collection('captures').doc(carteira.id),
+        resultado({ status: 'duplicada', duplicadaDe: id, expiraEm: expiraEmDe(carteira.postedAtMs) }),
+      );
+      return { carteira: carteira.id };
+    };
+
     const classificacao = classificar(captura);
     switch (classificacao.status) {
-      case 'semParser':
-        return { status: 'nova' };
+      case 'carteira': {
+        const par = parDaCarteira(esta, vizinhas);
+        if (par) {
+          tx.update(ref, resultado({ status: 'duplicada', duplicadaDe: par.id, expiraEm }));
+          return { status: 'duplicada' };
+        }
+        tx.update(ref, resultado({ status: 'naoEntendida' }));
+        return { status: 'naoEntendida' };
+      }
       case 'ignorada':
         tx.update(ref, resultado({ status: 'ignorada', motivo: classificacao.motivo, expiraEm }));
         return { status: 'ignorada', motivo: classificacao.motivo };
       case 'naoEntendida':
         tx.update(ref, resultado({ status: 'naoEntendida' }));
-        return { status: 'naoEntendida' };
+        return { status: 'naoEntendida', ...absorverCarteira() };
     }
 
     const [contas, cartoes] = await Promise.all([
@@ -119,12 +156,12 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
     );
     if ('semCadastro' in lancamento) {
       tx.update(ref, resultado({ status: 'semCadastro', motivo: lancamento.semCadastro }));
-      return { status: 'semCadastro', motivo: lancamento.semCadastro };
+      return { status: 'semCadastro', motivo: lancamento.semCadastro, ...absorverCarteira() };
     }
     const destino = casa.collection(lancamento.colecao).doc(lancamento.id);
     // O reprocessamento não troca o que já foi lançado, nem a categoria posta no app.
     if (!(await tx.get(destino)).exists) tx.create(destino, lancamento.dados);
     tx.update(ref, resultado({ status: 'lancada', lancamento: `${lancamento.colecao}/${lancamento.id}` }));
-    return { status: 'lancada' };
+    return { status: 'lancada', ...absorverCarteira() };
   });
 }

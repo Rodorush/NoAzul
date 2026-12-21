@@ -27,6 +27,18 @@ function captura(extra: Record<string, unknown> = {}) {
   };
 }
 
+/** O aviso da Carteira do Google com o [valor], postado em [instante]. */
+function carteira(valor: string, instante: number, extra: Record<string, unknown> = {}) {
+  return captura({
+    pacote: 'com.google.android.apps.walletnfcrel',
+    titulo: 'LOJA EXEMPLO',
+    texto: `R$\u00a0${valor} com Banco Exemplo Mastercard ••1234`,
+    canal: 'tapandpay.transactions.low',
+    postedAt: Timestamp.fromMillis(instante),
+    ...extra,
+  });
+}
+
 /** Grava a captura e espera a Function tirá-la de `nova`. */
 async function interpretada(id: string, dados: Record<string, unknown>): Promise<FirebaseFirestore.DocumentData> {
   const ref = casa.collection('captures').doc(id);
@@ -144,6 +156,56 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
     assert.equal(depois.lancamento, 'purchases/cap-rep9');
     assert.equal(depois.expiraEm, undefined);
     assert.equal(depois.duplicadaDe, undefined);
+  });
+
+  test('a Carteira depois do aviso do banco vira duplicada dele, sem lançar', async () => {
+    const base = INSTANTE + 3_600_000;
+    const texto = 'Compra de R$ 7,77 APROVADA em LOJA EXEMPLO para o cartão com final 1234.';
+    assert.equal((await interpretada('cw-banco1', captura({ texto, postedAt: Timestamp.fromMillis(base) }))).status, 'lancada');
+    const w = await interpretada('cw-carteira1', carteira('7,77', base + 3_000));
+    assert.equal(w.status, 'duplicada');
+    assert.equal(w.duplicadaDe, 'cw-banco1');
+    assert.equal((w.expiraEm as Timestamp).toMillis(), base + 3_000 + VIDA_DA_IGNORADA_MS);
+    assert.ok(!(await casa.collection('purchases').doc('cap-cw-carteira1').get()).exists);
+  });
+
+  test('a Carteira sem par fica na caixa, e o aviso do banco que chega depois a absorve', async () => {
+    const base = INSTANTE + 4_200_000;
+    assert.equal((await interpretada('cw-carteira2', carteira('8,88', base))).status, 'naoEntendida');
+    const texto = 'Compra de R$ 8,88 APROVADA em LOJA EXEMPLO para o cartão com final 1234.';
+    const banco = await interpretada('cw-banco2', captura({ texto, postedAt: Timestamp.fromMillis(base + 5_000) }));
+    assert.equal(banco.status, 'lancada');
+    assert.ok((await casa.collection('purchases').doc('cap-cw-banco2').get()).exists);
+    // Na mesma transação do aviso do banco: quando ele sai de nova, a Carteira já mudou.
+    const w = (await casa.collection('captures').doc('cw-carteira2').get()).data();
+    assert.equal(w?.status, 'duplicada');
+    assert.equal(w?.duplicadaDe, 'cw-banco2');
+    assert.equal((w?.expiraEm as Timestamp).toMillis(), base + VIDA_DA_IGNORADA_MS);
+  });
+
+  test('o Pix da Carteira acha o Pix enviado do banco, mesmo semCadastro', async () => {
+    const base = INSTANTE + 4_800_000;
+    const pix = await interpretada('cw-banco3', captura({
+      pacote: 'com.bradesco', titulo: 'Pix enviado', texto: 'Você enviou um Pix de R$ 47,00 pra Fulana Exemplo', canal: 'pix', postedAt: Timestamp.fromMillis(base),
+    }));
+    assert.equal(pix.status, 'semCadastro');
+    const w = await interpretada('cw-carteira3', carteira('47,00', base + 6_000, {
+      titulo: 'Seu Pix de R$\u00a047,00 foi concluído', texto: 'Você pagou Fulana Exemplo', canal: 'wallet.updates',
+    }));
+    assert.equal(w.status, 'duplicada');
+    assert.equal(w.duplicadaDe, 'cw-banco3');
+  });
+
+  test('o aviso não entendido de um banco sem parser também absorve a Carteira', async () => {
+    const base = INSTANTE + 5_400_000;
+    assert.equal((await interpretada('cw-carteira4', carteira('5,55', base))).status, 'naoEntendida');
+    const itau = await interpretada('cw-banco4', captura({
+      pacote: 'com.itau', titulo: 'Compra aprovada', texto: 'Compra de R$ 5,55 em LOJA EXEMPLO', canal: 'geral', postedAt: Timestamp.fromMillis(base + 2_000),
+    }));
+    assert.equal(itau.status, 'naoEntendida');
+    const w = (await casa.collection('captures').doc('cw-carteira4').get()).data();
+    assert.equal(w?.status, 'duplicada');
+    assert.equal(w?.duplicadaDe, 'cw-banco4');
   });
 
   test('o reprocessamento não troca o que já foi lançado, nem a categoria posta', async () => {

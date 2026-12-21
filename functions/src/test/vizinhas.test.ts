@@ -1,0 +1,151 @@
+// A leitura das capturas vizinhas: a repetição e o par da Carteira do Google com o aviso do banco.
+// Fixtures sintéticas, no formato dos avisos reais: nomes, valores e finais são inventados.
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { JANELA_CARTEIRA_MS, carteiraSemPar, parDaCarteira, repeticaoDe, valorDoAviso, type Vizinha } from '../vizinhas.js';
+
+const T0 = Date.UTC(2026, 11, 16, 12, 0, 0);
+
+function carteira(id: string, segundos: number, valor = '4,20', extra: Partial<Vizinha> = {}): Vizinha {
+  return {
+    id,
+    pacote: 'com.google.android.apps.walletnfcrel',
+    titulo: 'PADARIA EXEMPLO',
+    texto: `R$\u00a0${valor} com Banco Exemplo Mastercard ••1234`,
+    canal: 'tapandpay.transactions.low',
+    postedAtMs: T0 + segundos * 1000,
+    status: 'nova',
+    ...extra,
+  };
+}
+
+function nubank(id: string, segundos: number, valor = '4,20', extra: Partial<Vizinha> = {}): Vizinha {
+  return {
+    id,
+    pacote: 'com.nu.production',
+    titulo: 'Compra no crédito aprovada',
+    texto: `Compra de R$ ${valor} APROVADA em PADARIA EXEMPLO para o cartão com final 1234.`,
+    canal: 'NUBANK_NOTIFICATION_CHANNEL_TRANSACTION_UPDATES',
+    postedAtMs: T0 + segundos * 1000,
+    status: 'lancada',
+    ...extra,
+  };
+}
+
+function pixDaCarteira(id: string, segundos: number, valor: string): Vizinha {
+  return carteira(id, segundos, valor, { titulo: `Seu Pix de R$\u00a0${valor} foi concluído`, texto: 'Você pagou Fulana Exemplo', canal: 'wallet.updates' });
+}
+
+function pixDoBradesco(id: string, segundos: number, valor: string): Vizinha {
+  return {
+    id,
+    pacote: 'com.bradesco',
+    titulo: 'Pix enviado',
+    texto: `Você enviou um Pix de R$ ${valor} pra Fulana Exemplo`,
+    postedAtMs: T0 + segundos * 1000,
+    status: 'lancada',
+  };
+}
+
+describe('repetição', () => {
+  test('o mesmo aviso em até 10 s repete o primeiro, e em 25 s é outro', () => {
+    const a = carteira('a', 0);
+    const b = carteira('b', 1);
+    const c = carteira('c', 5);
+    assert.equal(repeticaoDe(c, [c, b, a])?.id, 'a');
+    assert.equal(repeticaoDe(a, [a, b, c]), null);
+    const d = carteira('d', 25);
+    assert.equal(repeticaoDe(d, [a, d]), null);
+  });
+
+  test('no empate do instante, a de id menor é a original', () => {
+    const a = carteira('a', 0);
+    const b = carteira('b', 0);
+    assert.equal(repeticaoDe(b, [a, b])?.id, 'a');
+    assert.equal(repeticaoDe(a, [a, b]), null);
+  });
+});
+
+describe('valor do aviso do banco', () => {
+  test('o reconhecido, o não entendido com valor, e nada da propaganda nem da Carteira', () => {
+    assert.equal(valorDoAviso(nubank('n', 0, '12,34')), 1234);
+    const itau: Vizinha = { id: 'i', pacote: 'com.itau', titulo: 'Compra aprovada', texto: 'Compra de R$ 4,20 em LOJA EXEMPLO', postedAtMs: T0, status: 'naoEntendida' };
+    assert.equal(valorDoAviso(itau), 420);
+    assert.equal(valorDoAviso(nubank('p', 0, '4,20', { canal: 'NUBANK_NOTIFICATION_CHANNEL_PROMOTIONS' })), null);
+    assert.equal(valorDoAviso(carteira('w', 0)), null);
+  });
+});
+
+describe('par da Carteira', () => {
+  test('é o aviso do banco de mesmo valor mais próximo, antes ou depois', () => {
+    const w = carteira('w', 0);
+    assert.equal(parDaCarteira(w, [nubank('b1', -20), w, nubank('b2', 5)])?.id, 'b2');
+    assert.equal(parDaCarteira(w, [nubank('b1', -3), w, nubank('b2', 5)])?.id, 'b1');
+  });
+
+  test('só dentro da janela e com o mesmo valor', () => {
+    const w = carteira('w', 0);
+    assert.equal(parDaCarteira(w, [w, nubank('b', JANELA_CARTEIRA_MS / 1000)])?.id, 'b');
+    assert.equal(parDaCarteira(w, [w, { ...nubank('b', 0), postedAtMs: T0 + JANELA_CARTEIRA_MS + 1 }]), null);
+    assert.equal(parDaCarteira(w, [w, nubank('b', 2, '2,31')]), null);
+  });
+
+  test('o aviso do banco ainda não lido também serve, mas a duplicada não', () => {
+    const w = carteira('w', 0);
+    assert.equal(parDaCarteira(w, [w, nubank('b', 4, '4,20', { status: 'nova' })])?.id, 'b');
+    assert.equal(parDaCarteira(w, [w, nubank('b', 4, '4,20', { status: 'duplicada', duplicadaDe: 'x' })]), null);
+  });
+
+  test('o aviso do banco sem parser também serve de par', () => {
+    const w = carteira('w', 0);
+    const itau: Vizinha = { id: 'i', pacote: 'com.itau', titulo: 'Compra aprovada', texto: 'Compra de R$ 4,20 em LOJA EXEMPLO', postedAtMs: T0 + 3000, status: 'naoEntendida' };
+    assert.equal(parDaCarteira(w, [w, itau])?.id, 'i');
+  });
+
+  test('o Pix da Carteira acha o Pix enviado do banco', () => {
+    const w = pixDaCarteira('w', 0, '47,00');
+    assert.equal(parDaCarteira(w, [w, pixDoBradesco('b', 6, '47,00')])?.id, 'b');
+  });
+
+  test('é de um para um: dois Pix iguais acham cada um o seu aviso', () => {
+    const w1 = pixDaCarteira('w1', 0, '47,00');
+    const w2 = pixDaCarteira('w2', 32, '47,00');
+    const b1 = pixDoBradesco('b1', 6, '47,00');
+    const b2 = pixDoBradesco('b2', 31, '47,00');
+    assert.equal(parDaCarteira(w1, [w1, b1, b2, w2])?.id, 'b1');
+    const w1Pareada = { ...w1, status: 'duplicada', duplicadaDe: 'b1' };
+    assert.equal(parDaCarteira(w2, [w1Pareada, b1, b2, w2])?.id, 'b2');
+    assert.equal(parDaCarteira(w2, [w1Pareada, b1, w2]), null);
+    // A própria captura, lida de novo, não se conta como a que já pareou.
+    assert.equal(parDaCarteira(w1Pareada, [w1Pareada, b1])?.id, 'b1');
+  });
+});
+
+describe('Carteira sem par absorvida pelo aviso do banco', () => {
+  test('a que ficou na caixa e a ainda não lida', () => {
+    const b = nubank('b', 0, '4,20', { status: 'nova' });
+    assert.equal(carteiraSemPar(b, [carteira('w', -5, '4,20', { status: 'naoEntendida' }), b])?.id, 'w');
+    assert.equal(carteiraSemPar(b, [carteira('w', -5), b])?.id, 'w');
+  });
+
+  test('a repetição da Carteira fica de fora, e a primeira é absorvida', () => {
+    const b = nubank('b', 0, '4,20', { status: 'nova' });
+    const w1 = carteira('w1', -5);
+    const w2 = carteira('w2', -4);
+    assert.equal(carteiraSemPar(b, [w1, w2, b])?.id, 'w1');
+  });
+
+  test('nada se o aviso já tem a sua Carteira, e nada fora da janela, do valor ou já resolvida', () => {
+    const b = nubank('b', 0, '4,20', { status: 'nova' });
+    const pareada = carteira('w1', -5, '4,20', { status: 'duplicada', duplicadaDe: 'b' });
+    assert.equal(carteiraSemPar(b, [pareada, carteira('w2', -3, '4,20', { status: 'naoEntendida' }), b]), null);
+    assert.equal(carteiraSemPar(b, [carteira('w', -61, '4,20', { status: 'naoEntendida' }), b]), null);
+    assert.equal(carteiraSemPar(b, [carteira('w', -5, '2,31', { status: 'naoEntendida' }), b]), null);
+    assert.equal(carteiraSemPar(b, [carteira('w', -5, '4,20', { status: 'lancada' }), b]), null);
+  });
+
+  test('a propaganda não absorve nada', () => {
+    const p = nubank('p', 0, '4,20', { canal: 'NUBANK_NOTIFICATION_CHANNEL_PROMOTIONS', status: 'nova' });
+    assert.equal(carteiraSemPar(p, [carteira('w', -5, '4,20', { status: 'naoEntendida' }), p]), null);
+  });
+});

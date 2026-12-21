@@ -43,7 +43,10 @@ export const BANCOS: Record<string, Banco> = {
   'com.paypal.android.p2pmobile': { banco: 'paypal' },
 };
 
-/** A Carteira do Google repete o aviso do banco: ela fica para o cartão da deduplicação (9PcmgQ6J). */
+/**
+ * A Carteira do Google, que repete o aviso do banco da compra e do Pix por aproximação. A captura
+ * dela não lança: vira duplicada do aviso do banco (`vizinhas.ts`) ou vai para a caixa de entrada.
+ */
 export const CARTEIRA = 'com.google.android.apps.walletnfcrel';
 
 /** O pacote do `adb shell cmd notification post`, que o app grava só no build debug. */

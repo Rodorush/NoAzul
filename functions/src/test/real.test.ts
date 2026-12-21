@@ -4,9 +4,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { CARTEIRA } from '../bancos.js';
 import { classificar } from '../classificar.js';
+import { parDaCarteira, repeticaoDe, type Vizinha } from '../vizinhas.js';
 
 const ARQUIVO = path.resolve(process.cwd(), '..', 'dados-reais', 'capturas.json');
+const SEM_ARQUIVO = !existsSync(ARQUIVO) && 'sem dados-reais/capturas.json';
 
 /** Títulos dos avisos de dinheiro movido vistos nas capturas reais: todos têm de ser reconhecidos. */
 const TRANSACIONAIS = [
@@ -19,7 +22,7 @@ const TRANSACIONAIS = [
   /^Você ganhou R\$ .* de cashback$/,
 ];
 
-test('as capturas reais se classificam, e todo aviso de dinheiro movido é reconhecido', { skip: !existsSync(ARQUIVO) && 'sem dados-reais/capturas.json' }, () => {
+test('as capturas reais se classificam, e todo aviso de dinheiro movido é reconhecido', { skip: SEM_ARQUIVO }, () => {
   const capturas: { id: string; pacote: string; titulo?: string; texto: string; canal?: string }[] = JSON.parse(readFileSync(ARQUIVO, 'utf8'));
   const contagem = new Map<string, number>();
   const perdidas: string[] = [];
@@ -32,4 +35,33 @@ test('as capturas reais se classificam, e todo aviso de dinheiro movido é recon
   }
   for (const [chave, n] of [...contagem].sort()) console.log(`  ${String(n).padStart(3)}  ${chave}`);
   assert.deepEqual(perdidas, [], 'avisos de dinheiro movido sem reconhecimento');
+});
+
+test('nas capturas reais, todo aviso da Carteira do Google acha o aviso do banco', { skip: SEM_ARQUIVO }, () => {
+  const capturas: { id: string; pacote: string; titulo?: string; texto: string; canal?: string; postedAt: string; status: string }[] =
+    JSON.parse(readFileSync(ARQUIVO, 'utf8'));
+  // Como no reprocessamento: a Carteira volta a nova e é lida em ordem, com todos os avisos do banco já gravados.
+  const vizinhas: Vizinha[] = capturas
+    .map((c) => ({ ...c, postedAtMs: Date.parse(c.postedAt), status: c.pacote === CARTEIRA ? 'nova' : c.status }))
+    .sort((a, b) => a.postedAtMs - b.postedAtMs);
+  let pares = 0;
+  let repetidas = 0;
+  let maiorIntervaloMs = 0;
+  const semPar: string[] = [];
+  for (const w of vizinhas.filter((v) => v.pacote === CARTEIRA && classificar(v).status === 'carteira')) {
+    if (repeticaoDe(w, vizinhas)) {
+      repetidas++;
+      continue;
+    }
+    const par = parDaCarteira(w, vizinhas);
+    if (!par) {
+      semPar.push(w.id);
+      continue;
+    }
+    pares++;
+    maiorIntervaloMs = Math.max(maiorIntervaloMs, Math.abs(par.postedAtMs - w.postedAtMs));
+    Object.assign(w, { status: 'duplicada', duplicadaDe: par.id });
+  }
+  console.log(`  Carteira: ${pares} com par, ${repetidas} repetidas, ${semPar.length} sem par, maior intervalo ${maiorIntervaloMs / 1000} s`);
+  assert.deepEqual(semPar, [], 'avisos da Carteira sem o aviso do banco');
 });

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { bradesco } from '../parsers/bradesco.js';
+import { lerCarteira } from '../parsers/carteira.js';
 import { inter } from '../parsers/inter.js';
 import { mercadoPago } from '../parsers/mercadopago.js';
 import { nubank } from '../parsers/nubank.js';
@@ -158,5 +159,22 @@ describe('XP', () => {
   test('o aviso da fatura é informativo', () => {
     assert.equal(xp('Cartão XP', 'Sua fatura de dezembro possui saldo menor ou igual a R$ 10. Por isso, você não precisará pagá-la.'), 'informativo');
     assert.equal(xp('Cartão XP', 'Outro aviso com R$ 10.'), null);
+  });
+});
+
+describe('Carteira do Google', () => {
+  test('compra por aproximação, com o NBSP depois do R$', () => {
+    assert.equal(lerCarteira('PADARIA EXEMPLO', 'R$\u00a04,20 com Banco Exemplo Mastercard ••1234'), 420);
+    assert.equal(lerCarteira('POSTO EXEMPLO 1', 'R$\u00a01.250,21 com Banco Exemplo Elo Internacional'), 125021);
+  });
+
+  test('Pix por aproximação', () => {
+    assert.equal(lerCarteira('Seu Pix de R$\u00a047,00 foi concluído', 'Você pagou Fulana Exemplo'), 4700);
+  });
+
+  test('outro formato não é lido', () => {
+    assert.equal(lerCarteira('', 'R$\u00a04,20 com Banco Exemplo'), null);
+    assert.equal(lerCarteira('Seu Pix de R$ 47,00 foi concluído', 'Pix agendado'), null);
+    assert.equal(lerCarteira('Reembolso', 'Você recebeu R$ 5,00 de volta'), null);
   });
 });

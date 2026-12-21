@@ -35,8 +35,11 @@ export type Classificacao =
   | { status: 'reconhecida'; banco: string; aviso: Aviso }
   | { status: 'ignorada'; motivo: Motivo }
   | { status: 'naoEntendida' }
-  /** O pacote fica para outro cartão do quadro, como a Carteira do Google: a captura fica `nova`. */
-  | { status: 'semParser' };
+  /**
+   * O aviso da Carteira do Google, com o valor. Ele não lança: repete o aviso do banco da mesma
+   * operação, que a Function procura entre as capturas vizinhas.
+   */
+  | { status: 'carteira'; valorCentavos: number };
 
 /** A conta da casa, com os campos que a Function usa. */
 export interface Conta {

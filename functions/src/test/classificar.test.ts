@@ -4,11 +4,17 @@ import { test } from 'node:test';
 import { classificar } from '../classificar.js';
 
 const NUBANK = 'com.nu.production';
+const CARTEIRA = 'com.google.android.apps.walletnfcrel';
 const COMPRA = 'Compra de R$ 6,70 APROVADA em PADARIA EXEMPLO para o cartão com final 1234.';
 
-test('a Carteira do Google fica sem parser, e o aviso do teste é ignorado', () => {
-  assert.deepEqual(classificar({ pacote: 'com.google.android.apps.walletnfcrel', titulo: 'LOJA', texto: 'R$ 4,20 com Cartão ••1234' }), { status: 'semParser' });
+test('a Carteira do Google leva só o valor, e o aviso do teste é ignorado', () => {
+  assert.deepEqual(classificar({ pacote: CARTEIRA, titulo: 'LOJA', texto: 'R$\u00a04,20 com Cartão ••1234' }), { status: 'carteira', valorCentavos: 420 });
   assert.deepEqual(classificar({ pacote: 'com.android.shell', texto: 'Compra de R$ 1,00' }), { status: 'ignorada', motivo: 'teste' });
+});
+
+test('o aviso da Carteira em outro formato vai para a caixa com valor e é informativo sem ele', () => {
+  assert.deepEqual(classificar({ pacote: CARTEIRA, titulo: 'Reembolso', texto: 'Você recebeu R$ 5,00 de volta' }), { status: 'naoEntendida' });
+  assert.deepEqual(classificar({ pacote: CARTEIRA, titulo: 'Cartão adicionado', texto: 'Seu cartão está pronto para usar' }), { status: 'ignorada', motivo: 'informativo' });
 });
 
 test('o canal de propaganda é ignorado sem ler o texto, mesmo com cara de compra', () => {
