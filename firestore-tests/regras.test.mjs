@@ -12,6 +12,7 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -53,6 +54,13 @@ beforeEach(async () => {
     await setDoc(doc(db, 'households/casa2'), { memberIds: ['caio'] });
     await setDoc(doc(db, `${CASA}/captures/c0`), captura());
     await setDoc(doc(db, `${CASA}/captures/c1`), captura({ texto: 'Pix recebido de R$ 50,00' }));
+    // Capturas já lidas pela Cloud Function: as duas pendentes da caixa de entrada e as que não estão.
+    await setDoc(doc(db, `${CASA}/captures/p-nao`), captura({ status: 'naoEntendida', processadaEm: Timestamp.now() }));
+    await setDoc(doc(db, `${CASA}/captures/p-sem`), captura({ status: 'semCadastro', motivo: 'semCartao' }));
+    await setDoc(doc(db, `${CASA}/captures/p-desc`), captura({ status: 'ignorada', motivo: 'descartada', expiraEm: EXPIRA }));
+    await setDoc(doc(db, `${CASA}/captures/p-prop`), captura({ status: 'ignorada', motivo: 'propaganda', expiraEm: EXPIRA }));
+    await setDoc(doc(db, `${CASA}/captures/p-dup`), captura({ status: 'duplicada', duplicadaDe: 'c0', expiraEm: EXPIRA }));
+    await setDoc(doc(db, `${CASA}/captures/p-lanc`), captura({ status: 'lancada', lancamento: 'transactions/cap-p-lanc' }));
     // Coleção da casa ainda sem regra, para o teste do "resto".
     await setDoc(doc(db, `${CASA}/invoices/f0`), { descricao: 'x' });
     await setDoc(doc(db, 'outros/x'), { campo: 1 });
@@ -113,6 +121,12 @@ function db(uid) {
   return ctx.firestore();
 }
 
+/** O instante do aviso das capturas de teste. */
+const POSTADA_MS = 1_700_000_000_000;
+
+/** O prazo de TTL da captura ignorada: 30 dias depois do aviso, como na Cloud Function. */
+const EXPIRA = Timestamp.fromMillis(POSTADA_MS + 30 * 24 * 60 * 60 * 1000);
+
 /** Captura válida gravada por ana, com os campos trocados por `extra`. */
 function captura(extra = {}) {
   return {
@@ -120,7 +134,7 @@ function captura(extra = {}) {
     titulo: 'Compra aprovada',
     texto: 'Compra de R$ 12,34 em LOJA EXEMPLO',
     canal: 'transacoes',
-    postedAt: Timestamp.fromMillis(1_700_000_000_000),
+    postedAt: Timestamp.fromMillis(POSTADA_MS),
     userId: 'ana',
     status: 'nova',
     ...extra,
@@ -351,9 +365,120 @@ describe('captura', () => {
     await assertFails(criarCaptura('ana', captura(), 'households/naoexiste'));
   });
 
-  test('ninguém altera nem apaga a captura, nem o autor', async () => {
+  test('a captura que não está pendente não muda pelo cliente, e ninguém apaga captura', async () => {
     await assertFails(updateDoc(doc(db('ana'), `${CASA}/captures/c0`), { status: 'ignorada' }));
     await assertFails(deleteDoc(doc(db('ana'), `${CASA}/captures/c0`)));
+    await assertFails(deleteDoc(doc(db('ana'), `${CASA}/captures/p-nao`)));
+  });
+});
+
+/** Caminho da captura `id` da casa1. */
+const C = (id) => `${CASA}/captures/${id}`;
+
+/**
+ * Lança à mão a captura `id` como `uid`, num lote só: grava `dados` em `{colecao}/{doc}` e muda a
+ * captura para lancada, com o `lancamento` e sem o motivo, e os campos trocados por `extra`.
+ */
+function lancarAMao(uid, id, { colecao = 'transactions', docId = `cap-${id}`, dados, extra = {} } = {}) {
+  const fs = db(uid);
+  const lote = writeBatch(fs);
+  const padrao = colecao === 'purchases' ? compra() : lancamento({ status: 'realizado' });
+  lote.set(doc(fs, `${CASA}/${colecao}/${docId}`), dados ?? padrao);
+  lote.update(doc(fs, C(id)), { status: 'lancada', lancamento: `${colecao}/${docId}`, motivo: deleteField(), ...extra });
+  return lote.commit();
+}
+
+/** Descarta a captura `id` como `uid`, com os campos trocados por `extra`. */
+function descartar(uid, id, extra = {}) {
+  return updateDoc(doc(db(uid), C(id)), { status: 'ignorada', motivo: 'descartada', expiraEm: EXPIRA, ...extra });
+}
+
+/** Volta a captura `id` a nova como `uid`, sem o motivo e sem o prazo, com os campos trocados por `extra`. */
+function lerDeNovo(uid, id, extra = {}) {
+  return updateDoc(doc(db(uid), C(id)), { status: 'nova', motivo: deleteField(), expiraEm: deleteField(), ...extra });
+}
+
+describe('caixa de entrada', () => {
+  test('o membro lança à mão a captura pendente, com o lançamento ou a compra no mesmo lote', async () => {
+    await assertSucceeds(lancarAMao('ana', 'p-nao'));
+    await assertSucceeds(lancarAMao('bia', 'p-sem', { colecao: 'purchases' }));
+    const nao = await getDoc(doc(db('ana'), C('p-nao')));
+    assert.equal(nao.get('status'), 'lancada');
+    assert.equal(nao.get('lancamento'), 'transactions/cap-p-nao');
+    const sem = await getDoc(doc(db('ana'), C('p-sem')));
+    assert.equal(sem.get('motivo'), undefined);
+    assert.equal((await getDoc(doc(db('ana'), `${CASA}/purchases/cap-p-sem`))).exists(), true);
+  });
+
+  test('o lançamento à mão sem o documento no lote ou com outro documento é negado', async () => {
+    // Sem o documento no lote.
+    await assertFails(
+      updateDoc(doc(db('ana'), C('p-nao')), { status: 'lancada', lancamento: 'transactions/cap-p-nao', motivo: deleteField() }),
+    );
+    // O documento de outro id, apontado ou não.
+    await assertFails(lancarAMao('ana', 'p-nao', { docId: 'outro' }));
+    await assertFails(lancarAMao('ana', 'p-nao', { extra: { lancamento: 'transactions/cap-p-sem' } }));
+    // O documento numa coleção e o caminho em outra.
+    await assertFails(lancarAMao('ana', 'p-nao', { extra: { lancamento: 'purchases/cap-p-nao' } }));
+    await assertFails(lancarAMao('ana', 'p-nao', { colecao: 'anchors', dados: ancora() }));
+    // O motivo fica, o texto muda ou entra um campo a mais.
+    await assertFails(lancarAMao('ana', 'p-sem', { extra: { motivo: 'semCartao' } }));
+    await assertFails(lancarAMao('ana', 'p-nao', { extra: { texto: 'outro' } }));
+    await assertFails(lancarAMao('ana', 'p-nao', { extra: { expiraEm: EXPIRA } }));
+    // O documento recusado derruba o lote inteiro.
+    await assertFails(lancarAMao('ana', 'p-nao', { dados: lancamento({ valorCentavos: 0 }) }));
+    assert.equal((await getDoc(doc(db('ana'), C('p-nao')))).get('status'), 'naoEntendida');
+  });
+
+  test('o membro descarta a captura pendente, que se apaga 30 dias depois do aviso', async () => {
+    await assertSucceeds(descartar('ana', 'p-nao'));
+    await assertSucceeds(descartar('bia', 'p-sem'));
+    const sem = await getDoc(doc(db('ana'), C('p-sem')));
+    assert.equal(sem.get('motivo'), 'descartada');
+    assert.deepEqual(sem.get('expiraEm'), EXPIRA);
+  });
+
+  test('o descarte com outro prazo, outro motivo ou campo a mais é negado', async () => {
+    await assertFails(descartar('ana', 'p-nao', { expiraEm: Timestamp.fromMillis(EXPIRA.toMillis() + 1) }));
+    await assertFails(descartar('ana', 'p-nao', { expiraEm: deleteField() }));
+    await assertFails(descartar('ana', 'p-nao', { motivo: 'propaganda' }));
+    await assertFails(descartar('ana', 'p-nao', { texto: 'outro' }));
+    await assertFails(descartar('ana', 'p-nao', { lancamento: 'transactions/cap-p-nao' }));
+  });
+
+  test('a semCadastro e a descartada voltam a nova, sem o motivo e sem o prazo', async () => {
+    await assertSucceeds(lerDeNovo('ana', 'p-sem'));
+    await assertSucceeds(lerDeNovo('bia', 'p-desc'));
+    const desc = await getDoc(doc(db('ana'), C('p-desc')));
+    assert.equal(desc.get('status'), 'nova');
+    assert.equal(desc.get('expiraEm'), undefined);
+  });
+
+  test('só a semCadastro e a descartada voltam a nova, e sem o motivo e o prazo', async () => {
+    // A lançada recriaria o que o casal apagou.
+    await assertFails(lerDeNovo('ana', 'p-lanc'));
+    await assertFails(lerDeNovo('ana', 'p-nao'));
+    await assertFails(lerDeNovo('ana', 'p-prop'));
+    await assertFails(lerDeNovo('ana', 'p-dup'));
+    await assertFails(lerDeNovo('ana', 'p-sem', { motivo: 'semCartao' }));
+    await assertFails(lerDeNovo('ana', 'p-desc', { expiraEm: EXPIRA }));
+    await assertFails(lerDeNovo('ana', 'p-sem', { texto: 'outro' }));
+  });
+
+  test('a captura que não está pendente não se lança nem se descarta', async () => {
+    for (const id of ['c0', 'p-lanc', 'p-prop', 'p-dup', 'p-desc']) {
+      await assertFails(descartar('ana', id));
+    }
+    for (const id of ['c0', 'p-prop', 'p-dup', 'p-desc']) {
+      await assertFails(lancarAMao('ana', id, { extra: { expiraEm: deleteField(), duplicadaDe: deleteField() } }));
+    }
+  });
+
+  test('quem não é membro e o anônimo não resolvem a captura', async () => {
+    await assertFails(descartar('caio', 'p-nao'));
+    await assertFails(lerDeNovo('caio', 'p-sem'));
+    await assertFails(descartar(undefined, 'p-nao'));
+    await assertFails(lerDeNovo(undefined, 'p-sem'));
   });
 });
 

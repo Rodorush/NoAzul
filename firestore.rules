@@ -168,6 +168,42 @@ service cloud.firestore {
         && exists(doc(hid, 'captures', d.captura));
     }
 
+    // Captura que espera na caixa de entrada do app: a que o parser não
+    // entendeu e a reconhecida que não achou a conta ou o cartão.
+    function pendente(c) {
+      return c.status in ['naoEntendida', 'semCadastro'];
+    }
+
+    // O membro resolve na caixa de entrada a captura pendente. Muda só o
+    // status e os campos do resultado, e o texto do aviso fica como chegou.
+    // - Lançada à mão: o lançamento ou a compra cap-{id}, gravado no mesmo
+    //   lote, com o caminho dele em lancamento, como a Cloud Function grava.
+    // - Descartada: ignorada, com o motivo descartada e o expiraEm do TTL, 30
+    //   dias depois do aviso, como a ignorada da Cloud Function.
+    // - Lida de novo: a semCadastro, depois de o casal cadastrar o que
+    //   faltava, e a descartada, no desfazer, voltam a nova, e a Cloud
+    //   Function a lê. A lançada não volta: a leitura nova recriaria o que o
+    //   casal apagou.
+    function resolveCaptura(hid, id) {
+      let antes = resource.data;
+      let d = request.resource.data;
+      let mudou = d.diff(antes).affectedKeys();
+      return (pendente(antes) && d.status == 'lancada'
+          && mudou.hasOnly(['status', 'lancamento', 'motivo'])
+          && !('motivo' in d)
+          && ((d.lancamento == 'transactions/cap-' + id && existsAfter(doc(hid, 'transactions', 'cap-' + id)))
+            || (d.lancamento == 'purchases/cap-' + id && existsAfter(doc(hid, 'purchases', 'cap-' + id)))))
+        || (pendente(antes) && d.status == 'ignorada'
+          && mudou.hasOnly(['status', 'motivo', 'expiraEm'])
+          && d.motivo == 'descartada'
+          && d.expiraEm == antes.postedAt + duration.value(30, 'd'))
+        || ((antes.status == 'semCadastro' || (antes.status == 'ignorada' && antes.get('motivo', null) == 'descartada'))
+          && d.status == 'nova'
+          && mudou.hasOnly(['status', 'motivo', 'expiraEm'])
+          && !('motivo' in d)
+          && !('expiraEm' in d));
+    }
+
     // Lançamento do fluxo de caixa, com o valor em centavos e o sinal do lado
     // do caixa: receita positiva, despesa e fatura negativas. A transferência,
     // e só ela, tem a contraConta, a outra conta própria, de qualquer tipo, e
@@ -277,10 +313,13 @@ service cloud.firestore {
     match /households/{hid} {
       allow read: if logado() && request.auth.uid in resource.data.memberIds;
 
-      // O cliente só cria a captura. O status muda pela Cloud Function.
+      // O cliente cria a captura, e o status muda pela Cloud Function. A
+      // pendente, o membro resolve na caixa de entrada (resolveCaptura).
+      // Ninguém apaga pelo cliente: a ignorada sai pelo TTL do expiraEm.
       match /captures/{captureId} {
         allow read: if membro(hid);
         allow create: if membro(hid) && capturaValida();
+        allow update: if membro(hid) && resolveCaptura(hid, captureId);
       }
 
       // Cadastros: o membro lê, cria e altera. Ninguém apaga pelo cliente.
