@@ -62,7 +62,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 ## Em aberto
 
 - **Allowlist.** Os 12 pacotes de `Allowlist.bancos` estão instalados no celular do usuário. Os pacotes de Nubank, Inter, Mercado Pago, Bradesco, XP e Carteira do Google estão confirmados por capturas reais.
-  - **[SUPOSIÇÃO]** Os avisos dos outros 6 saem desses mesmos pacotes. A Carteira do Google pode avisar pelo Google Play Services. Para conferir, ler no logcat do build debug a linha `ColetorService: <pacote>: <resultado>` da primeira notificação real de cada banco.
+  - **[SUPOSIÇÃO]** Os avisos dos outros 6 saem desses mesmos pacotes. Para conferir, ler no logcat do build debug a linha `ColetorService: <pacote>: <resultado>` da primeira notificação real de cada banco.
   - O segundo celular pode ter bancos fora da lista. Conferir com `pm list packages` quando ele entrar.
 - **Configurações restritas.** Com o APK instalado pelo adb, o acesso a notificações saiu sem "Permitir configurações restritas". **[SUPOSIÇÃO]** O APK instalado por outro caminho (arquivo, navegador) pede esse passo. O Android 10 do OnePlus de teste não tem essa trava. Verificar quando o segundo celular entrar.
 - **Limites da captura nas regras:** pacote até 200 caracteres, título até 500, texto até 4000 e canal até 200. Nas 114 capturas reais medidas em 20/12/2026, o maior título tem 48 caracteres, o maior texto, 271, e o maior canal, 49. **[SUPOSIÇÃO]** Os outros bancos também cabem. Conferir quando eles notificarem e, se algum passar, ajustar regra e teste juntos.
