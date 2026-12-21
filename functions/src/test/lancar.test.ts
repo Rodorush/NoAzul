@@ -6,11 +6,11 @@ import type { Cartao, Conta } from '../tipos.js';
 
 const QUANDO = new Date('2026-12-16T02:30:00Z'); // 15/12, 23h30 em Brasília
 const contas: Conta[] = [
-  { id: 'nu', tipo: 'caixa', banco: 'nubank', fluxoDeCaixa: true, arquivada: false },
-  { id: 'caixinha', tipo: 'investimento', banco: 'nubank', fluxoDeCaixa: true, arquivada: false },
-  { id: 'brad', tipo: 'caixa', banco: 'bradesco', fluxoDeCaixa: true, arquivada: false },
-  { id: 'xp', tipo: 'caixa', banco: 'xp', fluxoDeCaixa: false, arquivada: false },
-  { id: 'itau-velha', tipo: 'caixa', banco: 'itau', fluxoDeCaixa: true, arquivada: true },
+  { id: 'nu', tipo: 'caixa', titular: 'ana', banco: 'nubank', fluxoDeCaixa: true, arquivada: false },
+  { id: 'caixinha', tipo: 'investimento', titular: 'ana', banco: 'nubank', fluxoDeCaixa: true, arquivada: false },
+  { id: 'brad', tipo: 'caixa', titular: 'ana', banco: 'bradesco', fluxoDeCaixa: true, arquivada: false },
+  { id: 'xp', tipo: 'caixa', titular: 'ana', banco: 'xp', fluxoDeCaixa: false, arquivada: false },
+  { id: 'itau-velha', tipo: 'caixa', titular: 'ana', banco: 'itau', fluxoDeCaixa: true, arquivada: true },
 ];
 const cartoes: Cartao[] = [
   { id: 'nu-gold', banco: 'nubank', finais: ['1234', '5678'], arquivada: false },
@@ -85,12 +85,12 @@ describe('débito, Pix e TED', () => {
     assert.deepEqual(lancar('a', 'inter', aviso, QUANDO, contas, cartoes), { semCadastro: 'semConta' });
     assert.deepEqual(lancar('a', 'xp', aviso, QUANDO, contas, cartoes), { semCadastro: 'contaForaDoFluxo' });
     assert.deepEqual(lancar('a', 'itau', aviso, QUANDO, contas, cartoes), { semCadastro: 'semConta' });
-    const duas = [...contas, { id: 'nu2', tipo: 'caixa', banco: 'nubank', fluxoDeCaixa: true, arquivada: false }];
+    const duas = [...contas, { id: 'nu2', tipo: 'caixa', titular: 'ana', banco: 'nubank', fluxoDeCaixa: true, arquivada: false }];
     assert.deepEqual(lancar('a', 'nubank', aviso, QUANDO, duas, cartoes), { semCadastro: 'contaAmbigua' });
   });
 
   test('das duas contas do banco, vale a que está no fluxo de caixa', () => {
-    const duas = [...contas, { id: 'nu-parada', tipo: 'caixa', banco: 'nubank', fluxoDeCaixa: false, arquivada: false }];
+    const duas = [...contas, { id: 'nu-parada', tipo: 'caixa', titular: 'ana', banco: 'nubank', fluxoDeCaixa: false, arquivada: false }];
     const r = lancar('a', 'nubank', { tipo: 'saida', valorCentavos: 1, descricao: 'Pix' }, QUANDO, duas, cartoes);
     assert.equal('dados' in r && r.dados.conta, 'nu');
   });

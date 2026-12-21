@@ -17,9 +17,20 @@ export type Aviso =
   /** Compra no débito, que sai da conta corrente. */
   | { tipo: 'debito'; valorCentavos: number; estabelecimento: string; final?: string }
   /** Dinheiro que entrou na conta: Pix, TED, transferência ou cashback. */
-  | { tipo: 'entrada'; valorCentavos: number; descricao: string }
+  | ({ tipo: 'entrada'; valorCentavos: number; descricao: string } & OutroLado)
   /** Dinheiro que saiu da conta por Pix ou transferência. */
-  | { tipo: 'saida'; valorCentavos: number; descricao: string };
+  | ({ tipo: 'saida'; valorCentavos: number; descricao: string } & OutroLado);
+
+/** Quem está do outro lado de um Pix ou transferência, para reconhecer as pessoas da casa. */
+export interface OutroLado {
+  /**
+   * O nome completo, como o banco escreve. Fica de fora quando o banco põe o CPF ou o CNPJ junto do
+   * nome: é a conta de empresa, que não está no app.
+   */
+  pessoa?: string;
+  /** Se o aviso diz que o outro lado é o próprio titular da conta, sem dar o nome. */
+  propria?: boolean;
+}
 
 /** O que o parser devolve: o aviso reconhecido, `'informativo'` para o aviso sem dinheiro, ou `null`. */
 export type Leitura = Aviso | 'informativo' | null;
@@ -45,9 +56,19 @@ export type Classificacao =
 export interface Conta {
   id: string;
   tipo: string;
+  /** O id da pessoa dona da conta. */
+  titular: string;
   banco?: string;
   fluxoDeCaixa: boolean;
   arquivada: boolean;
+}
+
+/** A pessoa da casa, com os campos que a Function usa. */
+export interface Pessoa {
+  id: string;
+  nome: string;
+  /** O nome como os bancos escrevem nos avisos. Sem ele, o Pix da pessoa é receita ou despesa. */
+  nomeCompleto?: string;
 }
 
 /** O cartão da casa, com os campos que a Function usa. Os finais vêm do texto `"0001,5678"`. */

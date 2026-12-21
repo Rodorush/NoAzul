@@ -8,7 +8,7 @@ import { inter } from '../parsers/inter.js';
 import { mercadoPago } from '../parsers/mercadopago.js';
 import { nubank } from '../parsers/nubank.js';
 import { xp } from '../parsers/xp.js';
-import { centavos, temValor } from '../valor.js';
+import { centavos, nomeComparavel, temValor } from '../valor.js';
 
 describe('valor', () => {
   test('lê o valor com e sem milhar, com e sem centavos', () => {
@@ -17,6 +17,11 @@ describe('valor', () => {
     assert.equal(centavos('187'), 18700);
     assert.equal(centavos('12', '5'), 1250);
     assert.equal(centavos('1.234.567', '89'), 123456789);
+  });
+
+  test('compara o nome sem acento, maiúscula nem espaço a mais', () => {
+    assert.equal(nomeComparavel('  Conceição  de Tal '), 'CONCEICAO DE TAL');
+    assert.equal(nomeComparavel('CONCEICAO DE TAL'), nomeComparavel('Conceição de Tal'));
   });
 
   test('sabe se o texto tem valor em reais', () => {
@@ -44,14 +49,14 @@ describe('Nubank', () => {
     assert.equal(nubank('Outro título', 'Compra de R$ 7,80 em LojaExemplo'), null);
   });
 
-  test('transferência recebida, sem o CPF do fim do nome', () => {
+  test('transferência recebida, sem o CPF do fim do nome e sem a pessoa quando ele vem', () => {
     assert.deepEqual(
       nubank('Transferência recebida', 'Você recebeu uma transferência de R$ 310,00 de FULANA DE TAL EXEMPLO 12345678901.'),
       { tipo: 'entrada', valorCentavos: 31000, descricao: 'Transferência de FULANA DE TAL EXEMPLO' },
     );
     assert.deepEqual(
       nubank('Transferência recebida', 'Você recebeu uma transferência de R$ 26,00 de BELTRANO EXEMPLO.'),
-      { tipo: 'entrada', valorCentavos: 2600, descricao: 'Transferência de BELTRANO EXEMPLO' },
+      { tipo: 'entrada', valorCentavos: 2600, descricao: 'Transferência de BELTRANO EXEMPLO', pessoa: 'BELTRANO EXEMPLO' },
     );
   });
 
@@ -60,6 +65,7 @@ describe('Nubank', () => {
       tipo: 'entrada',
       valorCentavos: 400004,
       descricao: 'Transferência recebida',
+      propria: true,
     });
   });
 
@@ -112,6 +118,7 @@ describe('Mercado Pago', () => {
       tipo: 'entrada',
       valorCentavos: 123450,
       descricao: 'Pix de Fulana de Tal',
+      pessoa: 'Fulana de Tal',
     });
   });
 
@@ -148,11 +155,13 @@ describe('Bradesco', () => {
       tipo: 'entrada',
       valorCentavos: 1100,
       descricao: 'Pix de Fulana de Tal',
+      pessoa: 'Fulana de Tal',
     });
     assert.deepEqual(bradesco('Pix enviado', 'Você enviou um Pix de R$ 4.321,09 pra Beltrano Exemplo'), {
       tipo: 'saida',
       valorCentavos: 432109,
       descricao: 'Pix para Beltrano Exemplo',
+      pessoa: 'Beltrano Exemplo',
     });
   });
 

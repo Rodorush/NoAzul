@@ -29,7 +29,7 @@ function antes(a: Vizinha, b: Vizinha): boolean {
 }
 
 /** A mais próxima de [ref] no tempo, e no empate a de id menor, ou `null` sem candidata. */
-function maisProxima(ref: Vizinha, candidatas: Vizinha[]): Vizinha | null {
+export function maisProxima(ref: Vizinha, candidatas: Vizinha[]): Vizinha | null {
   let melhor: Vizinha | null = null;
   for (const c of candidatas) {
     const d = Math.abs(c.postedAtMs - ref.postedAtMs);

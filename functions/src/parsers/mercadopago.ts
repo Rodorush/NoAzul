@@ -1,5 +1,5 @@
 import type { Leitura } from '../tipos.js';
-import { VALOR, centavos, semDocumento } from '../valor.js';
+import { VALOR, centavos, outroLado, semDocumento } from '../valor.js';
 
 const PAGOU = new RegExp(`^Você pagou ${VALOR} a (.+)$`);
 const CASHBACK = new RegExp(`^Você ganhou ${VALOR} de cashback$`);
@@ -22,7 +22,9 @@ export function mercadoPago(titulo: string, texto: string): Leitura {
   if (m) return { tipo: 'entrada', valorCentavos: centavos(m[1], m[2]), descricao: 'Cashback Mercado Pago' };
   m = RECEBEU.exec(titulo);
   const pix = m && PIX_RECEBIDO.exec(texto);
-  if (m && pix) return { tipo: 'entrada', valorCentavos: centavos(m[1], m[2]), descricao: `Pix de ${semDocumento(pix[1])}` };
+  if (m && pix) {
+    return { tipo: 'entrada', valorCentavos: centavos(m[1], m[2]), descricao: `Pix de ${semDocumento(pix[1])}`, ...outroLado(pix[1]) };
+  }
   if (/A fatura fechou/.test(texto) || PROPAGANDA.test(`${titulo} ${texto}`)) return 'informativo';
   return null;
 }

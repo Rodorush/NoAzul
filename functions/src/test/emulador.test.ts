@@ -208,6 +208,110 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
     assert.equal(w?.duplicadaDe, 'cw-banco4');
   });
 
+  describe('Pix entre contas da casa', () => {
+    const DE = 'BETO DE TAL';
+    const nubankRecebe = (instante: number, valor: string, de = DE) => captura({
+      titulo: 'Transferência recebida', texto: `Você recebeu uma transferência de R$ ${valor} de ${de}.`,
+      canal: 'NUBANK_NOTIFICATION_CHANNEL_TRANSFER_IN_STATUS', postedAt: Timestamp.fromMillis(instante),
+    });
+    const bradesco = (instante: number, titulo: string, texto: string) => captura({
+      pacote: 'com.bradesco', titulo, texto, canal: 'relationship_inbox', postedAt: Timestamp.fromMillis(instante),
+    });
+    const bradescoEnvia = (instante: number, valor: string) =>
+      bradesco(instante, 'Pix enviado', `Você enviou um Pix de R$ ${valor} pra Ana Conceicao Exemplo`);
+    const capturaDe = async (id: string) => (await casa.collection('captures').doc(id).get()).data();
+    const lancamentoDe = async (id: string) => (await casa.collection('transactions').doc(`cap-${id}`).get()).data();
+
+    before(async () => {
+      const conta = { tipo: 'caixa', titular: 'beto', arquivada: false, fluxoDeCaixa: true };
+      await Promise.all([
+        casa.collection('people').doc('p').set({ nome: 'Ana', nomeCompleto: 'Ana Conceição Exemplo', arquivada: false }),
+        casa.collection('people').doc('beto').set({ nome: 'Beto', nomeCompleto: 'Beto de Tal', arquivada: false }),
+        casa.collection('accounts').doc('brad').set({ ...conta, nome: 'Bradesco', banco: 'bradesco' }),
+        casa.collection('accounts').doc('mp').set({ ...conta, nome: 'Mercado Pago', banco: 'mercadopago' }),
+      ]);
+    });
+
+    test('com o aviso de um banco só, vira a transferência da única conta da outra pessoa', async () => {
+      const base = INSTANTE + 7_200_000;
+      const d = await interpretada('px-um', bradesco(base, 'Pix recebido', 'Você recebeu um Pix de R$ 61,00 de Ana Conceicao Exemplo'));
+      assert.equal(d.lancamento, 'transactions/cap-px-um');
+      assert.deepEqual(await lancamentoDe('px-um'), {
+        data: '2026-12-16', descricao: 'Transferência de Ana para Beto', valorCentavos: -6100, status: 'realizado',
+        natureza: 'transferencia', origem: 'captura', conta: 'nu', contraConta: 'brad', captura: 'px-um',
+      });
+    });
+
+    test('o segundo banco a avisar vira duplicado do primeiro, sem lançar', async () => {
+      const base = INSTANTE + 9_000_000;
+      assert.equal((await interpretada('px-a1', bradescoEnvia(base, '62,00'))).status, 'lancada');
+      const d = await interpretada('px-a2', nubankRecebe(base + 1_000, '62,00'));
+      assert.equal(d.status, 'duplicada');
+      assert.equal(d.duplicadaDe, 'px-a1');
+      assert.equal(await lancamentoDe('px-a2'), undefined);
+      const t = await lancamentoDe('px-a1');
+      assert.equal(t?.conta, 'brad');
+      assert.equal(t?.contraConta, 'nu');
+    });
+
+    test('o aviso ambíguo espera na caixa, e o do outro banco lança e o tira de lá', async () => {
+      const base = INSTANTE + 10_800_000;
+      const antes = await interpretada('px-b1', nubankRecebe(base, '69,00'));
+      assert.equal(antes.status, 'semCadastro');
+      assert.equal(antes.motivo, 'contraContaAmbigua');
+      assert.equal((await interpretada('px-b2', bradescoEnvia(base + 2_000, '69,00'))).status, 'lancada');
+      const depois = await capturaDe('px-b1');
+      assert.equal(depois?.status, 'duplicada');
+      assert.equal(depois?.duplicadaDe, 'px-b2');
+      assert.equal(depois?.motivo, undefined);
+      assert.equal((depois?.expiraEm as Timestamp).toMillis(), base + VIDA_DA_IGNORADA_MS);
+    });
+
+    test('os dois avisos gravados juntos, e dois Pix iguais seguidos, dão uma transferência por Pix', async () => {
+      const base = INSTANTE + 12_600_000;
+      const avisos: Record<string, Record<string, unknown>> = {
+        'px-c1': bradescoEnvia(base, '64,00'),
+        'px-c2': nubankRecebe(base + 1_000, '64,00'),
+        'px-c3': bradescoEnvia(base + 25_000, '64,00'),
+        'px-c4': nubankRecebe(base + 26_000, '64,00'),
+      };
+      const lote = db.batch();
+      for (const [id, dados] of Object.entries(avisos)) lote.set(casa.collection('captures').doc(id), dados);
+      await lote.commit();
+      const lidas = await Promise.all(Object.keys(avisos).map((id) => esperar(casa.collection('captures').doc(id))));
+      assert.deepEqual(lidas.map((d) => d.status).sort(), ['duplicada', 'duplicada', 'lancada', 'lancada']);
+      const lancamentos = (await Promise.all(Object.keys(avisos).map(lancamentoDe))).filter((t) => t);
+      assert.equal(lancamentos.length, 2);
+      for (const t of lancamentos) {
+        assert.equal(t?.natureza, 'transferencia');
+        assert.equal(t?.conta, 'brad');
+        assert.equal(t?.contraConta, 'nu');
+        assert.equal(t?.valorCentavos, -6400);
+      }
+    });
+
+    test('a Carteira do Google continua achando o Pix enviado que virou transferência', async () => {
+      const base = INSTANTE + 14_400_000;
+      assert.equal((await interpretada('px-d1', bradescoEnvia(base, '65,00'))).status, 'lancada');
+      const w = await interpretada('px-d2', carteira('65,00', base + 6_000, {
+        titulo: 'Seu Pix de R$\u00a065,00 foi concluído', texto: 'Você pagou Ana Conceicao Exemplo', canal: 'wallet.updates',
+      }));
+      assert.equal(w.status, 'duplicada');
+      assert.equal(w.duplicadaDe, 'px-d1');
+    });
+
+    test('o par lançado antes como despesa não engole o outro lado, que segue receita', async () => {
+      const base = INSTANTE + 16_200_000;
+      await casa.collection('transactions').doc('cap-px-e1').set({
+        data: '2026-12-16', descricao: 'Pix para Ana', valorCentavos: -6600, status: 'realizado', natureza: 'despesa',
+        origem: 'captura', conta: 'brad', captura: 'px-e1',
+      });
+      await casa.collection('captures').doc('px-e1').set({ ...bradescoEnvia(base, '66,00'), status: 'lancada', lancamento: 'transactions/cap-px-e1' });
+      assert.equal((await interpretada('px-e2', nubankRecebe(base + 1_000, '66,00'))).status, 'lancada');
+      assert.equal((await lancamentoDe('px-e2'))?.natureza, 'receita');
+    });
+  });
+
   test('o reprocessamento não troca o que já foi lançado, nem a categoria posta', async () => {
     const compra = casa.collection('purchases').doc('cap-compra1');
     await compra.update({ categoria: 'lazer' });

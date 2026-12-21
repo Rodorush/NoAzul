@@ -1,5 +1,5 @@
 import type { Leitura } from '../tipos.js';
-import { VALOR, centavos, semDocumento } from '../valor.js';
+import { VALOR, centavos, outroLado, semDocumento } from '../valor.js';
 
 const DEBITO = new RegExp(`^Você fez uma compra com seu cartão de débito final (\\d{4}), de ${VALOR}, em: (.+?)\\.?$`);
 const PIX_RECEBIDO = new RegExp(`^Você recebeu um Pix de ${VALOR} de (.+?)\\.?$`);
@@ -15,11 +15,11 @@ export function bradesco(titulo: string, texto: string): Leitura {
   if (m) return { tipo: 'debito', valorCentavos: centavos(m[2], m[3]), estabelecimento: m[4], final: m[1] };
   m = PIX_RECEBIDO.exec(texto);
   if (m && titulo === 'Pix recebido') {
-    return { tipo: 'entrada', valorCentavos: centavos(m[1], m[2]), descricao: `Pix de ${semDocumento(m[3])}` };
+    return { tipo: 'entrada', valorCentavos: centavos(m[1], m[2]), descricao: `Pix de ${semDocumento(m[3])}`, ...outroLado(m[3]) };
   }
   m = PIX_ENVIADO.exec(texto);
   if (m && titulo === 'Pix enviado') {
-    return { tipo: 'saida', valorCentavos: centavos(m[1], m[2]), descricao: `Pix para ${semDocumento(m[3])}` };
+    return { tipo: 'saida', valorCentavos: centavos(m[1], m[2]), descricao: `Pix para ${semDocumento(m[3])}`, ...outroLado(m[3]) };
   }
   m = TED.exec(texto);
   if (m) return { tipo: 'entrada', valorCentavos: centavos(m[1], m[2]), descricao: `TED do banco ${m[3]}` };

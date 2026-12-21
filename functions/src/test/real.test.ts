@@ -6,6 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { CARTEIRA } from '../bancos.js';
 import { classificar } from '../classificar.js';
+import { JANELA_PIX_MS } from '../transferencia.js';
 import { parDaCarteira, repeticaoDe, type Vizinha } from '../vizinhas.js';
 
 const ARQUIVO = path.resolve(process.cwd(), '..', 'dados-reais', 'capturas.json');
@@ -65,4 +66,21 @@ test('nas capturas reais, todo aviso da Carteira do Google acha o aviso do banco
   }
   console.log(`  Carteira: ${pares} com par, ${repetidas} repetidas, ${semPar.length} sem par, maior intervalo ${maiorIntervaloMs / 1000} s`);
   assert.deepEqual(semPar, [], 'avisos da Carteira sem o aviso do banco');
+});
+
+test('nas capturas reais, o intervalo entre os dois bancos que avisam o mesmo Pix', { skip: SEM_ARQUIVO }, () => {
+  const capturas: { pacote: string; titulo?: string; texto: string; canal?: string; postedAt: string }[] = JSON.parse(readFileSync(ARQUIVO, 'utf8'));
+  const pontas = capturas.flatMap((c) => {
+    const r = classificar(c);
+    if (r.status !== 'reconhecida' || (r.aviso.tipo !== 'entrada' && r.aviso.tipo !== 'saida')) return [];
+    return [{ banco: r.banco, entra: r.aviso.tipo === 'entrada', valor: r.aviso.valorCentavos, ms: Date.parse(c.postedAt) }];
+  });
+  // Os nomes da casa não estão no arquivo: vale o mesmo valor em outro banco, em até uma hora. O par
+  // além da janela pode ser coincidência, então o teste só o mostra.
+  const intervalos = pontas.filter((p) => !p.entra).flatMap((saida) => pontas
+    .filter((e) => e.entra && e.banco !== saida.banco && e.valor === saida.valor)
+    .map((e) => Math.abs(e.ms - saida.ms))
+    .filter((ms) => ms <= 60 * 60_000));
+  const alem = intervalos.filter((ms) => ms > JANELA_PIX_MS).length;
+  console.log(`  Pix nos dois bancos: ${intervalos.length} em até 1 h, ${alem} além da janela, maior intervalo ${Math.max(0, ...intervalos) / 1000} s`);
 });

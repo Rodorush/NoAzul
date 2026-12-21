@@ -1,20 +1,27 @@
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { classificar } from './classificar.js';
 import { lancar } from './lancar.js';
-import type { Cartao, Conta } from './tipos.js';
-import { JANELA_CARTEIRA_MS, carteiraSemPar, parDaCarteira, repeticaoDe, type Vizinha } from './vizinhas.js';
+import type { Cartao, Conta, Pessoa } from './tipos.js';
+import { JANELA_PIX_MS, destinoDoPix, lancarTransferencia } from './transferencia.js';
+import { carteiraSemPar, parDaCarteira, repeticaoDe, type Vizinha } from './vizinhas.js';
 
 /** A captura ignorada ou duplicada se apaga depois disso, pela política de TTL do campo `expiraEm`. */
 export const VIDA_DA_IGNORADA_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * O que aconteceu com a captura, para o log, sem texto nem valor. O `carteira` é o id da captura da
- * Carteira do Google que o aviso do banco absorveu.
+ * Carteira do Google que o aviso do banco absorveu, e o `par`, o do aviso do outro banco sobre o mesmo Pix.
  */
-export type Resultado = { status: string; motivo?: string; carteira?: string };
+export type Resultado = { status: string; motivo?: string; carteira?: string; par?: string };
 
 function contaDe(id: string, d: FirebaseFirestore.DocumentData): Conta {
-  return { id, tipo: d.tipo, banco: d.banco, fluxoDeCaixa: d.fluxoDeCaixa === true, arquivada: d.arquivada === true };
+  return {
+    id, tipo: d.tipo, titular: d.titular, banco: d.banco, fluxoDeCaixa: d.fluxoDeCaixa === true, arquivada: d.arquivada === true,
+  };
+}
+
+function pessoaDe(id: string, d: FirebaseFirestore.DocumentData): Pessoa {
+  return { id, nome: d.nome, nomeCompleto: d.nomeCompleto };
 }
 
 function cartaoDe(id: string, d: FirebaseFirestore.DocumentData): Cartao {
@@ -76,6 +83,9 @@ function resultado(campos: CamposDoResultado) {
  * - O aviso reconhecido vira compra ou lançamento com o id `cap-{id}`, criado só se ainda não existe, e
  *   a captura vira `lancada`. Sem a conta ou o cartão, ela vira `semCadastro`, com o `motivo`, e vai
  *   para a caixa de entrada do app.
+ * - O Pix entre contas da casa vira uma transferência só (`destinoDoPix`). O aviso do outro banco sobre
+ *   o mesmo Pix, se já chegou e não foi lançado, vira `duplicada` deste na mesma transação, e este vira
+ *   `duplicada` dele se ele já foi.
  * - O resto vira `naoEntendida`, também para a caixa de entrada.
  * - O aviso do banco lançado, `semCadastro` ou `naoEntendida` absorve a captura da Carteira que chegou
  *   antes dele e ficou sem par (`carteiraSemPar`): ela vira `duplicada` dele, na mesma transação.
@@ -96,13 +106,13 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
     const instante = postedAt.toMillis();
     const expiraEm = expiraEmDe(instante);
 
-    // Duas janelas da Carteira para cada lado: a captura da Carteira já pareada com o aviso do banco
-    // vizinho também entra, para o par ser de um para um.
+    // Duas janelas do Pix para cada lado, a maior das janelas: a captura já pareada com o aviso vizinho
+    // também entra, para o par ser de um para um, na Carteira e no Pix.
     const vizinhas = (await tx.get(
       casa
         .collection('captures')
-        .where('postedAt', '>=', Timestamp.fromMillis(instante - 2 * JANELA_CARTEIRA_MS))
-        .where('postedAt', '<=', Timestamp.fromMillis(instante + 2 * JANELA_CARTEIRA_MS)),
+        .where('postedAt', '>=', Timestamp.fromMillis(instante - 2 * JANELA_PIX_MS))
+        .where('postedAt', '<=', Timestamp.fromMillis(instante + 2 * JANELA_PIX_MS)),
     )).docs.map(vizinhaDe);
     const esta: Vizinha = { id, ...captura, postedAtMs: instante, status: 'nova' };
 
@@ -142,18 +152,28 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
         return { status: 'naoEntendida', ...absorverCarteira() };
     }
 
-    const [contas, cartoes] = await Promise.all([
-      tx.get(casa.collection('accounts')),
-      tx.get(casa.collection('cards')),
+    const [contas, cartoes, pessoas] = await Promise.all([
+      tx.get(casa.collection('accounts')).then((s) => s.docs.map((d) => contaDe(d.id, d.data()))),
+      tx.get(casa.collection('cards')).then((s) => s.docs.map((d) => cartaoDe(d.id, d.data()))),
+      tx.get(casa.collection('people')).then((s) => s.docs.map((d) => pessoaDe(d.id, d.data()))),
     ]);
-    const lancamento = lancar(
-      id,
-      classificacao.banco,
-      classificacao.aviso,
-      postedAt.toDate(),
-      contas.docs.map((d) => contaDe(d.id, d.data())),
-      cartoes.docs.map((d) => cartaoDe(d.id, d.data())),
-    );
+    const { banco, aviso } = classificacao;
+    let pix = destinoDoPix(esta, banco, aviso, vizinhas, pessoas, contas);
+    if (pix?.tipo === 'jaLancada') {
+      // O par lançado como receita ou despesa, de antes de a pessoa ter o nome completo, só conta o lado
+      // dele: este lança o seu. O que o casal apagou não volta.
+      const doPar = await tx.get(casa.collection('transactions').doc(`cap-${pix.par.id}`));
+      if (!doPar.exists || doPar.get('natureza') === 'transferencia') {
+        tx.update(ref, resultado({ status: 'duplicada', duplicadaDe: pix.par.id, expiraEm }));
+        return { status: 'duplicada', par: pix.par.id, ...absorverCarteira() };
+      }
+      pix = null;
+    }
+    const lancamento = pix?.tipo === 'ambigua'
+      ? { semCadastro: 'contraContaAmbigua' as const }
+      : pix
+        ? lancarTransferencia(id, pix.de, pix.para, aviso.valorCentavos, postedAt.toDate(), pessoas)
+        : lancar(id, banco, aviso, postedAt.toDate(), contas, cartoes);
     if ('semCadastro' in lancamento) {
       tx.update(ref, resultado({ status: 'semCadastro', motivo: lancamento.semCadastro }));
       return { status: 'semCadastro', motivo: lancamento.semCadastro, ...absorverCarteira() };
@@ -162,6 +182,13 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
     // O reprocessamento não troca o que já foi lançado, nem a categoria posta no app.
     if (!(await tx.get(destino)).exists) tx.create(destino, lancamento.dados);
     tx.update(ref, resultado({ status: 'lancada', lancamento: `${lancamento.colecao}/${lancamento.id}` }));
-    return { status: 'lancada', ...absorverCarteira() };
+    const par = pix?.tipo === 'transferencia' ? pix.par : undefined;
+    if (par) {
+      tx.update(
+        casa.collection('captures').doc(par.id),
+        resultado({ status: 'duplicada', duplicadaDe: id, expiraEm: expiraEmDe(par.postedAtMs) }),
+      );
+    }
+    return { status: 'lancada', ...(par && { par: par.id }), ...absorverCarteira() };
   });
 }

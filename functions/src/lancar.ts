@@ -4,7 +4,14 @@ import type { Aviso, Cartao, Conta } from './tipos.js';
 const DESCRICAO_MAX = 200;
 
 /** Por que o aviso reconhecido não achou onde cair. */
-export type SemCadastro = 'semCartao' | 'cartaoAmbiguo' | 'semConta' | 'contaAmbigua' | 'contaForaDoFluxo';
+export type SemCadastro =
+  | 'semCartao'
+  | 'cartaoAmbiguo'
+  | 'semConta'
+  | 'contaAmbigua'
+  | 'contaForaDoFluxo'
+  /** É um Pix de uma pessoa da casa que tem mais de uma conta corrente, e o outro banco não avisou. */
+  | 'contraContaAmbigua';
 
 /** O documento que o aviso vira, ou o motivo de ele não virar nada ainda. */
 export type Lancamento =
@@ -21,7 +28,8 @@ export function diaDe(instante: Date): string {
   }).format(instante);
 }
 
-function descricao(texto: string, padrao: string): string {
+/** A descrição sem espaço a mais e no tamanho da regra, ou o [padrao] se ela é vazia. */
+export function descricao(texto: string, padrao: string): string {
   const limpa = texto.trim().replace(/\s+/g, ' ');
   return (limpa || padrao).slice(0, DESCRICAO_MAX);
 }
@@ -38,7 +46,7 @@ function cartaoDo(banco: string, final: string | undefined, cartoes: Cartao[]): 
 }
 
 /** A conta corrente ativa do banco, que tem de estar no fluxo de caixa: a conta fora dele não paga despesa. */
-function contaDo(banco: string, contas: Conta[]): Conta | SemCadastro {
+export function contaDo(banco: string, contas: Conta[]): Conta | SemCadastro {
   const doBanco = contas.filter((c) => !c.arquivada && c.tipo === 'caixa' && c.banco === banco);
   const noFluxo = doBanco.filter((c) => c.fluxoDeCaixa);
   if (noFluxo.length === 1) return noFluxo[0];
