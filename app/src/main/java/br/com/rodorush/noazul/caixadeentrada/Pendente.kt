@@ -39,6 +39,9 @@ enum class MotivoSemCadastro(val valor: String) {
 
     /** A conta corrente do banco está fora do fluxo de caixa, e a conta fora dele não paga despesa. */
     CONTA_FORA_DO_FLUXO("contaForaDoFluxo"),
+
+    /** É um Pix de uma pessoa da casa que tem mais de uma conta corrente, e o outro banco não avisou. */
+    CONTRA_CONTA_AMBIGUA("contraContaAmbigua"),
     ;
 
     companion object {

@@ -63,11 +63,14 @@ service cloud.firestore {
     }
 
     // A pessoa da casa é o titular de contas e cartões. Ela existe antes de ter
-    // conta no app; o uid, que a liga à conta dela, só o admin grava.
+    // conta no app; o uid, que a liga à conta dela, só o admin grava. O
+    // nomeCompleto, opcional, é o que os bancos escrevem nos avisos, e a Cloud
+    // Function reconhece por ele o Pix entre contas da casa.
     function pessoaValida() {
       let d = request.resource.data;
       return d.keys().hasAll(['nome', 'arquivada'])
-        && d.keys().hasOnly(['nome', 'arquivada', 'uid'])
+        && d.keys().hasOnly(['nome', 'arquivada', 'uid', 'nomeCompleto'])
+        && (!('nomeCompleto' in d) || (textoAte(d.nomeCompleto, 100) && d.nomeCompleto.trim().size() > 0))
         && cadastroValido(d);
     }
 
@@ -166,6 +169,14 @@ service cloud.firestore {
       return d.origem == 'captura'
         && id == 'cap-' + d.captura
         && exists(doc(hid, 'captures', d.captura));
+    }
+
+    // O que veio do push é receita, despesa ou transferência entre contas da
+    // casa, com as duas contas, diferentes, como a Cloud Function grava.
+    function naturezaDoPush() {
+      let d = request.resource.data;
+      return d.natureza in ['receita', 'despesa']
+        || (d.natureza == 'transferencia' && 'conta' in d && d.contraConta != d.conta);
     }
 
     // Captura que espera na caixa de entrada do app: a que o parser não
@@ -359,7 +370,7 @@ service cloud.firestore {
         allow read: if membro(hid);
         allow create: if membro(hid) && lancamentoValido(hid)
           && (manualDoCliente(lancamentoId)
-            || (desfazCaptura(hid, lancamentoId) && request.resource.data.natureza in ['receita', 'despesa']
+            || (desfazCaptura(hid, lancamentoId) && naturezaDoPush()
               && !('recorrencia' in request.resource.data)));
         allow update: if membro(hid) && lancamentoValido(hid)
           && request.resource.data.get('recorrencia', null) == resource.data.get('recorrencia', null)

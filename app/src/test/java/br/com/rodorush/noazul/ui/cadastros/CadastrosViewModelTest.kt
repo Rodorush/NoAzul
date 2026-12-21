@@ -127,6 +127,19 @@ class CadastrosViewModelTest {
     }
 
     @Test
+    fun `o nome completo da pessoa vai sem espaco nas pontas e, vazio, sai do cadastro`() = runTest(despachante) {
+        observar()
+
+        assertNull(viewModel.salvar(Pessoa("", "Dani", nomeCompleto = " Dani Exemplo ")))
+        assertNull(viewModel.salvar(Pessoa("", "Dani", nomeCompleto = "  ")))
+
+        assertEquals(
+            listOf("casa1" to Pessoa("", "Dani", nomeCompleto = "Dani Exemplo"), "casa1" to Pessoa("", "Dani")),
+            repositorio.salvos,
+        )
+    }
+
+    @Test
     fun `o cadastro invalido nao e gravado e devolve o erro`() = runTest(despachante) {
         repositorio.dados("casa1").pessoas.value = listOf(Pessoa("p1", "Ana"))
         repositorio.dados("casa1").contas.value = listOf(Conta("reserva", "Reserva", TipoConta.INVESTIMENTO, "p1"))

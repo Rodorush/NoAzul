@@ -508,6 +508,19 @@ describe('pessoas', () => {
     await assertFails(gravar('ana', `${CASA}/people/p5`, { nome: '   ', arquivada: false }));
   });
 
+  test('o nome completo é opcional, com até 100 caracteres, sem ser só espaço, e se tira', async () => {
+    const p = (extra) => ({ nome: 'Dani', arquivada: false, ...extra });
+    await assertSucceeds(gravar('ana', `${CASA}/people/p1`, p({ nomeCompleto: 'Dani Exemplo de Tal' })));
+    await assertSucceeds(gravar('ana', `${CASA}/people/p2`, p({ nomeCompleto: 'ç'.repeat(100) })));
+    await assertFails(gravar('ana', `${CASA}/people/p3`, p({ nomeCompleto: 'n'.repeat(101) })));
+    await assertFails(gravar('ana', `${CASA}/people/p4`, p({ nomeCompleto: '' })));
+    await assertFails(gravar('ana', `${CASA}/people/p5`, p({ nomeCompleto: '   ' })));
+    await assertFails(gravar('ana', `${CASA}/people/p6`, p({ nomeCompleto: 42 })));
+    await assertSucceeds(updateDoc(doc(db('bia'), `${CASA}/people/p-ana`), { nomeCompleto: 'Ana Exemplo' }));
+    await assertSucceeds(updateDoc(doc(db('bia'), `${CASA}/people/p-ana`), { nomeCompleto: deleteField() }));
+    assert.equal((await getDoc(doc(db('ana'), `${CASA}/people/p-ana`))).get('uid'), 'ana');
+  });
+
   test('a pessoa sem arquivada, com tipo errado ou com campo a mais é negada', async () => {
     await assertFails(gravar('ana', `${CASA}/people/p1`, { nome: 'Dani' }));
     await assertFails(gravar('ana', `${CASA}/people/p2`, { nome: 'Dani', arquivada: 'não' }));
@@ -878,16 +891,30 @@ describe('lançamentos', () => {
     await assertSucceeds(gravar('ana', `${T}/cap-c1`, lancadoPeloPush({ categoria: 'lazer' })));
   });
 
-  test('o lançado pelo push só se recria com o id cap- de uma captura da casa, como receita ou despesa', async () => {
+  test('o lançado pelo push só se recria com o id cap- de uma captura da casa', async () => {
     await assertFails(gravar('ana', `${T}/outro`, lancadoPeloPush()));
     await assertFails(gravar('ana', `${T}/cap-c9`, lancadoPeloPush({ captura: 'c9' })));
     await assertFails(gravar('ana', `${T}/cap-c0`, lancadoPeloPush()));
-    await assertFails(gravar('ana', `${T}/cap-c1`, lancadoPeloPush({ natureza: 'transferencia', valorCentavos: -5000, contraConta: 'reserva' })));
     await assertFails(gravar('ana', `${T}/cap-c1`, lancadoPeloPush({ recorrencia: 'aluguel' })));
     const semCaptura = lancadoPeloPush();
     delete semCaptura.captura;
     await assertFails(gravar('ana', `${T}/cap-c1`, semCaptura));
     await assertFails(gravar('ana', `${T}/n1`, lancamento({ captura: 'c1' })));
+  });
+
+  test('a transferência lançada pelo push se recria com as duas contas, diferentes, e a conta no fluxo de caixa', async () => {
+    const pix = (extra) => lancadoPeloPush({ natureza: 'transferencia', valorCentavos: -5000, contraConta: 'caixinha', ...extra });
+    await assertSucceeds(deleteDoc(doc(db('ana'), `${T}/cap-c1`)));
+    await assertSucceeds(gravar('ana', `${T}/cap-c1`, pix()));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/cap-c1`), { contraConta: 'reserva' }));
+    await assertSucceeds(deleteDoc(doc(db('ana'), `${T}/cap-c1`)));
+    await assertFails(gravar('ana', `${T}/cap-c1`, pix({ contraConta: 'corrente' })));
+    await assertFails(gravar('ana', `${T}/cap-c1`, pix({ conta: 'reserva', contraConta: 'corrente' })));
+    const semConta = pix();
+    delete semConta.conta;
+    await assertFails(gravar('ana', `${T}/cap-c1`, semConta));
+    await assertFails(gravar('ana', `${T}/n1`, pix()));
+    await assertSucceeds(gravar('ana', `${T}/cap-c1`, pix({ contraConta: 'reserva', valorCentavos: 5000 })));
   });
 
   test('o membro apaga o manual, e ninguém apaga o importado', async () => {

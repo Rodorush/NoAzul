@@ -258,6 +258,7 @@ private fun textoDoMotivo(pendente: Pendente): String = stringResource(
             MotivoSemCadastro.SEM_CONTA -> R.string.caixa_de_entrada_sem_conta
             MotivoSemCadastro.CONTA_AMBIGUA -> R.string.caixa_de_entrada_conta_ambigua
             MotivoSemCadastro.CONTA_FORA_DO_FLUXO -> R.string.caixa_de_entrada_conta_fora_do_fluxo
+            MotivoSemCadastro.CONTRA_CONTA_AMBIGUA -> R.string.caixa_de_entrada_contra_conta_ambigua
             null -> R.string.caixa_de_entrada_sem_cadastro
         }
     },

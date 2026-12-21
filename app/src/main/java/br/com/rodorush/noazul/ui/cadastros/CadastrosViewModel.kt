@@ -124,7 +124,7 @@ class CadastrosViewModel(
     private fun Cadastro.comNomeLimpo(): Cadastro {
         val nome = nome.trim()
         return when (this) {
-            is Pessoa -> copy(nome = nome)
+            is Pessoa -> copy(nome = nome, nomeCompleto = nomeCompleto?.trim()?.ifEmpty { null })
             is Conta -> copy(nome = nome)
             is Cartao -> copy(nome = nome)
             is Categoria -> copy(nome = nome)

@@ -18,7 +18,13 @@ import kotlinx.coroutines.flow.callbackFlow
 class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroRepository {
 
     override fun pessoas(hid: String): Flow<List<Pessoa>> = observar(hid, PESSOAS) { d ->
-        Pessoa(d.id, d.getString("nome") ?: return@observar null, d.getString("uid"), d.arquivada())
+        Pessoa(
+            id = d.id,
+            nome = d.getString("nome") ?: return@observar null,
+            uid = d.getString("uid"),
+            arquivada = d.arquivada(),
+            nomeCompleto = d.getString("nomeCompleto"),
+        )
     }
 
     override fun contas(hid: String): Flow<List<Conta>> = observar(hid, CONTAS) { d ->
@@ -56,9 +62,13 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
     override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit) {
         val (colecao, dados) = when (cadastro) {
             // Sem o uid: só o admin o grava, e o merge mantém o que já está lá.
-            is Pessoa -> PESSOAS to mapOf("nome" to cadastro.nome, "arquivada" to cadastro.arquivada)
-            // O banco e os finais vazios saem do documento, e não ficam como texto vazio, que a
-            // regra recusa.
+            // O nome completo, o banco e os finais vazios saem do documento, e não ficam como texto
+            // vazio, que a regra recusa.
+            is Pessoa -> PESSOAS to mapOf(
+                "nome" to cadastro.nome,
+                "arquivada" to cadastro.arquivada,
+                "nomeCompleto" to (cadastro.nomeCompleto ?: FieldValue.delete()),
+            )
             is Conta -> CONTAS to mapOf(
                 "nome" to cadastro.nome,
                 "tipo" to cadastro.tipo.valor,

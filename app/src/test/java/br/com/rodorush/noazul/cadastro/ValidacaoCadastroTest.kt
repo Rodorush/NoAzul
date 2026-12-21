@@ -34,8 +34,13 @@ class ValidacaoCadastroTest {
     }
 
     @Test
-    fun `a pessoa so precisa do nome`() {
+    fun `a pessoa so precisa do nome, e o nome completo tem ate 100 caracteres`() {
         assertNull(ValidacaoCadastro.validar(Pessoa("", "Dani"), base))
+        assertNull(ValidacaoCadastro.validar(Pessoa("", "Dani", nomeCompleto = "n".repeat(100)), base))
+        assertEquals(
+            ErroCadastro.NOME_COMPLETO_LONGO,
+            ValidacaoCadastro.validar(Pessoa("", "Dani", nomeCompleto = "n".repeat(101)), base),
+        )
         assertEquals(ErroCadastro.NOME_VAZIO, ValidacaoCadastro.validar(Pessoa("", ""), base))
     }
 

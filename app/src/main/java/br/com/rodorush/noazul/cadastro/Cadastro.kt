@@ -17,12 +17,15 @@ sealed interface Cadastro {
  *
  * @property uid conta do app ligada à pessoa, ou `null` enquanto ela não entrou. Só o
  * `scripts/casa.mjs ligar` grava esse campo.
+ * @property nomeCompleto o nome como os bancos escrevem nos avisos, ou `null` quando não foi dito. É por
+ * ele que a Cloud Function reconhece o Pix entre contas da casa.
  */
 data class Pessoa(
     override val id: String,
     override val nome: String,
     val uid: String? = null,
     override val arquivada: Boolean = false,
+    val nomeCompleto: String? = null,
 ) : Cadastro
 
 /** Tipo da conta, com o valor gravado no Firestore. Na tela, a conta caixa é "conta corrente". */

@@ -4,6 +4,9 @@ package br.com.rodorush.noazul.cadastro
 enum class ErroCadastro {
     NOME_VAZIO,
     NOME_LONGO,
+
+    /** O nome completo da pessoa passa de [ValidacaoCadastro.NOME_COMPLETO_MAX]. */
+    NOME_COMPLETO_LONGO,
     TITULAR_INVALIDO,
     CONTA_DEBITO_INVALIDA,
 
@@ -32,6 +35,9 @@ object ValidacaoCadastro {
 
     /** Tamanho máximo do nome, em caracteres. */
     const val NOME_MAX = 60
+
+    /** Tamanho máximo do nome completo da pessoa, em caracteres. */
+    const val NOME_COMPLETO_MAX = 100
 
     const val DIA_MIN = 1
     const val DIA_MAX = 31
@@ -63,7 +69,7 @@ object ValidacaoCadastro {
      */
     fun validar(cadastro: Cadastro, base: Cadastros): ErroCadastro? =
         nome(cadastro.nome) ?: when (cadastro) {
-            is Pessoa -> null
+            is Pessoa -> ErroCadastro.NOME_COMPLETO_LONGO.takeIf { (cadastro.nomeCompleto?.length ?: 0) > NOME_COMPLETO_MAX }
             is Conta -> conta(cadastro, base)
             is Cartao -> cartao(cadastro, base)
             is Categoria -> categoria(cadastro, base)

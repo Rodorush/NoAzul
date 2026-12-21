@@ -423,20 +423,23 @@ private fun gravar(cadastro: Cadastro, onSalvar: (Cadastro) -> ErroCadastro?, on
 @Composable
 private fun DialogoPessoa(original: Pessoa?, onSalvar: (Cadastro) -> ErroCadastro?, onFechar: () -> Unit) {
     var nome by rememberSaveable { mutableStateOf(original?.nome.orEmpty()) }
+    var nomeCompleto by rememberSaveable { mutableStateOf(original?.nomeCompleto.orEmpty()) }
     var erro by remember { mutableStateOf<ErroCadastro?>(null) }
     DialogoCadastro(
         titulo = original?.nome ?: stringResource(R.string.cadastros_nova_pessoa),
         original = original,
-        podeSalvar = ValidacaoCadastro.nome(nome.trim()) == null,
+        podeSalvar = ValidacaoCadastro.nome(nome.trim()) == null &&
+            nomeCompleto.trim().length <= ValidacaoCadastro.NOME_COMPLETO_MAX,
         erro = erro,
         onSalvar = {
-            val pessoa = Pessoa(original?.id.orEmpty(), nome, original?.uid, original?.arquivada ?: false)
+            val pessoa = Pessoa(original?.id.orEmpty(), nome, original?.uid, original?.arquivada ?: false, nomeCompleto)
             erro = gravar(pessoa, onSalvar, onFechar)
         },
         onArquivar = { original?.let { erro = gravar(it.copy(arquivada = !it.arquivada), onSalvar, onFechar) } },
         onFechar = onFechar,
     ) {
         CampoNome(nome) { nome = it }
+        CampoNomeCompleto(nomeCompleto) { nomeCompleto = it }
     }
 }
 
@@ -664,6 +667,30 @@ private fun CampoNome(nome: String, onNome: (String) -> Unit) {
     )
 }
 
+/** O nome da pessoa como o banco o escreve, opcional. */
+@Composable
+private fun CampoNomeCompleto(nome: String, onNome: (String) -> Unit) {
+    val longo = nome.trim().length > ValidacaoCadastro.NOME_COMPLETO_MAX
+    OutlinedTextField(
+        value = nome,
+        onValueChange = onNome,
+        label = { Text(stringResource(R.string.cadastros_nome_completo)) },
+        singleLine = true,
+        isError = longo,
+        supportingText = {
+            Text(
+                if (longo) {
+                    stringResource(R.string.cadastros_erro_nome_longo, ValidacaoCadastro.NOME_COMPLETO_MAX)
+                } else {
+                    stringResource(R.string.cadastros_nome_completo_dica)
+                },
+            )
+        },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
 private fun diaValido(texto: String) =
     texto.toIntOrNull()?.let { it in ValidacaoCadastro.DIA_MIN..ValidacaoCadastro.DIA_MAX } ?: false
 
@@ -690,6 +717,7 @@ private fun CampoDia(rotulo: String, dia: String, onDia: (String) -> Unit) {
 private fun mensagem(erro: ErroCadastro): String = when (erro) {
     ErroCadastro.NOME_VAZIO -> stringResource(R.string.cadastros_erro_nome_vazio)
     ErroCadastro.NOME_LONGO -> stringResource(R.string.cadastros_erro_nome_longo, ValidacaoCadastro.NOME_MAX)
+    ErroCadastro.NOME_COMPLETO_LONGO -> stringResource(R.string.cadastros_erro_nome_longo, ValidacaoCadastro.NOME_COMPLETO_MAX)
     ErroCadastro.TITULAR_INVALIDO -> stringResource(R.string.cadastros_erro_titular)
     ErroCadastro.CONTA_DEBITO_INVALIDA -> stringResource(R.string.cadastros_erro_conta_debito)
     ErroCadastro.CONTA_DEBITA_CARTAO -> stringResource(R.string.cadastros_erro_conta_debita_cartao)
