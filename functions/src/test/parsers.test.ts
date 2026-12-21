@@ -107,6 +107,20 @@ describe('Mercado Pago', () => {
     });
   });
 
+  test('o Pix recebido entra na conta, com o nome de quem mandou', () => {
+    assert.deepEqual(mercadoPago('Você recebeu R$ 1.234,50', 'O valor que Fulana de Tal te transferiu via Pix já está rendendo.'), {
+      tipo: 'entrada',
+      valorCentavos: 123450,
+      descricao: 'Pix de Fulana de Tal',
+    });
+  });
+
+  test('o mesmo título sem o texto do Pix não é entrada', () => {
+    assert.equal(mercadoPago('Você recebeu R$ 20', 'Use na sua próxima compra no Mercado Livre.'), null);
+    assert.equal(mercadoPago('Você recebeu R$ 20', 'Peça para quem te transferiu via Pix e ganhe mais.'), null);
+    assert.equal(mercadoPago('Você recebeu R$ 20 de desconto', 'O valor que Fulana te transferiu via Pix já está rendendo.'), null);
+  });
+
   test('a fatura fechada e a propaganda com valor são informativas', () => {
     assert.equal(mercadoPago('Você já pode pagar seu cartão', 'A fatura fechou e vence em 21 de dezembro'), 'informativo');
     assert.equal(mercadoPago('Vai deixar o prêmio passar?', 'Concorra ao prêmio de R$ 800 mil.'), 'informativo');

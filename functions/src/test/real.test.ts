@@ -20,6 +20,7 @@ const TRANSACIONAIS = [
   /^Pix (recebido|enviado)$/,
   /^Você pagou R\$/,
   /^Você ganhou R\$ .* de cashback$/,
+  /^Você recebeu R\$ [\d.,]+$/,
 ];
 
 test('as capturas reais se classificam, e todo aviso de dinheiro movido é reconhecido', { skip: SEM_ARQUIVO }, () => {

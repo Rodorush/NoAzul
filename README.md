@@ -414,7 +414,7 @@ O banco sai do pacote da notificação (`functions/src/bancos.ts`), com o mesmo 
 |---|---|---|---|---|
 | Nubank | compra aprovada, com o final | compra no débito | transferência recebida | |
 | Inter | compra no crédito, com o final | | | |
-| Mercado Pago | pagamento na fatura do cartão, sem o final | | cashback | |
+| Mercado Pago | pagamento na fatura do cartão, sem o final | | cashback e Pix recebido | |
 | Bradesco | | compra no débito | Pix e TED recebidos | Pix enviado |
 
 O aviso da fatura do Mercado Pago e da XP e a propaganda do canal geral do Mercado Pago são `informativo`. Os outros bancos da allowlist ainda não têm parser.
