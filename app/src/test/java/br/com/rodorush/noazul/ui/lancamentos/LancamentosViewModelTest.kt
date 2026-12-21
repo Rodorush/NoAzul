@@ -2,6 +2,9 @@ package br.com.rodorush.noazul.ui.lancamentos
 
 import br.com.rodorush.noazul.auth.AuthRepository
 import br.com.rodorush.noazul.auth.Usuario
+import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
+import br.com.rodorush.noazul.caixadeentrada.Pendente
+import br.com.rodorush.noazul.caixadeentrada.StatusPendente
 import br.com.rodorush.noazul.cadastro.Cadastro
 import br.com.rodorush.noazul.cadastro.CadastroRepository
 import br.com.rodorush.noazul.cadastro.Cartao
@@ -25,6 +28,7 @@ import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
 import br.com.rodorush.noazul.recorrencia.RegraDoDia
 import br.com.rodorush.noazul.recorrencia.FalhaAoSalvar
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +65,10 @@ class LancamentosViewModelTest {
     private val ancoras = AncoraRepositoryFalso()
     private val recorrencias = RecorrenciaRepositoryFalso()
     private val compras = CompraRepositoryFalso()
-    private val viewModel by lazy { LancamentosViewModel(auth, casas, cadastros, repositorio, ancoras, recorrencias, compras) { hoje } }
+    private val caixa = CaixaDeEntradaRepositoryFalso()
+    private val viewModel by lazy {
+        LancamentosViewModel(auth, casas, cadastros, repositorio, ancoras, recorrencias, compras, caixa) { hoje }
+    }
 
     private val mercado = Lancamento(
         id = "m1",
@@ -579,6 +586,26 @@ class LancamentosViewModelTest {
     }
 
     @Test
+    fun `conta os avisos que esperam na caixa de entrada`() = runTest(despachante) {
+        observar()
+        assertEquals(0, pronto().pendentes)
+
+        val aviso = Pendente("c1", "com.exemplo.banco", "Aviso", "R$ 1,23", Instant.parse("2026-12-15T12:00:00Z"), StatusPendente.NAO_ENTENDIDA)
+        caixa.lista.value = listOf(aviso, aviso.copy(id = "c2", status = StatusPendente.SEM_CADASTRO))
+        assertEquals(2, pronto().pendentes)
+    }
+
+    @Test
+    fun `a falha ao ler a caixa de entrada nao derruba o fluxo de caixa`() = runTest(despachante) {
+        caixa.falharLeitura = true
+        repositorio.lancamentos.value = listOf(mercado)
+        observar()
+
+        assertEquals(listOf("m1"), pronto().lancamentos.map { it.id })
+        assertEquals(0, pronto().pendentes)
+    }
+
+    @Test
     fun `editar o previsto da recorrencia mantem o vinculo, e troca-lo nao grava`() = runTest(despachante) {
         val gerado = mercado.copy(id = "aluguel-2026-12", recorrencia = "aluguel")
         repositorio.lancamentos.value = listOf(gerado)
@@ -821,6 +848,22 @@ class LancamentosViewModelTest {
         override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) {
             if (recusar) aoFalhar() else apagadas += hid to id
         }
+    }
+
+    /** As capturas pendentes, as mesmas para todas as casas. O fluxo de caixa só as conta. */
+    private class CaixaDeEntradaRepositoryFalso : CaixaDeEntradaRepository {
+        val lista = MutableStateFlow<List<Pendente>>(emptyList())
+        var falharLeitura = false
+
+        override fun pendentes(hid: String): Flow<List<Pendente>> = flow {
+            if (falharLeitura) throw IllegalStateException("leitura falhou")
+            lista.collect { emit(it) }
+        }
+
+        override fun lancar(hid: String, captura: Pendente, lancamento: Lancamento, aoFalhar: () -> Unit) = Unit
+        override fun lancarCompra(hid: String, captura: Pendente, compra: Compra, aoFalhar: () -> Unit) = Unit
+        override fun descartar(hid: String, captura: Pendente, aoFalhar: () -> Unit) = Unit
+        override fun lerDeNovo(hid: String, id: String, aoFalhar: () -> Unit) = Unit
     }
 
     /** As âncoras, as mesmas para todas as casas. */

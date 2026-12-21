@@ -1,0 +1,314 @@
+package br.com.rodorush.noazul.ui.caixadeentrada
+
+import br.com.rodorush.noazul.auth.AuthRepository
+import br.com.rodorush.noazul.auth.Usuario
+import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
+import br.com.rodorush.noazul.caixadeentrada.MotivoSemCadastro
+import br.com.rodorush.noazul.caixadeentrada.Pendente
+import br.com.rodorush.noazul.caixadeentrada.StatusPendente
+import br.com.rodorush.noazul.cadastro.Cadastro
+import br.com.rodorush.noazul.cadastro.CadastroRepository
+import br.com.rodorush.noazul.cadastro.Cartao
+import br.com.rodorush.noazul.cadastro.Categoria
+import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.Pessoa
+import br.com.rodorush.noazul.cadastro.TipoConta
+import br.com.rodorush.noazul.casa.CasaRepository
+import br.com.rodorush.noazul.fatura.Compra
+import br.com.rodorush.noazul.fatura.ErroCompra
+import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.Origem
+import br.com.rodorush.noazul.lancamento.StatusLancamento
+import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CaixaDeEntradaViewModelTest {
+
+    private val despachante = UnconfinedTestDispatcher()
+    private val hoje = LocalDate.of(2026, 12, 21)
+    private val auth = AuthRepositoryFalso(Usuario(uid = "ana", nome = null))
+    private val casas = CasaRepositoryFalso(mutableMapOf("ana" to "casa1", "bia" to "casa2"))
+    private val cadastros = CadastroRepositoryFalso()
+    private val repositorio = CaixaDeEntradaRepositoryFalso()
+    private val viewModel by lazy { CaixaDeEntradaViewModel(auth, casas, cadastros, repositorio) { hoje } }
+
+    private val naoEntendida = Pendente(
+        id = "c1",
+        pacote = "com.exemplo.banco",
+        titulo = "Loja te devolveu R$ 10,00",
+        texto = "Para mais detalhes, acesse aqui.",
+        postedAt = Instant.parse("2026-12-20T20:21:00Z"),
+        status = StatusPendente.NAO_ENTENDIDA,
+    )
+    private val semCadastro = naoEntendida.copy(
+        id = "c2",
+        titulo = "LOJA EXEMPLO",
+        texto = "R$ 12,34 com cartão final 0000",
+        postedAt = Instant.parse("2026-12-19T15:00:00Z"),
+        status = StatusPendente.SEM_CADASTRO,
+        motivo = MotivoSemCadastro.SEM_CARTAO,
+    )
+    private val despesa = Lancamento(
+        id = "",
+        data = LocalDate.of(2026, 12, 20),
+        descricao = "  Estorno  ",
+        valorCentavos = -1234,
+        status = StatusLancamento.REALIZADO,
+        natureza = Natureza.DESPESA,
+        conta = "corrente",
+    )
+    private val compra = Compra(
+        id = "",
+        cartao = "cartao1",
+        data = LocalDate.of(2026, 12, 19),
+        descricao = " LOJA EXEMPLO ",
+        valorCentavos = -1234,
+    )
+
+    @Before
+    fun prepara() {
+        Dispatchers.setMain(despachante)
+        cadastros.contas.value = listOf(Conta("corrente", "Corrente", TipoConta.CAIXA, "p1"))
+        cadastros.cartoes.value = listOf(Cartao("cartao1", "Cartão", "p1", "corrente", 3, 10))
+    }
+
+    @After
+    fun limpa() = Dispatchers.resetMain()
+
+    /** O estado só anda com alguém olhando, como a tela. */
+    private fun TestScope.observar() {
+        backgroundScope.launch { viewModel.estado.collect {} }
+    }
+
+    private fun pronto() = viewModel.estado.value as EstadoCaixaDeEntrada.Pronto
+
+    @Test
+    fun `lista as pendentes da casa com os cadastros para o formulario`() = runTest(despachante) {
+        repositorio.lista.value = listOf(naoEntendida, semCadastro)
+        observar()
+
+        assertEquals("casa1", pronto().hid)
+        assertEquals(listOf("c1", "c2"), pronto().pendentes.map { it.id })
+        assertEquals(listOf("corrente"), pronto().cadastros.contas.map { it.id })
+        assertEquals(listOf("cartao1"), pronto().cadastros.cartoes.map { it.id })
+        assertEquals(listOf("casa1"), repositorio.consultas)
+    }
+
+    @Test
+    fun `sem casa avisa, e a falha na leitura vira erro`() = runTest(despachante) {
+        casas.casas.remove("ana")
+        observar()
+        assertEquals(EstadoCaixaDeEntrada.SemCasa, viewModel.estado.value)
+
+        casas.casas["ana"] = "casa1"
+        repositorio.falharLeitura = true
+        viewModel.tentarDeNovo()
+        assertEquals(EstadoCaixaDeEntrada.Erro, viewModel.estado.value)
+    }
+
+    @Test
+    fun `a volta a tela depois da parada nao passa pelo carregando`() = runTest(despachante) {
+        repositorio.lista.value = listOf(naoEntendida)
+        val primeira = backgroundScope.launch { viewModel.estado.collect {} }
+        assertEquals("casa1", pronto().hid)
+        primeira.cancel()
+        advanceTimeBy(6_000)
+
+        val vistos = mutableListOf<EstadoCaixaDeEntrada>()
+        backgroundScope.launch { viewModel.estado.collect { vistos += it } }
+
+        assertTrue(vistos.none { it is EstadoCaixaDeEntrada.Carregando })
+        assertEquals(listOf("c1"), pronto().pendentes.map { it.id })
+        // A lista voltou a ouvir o Firestore.
+        assertEquals(2, repositorio.consultas.size)
+    }
+
+    @Test
+    fun `a troca de conta passa pelo carregando e le a outra casa`() = runTest(despachante) {
+        observar()
+        assertEquals("casa1", pronto().hid)
+
+        val vistos = mutableListOf<EstadoCaixaDeEntrada>()
+        backgroundScope.launch { viewModel.estado.collect { vistos += it } }
+        auth.usuario.value = Usuario(uid = "bia", nome = null)
+
+        assertTrue(vistos.any { it is EstadoCaixaDeEntrada.Carregando })
+        assertEquals("casa2", pronto().hid)
+    }
+
+    @Test
+    fun `lancar grava o lancamento manual com o id da captura e a descricao limpa`() = runTest(despachante) {
+        repositorio.lista.value = listOf(naoEntendida)
+        observar()
+
+        assertNull(viewModel.lancar(naoEntendida, despesa))
+
+        val esperado = despesa.copy(id = "cap-c1", descricao = "Estorno", origem = Origem.MANUAL)
+        assertEquals(listOf(Triple("casa1", "c1", esperado)), repositorio.lancados)
+    }
+
+    @Test
+    fun `lancar a compra no cartao grava a compra manual com o id da captura`() = runTest(despachante) {
+        repositorio.lista.value = listOf(semCadastro)
+        observar()
+
+        assertNull(viewModel.lancarCompra(semCadastro, compra))
+
+        val esperada = compra.copy(id = "cap-c2", descricao = "LOJA EXEMPLO")
+        assertEquals(listOf(Triple("casa1", "c2", esperada)), repositorio.comprasLancadas)
+    }
+
+    @Test
+    fun `o erro de validacao volta ao formulario e nada se grava`() = runTest(despachante) {
+        repositorio.lista.value = listOf(naoEntendida)
+        observar()
+
+        assertEquals(ErroLancamento.VALOR_INVALIDO, viewModel.lancar(naoEntendida, despesa.copy(valorCentavos = 1234)))
+        assertEquals(ErroLancamento.REALIZADO_FUTURO, viewModel.lancar(naoEntendida, despesa.copy(data = hoje.plusDays(1))))
+        assertEquals(ErroCompra.CARTAO_INVALIDO, viewModel.lancarCompra(naoEntendida, compra.copy(cartao = "outro")))
+
+        assertTrue(repositorio.lancados.isEmpty())
+        assertTrue(repositorio.comprasLancadas.isEmpty())
+    }
+
+    @Test
+    fun `a captura que saiu da caixa nao se lanca nem se descarta`() = runTest(despachante) {
+        repositorio.lista.value = listOf(naoEntendida)
+        observar()
+
+        assertEquals(ErroLancamento.INDISPONIVEL, viewModel.lancar(semCadastro, despesa))
+        assertEquals(ErroCompra.INDISPONIVEL, viewModel.lancarCompra(semCadastro, compra))
+        viewModel.descartar(semCadastro)
+
+        assertTrue(repositorio.lancados.isEmpty())
+        assertTrue(repositorio.descartadas.isEmpty())
+        assertNull(viewModel.aviso.value)
+    }
+
+    @Test
+    fun `descartar avisa com desfazer, que manda ler de novo`() = runTest(despachante) {
+        repositorio.lista.value = listOf(naoEntendida)
+        observar()
+
+        viewModel.descartar(naoEntendida)
+        assertEquals(listOf("casa1" to "c1"), repositorio.descartadas)
+        assertEquals(AvisoCaixaDeEntrada.Descartada(naoEntendida), viewModel.aviso.value)
+
+        // A captura descartada sai da caixa antes do desfazer.
+        repositorio.lista.value = emptyList()
+        viewModel.desfazer()
+        assertEquals(listOf("casa1" to "c1"), repositorio.lidasDeNovo)
+
+        // O desfazer vale uma vez só.
+        viewModel.desfazer()
+        assertEquals(1, repositorio.lidasDeNovo.size)
+    }
+
+    @Test
+    fun `ler de novo vale so para a semCadastro`() = runTest(despachante) {
+        repositorio.lista.value = listOf(naoEntendida, semCadastro)
+        observar()
+
+        viewModel.lerDeNovo(naoEntendida)
+        viewModel.lerDeNovo(semCadastro)
+
+        assertEquals(listOf("casa1" to "c2"), repositorio.lidasDeNovo)
+    }
+
+    @Test
+    fun `a recusa do servidor vira aviso`() = runTest(despachante) {
+        repositorio.lista.value = listOf(naoEntendida, semCadastro)
+        repositorio.recusar = true
+        observar()
+
+        assertNull(viewModel.lancar(naoEntendida, despesa))
+        assertEquals(AvisoCaixaDeEntrada.FalhaAoSalvar, viewModel.aviso.value)
+        viewModel.avisoVisto()
+
+        // A recusa do descarte chega depois do aviso dele e toma o lugar.
+        viewModel.descartar(naoEntendida)
+        assertEquals(AvisoCaixaDeEntrada.FalhaAoSalvar, viewModel.aviso.value)
+        viewModel.avisoVisto()
+
+        viewModel.lerDeNovo(semCadastro)
+        assertEquals(AvisoCaixaDeEntrada.FalhaAoSalvar, viewModel.aviso.value)
+    }
+
+    private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {
+        override val usuario = MutableStateFlow(inicial)
+        override suspend fun entrarComGoogle(idToken: String) = Unit
+        override suspend fun sair() = Unit
+    }
+
+    private class CasaRepositoryFalso(val casas: MutableMap<String, String>) : CasaRepository {
+        override suspend fun casaDe(uid: String): String? = casas[uid]
+    }
+
+    private class CadastroRepositoryFalso : CadastroRepository {
+        val contas = MutableStateFlow<List<Conta>>(emptyList())
+        val cartoes = MutableStateFlow<List<Cartao>>(emptyList())
+        val categorias = MutableStateFlow<List<Categoria>>(emptyList())
+
+        override fun pessoas(hid: String): Flow<List<Pessoa>> = emptyFlow()
+        override fun contas(hid: String): Flow<List<Conta>> = contas
+        override fun cartoes(hid: String): Flow<List<Cartao>> = cartoes
+        override fun categorias(hid: String): Flow<List<Categoria>> = categorias
+        override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit) = Unit
+    }
+
+    /** As capturas pendentes, as mesmas para todas as casas, e o registro do que foi pedido a cada uma. */
+    private class CaixaDeEntradaRepositoryFalso : CaixaDeEntradaRepository {
+        val lista = MutableStateFlow<List<Pendente>>(emptyList())
+        val consultas = mutableListOf<String>()
+        val lancados = mutableListOf<Triple<String, String, Lancamento>>()
+        val comprasLancadas = mutableListOf<Triple<String, String, Compra>>()
+        val descartadas = mutableListOf<Pair<String, String>>()
+        val lidasDeNovo = mutableListOf<Pair<String, String>>()
+        var falharLeitura = false
+        var recusar = false
+
+        override fun pendentes(hid: String): Flow<List<Pendente>> = flow {
+            consultas += hid
+            if (falharLeitura) throw IllegalStateException("leitura falhou")
+            lista.collect { emit(it) }
+        }
+
+        override fun lancar(hid: String, captura: Pendente, lancamento: Lancamento, aoFalhar: () -> Unit) {
+            if (recusar) aoFalhar() else lancados += Triple(hid, captura.id, lancamento)
+        }
+
+        override fun lancarCompra(hid: String, captura: Pendente, compra: Compra, aoFalhar: () -> Unit) {
+            if (recusar) aoFalhar() else comprasLancadas += Triple(hid, captura.id, compra)
+        }
+
+        override fun descartar(hid: String, captura: Pendente, aoFalhar: () -> Unit) {
+            if (recusar) aoFalhar() else descartadas += hid to captura.id
+        }
+
+        override fun lerDeNovo(hid: String, id: String, aoFalhar: () -> Unit) {
+            if (recusar) aoFalhar() else lidasDeNovo += hid to id
+        }
+    }
+}

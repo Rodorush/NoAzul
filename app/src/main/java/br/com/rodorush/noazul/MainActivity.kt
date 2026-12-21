@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.rodorush.noazul.ui.SessaoViewModel
+import br.com.rodorush.noazul.ui.caixadeentrada.CaixaDeEntradaRota
 import br.com.rodorush.noazul.ui.cadastros.CadastrosRota
 import br.com.rodorush.noazul.ui.coletor.ColetorSecaoRota
 import br.com.rodorush.noazul.ui.home.HomeScreen
@@ -24,7 +25,7 @@ import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Telas do app depois do login. */
-private enum class Tela { INICIO, CADASTROS, LANCAMENTOS, RECORRENCIAS }
+private enum class Tela { INICIO, CADASTROS, LANCAMENTOS, RECORRENCIAS, CAIXA_DE_ENTRADA }
 
 class MainActivity : ComponentActivity() {
 
@@ -58,12 +59,18 @@ class MainActivity : ComponentActivity() {
                                 LancamentosRota(
                                     onVoltar = { tela = Tela.INICIO },
                                     onRecorrencias = { tela = Tela.RECORRENCIAS },
+                                    onCaixaDeEntrada = { tela = Tela.CAIXA_DE_ENTRADA },
                                 )
                             }
                             // As recorrências se abrem pelo fluxo de caixa, e o voltar leva a ele.
                             Tela.RECORRENCIAS -> {
                                 BackHandler { tela = Tela.LANCAMENTOS }
                                 RecorrenciasRota(onVoltar = { tela = Tela.LANCAMENTOS })
+                            }
+                            // A caixa de entrada se abre pela faixa do fluxo de caixa, e o voltar leva a ele.
+                            Tela.CAIXA_DE_ENTRADA -> {
+                                BackHandler { tela = Tela.LANCAMENTOS }
+                                CaixaDeEntradaRota(onVoltar = { tela = Tela.LANCAMENTOS })
                             }
                         }
                     }

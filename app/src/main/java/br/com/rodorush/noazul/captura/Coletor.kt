@@ -44,7 +44,10 @@ data class Captura(
     val status: String = STATUS_NOVA,
 ) {
     companion object {
-        /** Status com que toda captura nasce. Quem o muda é a Cloud Function. */
+        /**
+         * Status com que toda captura nasce. Quem o muda é a Cloud Function, e o casal, na caixa de
+         * entrada.
+         */
         const val STATUS_NOVA = "nova"
     }
 }

@@ -6,6 +6,8 @@ import br.com.rodorush.noazul.auth.AuthRepository
 import br.com.rodorush.noazul.auth.FirebaseAuthRepository
 import br.com.rodorush.noazul.cadastro.CadastroRepository
 import br.com.rodorush.noazul.cadastro.FirestoreCadastroRepository
+import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
+import br.com.rodorush.noazul.caixadeentrada.FirestoreCaixaDeEntradaRepository
 import br.com.rodorush.noazul.captura.Allowlist
 import br.com.rodorush.noazul.captura.CapturaRepository
 import br.com.rodorush.noazul.captura.Coletor
@@ -24,6 +26,7 @@ import br.com.rodorush.noazul.recorrencia.FirestoreRecorrenciaRepository
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
 import br.com.rodorush.noazul.ui.SessaoViewModel
 import br.com.rodorush.noazul.ui.cadastros.CadastrosViewModel
+import br.com.rodorush.noazul.ui.caixadeentrada.CaixaDeEntradaViewModel
 import br.com.rodorush.noazul.ui.coletor.ColetorViewModel
 import br.com.rodorush.noazul.ui.lancamentos.LancamentosViewModel
 import br.com.rodorush.noazul.ui.login.LoginViewModel
@@ -48,6 +51,7 @@ val appModule = module {
     single<AncoraRepository> { FirestoreAncoraRepository(get()) }
     single<RecorrenciaRepository> { FirestoreRecorrenciaRepository(get()) }
     single<CompraRepository> { FirestoreCompraRepository(get()) }
+    single<CaixaDeEntradaRepository> { FirestoreCaixaDeEntradaRepository(get()) }
     single<PermissoesColetor> { PermissoesColetorAndroid(androidContext()) }
     // single: a memória das notificações repetidas vive enquanto o processo vive.
     single { Coletor(Allowlist.doBuild(BuildConfig.DEBUG), get(), get(), get()) }
@@ -57,6 +61,7 @@ val appModule = module {
     viewModelOf(::ColetorViewModel)
     viewModelOf(::CadastrosViewModel)
     // Sem o viewModelOf: o dia de hoje fica no valor padrão do construtor.
-    viewModel { LancamentosViewModel(get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { LancamentosViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { RecorrenciasViewModel(get(), get(), get(), get()) }
+    viewModel { CaixaDeEntradaViewModel(get(), get(), get(), get()) }
 }

@@ -14,7 +14,7 @@ import java.time.LocalDate
  * @property parcelas em quantas faturas seguidas a compra se divide, de 1 a [ValidacaoCompra.PARCELAS_MAX].
  * @property categoria id da categoria ou da subcategoria, ou `null` para "sem categoria".
  * @property captura id da captura de onde a compra veio, só na [Origem.CAPTURA]. O id do documento é
- * `cap-{captura}`.
+ * `cap-{captura}`, o mesmo da compra manual que resolve a captura na caixa de entrada.
  */
 data class Compra(
     val id: String,

@@ -74,7 +74,7 @@ enum class Origem(val valor: String) {
  * @property cartao id do cartão, só na [Natureza.FATURA] que nasce das compras dele. A fatura importada
  * vem sem cartão.
  * @property captura id da captura de onde o lançamento veio, só na [Origem.CAPTURA]. O id do documento
- * é `cap-{captura}`.
+ * é `cap-{captura}`, o mesmo do lançamento manual que resolve a captura na caixa de entrada.
  */
 data class Lancamento(
     val id: String,

@@ -1,0 +1,311 @@
+package br.com.rodorush.noazul.ui.caixadeentrada
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.com.rodorush.noazul.R
+import br.com.rodorush.noazul.cadastro.Cadastros
+import br.com.rodorush.noazul.caixadeentrada.MotivoSemCadastro
+import br.com.rodorush.noazul.caixadeentrada.Pendente
+import br.com.rodorush.noazul.caixadeentrada.StatusPendente
+import br.com.rodorush.noazul.captura.Allowlist
+import br.com.rodorush.noazul.fatura.Compra
+import br.com.rodorush.noazul.fatura.ErroCompra
+import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.ui.comum.Mensagem
+import br.com.rodorush.noazul.ui.lancamentos.DialogoLancamento
+import br.com.rodorush.noazul.ui.theme.NoAzulTheme
+import java.time.Instant
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import org.koin.compose.viewmodel.koinViewModel
+
+/** O dia e a hora do aviso, no fuso de Brasília. */
+private val FORMATO_AVISO: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("dd/MM HH:mm", Locale.forLanguageTag("pt-BR")).withZone(Pendente.FUSO)
+
+/** A caixa de entrada ligada ao [CaixaDeEntradaViewModel]. */
+@Composable
+fun CaixaDeEntradaRota(onVoltar: () -> Unit, viewModel: CaixaDeEntradaViewModel = koinViewModel()) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    val aviso by viewModel.aviso.collectAsStateWithLifecycle()
+    CaixaDeEntradaScreen(
+        estado = estado,
+        aviso = aviso,
+        hoje = LocalDate.now(),
+        onVoltar = onVoltar,
+        onLancar = viewModel::lancar,
+        onLancarCompra = viewModel::lancarCompra,
+        onDescartar = viewModel::descartar,
+        onLerDeNovo = viewModel::lerDeNovo,
+        onDesfazer = viewModel::desfazer,
+        onTentarDeNovo = viewModel::tentarDeNovo,
+        onAvisoVisto = viewModel::avisoVisto,
+    )
+}
+
+/**
+ * Os avisos do push que a Cloud Function não conseguiu lançar, o mais novo primeiro, cada um com o
+ * texto como chegou. O aviso se lança à mão, pelo formulário do lançamento, que abre com o dia e o
+ * título dele, ou se descarta, com desfazer. O que não achou a conta ou o cartão diz o que faltou e,
+ * depois do cadastro, se lê de novo.
+ *
+ * @param onLancar grava o lançamento que resolve o aviso e devolve o erro que impediu a gravação, ou `null`.
+ * @param onLancarCompra grava a compra no cartão que resolve o aviso e devolve o erro, ou `null`.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CaixaDeEntradaScreen(
+    estado: EstadoCaixaDeEntrada,
+    aviso: AvisoCaixaDeEntrada?,
+    hoje: LocalDate,
+    onVoltar: () -> Unit,
+    onLancar: (Pendente, Lancamento) -> ErroLancamento?,
+    onLancarCompra: (Pendente, Compra) -> ErroCompra?,
+    onDescartar: (Pendente) -> Unit,
+    onLerDeNovo: (Pendente) -> Unit,
+    onDesfazer: () -> Unit,
+    onTentarDeNovo: () -> Unit,
+    onAvisoVisto: () -> Unit,
+) {
+    // Id da captura aberta no formulário, ou null sem formulário.
+    var lancando by rememberSaveable { mutableStateOf<String?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val textoAviso = when (aviso) {
+        AvisoCaixaDeEntrada.FalhaAoSalvar -> stringResource(R.string.caixa_de_entrada_falha_ao_salvar)
+        is AvisoCaixaDeEntrada.Descartada -> stringResource(R.string.caixa_de_entrada_descartada)
+        null -> null
+    }
+    val desfazer = stringResource(R.string.caixa_de_entrada_desfazer)
+    LaunchedEffect(aviso) {
+        if (textoAviso != null) {
+            val resultado = if (aviso is AvisoCaixaDeEntrada.Descartada) {
+                snackbar.showSnackbar(textoAviso, actionLabel = desfazer, duration = SnackbarDuration.Long)
+            } else {
+                snackbar.showSnackbar(textoAviso)
+            }
+            if (resultado == SnackbarResult.ActionPerformed) onDesfazer()
+            onAvisoVisto()
+        }
+    }
+    val pronto = estado as? EstadoCaixaDeEntrada.Pronto
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.caixa_de_entrada_titulo)) },
+                navigationIcon = {
+                    IconButton(onClick = onVoltar) {
+                        Icon(painterResource(R.drawable.ic_voltar), stringResource(R.string.caixa_de_entrada_voltar))
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { margens ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(margens),
+        ) {
+            when (estado) {
+                EstadoCaixaDeEntrada.Carregando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                EstadoCaixaDeEntrada.SemCasa -> Mensagem(stringResource(R.string.caixa_de_entrada_sem_casa), onTentarDeNovo)
+                EstadoCaixaDeEntrada.Erro -> Mensagem(stringResource(R.string.caixa_de_entrada_erro), onTentarDeNovo)
+                is EstadoCaixaDeEntrada.Pronto -> ListaPendentes(
+                    estado.pendentes,
+                    onLancar = { lancando = it.id },
+                    onDescartar = onDescartar,
+                    onLerDeNovo = onLerDeNovo,
+                )
+            }
+        }
+    }
+
+    val id = lancando
+    if (pronto != null && id != null) {
+        // A captura que saiu da caixa, lançada ou descartada em outro aparelho, fecha o formulário.
+        pronto.pendentes.firstOrNull { it.id == id }?.let { pendente ->
+            DialogoLancamento(
+                original = null,
+                cadastros = pronto.cadastros,
+                dataInicial = pendente.dia,
+                hoje = hoje,
+                onSalvar = { onLancar(pendente, it) },
+                onApagar = {},
+                onFechar = { lancando = null },
+                onSalvarCompra = { onLancarCompra(pendente, it) },
+                descricaoInicial = pendente.descricaoSugerida,
+                aviso = textoCompleto(pendente),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ListaPendentes(
+    pendentes: List<Pendente>,
+    onLancar: (Pendente) -> Unit,
+    onDescartar: (Pendente) -> Unit,
+    onLerDeNovo: (Pendente) -> Unit,
+) {
+    if (pendentes.isEmpty()) {
+        Text(
+            stringResource(R.string.caixa_de_entrada_vazio),
+            Modifier.padding(16.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(pendentes, key = { it.id }) { pendente ->
+            CartaoPendente(pendente, onLancar, onDescartar, onLerDeNovo)
+        }
+    }
+}
+
+@Composable
+private fun CartaoPendente(
+    pendente: Pendente,
+    onLancar: (Pendente) -> Unit,
+    onDescartar: (Pendente) -> Unit,
+    onLerDeNovo: (Pendente) -> Unit,
+) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                stringResource(
+                    R.string.caixa_de_entrada_detalhe,
+                    Allowlist.nomes[pendente.pacote] ?: pendente.pacote,
+                    FORMATO_AVISO.format(pendente.postedAt),
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            pendente.titulo?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            }
+            Text(pendente.texto, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                textoDoMotivo(pendente),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (pendente.status == StatusPendente.SEM_CADASTRO) {
+                    TextButton(onClick = { onLerDeNovo(pendente) }) { Text(stringResource(R.string.caixa_de_entrada_ler_de_novo)) }
+                }
+                TextButton(onClick = { onDescartar(pendente) }) { Text(stringResource(R.string.caixa_de_entrada_descartar)) }
+                TextButton(onClick = { onLancar(pendente) }) { Text(stringResource(R.string.caixa_de_entrada_lancar)) }
+            }
+        }
+    }
+}
+
+/** Por que o aviso está na caixa, e o que fazer com ele. */
+@Composable
+private fun textoDoMotivo(pendente: Pendente): String = stringResource(
+    when (pendente.status) {
+        StatusPendente.NAO_ENTENDIDA -> R.string.caixa_de_entrada_nao_entendida
+        StatusPendente.SEM_CADASTRO -> when (pendente.motivo) {
+            MotivoSemCadastro.SEM_CARTAO -> R.string.caixa_de_entrada_sem_cartao
+            MotivoSemCadastro.CARTAO_AMBIGUO -> R.string.caixa_de_entrada_cartao_ambiguo
+            MotivoSemCadastro.SEM_CONTA -> R.string.caixa_de_entrada_sem_conta
+            MotivoSemCadastro.CONTA_AMBIGUA -> R.string.caixa_de_entrada_conta_ambigua
+            MotivoSemCadastro.CONTA_FORA_DO_FLUXO -> R.string.caixa_de_entrada_conta_fora_do_fluxo
+            null -> R.string.caixa_de_entrada_sem_cadastro
+        }
+    },
+)
+
+/** O título e o texto da notificação, como ela chegou, para o topo do formulário. */
+private fun textoCompleto(pendente: Pendente): String =
+    listOfNotNull(pendente.titulo?.takeIf { it.isNotBlank() }, pendente.texto).joinToString("\n")
+
+@Preview(showBackground = true)
+@Composable
+private fun CaixaDeEntradaScreenPreview() {
+    val instante = Instant.parse("2026-12-20T20:21:00Z")
+    NoAzulTheme {
+        CaixaDeEntradaScreen(
+            estado = EstadoCaixaDeEntrada.Pronto(
+                "casa",
+                listOf(
+                    Pendente(
+                        "a",
+                        "com.mercadopago.wallet",
+                        "Loja te devolveu R$ 10,00",
+                        "Para mais detalhes, acesse aqui.",
+                        instante,
+                        StatusPendente.NAO_ENTENDIDA,
+                    ),
+                    Pendente(
+                        "b",
+                        "com.nu.production",
+                        "LOJA EXEMPLO",
+                        "R$ 12,34 com cartão final 0000",
+                        instante.minusSeconds(3_600),
+                        StatusPendente.SEM_CADASTRO,
+                        MotivoSemCadastro.SEM_CARTAO,
+                    ),
+                ),
+                Cadastros(),
+            ),
+            aviso = null,
+            hoje = LocalDate.of(2026, 12, 21),
+            onVoltar = {},
+            onLancar = { _, _ -> null },
+            onLancarCompra = { _, _ -> null },
+            onDescartar = {},
+            onLerDeNovo = {},
+            onDesfazer = {},
+            onTentarDeNovo = {},
+            onAvisoVisto = {},
+        )
+    }
+}

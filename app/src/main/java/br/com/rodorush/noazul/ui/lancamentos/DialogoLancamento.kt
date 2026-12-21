@@ -58,6 +58,11 @@ import java.time.LocalDate
  * @param contaInicial a conta do lançamento novo ao abrir, ou `null` para sem conta.
  * @param compraOriginal a compra como está gravada, quando o formulário abre uma compra.
  * @param onSalvarCompra grava a compra e devolve o erro que impediu a gravação, ou `null`.
+ * @param descricaoInicial a descrição do lançamento novo ao abrir, como o título do aviso que veio da
+ * caixa de entrada.
+ * @param aviso o texto da notificação que o lançamento novo resolve, mostrado no topo para o casal ler o
+ * valor, ou `null` fora da caixa de entrada. O app não interpreta o texto: quem interpreta é a Cloud
+ * Function.
  */
 @Composable
 internal fun DialogoLancamento(
@@ -72,6 +77,8 @@ internal fun DialogoLancamento(
     compraOriginal: Compra? = null,
     onSalvarCompra: (Compra) -> ErroCompra? = { null },
     onApagarCompra: (Compra) -> Unit = {},
+    descricaoInicial: String = "",
+    aviso: String? = null,
 ) {
     val importado = original?.origem == Origem.IMPORT
     val doPush = original?.origem == Origem.CAPTURA || compraOriginal?.origem == Origem.CAPTURA
@@ -84,7 +91,7 @@ internal fun DialogoLancamento(
     val valorOriginal = original?.valorCentavos ?: compraOriginal?.valorCentavos
     var valor by rememberSaveable { mutableStateOf(valorOriginal?.let(Dinheiro::paraEditar).orEmpty()) }
     var data by rememberSaveable { mutableStateOf(dataInicial.toString()) }
-    var descricao by rememberSaveable { mutableStateOf((original?.descricao ?: compraOriginal?.descricao).orEmpty()) }
+    var descricao by rememberSaveable { mutableStateOf(original?.descricao ?: compraOriginal?.descricao ?: descricaoInicial) }
     // No lançamento novo, o status segue a data até ser escolhido: futuro é previsto.
     var status by rememberSaveable { mutableStateOf(original?.status) }
     var conta by rememberSaveable { mutableStateOf((if (original != null) original.conta else contaInicial).orEmpty()) }
@@ -119,6 +126,10 @@ internal fun DialogoLancamento(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (importado) Rotulo(stringResource(R.string.lancamentos_importado))
                 if (doPush) Rotulo(stringResource(R.string.lancamentos_veio_do_push))
+                aviso?.let {
+                    Rotulo(stringResource(R.string.caixa_de_entrada_aviso))
+                    Text(it, style = MaterialTheme.typography.bodyMedium)
+                }
                 Opcoes(
                     rotulo = stringResource(R.string.lancamentos_natureza),
                     opcoes = tipos,

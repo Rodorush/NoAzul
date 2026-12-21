@@ -7,6 +7,7 @@ import br.com.rodorush.noazul.cadastro.CadastroRepository
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
 import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.AncoraRepository
@@ -59,6 +60,8 @@ sealed interface EstadoLancamentos {
      * cartões. A conta que saiu do fluxo de caixa ou foi arquivada volta ao total.
      * @property compras as compras no cartão da casa, de qualquer data.
      * @property faturas as faturas dos cartões, de qualquer mês, que nascem das [compras].
+     * @property pendentes quantos avisos do push esperam na caixa de entrada. Fica em 0 se a leitura da
+     * caixa falhar, e o fluxo de caixa continua.
      */
     data class Pronto(
         val hid: String,
@@ -69,6 +72,7 @@ sealed interface EstadoLancamentos {
         val fluxo: FluxoDoMes,
         val compras: List<Compra> = emptyList(),
         val faturas: List<Fatura> = emptyList(),
+        val pendentes: Int = 0,
     ) : EstadoLancamentos
 }
 
@@ -114,6 +118,7 @@ class LancamentosViewModel(
     private val ancoras: AncoraRepository,
     private val recorrencias: RecorrenciaRepository,
     private val compras: CompraRepository,
+    private val caixa: CaixaDeEntradaRepository,
     private val hoje: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
 
@@ -308,9 +313,11 @@ class LancamentosViewModel(
             .flatMapLatest { desde -> repositorio.depoisDe(hid, desde) }
         // O saldo do mês precisa também do previsto atrasado, de antes da âncora mais antiga.
         val lidas = combine(ancorasDaCasa, depois, repositorio.previstos(hid)) { a, d, p -> Lidas(a, d, p) }
-        val escolha = combine(doCartao, contaEscolhida) { d, escolhida -> d to escolhida }
+        // O repositório registra a falha. Sem a contagem, o fluxo de caixa continua.
+        val pendentes = caixa.pendentes(hid).map { it.size }.catch { emit(0) }
+        val escolha = combine(doCartao, contaEscolhida, pendentes) { d, escolhida, n -> Triple(d, escolhida, n) }
         combine(contasDaCasa, cadastros.categorias(hid), doMes, lidas, escolha) {
-                contas, categorias, (m, lista), l, (d, escolhida) ->
+                contas, categorias, (m, lista), l, (d, escolhida, n) ->
             uidDoPronto = uid
             val ativas = contas.filter { it.fluxoDeCaixa && !it.arquivada }.map { it.id }
             // A fatura ainda não gravada entra no fluxo como prevista. A gravada já está nas listas.
@@ -326,6 +333,7 @@ class LancamentosViewModel(
                 fluxo = FluxoDoMes.de(l.ancoras, todos, contas, m, escolhida?.takeIf { it in ativas }),
                 compras = d.compras,
                 faturas = d.faturas,
+                pendentes = n,
             )
         }.collect { send(it) }
     }.catch { emit(EstadoLancamentos.Erro) }

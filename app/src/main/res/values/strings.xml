@@ -271,4 +271,29 @@
     <string name="recorrencias_erro_dia">O dia vai de 1 a %1$d.</string>
     <string name="recorrencias_erro_natureza">Só receita e despesa se repetem.</string>
     <string name="recorrencias_erro_indisponivel">As recorrências ainda não carregaram.</string>
+
+    <string name="caixa_de_entrada_titulo">Caixa de entrada</string>
+    <string name="caixa_de_entrada_voltar">Voltar</string>
+    <string name="caixa_de_entrada_sem_casa">A casa do casal não foi encontrada. Confira a conexão e tente de novo.</string>
+    <string name="caixa_de_entrada_erro">Não foi possível ler a caixa de entrada.</string>
+    <string name="caixa_de_entrada_vazio">Nada para ver. O aviso do push que não vira lançamento sozinho aparece aqui.</string>
+    <plurals name="caixa_de_entrada_faixa">
+        <item quantity="one">%d aviso para ver</item>
+        <item quantity="other">%d avisos para ver</item>
+    </plurals>
+    <string name="caixa_de_entrada_detalhe">%1$s · %2$s</string>
+    <string name="caixa_de_entrada_nao_entendida">O app não reconheceu este aviso. Lance à mão ou descarte.</string>
+    <string name="caixa_de_entrada_sem_cartao">Nenhum cartão ativo deste banco tem o final do aviso. Ponha o banco e os finais no cartão, em Cadastros, e toque em Ler de novo.</string>
+    <string name="caixa_de_entrada_cartao_ambiguo">Mais de um cartão ativo deste banco serve para o aviso. Confira os finais em Cadastros, ou lance à mão.</string>
+    <string name="caixa_de_entrada_sem_conta">O banco não tem conta corrente ativa. Ponha o banco na conta, em Cadastros, e toque em Ler de novo.</string>
+    <string name="caixa_de_entrada_conta_ambigua">O banco tem mais de uma conta corrente no fluxo de caixa. Lance à mão na conta certa.</string>
+    <string name="caixa_de_entrada_conta_fora_do_fluxo">A conta corrente deste banco está fora do fluxo de caixa. Marque-a em Cadastros e toque em Ler de novo, ou lance à mão.</string>
+    <string name="caixa_de_entrada_sem_cadastro">O aviso não achou a conta ou o cartão onde cair.</string>
+    <string name="caixa_de_entrada_lancar">Lançar</string>
+    <string name="caixa_de_entrada_descartar">Descartar</string>
+    <string name="caixa_de_entrada_ler_de_novo">Ler de novo</string>
+    <string name="caixa_de_entrada_descartada">Aviso descartado.</string>
+    <string name="caixa_de_entrada_desfazer">Desfazer</string>
+    <string name="caixa_de_entrada_falha_ao_salvar">O servidor recusou a gravação, e o aviso voltou à caixa.</string>
+    <string name="caixa_de_entrada_aviso">Aviso do banco</string>
 </resources>

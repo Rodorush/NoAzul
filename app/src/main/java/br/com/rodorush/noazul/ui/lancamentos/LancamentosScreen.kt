@@ -90,7 +90,12 @@ internal val FORMATO_DIA: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM
 
 /** A tela de lançamentos ligada ao [LancamentosViewModel]. */
 @Composable
-fun LancamentosRota(onVoltar: () -> Unit, onRecorrencias: () -> Unit, viewModel: LancamentosViewModel = koinViewModel()) {
+fun LancamentosRota(
+    onVoltar: () -> Unit,
+    onRecorrencias: () -> Unit,
+    onCaixaDeEntrada: () -> Unit,
+    viewModel: LancamentosViewModel = koinViewModel(),
+) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val aviso by viewModel.aviso.collectAsStateWithLifecycle()
     LancamentosScreen(
@@ -99,6 +104,7 @@ fun LancamentosRota(onVoltar: () -> Unit, onRecorrencias: () -> Unit, viewModel:
         hoje = LocalDate.now(),
         onVoltar = onVoltar,
         onRecorrencias = onRecorrencias,
+        onCaixaDeEntrada = onCaixaDeEntrada,
         onMesAnterior = viewModel::mesAnterior,
         onProximoMes = viewModel::proximoMes,
         onEscolherConta = viewModel::escolherConta,
@@ -120,7 +126,8 @@ fun LancamentosRota(onVoltar: () -> Unit, onRecorrencias: () -> Unit, viewModel:
  * o saldo depois dele, e o previsto destacado como a célula amarela. Lança à mão, marca o previsto
  * como realizado e apaga o manual, com desfazer. No topo, o saldo de hoje no banco no total e em
  * cada conta do fluxo de caixa, que escolhe o que a lista mostra, e a conferência. A barra leva às
- * recorrências, de onde o previsto nasce sozinho.
+ * recorrências, de onde o previsto nasce sozinho. Com aviso do push à espera, uma faixa leva à caixa de
+ * entrada.
  *
  * A compra no cartão entra pelo mesmo botão de adicionar e não vira linha: a linha é a fatura do
  * cartão, que soma as compras do ciclo. Tocar na fatura mostra as compras e deixa pôr o valor do banco.
@@ -142,6 +149,7 @@ fun LancamentosScreen(
     hoje: LocalDate,
     onVoltar: () -> Unit,
     onRecorrencias: () -> Unit,
+    onCaixaDeEntrada: () -> Unit,
     onMesAnterior: () -> Unit,
     onProximoMes: () -> Unit,
     onEscolherConta: (String?) -> Unit,
@@ -228,6 +236,7 @@ fun LancamentosScreen(
                 is EstadoLancamentos.Pronto -> {
                     FaixaContas(estado.conferencia, estado.fluxo.conta, onEscolherConta)
                     FaixaConferencia(estado.conferencia, onConferir = { conferindo = true })
+                    if (estado.pendentes > 0) FaixaCaixaDeEntrada(estado.pendentes, onCaixaDeEntrada)
                     SeletorMes(estado.mes, onMesAnterior, onProximoMes)
                     ListaLancamentos(estado, hoje, onEditar = { editando = it }, onFatura = { faturaAberta = it }, onRealizar = onRealizar)
                 }
@@ -373,6 +382,25 @@ private fun FaixaConferencia(conferencia: Conferencia, onConferir: () -> Unit) {
             }
         }
         TextButton(onClick = onConferir) { Text(stringResource(R.string.conferencia_conferir)) }
+    }
+}
+
+/** Quantos avisos do push esperam na caixa de entrada, com o botão que leva a ela. */
+@Composable
+private fun FaixaCaixaDeEntrada(pendentes: Int, onAbrir: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            pluralStringResource(R.plurals.caixa_de_entrada_faixa, pendentes, pendentes),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        TextButton(onClick = onAbrir) { Text(stringResource(R.string.caixa_de_entrada_titulo)) }
     }
 }
 
@@ -691,6 +719,7 @@ private fun LancamentosScreenPreview() {
             hoje = dia,
             onVoltar = {},
             onRecorrencias = {},
+            onCaixaDeEntrada = {},
             onMesAnterior = {},
             onProximoMes = {},
             onEscolherConta = {},

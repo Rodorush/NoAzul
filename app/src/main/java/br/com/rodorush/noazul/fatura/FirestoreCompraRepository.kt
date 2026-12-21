@@ -58,8 +58,7 @@ class FirestoreCompraRepository(private val db: FirebaseFirestore) : CompraRepos
         }
     }
 
-    private fun colecao(hid: String): CollectionReference =
-        db.collection("households").document(hid).collection("purchases")
+    private fun colecao(hid: String): CollectionReference = colecaoDeCompras(db, hid)
 
     private fun codigo(e: Exception) = (e as? FirebaseFirestoreException)?.code?.name ?: "-"
 
@@ -103,3 +102,7 @@ internal fun camposDaCompra(c: Compra): Map<String, Any> = buildMap {
     c.categoria?.let { put("categoria", it) }
     c.captura?.let { put("captura", it) }
 }
+
+/** `households/{hid}/purchases`, onde ficam as compras no cartão da casa [hid]. */
+internal fun colecaoDeCompras(db: FirebaseFirestore, hid: String): CollectionReference =
+    db.collection("households").document(hid).collection("purchases")
