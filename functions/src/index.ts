@@ -7,8 +7,9 @@ import { processar } from './processar.js';
 initializeApp();
 
 /**
- * Interpreta a captura nova que o app grava, ou a que o `scripts/capturas.mjs reprocessar` volta a
- * `nova`. A escrita da própria Function muda o status e não reprocessa. Fica na região do Firestore.
+ * Interpreta a captura nova que o app grava, a que o casal manda ler de novo na caixa de entrada ou a
+ * que o `scripts/capturas.mjs reprocessar` volta a `nova`. A escrita da própria Function muda o status
+ * e não reprocessa. Fica na região do Firestore.
  */
 export const interpretarCaptura = onDocumentWritten(
   { document: 'households/{hid}/captures/{id}', region: 'southamerica-east1' },

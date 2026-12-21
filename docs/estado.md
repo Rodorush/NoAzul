@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Retrato de 20/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
+Retrato de 21/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
 
 ## O que existe
 
@@ -8,14 +8,14 @@ Retrato de 20/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 - **Firebase:** projeto `no-azul-rodorush` no plano Blaze, com alerta de orçamento.
   - Login Google ativo.
   - App Android `br.com.rodorush.noazul` com o SHA-1 da chave de debug desta máquina.
-  - Firestore `(default)` em `southamerica-east1`. Só os membros leem a casa, o cliente só cria captura, e o membro cria e altera os cadastros, as recorrências, os lançamentos manuais, transferência e fatura do cartão incluídas, as compras manuais no cartão e as âncoras, uma por conta por dia e a do caixa todo. No lançamento importado, o cliente muda só a categoria.
+  - Firestore `(default)` em `southamerica-east1`. Só os membros leem a casa, o cliente cria captura, o membro resolve a pendente na caixa de entrada, e o membro cria e altera os cadastros, as recorrências, os lançamentos manuais, transferência e fatura do cartão incluídas, as compras manuais no cartão e as âncoras, uma por conta por dia e a do caixa todo. No lançamento importado, o cliente muda só a categoria.
   - As regras publicadas são as do `firestore.rules` da `feat/c2-mvp`, com o TTL das capturas do `firestore.indexes.json`.
   - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`. O Artifact Registry da região apaga as imagens com mais de 1 dia.
   - A casa do casal existe, por enquanto só com o uid do usuário. O segundo membro entra pelo `scripts/casa.mjs adicionar`.
   - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. No fluxo de caixa estão as 3 contas correntes e 1 das 4 caixinhas, que o casal marcou no app (medido em 18/12/2026). A pessoa do usuário está ligada ao uid dele, e a do segundo membro espera ele entrar no app.
   - A casa não tem recorrência nem lançamento à mão. Os 26 lançamentos e as 30 compras no cartão vieram do push (medido em 20/12/2026).
   - As 4 contas correntes (Bradesco, Inter, Mercado Pago e Nubank) e os 3 cartões (Inter, Mercado Pago e Nubank) têm o banco, e os cartões do Inter e do Nubank, os finais.
-  - A casa tem 120 capturas reais, de 13/12 a 20/12: 56 lançadas, 17 `nova` da Carteira do Google, 1 `naoEntendida`, um estorno do Mercado Pago, e o resto ignorado ou duplicado (medido em 20/12/2026).
+  - A casa tem 141 capturas reais, de 13/12 a 21/12: 64 lançadas, 19 `nova` da Carteira do Google, 2 `naoEntendida` do Mercado Pago, um estorno e um Pix recebido num formato que o parser não conhece, e o resto ignorado ou duplicado (medido em 21/12/2026).
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o texto e o canal, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
@@ -31,6 +31,7 @@ Retrato de 20/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - Na `feat/c2-mvp`, a transferência no formulário do lançamento, com De e Para (`lancamento/Transferencia.kt`). É um lançamento só, gravado na conta do lado do fluxo de caixa. O Pix entre contas do fluxo não muda o total, o aporte tira dele e o resgate põe.
   - Na `feat/c2-mvp`, as faturas do cartão (`fatura/`). A compra entra pelo tipo "Cartão" do formulário, em `purchases`, com parcelas. A fatura de cada mês é a soma das parcelas do ciclo, calculada no app, no vencimento ou no dia útil seguinte, na conta de débito do cartão. Tocar nela mostra as compras e deixa gravar o valor do banco, que a compra nova do ciclo não muda mais, até "Voltar às compras".
   - Na `feat/c2-mvp`, o que vem do push: a compra e o lançamento que a Cloud Function grava aparecem com a marca "push", mudam só a categoria e se apagam, com Desfazer.
+  - Na `feat/c2-mvp`, a caixa de entrada (`caixadeentrada/`, `ui/caixadeentrada/`), aberta pela faixa "N avisos para ver" do fluxo de caixa. Lista a captura `naoEntendida` e a `semCadastro`, que se lança à mão no formulário do lançamento, com o dia e o título do aviso, se descarta, com Desfazer, ou, a `semCadastro`, se lê de novo.
   - Na `feat/c2-mvp`, a conferência conta a conta no topo do fluxo de caixa. O diálogo tem um campo por conta, com o que o app espera e a diferença, e só salva com todas preenchidas. Grava a âncora de cada conta e a do caixa todo no fim de ontem, num lote só.
   - No celular do usuário, o build da `feat/c2-mvp` está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago, Bradesco, XP e Carteira do Google.
   - No OnePlus 5 de teste (Android 10, sem app de banco), um build anterior ao merge do C1 está logado na conta do usuário, com acesso e bateria liberados, e grava em `captures` as notificações geradas pelo adb.
@@ -47,7 +48,7 @@ Retrato de 20/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-**C2, MVP Android**, aberto (etiqueta `C2 MVP`), com 19 cartões e 65 pontos, 13 deles e 51 pontos concluídos (medido em 20/12/2026). O objetivo é um fluxo de caixa sólido no app, conta a conta, com as categorias, conferido contra o saldo de cada conta no banco. A planilha segue em uso como referência aproximada. O trabalho do ciclo fica na branch `feat/c2-mvp`.
+**C2, MVP Android**, aberto (etiqueta `C2 MVP`), com 18 cartões e 66 pontos, 13 deles e 51 pontos concluídos (medido em 21/12/2026). O objetivo é um fluxo de caixa sólido no app, conta a conta, com as categorias, conferido contra o saldo de cada conta no banco. A planilha segue em uso como referência aproximada. O trabalho do ciclo fica na branch `feat/c2-mvp`.
 
 **C1, coletor de notificações**, também aberto (etiqueta `C1 Coletor`). Os 10 cartões e os 21 pontos estão concluídos, e o código está na `main`. Falta só o tempo de amostra: as capturas reais começaram em 13/12, e o ciclo fecha quando elas cobrirem de 1 a 2 semanas. O segundo celular, do outro membro da casa, entra só perto do uso beta.
 

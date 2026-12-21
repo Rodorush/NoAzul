@@ -53,9 +53,10 @@ function resultado(campos: CamposDoResultado) {
  * - O aviso igual a outro do mesmo app, com até [JANELA_DUPLICATA_MS] depois dele, vira `duplicada`.
  * - A propaganda, o aviso sem dinheiro e o do teste viram `ignorada`, com o `motivo`.
  * - O aviso reconhecido vira compra ou lançamento com o id `cap-{id}`, criado só se ainda não existe, e
- *   a captura vira `lancada`. Sem a conta ou o cartão, ela vira `semCadastro`, com o `motivo`.
- * - O resto vira `naoEntendida`, para a caixa de entrada, e o pacote sem parser, como a Carteira do
- *   Google, fica `nova`.
+ *   a captura vira `lancada`. Sem a conta ou o cartão, ela vira `semCadastro`, com o `motivo`, e vai
+ *   para a caixa de entrada do app.
+ * - O resto vira `naoEntendida`, também para a caixa de entrada, e o pacote sem parser, como a Carteira
+ *   do Google, fica `nova`.
  */
 export async function processar(db: Firestore, hid: string, id: string): Promise<Resultado | null> {
   const casa = db.collection('households').doc(hid);

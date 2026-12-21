@@ -68,7 +68,15 @@ O app não copia o formato da planilha: ele trabalha conta a conta, e a referên
 - A [Cloud Function](#cloud-function) lê cada captura nova. A compra no cartão de crédito vira compra na fatura do cartão, à vista, e o débito, o Pix, a TED e o cashback viram lançamento realizado na conta corrente do banco.
 - O cartão é o do banco do aviso com o final dele entre os finais do cartão. Sem final no aviso, como no Mercado Pago, é o único cartão ativo do banco. A conta é a conta corrente ativa do banco, no fluxo de caixa ([Banco e finais](#cadastros)).
 - A propaganda, o lembrete e o aviso sem dinheiro movido não lançam nada. O mesmo aviso do mesmo app em até 10 s é a repetição dele e também não lança.
-- Os bancos com parser são Nubank, Inter, Mercado Pago, Bradesco e XP, nos formatos dos avisos que já chegaram. O aviso que nenhum parser entende fica guardado, e o casal o lança à mão.
+- Os bancos com parser são Nubank, Inter, Mercado Pago, Bradesco e XP, nos formatos dos avisos que já chegaram. O aviso que nenhum parser entende, e o que não acha a conta ou o cartão, vai para a [Caixa de entrada](#caixa-de-entrada).
+
+### Caixa de entrada
+- O aviso do push que não vira lançamento sozinho: o que nenhum parser reconhece (`naoEntendida`) e o reconhecido que não acha a conta ou o cartão (`semCadastro`). Uma faixa no topo do fluxo de caixa diz quantos esperam e leva à caixa. Sem aviso à espera, a faixa não aparece.
+- Cada aviso mostra o app, o dia e a hora, o título e o texto como chegaram e, no `semCadastro`, o que faltou, como "nenhum cartão ativo deste banco tem o final do aviso". O mais novo vem primeiro.
+- **Lançar:** abre o formulário do lançamento com o dia do aviso, o título como descrição e o texto no topo, para ler o valor. Vale receita, despesa, transferência ou compra no cartão, como no lançamento à mão. O lançamento e a saída do aviso da caixa sobem juntos. O lançamento fica manual e se edita e se apaga como os outros.
+- **Descartar:** para o aviso que não move dinheiro ou que já está lançado, com Desfazer. O descartado se apaga em 30 dias.
+- **Ler de novo:** no aviso sem a conta ou o cartão, depois de cadastrar o que faltava. A Cloud Function lê o aviso de novo e o lança, com a marca "push".
+- O estorno não tem leitura: a compra é sempre negativa. Ele se resolve apagando a compra estornada, na fatura, e descartando o aviso.
 
 ### Tela inicial
 - Mostra o que falta liberar para o coletor funcionar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
@@ -91,6 +99,7 @@ O app não copia o formato da planilha: ele trabalha conta a conta, e a referên
 - **Apagar:** o lançamento feito à mão ou vindo do push se apaga, e o aviso oferece Desfazer.
 - **Previsto da recorrência:** nasce das [Recorrências](#recorrências), com a marca "recorrente", e se realiza, se edita e se apaga como o lançado à mão. O botão de repetir, na barra, leva às recorrências.
 - **Lançamento do push:** vem do aviso do banco ([Lançamento pelo push](#lançamento-pelo-push)), realizado, com a marca "push". Aqui muda só a categoria: valor, data e descrição são os do aviso. Ele se apaga, com Desfazer.
+- **Caixa de entrada:** com aviso do push à espera, uma faixa abaixo da conferência diz quantos são e leva à [Caixa de entrada](#caixa-de-entrada).
 - **Lançamento da planilha:** vem do import ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)), com a marca "planilha". Ele espelha a planilha. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
 - O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas. A transferência é gravada na conta do lado do fluxo de caixa, com a outra em `contraConta`, e o valor leva o sinal dessa conta: o aporte é negativo, e o resgate, positivo (`lancamento/Transferencia.kt`).
 - Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
@@ -174,6 +183,7 @@ Firestore: households/{hid}/captures
         ▼
 Cloud Function interpretarCaptura (parser por banco)
   • propaganda, aviso sem dinheiro e repetição: não lançam
+  • não entendido ou sem a conta ou o cartão: caixa de entrada no app, que lança à mão
   • compra no crédito ──► households/{hid}/purchases
         │  débito, Pix, TED e cashback
         ▼
@@ -327,6 +337,7 @@ NoAzul/
 │   │   ├── auth/                 Login com Google
 │   │   ├── cadastro/             Pessoas, contas, cartões e categorias, com a validação
 │   │   ├── captura/              Coletor e allowlist
+│   │   ├── caixadeentrada/       Capturas pendentes e o que o casal faz com elas
 │   │   ├── casa/                 Casa do casal no Firestore
 │   │   ├── lancamento/           Lançamentos, a validação e o valor em reais
 │   │   ├── fluxo/                Saldo projetado, fluxo do mês, conferência e âncoras
@@ -377,7 +388,7 @@ O backend mora em `functions/`, com runtime `nodejs22`. O ponto de entrada é `f
 
 ### interpretarCaptura
 
-Roda a cada escrita numa captura e só segue quando a captura fica com o status `nova`: a gravação do coletor, a do `reprocessar` e nenhuma das dela. Numa transação (`functions/src/processar.ts`):
+Roda a cada escrita numa captura e só segue quando a captura fica com o status `nova`: a gravação do coletor, a do `reprocessar`, a do "Ler de novo" e a do Desfazer do descarte na caixa de entrada, e nenhuma das dela. Numa transação (`functions/src/processar.ts`):
 
 1. Relê a captura e para se ela já não está `nova`.
 2. **Repetição:** procura a captura do mesmo pacote, com o mesmo título e o mesmo texto, de até 10 s antes. Achando, grava `duplicada`, com `duplicadaDe`. No empate do instante, vale a de menor id, e as duas chegam à mesma resposta. Os 10 s separam a Carteira do Google, que repete o aviso em até 1,2 s, de dois Pix iguais de verdade, feitos com 25 s entre eles.
@@ -404,7 +415,12 @@ O aviso da fatura do Mercado Pago e da XP e a propaganda do canal geral do Merca
 
 **O status da captura:** `lancada`, `ignorada` (com o `motivo`: `propaganda`, `informativo` ou `teste`), `duplicada`, `semCadastro` (com o `motivo`: `semCartao`, `cartaoAmbiguo`, `semConta`, `contaAmbigua` ou `contaForaDoFluxo`) e `naoEntendida`. A Function grava também o `processadaEm`. A cada leitura, a captura fica só com os campos do resultado novo: a reprocessada perde o motivo, a origem da duplicata, o lançamento e o `expiraEm` do resultado anterior.
 
-**TTL.** A captura `ignorada` e a `duplicada` levam o `expiraEm`, 30 dias depois do aviso, e o Firestore a apaga pela política de TTL do `firestore.indexes.json`. As outras ficam.
+**A captura que o casal resolve.** A `naoEntendida` e a `semCadastro` esperam na [Caixa de entrada](#caixa-de-entrada), e o app as muda só assim:
+- a lançada à mão fica `lancada`, com o `lancamento` em `transactions/cap-{id}` ou `purchases/cap-{id}`, de `origem: 'manual'`, gravado no mesmo lote. O id é o mesmo que a Function daria, e a leitura nova não lança outro;
+- a descartada fica `ignorada`, com o motivo `descartada` e o `expiraEm`;
+- a `semCadastro` lida de novo, e a descartada no Desfazer, voltam a `nova`, sem o motivo e sem o `expiraEm`.
+
+**TTL.** A captura `ignorada`, a descartada pelo app inclusive, e a `duplicada` levam o `expiraEm`, 30 dias depois do aviso, e o Firestore a apaga pela política de TTL do `firestore.indexes.json`. As outras ficam.
 
 **Log:** só o id da captura e o resultado, sem texto nem valor.
 
@@ -414,7 +430,7 @@ O aviso da fatura do Mercado Pago e da XP e a propaganda do canal geral do Merca
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, da conferência, dos dias úteis, da geração do previsto, das faturas e dos view models.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, da conferência, dos dias úteis, da geração do previsto, das faturas, das capturas pendentes e dos view models.
 
 O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final, a última linha do fluxo do mês e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
 
@@ -464,7 +480,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - **Login** pelo Firebase Authentication, com conta Google. O app não guarda senha.
 - **Regras do Firestore** em `firestore.rules`, testadas no emulador.
   - Só os membros leem a casa.
-  - O cliente só cria captura, no formato do coletor e em nome de quem grava. Não altera nem apaga.
+  - O cliente cria captura no formato do coletor e em nome de quem grava, e ninguém apaga. A captura pendente, `naoEntendida` ou `semCadastro`, o membro resolve na caixa de entrada mudando só o status e os campos do resultado. A lançada à mão aponta para o lançamento ou a compra `cap-{id}` gravado no mesmo lote. A descartada leva o motivo `descartada` e o `expiraEm` de 30 dias depois do aviso. Só a `semCadastro` e a descartada voltam a `nova`. O texto do aviso não muda, e a lançada não volta.
   - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que a marca do fluxo de caixa é booleana, que o cartão debita numa conta corrente do fluxo de caixa, o formato do banco e dos finais e que a subcategoria fica sob uma categoria de primeiro nível. O uid da pessoa só o admin grava.
   - Nos lançamentos, o membro cria, altera e apaga o manual, de receita, despesa ou transferência. A transferência manual tem as duas contas, diferentes, e a conta do lado do fluxo de caixa. No importado, muda só a categoria, e só o import o grava e o remove. No que veio do push, muda só a categoria, e o membro o apaga e o recria só com o id `cap-{captura}` de uma captura da casa, que é o Desfazer. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é do fluxo de caixa, que a categoria existe e que o vínculo com a recorrência aponta para uma recorrência da casa e não muda. O lançamento que já estava numa conta que saiu do fluxo continua se alterando, sem trocar de conta. O membro grava também a fatura do cartão, com o cartão da casa, a conta e o id `fatura-{cartão}-AAAA-MM`, e só a fatura tem o cartão.
   - Nas compras no cartão, o membro lê, cria, altera e apaga a que lançou à mão. A regra confere o cartão da casa, a data, a descrição, o valor inteiro e negativo, as parcelas de 1 a 48, com pelo menos um centavo cada, e que a categoria existe. Na compra do push, o membro muda só a categoria e a apaga, e a recria só com o id `cap-{captura}` de uma captura da casa, que é o Desfazer.
@@ -486,7 +502,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - A captura existe só no Android: o iOS não deixa um app ler notificações de outros apps.
 - O lançamento que veio da planilha muda só pela planilha. No app, só a categoria dele se edita.
 - A primeira fatura de cada cartão tem só as compras lançadas no app. A diferença para o banco se corrige no valor da fatura.
-- O estorno ainda não entra: a compra é sempre negativa.
+- O estorno ainda não entra: a compra é sempre negativa. O aviso dele vai para a caixa de entrada, e ele se resolve apagando a compra estornada e descartando o aviso.
 - O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje.
 - O Pix entre contas do casal que chega pelo push vira duas linhas, uma despesa numa conta e uma receita na outra, e não uma transferência. O Nubank não avisa o Pix enviado, e o Bradesco avisa os dois lados.
 - A recorrência tem valor fixo, e só receita e despesa se repetem. O valor pela média do histórico fica para o C3.
@@ -499,8 +515,8 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.
 - A Carteira do Google repete o aviso do banco e ainda não lança: a captura dela fica `nova`.
-- O parser conhece só os formatos de aviso que já chegaram. O de formato novo, como o da compra parcelada, fica `naoEntendida`, e o app ainda não mostra essas capturas.
-- O aviso lança na conta corrente do banco no fluxo de caixa. Com duas do mesmo banco, como uma de cada pessoa, ele fica `semCadastro`.
+- O parser conhece só os formatos de aviso que já chegaram. O de formato novo, como o da compra parcelada, fica `naoEntendida` e vai para a caixa de entrada, onde se lança à mão.
+- O aviso lança na conta corrente do banco no fluxo de caixa. Com duas do mesmo banco, como uma de cada pessoa, ele fica `semCadastro` e vai para a caixa de entrada, onde se lança à mão na conta certa.
 - O cashback do Mercado Pago entra na conta Mercado Pago no dia do aviso.
 - No Android 13 ou mais novo, o app instalado fora da Play Store pode precisar de "Permitir configurações restritas", nas informações do app, antes de receber o acesso a notificações. Nessas versões, a tela inicial leva até lá.
 
