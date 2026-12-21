@@ -10,15 +10,21 @@
 // dispara de novo a Cloud Function interpretarCaptura. Serve para a captura
 // que um parser novo passa a entender e para a que ganhou o cadastro que
 // faltava. A captura lançada fica fora do padrão: voltando a `nova`, ela
-// recria o que o casal apagou no app. Nada é gravado sem --gravar.
+// recria o que o casal apagou no app.
+//
+// O relancar serve para a captura lançada que a Function passou a ler de outro
+// jeito. Num lote só, ele apaga o lançamento ou a compra cap-{id} que veio do
+// push e volta a captura a `nova`. A categoria posta no app se perde, e ele a
+// avisa. Nada é gravado sem --gravar.
 //
 // Uso:
 //   node scripts/capturas.mjs exportar <hid> [--saida <json>]
 //   node scripts/capturas.mjs reprocessar <hid> [--status nova,naoEntendida,semCadastro] [--desde AAAA-MM-DD] [--gravar]
+//   node scripts/capturas.mjs relancar <hid> --id <captura>[,<captura>] [--gravar]
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { firestore, idDe, projeto } from './lib/firestore-cli.mjs';
+import { deCampos, firestore, idDe, projeto } from './lib/firestore-cli.mjs';
 
 const RAIZ = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const SAIDA_PADRAO = path.join(RAIZ, 'dados-reais', 'capturas.json');
@@ -29,7 +35,8 @@ const STATUS_PADRAO = ['nova', 'naoEntendida', 'semCadastro'];
 const LOTE = 500;
 const USO =
   'uso: capturas.mjs exportar <hid> [--saida <json>] | ' +
-  'reprocessar <hid> [--status nova,naoEntendida,semCadastro] [--desde AAAA-MM-DD] [--gravar]';
+  'reprocessar <hid> [--status nova,naoEntendida,semCadastro] [--desde AAAA-MM-DD] [--gravar] | ' +
+  'relancar <hid> --id <captura>[,<captura>] [--gravar]';
 
 function falhar(mensagem) {
   console.error(`capturas: ${mensagem}`);
@@ -59,6 +66,7 @@ async function capturas(fs, hid) {
       postedAt: texto(d.fields?.postedAt),
       status: texto(d.fields?.status),
       motivo: texto(d.fields?.motivo),
+      lancamento: texto(d.fields?.lancamento),
     }));
 }
 
@@ -75,6 +83,13 @@ async function exportar(fs, hid, saida) {
   console.log(`capturas: ${lista.length} exportada(s) para ${path.relative(process.cwd(), saida)} (${porStatus(lista)})`);
 }
 
+/** A escrita que volta a captura a nova. O reprocessarEm muda a que já está nova, para disparar a Function. */
+const voltarANova = (captura, agora) => ({
+  update: { name: captura.nome, fields: { status: { stringValue: 'nova' }, reprocessarEm: { timestampValue: agora } } },
+  updateMask: { fieldPaths: ['status', 'reprocessarEm'] },
+  currentDocument: { exists: true },
+});
+
 async function reprocessar(fs, hid, status, desde, gravar) {
   const todas = await capturas(fs, hid);
   const escolhidas = todas.filter((c) => status.includes(c.status) && (!desde || c.postedAt >= desde));
@@ -85,16 +100,40 @@ async function reprocessar(fs, hid, status, desde, gravar) {
     return;
   }
   const agora = new Date().toISOString();
-  // O reprocessarEm muda a captura que já está nova, para a escrita disparar a Function.
-  const escritas = escolhidas.map((c) => ({
-    update: { name: c.nome, fields: { status: { stringValue: 'nova' }, reprocessarEm: { timestampValue: agora } } },
-    updateMask: { fieldPaths: ['status', 'reprocessarEm'] },
-    currentDocument: { exists: true },
-  }));
+  const escritas = escolhidas.map((c) => voltarANova(c, agora));
   for (let i = 0; i < escritas.length; i += LOTE) {
     await fs.cliente.post(`${fs.docs}:commit`, { writes: escritas.slice(i, i + LOTE) });
   }
   console.log(`capturas: ${escritas.length} voltaram a nova, e a Function as interpreta de novo`);
+}
+
+async function relancar(fs, hid, ids, gravar) {
+  const todas = await capturas(fs, hid);
+  const escritas = [];
+  const agora = new Date().toISOString();
+  for (const id of ids) {
+    const captura = todas.find((c) => c.id === id);
+    if (!captura) falhar(`a captura ${id} não existe`);
+    const caminho = captura.lancamento;
+    if (captura.status !== 'lancada' || !/^(transactions|purchases)\/cap-/.test(caminho ?? '') || !caminho.endsWith(`/cap-${id}`)) {
+      falhar(`a captura ${id} não está lançada (${captura.status})`);
+    }
+    const { body } = await fs.cliente.post(`${fs.docs}:batchGet`, { documents: [`${fs.docs.slice(1)}/households/${hid}/${caminho}`] });
+    const doc = body.find((r) => r.found)?.found;
+    // O apagado no app voltaria pelo relançamento, e o manual é do casal.
+    if (!doc) falhar(`o lançamento da captura ${id} foi apagado no app`);
+    const { origem, natureza, categoria } = deCampos(doc.fields);
+    if (origem !== 'captura') falhar(`o lançamento da captura ${id} não veio do push`);
+    console.log(`capturas: ${id}: ${natureza ?? 'compra'} a apagar e ler de novo${categoria ? ' (TEM CATEGORIA, que se perde)' : ''}`);
+    // Com o updateTime, o que o casal mudar no meio faz o lote inteiro falhar.
+    escritas.push({ delete: doc.name, currentDocument: { updateTime: doc.updateTime } }, voltarANova(captura, agora));
+  }
+  if (!gravar) {
+    console.log('capturas: nada foi gravado. Para relançar, rode de novo com --gravar');
+    return;
+  }
+  await fs.cliente.post(`${fs.docs}:commit`, { writes: escritas });
+  console.log(`capturas: ${ids.length} voltaram a nova sem o lançamento, e a Function as interpreta de novo`);
 }
 
 async function main() {
@@ -104,6 +143,7 @@ async function main() {
       saida: { type: 'string' },
       status: { type: 'string' },
       desde: { type: 'string' },
+      id: { type: 'string' },
       gravar: { type: 'boolean', default: false },
     },
   });
@@ -115,6 +155,11 @@ async function main() {
     const status = values.status ? values.status.split(',').map((s) => s.trim()).filter(Boolean) : STATUS_PADRAO;
     if (values.desde && !DIA.test(values.desde)) falhar('o --desde vem como AAAA-MM-DD');
     await reprocessar(await firestore(projeto()), hid, status, values.desde, values.gravar);
+  } else if (comando === 'relancar') {
+    const ids = [...new Set((values.id ?? '').split(',').map((s) => s.trim()).filter(Boolean))];
+    // O lote leva duas escritas por captura.
+    if (ids.length === 0 || ids.length > LOTE / 2 || ids.some((id) => !ID.test(id))) falhar(USO);
+    await relancar(await firestore(projeto()), hid, ids, values.gravar);
   } else {
     falhar(USO);
   }
