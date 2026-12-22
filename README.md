@@ -73,15 +73,15 @@ O app não copia o formato da planilha: ele trabalha conta a conta, e a referên
   - Quando só um avisa, a outra conta é a única conta corrente ativa da outra pessoa. Se ela tem mais de uma, o aviso vai para a [Caixa de entrada](#caixa-de-entrada) e sai de lá se o do outro banco chegar.
   - O Pix de quem não tem outra conta no app veio de fora e continua receita ou despesa.
 - A Carteira do Google repete o aviso do banco da compra e do Pix por aproximação e não lança: o aviso dela fica como duplicado do aviso do banco de mesmo valor que chega em até 60 s, antes ou depois.
-- Os bancos com parser são Nubank, Inter, Mercado Pago, Bradesco e XP, nos formatos dos avisos que já chegaram. O aviso que nenhum parser entende, o que não acha a conta ou o cartão, o Pix da casa sem a outra conta certa e o da Carteira sem o do banco vão para a [Caixa de entrada](#caixa-de-entrada).
+- **Estorno:** o aviso do Mercado Pago de que a loja devolveu o dinheiro não lança nada. Ele marca como estornada a compra do cartão com a mesma loja e o mesmo valor, a mais recente se houver mais de uma ([Faturas do cartão](#faturas-do-cartão)). Sem essa compra, como no estorno de uma parte do valor, ele vai para a [Caixa de entrada](#caixa-de-entrada).
+- Os bancos com parser são Nubank, Inter, Mercado Pago, Bradesco e XP, nos formatos dos avisos que já chegaram. O aviso que nenhum parser entende, o que não acha a conta ou o cartão, o estorno sem a compra, o Pix da casa sem a outra conta certa e o da Carteira sem o do banco vão para a [Caixa de entrada](#caixa-de-entrada).
 
 ### Caixa de entrada
-- O aviso do push que não vira lançamento sozinho: o que nenhum parser reconhece (`naoEntendida`), o da Carteira do Google sem o aviso do banco, que também fica `naoEntendida`, e o reconhecido que não acha a conta, o cartão ou a outra conta do Pix da casa (`semCadastro`). O da Carteira e o do Pix da casa saem sozinhos quando o aviso do banco que faltava chega. Uma faixa no topo do fluxo de caixa diz quantos esperam e leva à caixa. Sem aviso à espera, a faixa não aparece.
+- O aviso do push que não vira lançamento sozinho: o que nenhum parser reconhece (`naoEntendida`), o da Carteira do Google sem o aviso do banco, que também fica `naoEntendida`, e o reconhecido que não acha a conta, o cartão, a compra do estorno ou a outra conta do Pix da casa (`semCadastro`). O da Carteira e o do Pix da casa saem sozinhos quando o aviso do banco que faltava chega. Uma faixa no topo do fluxo de caixa diz quantos esperam e leva à caixa. Sem aviso à espera, a faixa não aparece.
 - Cada aviso mostra o app, o dia e a hora, o título e o texto como chegaram e, no `semCadastro`, o que faltou, como "nenhum cartão ativo deste banco tem o final do aviso". O mais novo vem primeiro.
 - **Lançar:** abre o formulário do lançamento com o dia do aviso, o título como descrição e o texto no topo, para ler o valor. Vale receita, despesa, transferência ou compra no cartão, como no lançamento à mão. O lançamento e a saída do aviso da caixa sobem juntos. O lançamento fica manual e se edita e se apaga como os outros.
 - **Descartar:** para o aviso que não move dinheiro ou que já está lançado, com Desfazer. O descartado se apaga em 30 dias.
-- **Ler de novo:** no aviso sem a conta ou o cartão, depois de cadastrar o que faltava. A Cloud Function lê o aviso de novo e o lança, com a marca "push".
-- O estorno não tem leitura: a compra é sempre negativa. Ele se resolve apagando a compra estornada, na fatura, e descartando o aviso.
+- **Ler de novo:** no aviso sem a conta ou o cartão, depois de cadastrar o que faltava, e no estorno sem a compra, depois de lançá-la no fluxo de caixa. A Cloud Function lê o aviso de novo e o lança, com a marca "push", ou marca a compra como estornada.
 
 ### Tela inicial
 - Mostra o que falta liberar para o coletor funcionar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
@@ -115,8 +115,13 @@ O app não copia o formato da planilha: ele trabalha conta a conta, e a referên
 - **Vencimento:** no dia do cartão, no mês do fechamento se o vencimento vem depois dele, e no mês seguinte se não. O dia 31 cai no último dia do mês mais curto. O vencimento fora de dia útil passa para o dia útil seguinte, pelo mesmo calendário das recorrências.
 - **Parcelas:** a compra parcelada põe uma parcela em cada fatura seguida, com o resto dos centavos na primeira. A parcelada que já corria antes do app entra com as parcelas que faltam e a data de hoje.
 - **A linha da fatura:** "Fatura" e o nome do cartão, no vencimento, na conta de débito do cartão, prevista, com "fecha em" ou "fechada em". O valor é a soma das parcelas do ciclo e muda sozinho com a compra nova. O ✓ marca a fatura como paga, como os outros previstos.
-- **Tocar na fatura** mostra o fechamento, o vencimento, a conta de débito e as compras, com a parcela de cada uma. Tocar numa compra a abre para editar ou apagar, com Desfazer. A compra do push tem a marca "push", e nela muda só a categoria.
-- **Valor do banco:** trocar o valor da fatura e salvar grava a fatura com ele. Daí em diante, a compra nova do ciclo não muda mais a fatura, e o formulário mostra quanto as compras somam. "Voltar às compras" apaga o valor gravado e oferece Desfazer.
+- **Tocar na fatura** mostra o fechamento, o vencimento, a conta de débito e as compras, com a parcela de cada uma. Tocar numa compra a abre para editar ou apagar, com Desfazer. A compra do push tem a marca "push", e nela mudam só a categoria e o estorno.
+- **Compra estornada:** a que o aviso do banco ou a chave "Estornada", no formulário da compra, marca com o dia do estorno.
+  - Se a fatura dela ainda não tinha fechado nesse dia, a compra aparece riscada e sai da soma.
+  - Se já tinha, o banco cobra a compra nessa fatura: ela continua lá, e a fatura aberta no dia do estorno ganha a linha "Estorno" e o nome da loja, com o valor positivo.
+  - Na parcelada, a regra vale para cada parcela, e o crédito junta as já cobradas.
+  - A fatura que os estornos zeram fica no fluxo de caixa, sem o ✓.
+- **Valor do banco:** trocar o valor da fatura e salvar grava a fatura com ele. Daí em diante, a compra nova e o estorno do ciclo não mudam mais a fatura, e o formulário mostra quanto as compras somam. "Voltar às compras" apaga o valor gravado e oferece Desfazer.
 - O cartão arquivado continua com as faturas das compras dele.
 
 ### Saldo conferido
@@ -189,8 +194,8 @@ Firestore: households/{hid}/captures
 Cloud Function interpretarCaptura (parser por banco)
   • propaganda, aviso sem dinheiro e repetição: não lançam
   • Carteira do Google: duplicada do aviso do banco de mesmo valor
-  • não entendido, sem a conta ou o cartão, ou Carteira sem par: caixa de entrada no app, que lança à mão
-  • compra no crédito ──► households/{hid}/purchases
+  • não entendido, sem a conta ou o cartão, estorno sem a compra, ou Carteira sem par: caixa de entrada no app, que lança à mão
+  • compra no crédito ──► households/{hid}/purchases, e o estorno marca a compra que já está lá
         │  débito, Pix, TED e cashback
         ▼
 Firestore: households/{hid}/transactions      ◄── lançamento à mão no app
@@ -230,6 +235,7 @@ A fatura de cada cartão nasce pelo `fatura/Faturas.kt`, e a compra fica em `hou
 - **A fatura que é a soma das compras não é gravada.** O app a calcula das compras e dos cartões e a junta aos lançamentos antes do saldo projetado, como um previsto na conta de débito do cartão. A compra que a Cloud Function grava entra do mesmo jeito.
 - **A fatura gravada** fica em `transactions`, com o id `fatura-{cartão}-AAAA-MM`, do mês do vencimento, e o campo `cartao`. Ela nasce do ✓ ou do valor do banco e toma o lugar da soma das compras. O id fixo deixa uma fatura por cartão por mês, mesmo com os dois celulares gravando.
 - **O valor da compra** é a compra inteira, negativo como a despesa, e a parcela sai da divisão pelo número de parcelas.
+- **O estorno** é só o dia dele, no campo `estornadaEm` da compra, que mantém o valor. O app compara esse dia com o fechamento da fatura de cada parcela e decide se a risca ou se a devolve como crédito.
 
 ---
 
@@ -331,7 +337,7 @@ node scripts/capturas.mjs relancar <hid> --id <captura>[,<captura>] [--gravar]
 node scripts/capturas.mjs exportar <hid> [--saida <json>]
 ```
 
-O `reprocessar` mostra quantas capturas voltariam a `nova`, e nada muda sem `--gravar`. A captura lançada fica fora do padrão: voltando a `nova`, ela recria o que o casal apagou. A Function não troca o que já lançou. Para a captura lançada que ela passou a ler de outro jeito, o `relancar` apaga o que veio do push e volta a captura a `nova`, num lote só. Ele recusa a que o casal lançou à mão ou apagou, e avisa quando o lançamento tem categoria, que se perde. O `exportar` grava as capturas em `dados-reais/capturas.json`, a entrada do teste dos parsers com o dado real.
+O `reprocessar` mostra quantas capturas voltariam a `nova`, e nada muda sem `--gravar`. A captura lançada fica fora do padrão: voltando a `nova`, ela recria o que o casal apagou. A Function não troca o que já lançou. Para a captura lançada que ela passou a ler de outro jeito, o `relancar` apaga o que veio do push e volta a captura a `nova`, num lote só. Ele recusa a que o casal lançou à mão ou apagou e a do estorno, e avisa quando o lançamento tem categoria ou estorno, que se perdem. O `exportar` grava as capturas em `dados-reais/capturas.json`, a entrada do teste dos parsers com o dado real.
 
 ---
 
@@ -405,33 +411,36 @@ Roda a cada escrita numa captura e só segue quando a captura fica com o status 
    - da Carteira do Google sai só o valor, na compra e no Pix por aproximação (o passo seguinte); o aviso dela em outro formato vai para a caixa de entrada com valor e é `informativo` sem ele;
    - o pacote do `adb shell cmd notification post`, do build debug, é `ignorada`, com o motivo `teste`;
    - o canal de propaganda e o de lembrete do banco são `ignorada`, sem ler o texto;
-   - o parser do banco reconhece a compra no crédito, a compra no débito, a entrada e a saída;
+   - o parser do banco reconhece a compra no crédito, o estorno, a compra no débito, a entrada e a saída;
    - o aviso sem valor em reais é `ignorada`, com o motivo `informativo`;
    - o resto é `naoEntendida`.
-4. **Carteira do Google** (`functions/src/vizinhas.ts`): o aviso dela repete o do banco e nunca lança, porque não diz se a compra foi no crédito ou no débito. Ela procura o aviso de app de banco com o mesmo valor, de até 60 s antes ou depois, que não seja `duplicada`, e fica com o mais próximo. O valor do aviso do banco sai do parser ou, no aviso que ele não entende, do primeiro valor em reais do texto. Cada aviso do banco tem no máximo uma captura da Carteira.
+4. **Carteira do Google** (`functions/src/vizinhas.ts`): o aviso dela repete o do banco e nunca lança, porque não diz se a compra foi no crédito ou no débito. Ela procura o aviso de app de banco com o mesmo valor, de até 60 s antes ou depois, que não seja `duplicada`, e fica com o mais próximo. O valor do aviso do banco sai do parser ou, no aviso que ele não entende, do primeiro valor em reais do texto. O estorno, que tem o valor da compra, não entra. Cada aviso do banco tem no máximo uma captura da Carteira.
    - Achando, a Carteira fica `duplicada`, com `duplicadaDe` apontando o aviso do banco.
    - Sem achar, ela fica `naoEntendida` e vai para a caixa de entrada.
    - O aviso do banco que chega depois, lançado, `semCadastro` ou `naoEntendida`, absorve na mesma transação a Carteira da janela que ficou sem par ou que ainda está `nova`, menos a que repete outra captura da Carteira. Ela vira `duplicada` dele e sai da caixa de entrada.
-5. **Pix entre contas da casa** (`functions/src/transferencia.ts`): vale para a entrada e a saída cujo outro lado é uma pessoa da casa, pelo `nomeCompleto` dela ou porque o aviso diz que é o próprio titular. O nome seguido do CPF ou do CNPJ é o da conta de empresa, que não está no app, e não conta.
+5. **Estorno** (`functions/src/estorno.ts`): grava o dia dele em `estornadaEm`, na compra do cartão do banco com o mesmo valor e a mesma loja, sem diferença de caixa nem de acento, de até o dia do estorno e ainda não estornada. Vale a mais recente. A captura fica `lancada`, com o `lancamento` apontando para a compra, e não segue adiante.
+   - Sem a compra, ela fica `semCadastro`, com o motivo `semCompra`.
+   - A captura que já aponta para uma compra não marca de novo, nem outra: o estorno que o casal desmarcou no app não volta no reprocessamento.
+6. **Pix entre contas da casa** (`functions/src/transferencia.ts`): vale para a entrada e a saída cujo outro lado é uma pessoa da casa, pelo `nomeCompleto` dela ou porque o aviso diz que é o próprio titular. O nome seguido do CPF ou do CNPJ é o da conta de empresa, que não está no app, e não conta.
    - Procura o par: o aviso de outro banco no sentido contrário, com o mesmo valor, de até 5 min antes ou depois, com os titulares das duas contas batendo com os nomes. Vale o mais próximo, e cada aviso tem um par só.
    - Com o par já lançado, a captura fica `duplicada` dele. Com o par ainda `nova` ou `semCadastro`, ela lança a transferência, e o par vira `duplicada` dela na mesma transação.
    - Sem par, a outra conta é a única conta corrente ativa, com banco, da outra pessoa. Com mais de uma, a captura fica `semCadastro`, com o motivo `contraContaAmbigua`. Sem nenhuma, ela segue como receita ou despesa.
    - A transferência é gravada como a do app: a `conta` é o lado do fluxo de caixa, a `contraConta` é o outro, e o valor leva o sinal da `conta`.
-6. **Destino** (`functions/src/lancar.ts`): a compra no crédito vai para o cartão ativo do banco com o final do aviso entre os finais dele, ou, sem final, para o único cartão ativo do banco. O resto vai para a conta corrente ativa do banco no fluxo de caixa. Sem um deles, ou com mais de um, a captura fica `semCadastro`, com o motivo.
-7. **Gravação:** a compra vai para `purchases/cap-{id}`, à vista, e o resto para `transactions/cap-{id}`, realizado, com a data do aviso no fuso de Brasília. Os dois têm `origem: 'captura'` e `captura` com o id dela. O documento nasce só se ainda não existe: o reprocessamento não troca a categoria posta no app. A captura fica `lancada`, com o caminho do documento em `lancamento`. A `lancada` que volta a `nova` recria o documento que o casal apagou, e por isso o `reprocessar` a deixa de fora, a não ser que o `--status` a peça.
+7. **Destino** (`functions/src/lancar.ts`): a compra no crédito vai para o cartão ativo do banco com o final do aviso entre os finais dele, ou, sem final, para o único cartão ativo do banco. O resto vai para a conta corrente ativa do banco no fluxo de caixa. Sem um deles, ou com mais de um, a captura fica `semCadastro`, com o motivo.
+8. **Gravação:** a compra vai para `purchases/cap-{id}`, à vista, e o resto para `transactions/cap-{id}`, realizado, com a data do aviso no fuso de Brasília. Os dois têm `origem: 'captura'` e `captura` com o id dela. O documento nasce só se ainda não existe: o reprocessamento não troca a categoria posta no app. A captura fica `lancada`, com o caminho do documento em `lancamento`. A `lancada` que volta a `nova` recria o documento que o casal apagou, e por isso o `reprocessar` a deixa de fora, a não ser que o `--status` a peça.
 
 O banco sai do pacote da notificação (`functions/src/bancos.ts`), com o mesmo id do campo `banco` da conta e do cartão no app. Os parsers (`functions/src/parsers/`) cobrem só os formatos vistos em capturas reais:
 
-| Banco | Crédito | Débito | Entrada | Saída |
-|---|---|---|---|---|
-| Nubank | compra aprovada, com o final | compra no débito | transferência recebida | |
-| Inter | compra no crédito, com o final | | | |
-| Mercado Pago | pagamento na fatura do cartão, sem o final | | cashback e Pix recebido | |
-| Bradesco | | compra no débito | Pix e TED recebidos | Pix enviado |
+| Banco | Crédito | Estorno | Débito | Entrada | Saída |
+|---|---|---|---|---|---|
+| Nubank | compra aprovada, com o final | | compra no débito | transferência recebida | |
+| Inter | compra no crédito, com o final | | | | |
+| Mercado Pago | pagamento na fatura do cartão, sem o final | dinheiro devolvido pela loja | | cashback e Pix recebido | |
+| Bradesco | | | compra no débito | Pix e TED recebidos | Pix enviado |
 
 O aviso da fatura do Mercado Pago e da XP e a propaganda do canal geral do Mercado Pago são `informativo`. Os outros bancos da allowlist ainda não têm parser.
 
-**O status da captura:** `lancada`, `ignorada` (com o `motivo`: `propaganda`, `informativo` ou `teste`), `duplicada` (com o `duplicadaDe`: a captura repetida, o aviso do banco, na da Carteira do Google, ou o do outro banco, no Pix da casa), `semCadastro` (com o `motivo`: `semCartao`, `cartaoAmbiguo`, `semConta`, `contaAmbigua`, `contaForaDoFluxo` ou `contraContaAmbigua`) e `naoEntendida`. A Function grava também o `processadaEm`. A cada leitura, a captura fica só com os campos do resultado novo: a reprocessada perde o motivo, a origem da duplicata, o lançamento e o `expiraEm` do resultado anterior.
+**O status da captura:** `lancada`, `ignorada` (com o `motivo`: `propaganda`, `informativo` ou `teste`), `duplicada` (com o `duplicadaDe`: a captura repetida, o aviso do banco, na da Carteira do Google, ou o do outro banco, no Pix da casa), `semCadastro` (com o `motivo`: `semCartao`, `cartaoAmbiguo`, `semConta`, `contaAmbigua`, `contaForaDoFluxo`, `contraContaAmbigua` ou `semCompra`) e `naoEntendida`. A Function grava também o `processadaEm`. A cada leitura, a captura fica só com os campos do resultado novo: a reprocessada perde o motivo, a origem da duplicata, o lançamento e o `expiraEm` do resultado anterior.
 
 **A captura que o casal resolve.** A `naoEntendida` e a `semCadastro` esperam na [Caixa de entrada](#caixa-de-entrada), e o app as muda só assim:
 - a lançada à mão fica `lancada`, com o `lancamento` em `transactions/cap-{id}` ou `purchases/cap-{id}`, de `origem: 'manual'`, gravado no mesmo lote. O id é o mesmo que a Function daria, e a leitura nova não lança outro;
@@ -485,7 +494,7 @@ npm test                 # parsers, leitura e destino, com fixtures sintéticas
 npm run test:emulador    # a Function no emulador, com o Firestore do emulador
 ```
 
-As fixtures seguem o formato dos avisos reais, com nome, valor e final inventados. O teste com o dado real lê `dados-reais/capturas.json`, que o `scripts/capturas.mjs exportar` grava, e é pulado sem ele. Ele confere que todo aviso de dinheiro movido é reconhecido e imprime a contagem por resultado e o maior intervalo entre os dois bancos que avisam o mesmo Pix, sem texto nem valor. O teste no emulador sobe com o projeto `demo-noazul` e confere a compra, a transferência, a propaganda, a repetição em 5 s e em 30 s, a Carteira do Google, o Pix entre contas da casa e o reprocessamento.
+As fixtures seguem o formato dos avisos reais, com nome, valor e final inventados. O teste com o dado real lê `dados-reais/capturas.json`, que o `scripts/capturas.mjs exportar` grava, e é pulado sem ele. Ele confere que todo aviso de dinheiro movido é reconhecido e imprime a contagem por resultado e o maior intervalo entre os dois bancos que avisam o mesmo Pix, sem texto nem valor. O teste no emulador sobe com o projeto `demo-noazul` e confere a compra, a transferência, a propaganda, a repetição em 5 s e em 30 s, a Carteira do Google, o Pix entre contas da casa, o estorno e o reprocessamento.
 
 ### No aparelho
 
@@ -501,7 +510,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
   - O cliente cria captura no formato do coletor e em nome de quem grava, e ninguém apaga. A captura pendente, `naoEntendida` ou `semCadastro`, o membro resolve na caixa de entrada mudando só o status e os campos do resultado. A lançada à mão aponta para o lançamento ou a compra `cap-{id}` gravado no mesmo lote. A descartada leva o motivo `descartada` e o `expiraEm` de 30 dias depois do aviso. Só a `semCadastro` e a descartada voltam a `nova`. O texto do aviso não muda, e a lançada não volta.
   - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que a marca do fluxo de caixa é booleana, que o cartão debita numa conta corrente do fluxo de caixa, o formato do banco e dos finais e que a subcategoria fica sob uma categoria de primeiro nível. O nome completo da pessoa é opcional, com até 100 caracteres. O uid dela só o admin grava.
   - Nos lançamentos, o membro cria, altera e apaga o manual, de receita, despesa ou transferência. A transferência manual tem as duas contas, diferentes, e a conta do lado do fluxo de caixa. No importado, muda só a categoria, e só o import o grava e o remove. No que veio do push, muda só a categoria, e o membro o apaga e o recria só com o id `cap-{captura}` de uma captura da casa, que é o Desfazer. A transferência do push volta com as duas contas, diferentes. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é do fluxo de caixa, que a categoria existe e que o vínculo com a recorrência aponta para uma recorrência da casa e não muda. O lançamento que já estava numa conta que saiu do fluxo continua se alterando, sem trocar de conta. O membro grava também a fatura do cartão, com o cartão da casa, a conta e o id `fatura-{cartão}-AAAA-MM`, e só a fatura tem o cartão.
-  - Nas compras no cartão, o membro lê, cria, altera e apaga a que lançou à mão. A regra confere o cartão da casa, a data, a descrição, o valor inteiro e negativo, as parcelas de 1 a 48, com pelo menos um centavo cada, e que a categoria existe. Na compra do push, o membro muda só a categoria e a apaga, e a recria só com o id `cap-{captura}` de uma captura da casa, que é o Desfazer.
+  - Nas compras no cartão, o membro lê, cria, altera e apaga a que lançou à mão. A regra confere o cartão da casa, a data, a descrição, o valor inteiro e negativo, as parcelas de 1 a 48, com pelo menos um centavo cada, que a categoria existe e que o dia do estorno, opcional, não é de antes da compra. Na compra do push, o membro muda só a categoria e o estorno e a apaga, e a recria só com o id `cap-{captura}` de uma captura da casa, que é o Desfazer.
   - Nas recorrências, o membro lê, cria e altera, e ninguém apaga. A regra confere a descrição, o valor inteiro com o sinal da natureza, que só receita e despesa se repetem, o dia no intervalo da regra, o último mês gerado no formato AAAA-MM, que a conta é do fluxo de caixa e que a categoria existe.
   - Nas âncoras, o membro lê, cria e confere de novo no mesmo dia, e ninguém apaga. A regra confere a data, o valor inteiro, que a conta, quando há, existe na casa e que o id junta a conta e a data.
   - O que não tem regra é negado.
@@ -520,7 +529,9 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - A captura existe só no Android: o iOS não deixa um app ler notificações de outros apps.
 - O lançamento que veio da planilha muda só pela planilha. No app, só a categoria dele se edita.
 - A primeira fatura de cada cartão tem só as compras lançadas no app. A diferença para o banco se corrige no valor da fatura.
-- O estorno ainda não entra: a compra é sempre negativa. O aviso dele vai para a caixa de entrada, e ele se resolve apagando a compra estornada e descartando o aviso.
+- Só o Mercado Pago tem o aviso de estorno lido. O dos outros bancos, que ainda não chegou, vai para a caixa de entrada, e a compra se marca como estornada à mão.
+- O estorno de uma parte do valor não tem marca na compra: ele se corrige no valor da fatura.
+- O crédito de estorno que passa das compras da fatura não vai para a seguinte: a fatura fica em zero.
 - O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje.
 - O Pix entre contas da casa avisado por um banco só supõe que o dinheiro saiu da conta corrente que a outra pessoa tem no app. Se ele saiu de uma conta fora do app, o saldo dela fica errado: apagar a transferência e lançar a receita à mão. O Nubank não avisa o Pix enviado, e o Bradesco avisa os dois lados.
 - O Pix da casa cujos dois avisos chegam com mais de 5 min entre eles pode contar duas vezes, quando cada pessoa tem uma conta corrente só. Com mais de uma, o segundo aviso vai para a caixa de entrada.
