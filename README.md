@@ -14,19 +14,20 @@
 ## Sumário
 
 1. [Sobre o projeto](#sobre-o-projeto)
-2. [Funcionalidades](#funcionalidades)
-3. [Arquitetura](#arquitetura)
-4. [Fluxo de dados](#fluxo-de-dados)
-5. [Pré-requisitos](#pré-requisitos)
-6. [Configuração e instalação](#configuração-e-instalação)
-7. [Estrutura do repositório](#estrutura-do-repositório)
-8. [Cloud Function](#cloud-function)
-9. [Testes](#testes)
-10. [Segurança e privacidade](#segurança-e-privacidade)
-11. [Limitações conhecidas](#limitações-conhecidas)
-12. [Roteiro](#roteiro)
-13. [Licença](#licença)
-14. [Autor](#autor)
+2. [Demonstração](#demonstração)
+3. [Funcionalidades](#funcionalidades)
+4. [Arquitetura](#arquitetura)
+5. [Fluxo de dados](#fluxo-de-dados)
+6. [Pré-requisitos](#pré-requisitos)
+7. [Configuração e instalação](#configuração-e-instalação)
+8. [Estrutura do repositório](#estrutura-do-repositório)
+9. [Cloud Function](#cloud-function)
+10. [Testes](#testes)
+11. [Segurança e privacidade](#segurança-e-privacidade)
+12. [Limitações conhecidas](#limitações-conhecidas)
+13. [Roteiro](#roteiro)
+14. [Licença](#licença)
+15. [Autor](#autor)
 
 ---
 
@@ -51,6 +52,22 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 - a categoria vem sugerida e nunca é obrigatória.
 
 O app não copia o formato da planilha: ele trabalha conta a conta, e a referência dos números é o saldo de cada conta no banco. A planilha segue em uso durante a construção, como referência aproximada, e é importada no fim, com ajuste, antes de sair de cena.
+
+---
+
+## Demonstração
+
+As telas mostram uma casa inventada: pessoas, lojas e valores não são de ninguém.
+
+| Fluxo de caixa | Fatura do cartão | Conferência |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o saldo negativo em vermelho no aluguel e na fatura e de volta ao positivo no salário"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, e uma compra estornada, riscada"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com uma conta que bate com o app e outra com diferença"> |
+| O saldo depois de cada lançamento, com o negativo em vermelho | As compras que formam a fatura, com parcela e estorno | O saldo de cada conta no banco e a diferença |
+
+| Caixa de entrada | Recorrências | Cadastros |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/caixa-de-entrada.png" width="240" alt="Caixa de entrada com dois avisos de banco, cada um com o motivo de não ter sido lançado e os botões Lançar e Descartar"> | <img src="docs/screenshots/recorrencias.png" width="240" alt="Lista de recorrências, com o dia do mês ou o dia útil, a conta, a categoria e o valor de cada uma"> | <img src="docs/screenshots/cadastros.png" width="240" alt="Cadastro das contas, com duas contas correntes no fluxo de caixa e uma reserva de investimento fora dele"> |
+| O aviso do banco que não virou lançamento sozinho | O que gera o previsto do mês seguinte | As contas, com a marca do fluxo de caixa |
 
 ---
 
@@ -358,7 +375,9 @@ NoAzul/
 │   │   ├── recorrencia/          Recorrências, dias úteis e a geração do previsto
 │   │   ├── di/                   Módulos do Koin
 │   │   └── ui/                   Telas em Compose
+│   ├── src/debug/                Demonstração: o app com uma casa inventada, só no build debug
 │   ├── src/test/                 Testes unitários (JUnit)
+│   ├── src/testDebug/            Testes da demonstração
 │   └── google-services.json      (não versionado)
 ├── functions/                    Cloud Function interpretarCaptura
 │   └── src/
@@ -380,6 +399,7 @@ NoAzul/
 │   └── lib/                      Cliente do Firestore pela sessão da Firebase CLI
 ├── docs/
 │   ├── estado.md                 Estado do projeto e próximo passo
+│   ├── screenshots/              Capturas de tela da Demonstração
 │   └── sprints/                  Registro de cada ciclo fechado
 ├── gradle/
 │   └── libs.versions.toml        Catálogo central de versões
@@ -457,7 +477,7 @@ O aviso da fatura do Mercado Pago e da XP e a propaganda do canal geral do Merca
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, da conferência, dos dias úteis, da geração do previsto, das faturas, das capturas pendentes e dos view models.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, da conferência, dos dias úteis, da geração do previsto, das faturas, das capturas pendentes, dos view models e da casa inventada da demonstração, em cada dia de um ano.
 
 O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final, a última linha do fluxo do mês e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
 
@@ -499,6 +519,14 @@ As fixtures seguem o formato dos avisos reais, com nome, valor e final inventado
 ### No aparelho
 
 No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'texto'` gera uma notificação que o coletor grava. O pacote dela, `com.android.shell`, entra na allowlist só no debug, e o canal gravado é `shell_cmd`. A Cloud Function a marca como `ignorada`, com o motivo `teste`.
+
+**A demonstração.** O build debug abre as mesmas telas sobre uma casa inventada (`app/src/debug/`), que fica na memória e não passa pelo Firebase. As capturas de tela da [Demonstração](#demonstração) saem dela. Só o adb a abre:
+
+```bash
+adb shell am start -n br.com.rodorush.noazul/.demonstracao.DemonstracaoActivity
+```
+
+As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Ela é só de leitura: salvar e apagar não mudam nada.
 
 ---
 

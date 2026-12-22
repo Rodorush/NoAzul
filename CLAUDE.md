@@ -35,6 +35,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
 - **Dinheiro em centavos, `Long`**, com sinal. Nunca `Double` ou `Float` para valor.
 - **Dado financeiro real nunca entra no repositório**: planilha, notificações capturadas, extratos, nomes e valores da família.
   - Fixtures de teste são sintéticas ou anonimizadas.
+  - Captura de tela que entra no repositório sai da demonstração do build debug (`app/src/debug/`), nunca da casa do casal.
   - Teste que precisa do dado real lê de `dados-reais/`, que o git ignora, e é pulado quando o arquivo não existe.
   - O repositório é público: o que entra num commit fica visível para qualquer pessoa, mesmo apagado depois.
 - **Captura de push.** O app Android grava o texto bruto do que passa pela allowlist de pacotes. Fora a allowlist, descarta só o resumo de grupo, a notificação sem título nem texto e a repetição da mesma notificação, sem interpretar o texto. Toda interpretação fica na Cloud Function, para um banco que muda o texto ser corrigido sem reinstalar o app.
