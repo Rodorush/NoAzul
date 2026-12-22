@@ -37,9 +37,9 @@ class FirestoreCompraRepository(private val db: FirebaseFirestore) : CompraRepos
         val compras = colecao(hid)
         val ref = if (compra.id.isEmpty()) compras.document() else compras.document(compra.id)
         val tarefa = if (compra.origem == Origem.CAPTURA) {
-            // A do push muda só a categoria. Com merge, a mesma gravação troca a categoria da que existe
+            // A do push muda só a categoria e o estorno. Com merge, a mesma gravação os troca na que existe
             // e recria a apagada, no desfazer.
-            ref.set(camposDoPush(camposDaCompra(compra)), SetOptions.merge())
+            ref.set(camposDoPush(camposDaCompra(compra), OPCIONAIS_DO_PUSH), SetOptions.merge())
         } else {
             // Sem merge: o documento inteiro é trocado, e tirar a categoria funciona.
             ref.set(camposDaCompra(compra))
@@ -64,17 +64,16 @@ class FirestoreCompraRepository(private val db: FirebaseFirestore) : CompraRepos
 
     private companion object {
         const val TAG = "FirestoreCompraRepo"
+        val OPCIONAIS_DO_PUSH = setOf("categoria", ESTORNADA_EM)
     }
 }
+
+private const val ESTORNADA_EM = "estornadaEm"
 
 /** A compra do documento, ou `null` se ele não existe ou se algum campo obrigatório falta ou não é reconhecido. */
 internal fun compraDe(d: DocumentSnapshot): Compra? {
     if (!d.exists()) return null
-    val data = try {
-        LocalDate.parse(d.getString("data") ?: return null)
-    } catch (_: DateTimeParseException) {
-        return null
-    }
+    val data = diaDe(d.getString("data")) ?: return null
     return Compra(
         id = d.id,
         cartao = d.getString("cartao") ?: return null,
@@ -85,12 +84,20 @@ internal fun compraDe(d: DocumentSnapshot): Compra? {
         categoria = d.getString("categoria"),
         origem = Origem.de(d.getString("origem")) ?: return null,
         captura = d.getString("captura"),
+        estornadaEm = diaDe(d.getString(ESTORNADA_EM)),
     )
 }
 
+/** O dia "AAAA-MM-DD", ou `null` se o [texto] falta ou não é um dia. */
+private fun diaDe(texto: String?): LocalDate? = try {
+    texto?.let(LocalDate::parse)
+} catch (_: DateTimeParseException) {
+    null
+}
+
 /**
- * Os campos da compra, como `firestore.rules` aceita. Sem o id, que é o do documento, e sem a categoria
- * `null`: gravado sem merge, o documento perde a categoria tirada.
+ * Os campos da compra, como `firestore.rules` aceita. Sem o id, que é o do documento, e sem a categoria e
+ * o estorno `null`: gravado sem merge, o documento perde o que foi tirado.
  */
 internal fun camposDaCompra(c: Compra): Map<String, Any> = buildMap {
     put("cartao", c.cartao)
@@ -101,6 +108,7 @@ internal fun camposDaCompra(c: Compra): Map<String, Any> = buildMap {
     put("origem", c.origem.valor)
     c.categoria?.let { put("categoria", it) }
     c.captura?.let { put("captura", it) }
+    c.estornadaEm?.let { put(ESTORNADA_EM, it.toString()) }
 }
 
 /** `households/{hid}/purchases`, onde ficam as compras no cartão da casa [hid]. */

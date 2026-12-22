@@ -259,6 +259,7 @@ private fun textoDoMotivo(pendente: Pendente): String = stringResource(
             MotivoSemCadastro.CONTA_AMBIGUA -> R.string.caixa_de_entrada_conta_ambigua
             MotivoSemCadastro.CONTA_FORA_DO_FLUXO -> R.string.caixa_de_entrada_conta_fora_do_fluxo
             MotivoSemCadastro.CONTRA_CONTA_AMBIGUA -> R.string.caixa_de_entrada_contra_conta_ambigua
+            MotivoSemCadastro.SEM_COMPRA -> R.string.caixa_de_entrada_sem_compra
             null -> R.string.caixa_de_entrada_sem_cadastro
         }
     },
@@ -283,7 +284,8 @@ private fun CaixaDeEntradaScreenPreview() {
                         "Loja te devolveu R$ 10,00",
                         "Para mais detalhes, acesse aqui.",
                         instante,
-                        StatusPendente.NAO_ENTENDIDA,
+                        StatusPendente.SEM_CADASTRO,
+                        MotivoSemCadastro.SEM_COMPRA,
                     ),
                     Pendente(
                         "b",

@@ -152,8 +152,10 @@ internal fun camposDoLancamento(l: Lancamento): Map<String, Any> = buildMap {
 }
 
 /**
- * Os [campos] do que veio do push para gravar com merge: sem categoria, ela sai do documento, e o
- * resto fica igual ao que está lá.
+ * Os [campos] do que veio do push para gravar com merge: o opcional que não está neles sai do documento, e
+ * o resto fica igual ao que está lá.
+ *
+ * @param opcionais os campos que o casal põe e tira no que veio do push.
  */
-internal fun camposDoPush(campos: Map<String, Any>): Map<String, Any> =
-    if (CATEGORIA in campos) campos else campos + (CATEGORIA to FieldValue.delete())
+internal fun camposDoPush(campos: Map<String, Any>, opcionais: Set<String> = setOf(CATEGORIA)): Map<String, Any> =
+    campos + (opcionais - campos.keys).associateWith { FieldValue.delete() }

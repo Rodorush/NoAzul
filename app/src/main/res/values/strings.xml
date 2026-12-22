@@ -160,6 +160,7 @@
     <string name="lancamentos_sem_categoria">Sem categoria</string>
     <string name="lancamentos_subcategoria">%1$s › %2$s</string>
     <string name="lancamentos_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui muda só a categoria.</string>
+    <string name="compras_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui mudam só a categoria e o estorno.</string>
     <string name="lancamentos_importado">Veio da planilha. Data, valor e status se corrigem nela, e aqui muda só a categoria.</string>
     <string name="lancamentos_contador">%1$d/%2$d</string>
     <string name="lancamentos_salvar">Salvar</string>
@@ -192,10 +193,14 @@
 
     <string name="faturas_datas">%1$s · vence em %2$s · debitada em %3$s</string>
     <string name="faturas_valor_dica">A soma das compras. Troque pelo valor do banco quando ele for diferente.</string>
-    <string name="faturas_valor_gravado">Valor gravado: a compra nova deste ciclo não muda mais a fatura. As compras somam %1$s.</string>
+    <string name="faturas_valor_gravado">Valor gravado: a compra nova e o estorno deste ciclo não mudam mais a fatura. As compras somam %1$s.</string>
     <string name="faturas_compras">Compras</string>
     <string name="faturas_sem_compras">Nenhuma compra lançada nesta fatura.</string>
     <string name="faturas_parcela">%1$s %2$d/%3$d</string>
+    <!-- A compra riscada, com o dia do estorno. -->
+    <string name="faturas_estornada_em">estornada em %1$s</string>
+    <!-- A linha do crédito, com o nome da loja. -->
+    <string name="faturas_estorno">Estorno: %1$s</string>
     <string name="faturas_voltar_as_compras">Voltar às compras</string>
     <string name="faturas_voltou_as_compras">A fatura voltou à soma das compras.</string>
 
@@ -238,7 +243,13 @@
     <string name="lancamentos_erro_cartao">Esta fatura não bate com um cartão da casa.</string>
     <string name="compras_erro_parcelas">As parcelas vão de 1 a %1$d, com pelo menos um centavo cada.</string>
     <string name="compras_erro_cartao">Escolha um cartão ativo da casa.</string>
-    <string name="compras_erro_origem">Na compra que veio do aviso do banco, só a categoria muda.</string>
+    <string name="compras_erro_origem">Na compra que veio do aviso do banco, só a categoria e o estorno mudam.</string>
+    <string name="compras_erro_estorno">O estorno não pode ser de antes da compra.</string>
+    <string name="compras_estornada">Estornada</string>
+    <string name="compras_estornada_dica">A loja devolveu a compra inteira.</string>
+    <string name="compras_estorno_data">Data do estorno</string>
+    <string name="compras_estorno_riscada">A compra fica riscada e sai da soma da fatura.</string>
+    <string name="compras_estorno_credito">A fatura da compra já tinha fechado nesse dia: o crédito de %1$s entra na que vence em %2$s.</string>
     <string name="compras_erro_indisponivel">As compras ainda não carregaram.</string>
 
     <string name="recorrencias_titulo">Recorrências</string>
@@ -291,6 +302,7 @@
     <string name="caixa_de_entrada_conta_ambigua">O banco tem mais de uma conta corrente no fluxo de caixa. Lance à mão na conta certa.</string>
     <string name="caixa_de_entrada_conta_fora_do_fluxo">A conta corrente deste banco está fora do fluxo de caixa. Marque-a em Cadastros e toque em Ler de novo, ou lance à mão.</string>
     <string name="caixa_de_entrada_contra_conta_ambigua">É um Pix entre contas da casa, e a outra pessoa tem mais de uma conta corrente. Lance como transferência, com a conta certa.</string>
+    <string name="caixa_de_entrada_sem_compra">É um estorno, e nenhuma compra do cartão tem esta loja e este valor. Se ela está na fatura com outro nome, marque-a como estornada e descarte o aviso. Se ela falta, lance-a no fluxo de caixa e toque em Ler de novo.</string>
     <string name="caixa_de_entrada_sem_cadastro">O aviso não achou a conta ou o cartão onde cair.</string>
     <string name="caixa_de_entrada_lancar">Lançar</string>
     <string name="caixa_de_entrada_descartar">Descartar</string>

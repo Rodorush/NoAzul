@@ -739,6 +739,23 @@ class LancamentosViewModelTest {
     }
 
     @Test
+    fun `marcar o estorno grava a compra, e a fatura a perde da soma`() = runTest(despachante) {
+        val doPush = feira.copy(id = "cap-x2", origem = Origem.CAPTURA, captura = "x2")
+        comCompras(doPush, farmacia)
+        observar()
+
+        assertEquals(ErroCompra.ESTORNO_ANTES_DA_COMPRA, viewModel.salvarCompra(doPush.copy(estornadaEm = LocalDate.of(2026, 12, 9))))
+        val estornada = doPush.copy(estornadaEm = LocalDate.of(2026, 12, 18))
+        assertNull(viewModel.salvarCompra(estornada))
+        assertEquals(listOf("casa1" to estornada), compras.salvas)
+
+        compras.lista.value = listOf(estornada, farmacia)
+        val linha = pronto().fluxo.linhas.single()
+        assertEquals(-2_000L, linha.valor)
+        assertEquals(48_000L, linha.saldo)
+    }
+
+    @Test
     fun `a compra do push muda so a categoria, se apaga e o desfazer a devolve`() = runTest(despachante) {
         val doPush = feira.copy(id = "cap-x2", origem = Origem.CAPTURA, captura = "x2")
         comCompras(doPush)

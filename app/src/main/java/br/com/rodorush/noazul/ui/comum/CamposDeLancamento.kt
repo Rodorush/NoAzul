@@ -155,10 +155,15 @@ internal fun CampoDescricao(descricao: String, enabled: Boolean = true, onDescri
 /** O dia do lançamento, num botão que abre o calendário. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CampoData(dia: LocalDate, enabled: Boolean = true, onDia: (LocalDate) -> Unit) {
+internal fun CampoData(
+    dia: LocalDate,
+    enabled: Boolean = true,
+    rotulo: String = stringResource(R.string.lancamentos_data),
+    onDia: (LocalDate) -> Unit,
+) {
     var escolhendo by rememberSaveable { mutableStateOf(false) }
     Column {
-        Rotulo(stringResource(R.string.lancamentos_data))
+        Rotulo(rotulo)
         OutlinedButton(onClick = { escolhendo = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
             Text(dia.format(FORMATO_DATA))
         }

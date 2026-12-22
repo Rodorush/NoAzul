@@ -10,20 +10,41 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeParseException
 
+/** O que o item faz na fatura em que aparece. */
+enum class SituacaoDoItem {
+    COBRADO,
+
+    /** A compra foi estornada antes de a fatura fechar: aparece riscada e não entra na soma. */
+    RISCADO,
+
+    /** O estorno do que as faturas já fechadas cobraram. Entra na soma com o sinal contrário ao da compra. */
+    CREDITO,
+}
+
 /**
- * Uma parcela de [compra] dentro de uma fatura.
+ * Uma parcela de [compra] dentro de uma fatura, ou o crédito do estorno dela.
  *
- * @property parcela qual das [Compra.parcelas] ela é, a partir de 1.
- * @property valorCentavos o valor da parcela, negativo como a compra.
+ * @property parcela qual das [Compra.parcelas] ela é, a partir de 1. No crédito, que junta as parcelas já
+ * cobradas, é 0.
+ * @property valorCentavos o valor da parcela, negativo como a compra, mesmo na riscada. O do crédito é
+ * positivo.
  */
-data class ItemDaFatura(val compra: Compra, val parcela: Int, val valorCentavos: Long)
+data class ItemDaFatura(
+    val compra: Compra,
+    val parcela: Int,
+    val valorCentavos: Long,
+    val situacao: SituacaoDoItem = SituacaoDoItem.COBRADO,
+) {
+    /** O dia que põe o item na ordem da fatura: o do estorno, no crédito, e o da compra, no resto. */
+    val data: LocalDate get() = compra.estornadaEm?.takeIf { situacao == SituacaoDoItem.CREDITO } ?: compra.data
+}
 
 /**
  * A fatura do [cartao] que vence no [mes].
  *
  * @property fechamento o dia em que ela fecha: a compra desse dia em diante vai para a seguinte.
  * @property vencimento o dia em que ela sai da conta de débito: o dia do cartão, ou o dia útil seguinte.
- * @property itens as parcelas das compras do ciclo, em ordem de data.
+ * @property itens as parcelas das compras do ciclo e os créditos de estorno, em ordem de data.
  * @property gravada a fatura que o casal pagou ou corrigiu com o valor do banco, ou `null` enquanto ela
  * é a soma das compras.
  */
@@ -38,19 +59,19 @@ data class Fatura(
 
     val id: String get() = Faturas.idDe(cartao.id, mes)
 
-    /** O que as compras do ciclo somam, negativo. */
-    val somaCentavos: Long get() = itens.sumOf { it.valorCentavos }
+    /** O que as compras do ciclo somam, negativo, sem as riscadas. Fica positivo se os créditos passam das compras. */
+    val somaCentavos: Long get() = itens.filter { it.situacao != SituacaoDoItem.RISCADO }.sumOf { it.valorCentavos }
 
     /**
      * A fatura como ela é antes de ser gravada: prevista, no vencimento, na conta de débito do cartão,
-     * com a soma das compras.
+     * com a soma das compras. O crédito que passa das compras não vira receita: a fatura fica em zero.
      */
     val derivada: Lancamento
         get() = Lancamento(
             id = id,
             data = vencimento,
             descricao = Faturas.descricao(cartao),
-            valorCentavos = somaCentavos,
+            valorCentavos = minOf(somaCentavos, 0),
             status = StatusLancamento.PREVISTO,
             natureza = Natureza.FATURA,
             origem = Origem.MANUAL,
@@ -68,7 +89,8 @@ data class Fatura(
 /**
  * As faturas dos cartões, que nascem das compras. A compra cai na fatura que fecha depois dela, e a do
  * dia do fechamento já vai para a seguinte. A fatura vence no dia do cartão, ou no dia útil seguinte, e
- * é identificada pelo mês do vencimento. A compra parcelada põe uma parcela em cada fatura seguida.
+ * é identificada pelo mês do vencimento. A compra parcelada põe uma parcela em cada fatura seguida. A
+ * compra estornada sai riscada da fatura ainda aberta e vira crédito quando a fatura dela já fechou.
  */
 object Faturas {
 
@@ -106,6 +128,21 @@ object Faturas {
     }
 
     /**
+     * O que a [compra] põe em cada fatura: as [parcelas], quando ela vale. Na estornada, a parcela da
+     * fatura que ainda não tinha fechado no dia do estorno fica riscada. A da fatura já fechada continua
+     * cobrada, e a soma delas volta num crédito só, na fatura aberta nesse dia.
+     */
+    fun itens(compra: Compra, cartao: Cartao): List<Pair<YearMonth, ItemDaFatura>> {
+        val parcelas = parcelas(compra, cartao)
+        val dia = compra.estornadaEm ?: return parcelas
+        val (abertas, fechadas) = parcelas.partition { (mes, _) -> dia.isBefore(fechamento(cartao, mes)) }
+        val riscadas = abertas.map { (mes, item) -> mes to item.copy(situacao = SituacaoDoItem.RISCADO) }
+        if (fechadas.isEmpty()) return riscadas
+        val credito = ItemDaFatura(compra, 0, -fechadas.sumOf { it.second.valorCentavos }, SituacaoDoItem.CREDITO)
+        return fechadas + riscadas + (mesDaCompra(cartao, dia) to credito)
+    }
+
+    /**
      * As faturas dos [cartoes] com compra ou com fatura gravada, em ordem de vencimento. A compra e a
      * fatura gravada de cartão que não está em [cartoes] ficam de fora.
      *
@@ -116,7 +153,7 @@ object Faturas {
     fun de(compras: List<Compra>, cartoes: List<Cartao>, gravadas: List<Lancamento>): List<Fatura> {
         val porId = cartoes.associateBy { it.id }
         val itens = compras
-            .flatMap { c -> porId[c.cartao]?.let { parcelas(c, it) }.orEmpty().map { (mes, item) -> (c.cartao to mes) to item } }
+            .flatMap { c -> porId[c.cartao]?.let { itens(c, it) }.orEmpty().map { (mes, item) -> (c.cartao to mes) to item } }
             .groupBy({ it.first }, { it.second })
         val dasGravadas = gravadas.mapNotNull { l -> chaveDaGravada(l)?.let { it to l } }.toMap()
         return (itens.keys + dasGravadas.keys)
@@ -128,7 +165,7 @@ object Faturas {
                     mes = mes,
                     fechamento = fechamento(cartao, mes),
                     vencimento = vencimento(cartao, mes),
-                    itens = itens[chave].orEmpty().sortedBy { it.compra.data },
+                    itens = itens[chave].orEmpty().sortedBy { it.data },
                     gravada = dasGravadas[chave],
                 )
             }

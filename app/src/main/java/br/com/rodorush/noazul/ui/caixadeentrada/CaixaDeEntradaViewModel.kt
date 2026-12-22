@@ -127,7 +127,7 @@ class CaixaDeEntradaViewModel(
 
     /**
      * Manda a Cloud Function ler de novo a [captura] semCadastro, depois de o casal cadastrar a conta ou o
-     * cartão que faltava. A que o parser não entendeu não muda: a leitura nova daria o mesmo resultado.
+     * cartão que faltava ou lançar a compra do estorno. A que o parser não entendeu não muda: a leitura nova daria o mesmo resultado.
      */
     fun lerDeNovo(captura: Pendente) {
         val pronto = prontoCom(captura) ?: return

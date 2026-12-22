@@ -1023,7 +1023,27 @@ describe('compras', () => {
     await assertSucceeds(deleteDoc(doc(db('ana'), `${C}/compra1`)));
   });
 
-  test('na compra do push, o cliente põe, troca e tira só a categoria', async () => {
+  test('o membro marca e desmarca o estorno na compra manual e na do push', async () => {
+    for (const [id, original] of [['compra1', compra()], ['cap-c0', doPush()]]) {
+      const ref = doc(db('ana'), `${C}/${id}`);
+      await assertSucceeds(updateDoc(ref, { estornadaEm: original.data }));
+      await assertSucceeds(updateDoc(ref, { estornadaEm: '2027-01-15', categoria: 'lazer' }));
+      await assertSucceeds(updateDoc(ref, { estornadaEm: deleteField() }));
+    }
+  });
+
+  test('o estorno é um dia válido, da compra em diante', async () => {
+    for (const id of ['compra1', 'cap-c0']) {
+      for (const estornadaEm of ['2026-12-17', '18/12/2026', '2026-12-32', '', true, null]) {
+        await assertFails(updateDoc(doc(db('ana'), `${C}/${id}`), { estornadaEm }));
+      }
+    }
+    // A data da compra estornada também não passa do estorno.
+    await assertSucceeds(updateDoc(doc(db('ana'), `${C}/compra1`), { estornadaEm: '2026-12-19' }));
+    await assertFails(updateDoc(doc(db('ana'), `${C}/compra1`), { data: '2026-12-20' }));
+  });
+
+  test('na compra do push, o cliente põe, troca e tira a categoria', async () => {
     await assertSucceeds(updateDoc(doc(db('ana'), `${C}/cap-c0`), { categoria: 'lazer' }));
     await assertSucceeds(updateDoc(doc(db('bia'), `${C}/cap-c0`), { categoria: 'uber' }));
     await assertSucceeds(gravar('ana', `${C}/cap-c0`, doPush()));
@@ -1041,7 +1061,7 @@ describe('compras', () => {
 
   test('o membro apaga a compra do push e a recria, como desfazer', async () => {
     await assertSucceeds(deleteDoc(doc(db('ana'), `${C}/cap-c0`)));
-    await assertSucceeds(gravar('bia', `${C}/cap-c0`, doPush({ categoria: 'lazer' })));
+    await assertSucceeds(gravar('bia', `${C}/cap-c0`, doPush({ categoria: 'lazer', estornadaEm: '2026-12-19' })));
   });
 
   test('a compra do push só se recria com o id cap- de uma captura da casa', async () => {

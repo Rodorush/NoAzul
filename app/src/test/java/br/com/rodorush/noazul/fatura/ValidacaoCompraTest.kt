@@ -72,7 +72,19 @@ class ValidacaoCompraTest {
     }
 
     @Test
-    fun `na compra do push muda so a categoria`() {
+    fun `o estorno e do dia da compra em diante`() {
+        for (original in listOf(compra.copy(id = "c1"), compra.copy(id = "cap-x1", origem = Origem.CAPTURA, captura = "x1"))) {
+            assertNull(validar(original.copy(estornadaEm = original.data), original))
+            assertNull(validar(original, original.copy(estornadaEm = original.data)))
+            assertEquals(
+                ErroCompra.ESTORNO_ANTES_DA_COMPRA,
+                validar(original.copy(estornadaEm = original.data.minusDays(1)), original),
+            )
+        }
+    }
+
+    @Test
+    fun `na compra do push muda so a categoria e o estorno`() {
         val doPush = compra.copy(id = "cap-x1", origem = Origem.CAPTURA, captura = "x1")
         assertNull(validar(doPush.copy(categoria = "transporte"), doPush))
         assertNull(validar(doPush.copy(categoria = null), doPush.copy(categoria = "transporte")))

@@ -51,7 +51,7 @@ import java.time.LocalDate
  * despesa ou transferência, e o tipo "Cartão" faz dele uma compra, que vai para a fatura do cartão. A
  * transferência vai de uma conta para outra, sem categoria, e [Transferencia] decide como ela é
  * gravada. No importado, só a categoria se edita, e nada se apaga. O lançamento não vira compra, nem a
- * compra vira lançamento.
+ * compra vira lançamento. A compra já gravada, a do push inclusive, se marca e se desmarca como estornada.
  *
  * @param original o lançamento como está gravado, ou `null` num lançamento novo ou numa compra.
  * @param dataInicial o dia que o formulário mostra ao abrir.
@@ -82,7 +82,7 @@ internal fun DialogoLancamento(
 ) {
     val importado = original?.origem == Origem.IMPORT
     val doPush = original?.origem == Origem.CAPTURA || compraOriginal?.origem == Origem.CAPTURA
-    // No importado e no do push, só a categoria muda.
+    // No importado e no do push, só a categoria muda, e na compra do push, também o estorno.
     val soCategoria = importado || doPush
     val editavel = !soCategoria
     var natureza by rememberSaveable { mutableStateOf(original?.natureza ?: Natureza.DESPESA) }
@@ -102,6 +102,7 @@ internal fun DialogoLancamento(
     var para by rememberSaveable { mutableStateOf(pontasOriginais?.second.orEmpty()) }
     var cartao by rememberSaveable { mutableStateOf(compraOriginal?.cartao.orEmpty()) }
     var parcelas by rememberSaveable { mutableStateOf((compraOriginal?.parcelas ?: 1).toString()) }
+    var estornadaEm by rememberSaveable { mutableStateOf(compraOriginal?.estornadaEm?.toString()) }
     var erro by remember { mutableStateOf<ErroLancamento?>(null) }
     var erroCompra by remember { mutableStateOf<ErroCompra?>(null) }
 
@@ -111,6 +112,7 @@ internal fun DialogoLancamento(
     val valorInvalido = valor.isNotBlank() && centavos == null
     val transferencia = !naCompra && natureza == Natureza.TRANSFERENCIA
     val numeroDeParcelas = parcelas.trim().toIntOrNull()?.takeIf { it in 1..ValidacaoCompra.PARCELAS_MAX }
+    val estorno = estornadaEm?.let(LocalDate::parse)
     // O tipo Cartão é a opção null: a compra não é uma natureza de lançamento.
     val tipos: List<Natureza?> = when {
         compraOriginal != null -> listOf(null)
@@ -125,7 +127,9 @@ internal fun DialogoLancamento(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (importado) Rotulo(stringResource(R.string.lancamentos_importado))
-                if (doPush) Rotulo(stringResource(R.string.lancamentos_veio_do_push))
+                if (doPush) {
+                    Rotulo(stringResource(if (naCompra) R.string.compras_veio_do_push else R.string.lancamentos_veio_do_push))
+                }
                 aviso?.let {
                     Rotulo(stringResource(R.string.caixa_de_entrada_aviso))
                     Text(it, style = MaterialTheme.typography.bodyMedium)
@@ -163,6 +167,18 @@ internal fun DialogoLancamento(
                 CampoDescricao(descricao, editavel) { descricao = it }
                 if (naCompra) {
                     CamposDaCompra(cadastros, compraOriginal, cartao, parcelas, numeroDeParcelas, dia, editavel, { cartao = it }) { parcelas = it }
+                    if (compraOriginal != null) {
+                        CampoEstorno(
+                            compra = compraOriginal.copy(
+                                data = dia,
+                                valorCentavos = -(centavos ?: 0),
+                                parcelas = numeroDeParcelas ?: 1,
+                            ),
+                            cartao = cadastros.cartoes.firstOrNull { it.id == cartao },
+                            hoje = hoje,
+                            dia = estorno,
+                        ) { estornadaEm = it?.toString() }
+                    }
                 } else {
                     Opcoes(
                         rotulo = stringResource(R.string.lancamentos_status),
@@ -219,7 +235,7 @@ internal fun DialogoLancamento(
                 onClick = {
                     val absoluto = centavos ?: 0
                     if (naCompra && compraOriginal != null && doPush) {
-                        erroCompra = onSalvarCompra(compraOriginal.copy(categoria = categoria.ifEmpty { null }))
+                        erroCompra = onSalvarCompra(compraOriginal.copy(categoria = categoria.ifEmpty { null }, estornadaEm = estorno))
                         if (erroCompra == null) onFechar()
                         return@TextButton
                     }
@@ -234,6 +250,7 @@ internal fun DialogoLancamento(
                                 parcelas = numeroDeParcelas ?: 0,
                                 categoria = categoria.ifEmpty { null },
                                 origem = compraOriginal?.origem ?: Origem.MANUAL,
+                                estornadaEm = estorno,
                             ),
                         )
                         if (erroCompra == null) onFechar()

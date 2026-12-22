@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -13,6 +15,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,17 +24,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cadastros
+import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.fatura.Faturas
+import br.com.rodorush.noazul.fatura.SituacaoDoItem
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
@@ -54,8 +62,9 @@ private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forL
 /**
  * A fatura de um cartão: quando fecha e vence, a conta de débito, o valor, a data, o status e as
  * compras do ciclo. O valor começa na soma das compras, e trocá-lo pelo do banco grava a fatura, que
- * daí em diante fica com esse valor. "Voltar às compras" apaga o valor gravado. Tocar numa compra a
- * abre por cima.
+ * daí em diante fica com esse valor. "Voltar às compras" apaga o valor gravado. A compra estornada
+ * aparece riscada, e o crédito do estorno de uma fatura já fechada, numa linha própria. Tocar numa compra
+ * ou no crédito dela a abre por cima.
  *
  * O formulário segue a fatura enquanto o casal não mexe nele: a compra editada por cima muda o valor à
  * vista.
@@ -136,16 +145,25 @@ internal fun DialogoFatura(
                 val doPush = stringResource(R.string.lancamentos_do_push)
                 fatura.itens.forEach { item ->
                     val compra = item.compra
-                    val nome = if (compra.parcelas > 1) {
-                        stringResource(R.string.faturas_parcela, compra.descricao, item.parcela, compra.parcelas)
-                    } else {
-                        compra.descricao
+                    val credito = item.situacao == SituacaoDoItem.CREDITO
+                    val riscado = item.situacao == SituacaoDoItem.RISCADO
+                    val risco = if (riscado) TextDecoration.LineThrough else null
+                    val nome = when {
+                        credito -> stringResource(R.string.faturas_estorno, compra.descricao)
+                        compra.parcelas > 1 ->
+                            stringResource(R.string.faturas_parcela, compra.descricao, item.parcela, compra.parcelas)
+                        else -> compra.descricao
                     }
-                    val detalhe = listOfNotNull(compra.data.format(FORMATO_DATA), doPush.takeIf { compra.origem == Origem.CAPTURA })
+                    val estornada = stringResource(R.string.faturas_estornada_em, compra.estornadaEm?.format(FORMATO_DATA).orEmpty())
+                    val detalhe = listOfNotNull(
+                        item.data.format(FORMATO_DATA),
+                        doPush.takeIf { compra.origem == Origem.CAPTURA && !credito },
+                        estornada.takeIf { riscado },
+                    )
                     ListItem(
-                        headlineContent = { Text(nome) },
+                        headlineContent = { Text(nome, textDecoration = risco) },
                         supportingContent = { Text(detalhe.joinToString(" · ")) },
-                        trailingContent = { Text(Dinheiro.formatar(item.valorCentavos)) },
+                        trailingContent = { Text(Dinheiro.formatar(item.valorCentavos), textDecoration = risco) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.clickable { onAbrirCompra(compra.id) },
                     )
@@ -229,6 +247,47 @@ internal fun CamposDaCompra(
     )
 }
 
+/**
+ * A chave que marca a compra como estornada, com o dia do estorno e o que ele faz nas faturas. Ligada, ela
+ * começa em [hoje], ou no dia da compra, se ela é de depois.
+ *
+ * @param compra a compra como está no formulário, sem o estorno.
+ * @param cartao o cartão escolhido, ou `null` se ele não está nos cadastros.
+ * @param dia o dia do estorno, ou `null` com a chave desligada.
+ */
+@Composable
+internal fun CampoEstorno(compra: Compra, cartao: Cartao?, hoje: LocalDate, dia: LocalDate?, onDia: (LocalDate?) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = dia != null, role = Role.Switch, onValueChange = { onDia(if (it) maxOf(hoje, compra.data) else null) })
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.compras_estornada))
+            Rotulo(stringResource(R.string.compras_estornada_dica))
+        }
+        Switch(checked = dia != null, onCheckedChange = null)
+    }
+    if (dia == null) return
+    CampoData(dia, rotulo = stringResource(R.string.compras_estorno_data), onDia = onDia)
+    if (cartao == null || dia.isBefore(compra.data)) return
+    val credito = Faturas.itens(compra.copy(estornadaEm = dia), cartao).firstOrNull { it.second.situacao == SituacaoDoItem.CREDITO }
+    Rotulo(
+        if (credito == null) {
+            stringResource(R.string.compras_estorno_riscada)
+        } else {
+            val (mes, item) = credito
+            stringResource(
+                R.string.compras_estorno_credito,
+                Dinheiro.formatar(item.valorCentavos),
+                Faturas.vencimento(cartao, mes).format(FORMATO_DATA),
+            )
+        },
+    )
+}
+
 @Composable
 internal fun mensagemCompra(erro: ErroCompra): String = when (erro) {
     ErroCompra.DESCRICAO_VAZIA -> stringResource(R.string.lancamentos_erro_descricao_vazia)
@@ -238,5 +297,6 @@ internal fun mensagemCompra(erro: ErroCompra): String = when (erro) {
     ErroCompra.CARTAO_INVALIDO -> stringResource(R.string.compras_erro_cartao)
     ErroCompra.CATEGORIA_INVALIDA -> stringResource(R.string.lancamentos_erro_categoria)
     ErroCompra.ORIGEM_INVALIDA -> stringResource(R.string.compras_erro_origem)
+    ErroCompra.ESTORNO_ANTES_DA_COMPRA -> stringResource(R.string.compras_erro_estorno)
     ErroCompra.INDISPONIVEL -> stringResource(R.string.compras_erro_indisponivel)
 }

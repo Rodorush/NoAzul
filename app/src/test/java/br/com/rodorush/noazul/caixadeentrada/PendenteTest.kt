@@ -50,7 +50,7 @@ class PendenteTest {
         assertEquals(StatusPendente.SEM_CADASTRO, StatusPendente.de("semCadastro"))
         assertNull(StatusPendente.de("lancada"))
         assertEquals(
-            listOf("semCartao", "cartaoAmbiguo", "semConta", "contaAmbigua", "contaForaDoFluxo", "contraContaAmbigua"),
+            listOf("semCartao", "cartaoAmbiguo", "semConta", "contaAmbigua", "contaForaDoFluxo", "contraContaAmbigua", "semCompra"),
             MotivoSemCadastro.entries.map { it.valor },
         )
         assertEquals(MotivoSemCadastro.CONTA_FORA_DO_FLUXO, MotivoSemCadastro.de("contaForaDoFluxo"))

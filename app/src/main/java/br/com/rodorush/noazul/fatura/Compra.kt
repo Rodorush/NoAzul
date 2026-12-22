@@ -15,6 +15,8 @@ import java.time.LocalDate
  * @property categoria id da categoria ou da subcategoria, ou `null` para "sem categoria".
  * @property captura id da captura de onde a compra veio, só na [Origem.CAPTURA]. O id do documento é
  * `cap-{captura}`, o mesmo da compra manual que resolve a captura na caixa de entrada.
+ * @property estornadaEm o dia em que a loja devolveu a compra inteira, ou `null` se ela vale. Ele decide se
+ * a compra é riscada na fatura dela ou se vira crédito em outra ([Faturas.itens]).
  */
 data class Compra(
     val id: String,
@@ -26,4 +28,5 @@ data class Compra(
     val categoria: String? = null,
     val origem: Origem = Origem.MANUAL,
     val captura: String? = null,
+    val estornadaEm: LocalDate? = null,
 )

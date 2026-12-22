@@ -146,6 +146,68 @@ class FaturasTest {
         assertEquals(listOf("fatura-nu-2026-12"), faturas.map { it.id })
     }
 
+    private fun itens(compra: Compra) = Faturas.itens(compra, nu).map { (mes, i) -> Triple(mes, i.valorCentavos, i.situacao) }
+
+    @Test
+    fun `a compra estornada antes do fechamento fica riscada e sai da soma`() {
+        val feira = Compra("c1", "nu", dia(2026, 12, 10), "Feira", -10_000, estornadaEm = dia(2026, 12, 19))
+        assertEquals(listOf(Triple(mes(2026, 12), -10_000L, SituacaoDoItem.RISCADO)), itens(feira))
+
+        val farmacia = Compra("c2", "nu", dia(2026, 12, 18), "Farmácia", -2_000)
+        val fatura = Faturas.de(listOf(feira, farmacia), listOf(nu), emptyList()).single()
+        assertEquals(listOf("c1", "c2"), fatura.itens.map { it.compra.id })
+        assertEquals(-2_000L, fatura.somaCentavos)
+        assertEquals(-2_000L, fatura.lancamento.valorCentavos)
+
+        // A fatura só com a compra estornada continua à vista, em zero.
+        assertEquals(0L, Faturas.de(listOf(feira), listOf(nu), emptyList()).single().lancamento.valorCentavos)
+    }
+
+    @Test
+    fun `do fechamento em diante, a compra continua cobrada, e o estorno vira credito na fatura aberta`() {
+        val feira = Compra("c1", "nu", dia(2026, 12, 10), "Feira", -10_000, estornadaEm = dia(2026, 12, 20))
+        assertEquals(
+            listOf(
+                Triple(mes(2026, 12), -10_000L, SituacaoDoItem.COBRADO),
+                Triple(mes(2027, 1), 10_000L, SituacaoDoItem.CREDITO),
+            ),
+            itens(feira),
+        )
+
+        val livro = Compra("c2", "nu", dia(2026, 12, 21), "Livro", -15_000)
+        val (dezembro, janeiro) = Faturas.de(listOf(livro, feira), listOf(nu), emptyList())
+        assertEquals(-10_000L, dezembro.somaCentavos)
+        assertEquals(-5_000L, janeiro.somaCentavos)
+        // O crédito entra na ordem pelo dia do estorno.
+        assertEquals(listOf("c1", "c2"), janeiro.itens.map { it.compra.id })
+        assertEquals(dia(2026, 12, 20), janeiro.itens.first().data)
+    }
+
+    @Test
+    fun `o credito que passa das compras deixa a fatura em zero`() {
+        val feira = Compra("c1", "nu", dia(2026, 12, 10), "Feira", -10_000, estornadaEm = dia(2027, 1, 5))
+        val janeiro = Faturas.de(listOf(feira), listOf(nu), emptyList()).last()
+        assertEquals(10_000L, janeiro.somaCentavos)
+        assertEquals(0L, janeiro.lancamento.valorCentavos)
+    }
+
+    @Test
+    fun `na parcelada, o credito junta as parcelas ja cobradas, e as outras ficam riscadas`() {
+        val curso = Compra("c1", "nu", dia(2026, 11, 15), "Curso", -10_000, parcelas = 4, estornadaEm = dia(2026, 12, 22))
+        assertEquals(
+            listOf(
+                Triple(mes(2026, 11), -2_500L, SituacaoDoItem.COBRADO),
+                Triple(mes(2026, 12), -2_500L, SituacaoDoItem.COBRADO),
+                Triple(mes(2027, 1), -2_500L, SituacaoDoItem.RISCADO),
+                Triple(mes(2027, 2), -2_500L, SituacaoDoItem.RISCADO),
+                Triple(mes(2027, 1), 5_000L, SituacaoDoItem.CREDITO),
+            ),
+            itens(curso),
+        )
+        val faturas = Faturas.de(listOf(curso), listOf(nu), emptyList())
+        assertEquals(0L, faturas.sumOf { it.somaCentavos })
+    }
+
     @Test
     fun `a fatura recebe compras ate a vespera do fechamento`() {
         val fatura = Faturas.de(listOf(Compra("c1", "nu", dia(2026, 12, 10), "Feira", -100)), listOf(nu), emptyList()).single()

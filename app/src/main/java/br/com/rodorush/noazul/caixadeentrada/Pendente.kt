@@ -11,7 +11,7 @@ enum class StatusPendente(val valor: String) {
     /** O parser do banco não reconheceu o aviso. */
     NAO_ENTENDIDA("naoEntendida"),
 
-    /** O aviso foi reconhecido, mas não achou a conta ou o cartão onde cair. */
+    /** O aviso foi reconhecido, mas não achou a conta ou o cartão onde cair, ou a compra que o estorno desfaz. */
     SEM_CADASTRO("semCadastro"),
     ;
 
@@ -42,6 +42,9 @@ enum class MotivoSemCadastro(val valor: String) {
 
     /** É um Pix de uma pessoa da casa que tem mais de uma conta corrente, e o outro banco não avisou. */
     CONTRA_CONTA_AMBIGUA("contraContaAmbigua"),
+
+    /** É um estorno, e nenhuma compra do cartão tem a loja e o valor dele. */
+    SEM_COMPRA("semCompra"),
     ;
 
     companion object {

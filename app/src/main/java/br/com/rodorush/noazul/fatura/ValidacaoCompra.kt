@@ -21,9 +21,12 @@ enum class ErroCompra {
 
     /**
      * O app cria só a compra lançada à mão. A do push chega pela Cloud Function, e nela o app muda só
-     * a categoria.
+     * a categoria e o estorno.
      */
     ORIGEM_INVALIDA,
+
+    /** O estorno é de antes da compra. */
+    ESTORNO_ANTES_DA_COMPRA,
 
     /** As compras ou os cadastros da casa ainda não foram lidos. */
     INDISPONIVEL,
@@ -45,9 +48,12 @@ object ValidacaoCompra {
      * @param original a compra como está gravada, ou `null` numa compra nova.
      */
     fun validar(compra: Compra, base: Cadastros, original: Compra?): ErroCompra? {
+        val estornoInvalido = compra.estornadaEm?.isBefore(compra.data) == true
         if (original?.origem == Origem.CAPTURA) {
             return when {
-                compra.copy(categoria = original.categoria) != original -> ErroCompra.ORIGEM_INVALIDA
+                compra.copy(categoria = original.categoria, estornadaEm = original.estornadaEm) != original ->
+                    ErroCompra.ORIGEM_INVALIDA
+                estornoInvalido -> ErroCompra.ESTORNO_ANTES_DA_COMPRA
                 compra.categoria != null && base.categorias.none { it.id == compra.categoria } -> ErroCompra.CATEGORIA_INVALIDA
                 else -> null
             }
@@ -60,6 +66,7 @@ object ValidacaoCompra {
             compra.parcelas !in 1..PARCELAS_MAX || compra.parcelas > -compra.valorCentavos -> ErroCompra.PARCELAS_INVALIDAS
             base.cartoes.none { it.id == compra.cartao && (!it.arquivada || it.id == original?.cartao) } ->
                 ErroCompra.CARTAO_INVALIDO
+            estornoInvalido -> ErroCompra.ESTORNO_ANTES_DA_COMPRA
             compra.categoria != null && base.categorias.none { it.id == compra.categoria } -> ErroCompra.CATEGORIA_INVALIDA
             else -> null
         }

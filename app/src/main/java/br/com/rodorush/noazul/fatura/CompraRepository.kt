@@ -10,8 +10,8 @@ interface CompraRepository {
 
     /**
      * Grava [compra] na casa [hid], criando um documento novo se o id estiver vazio. A do push vai com
-     * merge, que troca só a categoria da que existe e recria a apagada. Não espera o servidor: sem
-     * rede, a gravação fica no cache e já aparece na fatura.
+     * merge, que troca só a categoria e o estorno da que existe e recria a apagada. Não espera o
+     * servidor: sem rede, a gravação fica no cache e já aparece na fatura.
      *
      * @param aoFalhar chamado se o servidor recusar a gravação. A fatura então volta ao que era.
      */

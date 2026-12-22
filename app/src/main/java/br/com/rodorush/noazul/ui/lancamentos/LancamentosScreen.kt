@@ -627,7 +627,8 @@ private fun ListaLancamentos(
                                 Text(Dinheiro.formatar(it), style = MaterialTheme.typography.bodySmall, color = corDoSaldo(it))
                             }
                         }
-                        if (ehPrevisto && l.origem == Origem.MANUAL) {
+                        // A fatura que os estornos zeraram não tem o que pagar.
+                        if (ehPrevisto && l.origem == Origem.MANUAL && l.valorCentavos != 0L) {
                             IconButton(onClick = { onRealizar(l) }) {
                                 Icon(painterResource(R.drawable.ic_realizar), stringResource(R.string.lancamentos_realizar))
                             }

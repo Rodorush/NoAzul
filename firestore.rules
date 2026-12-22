@@ -262,11 +262,13 @@ service cloud.firestore {
     // Compra no cartão de crédito. Ela não é linha do fluxo de caixa: a fatura
     // do cartão é a soma das compras do ciclo, e o app a calcula. O valor é a
     // compra inteira, negativo como a despesa, e a compra parcelada põe uma
-    // parcela em cada fatura, com pelo menos um centavo cada.
+    // parcela em cada fatura, com pelo menos um centavo cada. A estornada, com
+    // o dia do estorno em estornadaEm, continua com o valor dela: o app a risca
+    // na fatura ou a devolve como crédito.
     function compraValida(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem'])
-        && d.keys().hasOnly(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem', 'categoria', 'captura'])
+        && d.keys().hasOnly(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem', 'categoria', 'captura', 'estornadaEm'])
         && d.origem in ['manual', 'captura']
         && vinculoDaCaptura(d)
         && idValido(d.cartao) && exists(doc(hid, 'cards', d.cartao))
@@ -275,6 +277,7 @@ service cloud.firestore {
         && d.valorCentavos is int && d.valorCentavos < 0
         && d.parcelas is int && d.parcelas >= 1 && d.parcelas <= 48
         && d.parcelas + d.valorCentavos <= 0
+        && (!('estornadaEm' in d) || (dataValida(d.estornadaEm) && d.estornadaEm >= d.data))
         && categoriaDaCasa(hid, d);
     }
 
@@ -382,7 +385,8 @@ service cloud.firestore {
 
       // Compras no cartão: o membro lê, cria, altera e apaga a que lançou à mão.
       // Na compra do push, que a Cloud Function grava pelo Admin SDK, o cliente
-      // muda só a categoria e a apaga, e a recria só para desfazer o apagar.
+      // muda só a categoria e o estorno e a apaga, e a recria só para desfazer
+      // o apagar.
       match /purchases/{compraId} {
         allow read: if membro(hid);
         allow create: if membro(hid) && compraValida(hid)
@@ -390,7 +394,7 @@ service cloud.firestore {
         allow update: if membro(hid) && compraValida(hid)
           && ((resource.data.origem == 'manual' && request.resource.data.origem == 'manual')
             || (resource.data.origem == 'captura'
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categoria'])));
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categoria', 'estornadaEm'])));
         allow delete: if membro(hid) && resource.data.origem in ['manual', 'captura'];
       }
 
