@@ -54,6 +54,15 @@ object Dinheiro {
         return if (negativo) -centavos else centavos
     }
 
+    /**
+     * O saldo digitado com o sinal trocado, para o teclado que não tem a tecla "-". O campo vazio fica
+     * com o "-" à espera do valor. Vale para o que [centavosComSinalDe] lê, com o "-" antes ou depois do "R$".
+     */
+    fun trocarSinal(texto: String): String {
+        val negativo = texto.replace("R$", "").trimStart().startsWith('-')
+        return if (negativo) texto.replaceFirst("-", "") else "-" + texto.trimStart()
+    }
+
     /** O valor em reais, com o sinal: "-R$ 1.234,56". */
     fun formatar(centavos: Long): String =
         NumberFormat.getCurrencyInstance(BRASIL).format(BigDecimal.valueOf(centavos, 2))

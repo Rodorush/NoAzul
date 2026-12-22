@@ -48,8 +48,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -500,12 +504,29 @@ private fun CampoDaConta(conta: ContaNaConferencia, texto: String, ultimo: Boole
     val invalido = texto.isNotBlank() && saldo == null
     val esperado = conta.esperadoNoBanco
     val diferenca = saldo?.let(conta::diferenca)
+    // O cursor fica aqui, e não só o texto: na troca do sinal ele vai para o fim. Parado onde estava, o
+    // próximo dígito entraria antes do "-" ou no meio do número.
+    var editado by remember { mutableStateOf(noFim(texto)) }
+    val campo = if (editado.text == texto) editado else noFim(texto)
     OutlinedTextField(
-        value = texto,
-        onValueChange = onTexto,
+        value = campo,
+        onValueChange = {
+            editado = it
+            if (it.text != texto) onTexto(it.text)
+        },
         label = { Text(conta.conta.nome) },
         singleLine = true,
         isError = invalido,
+        // Nem todo teclado de número tem o "-", e sem ele a conta no negativo travaria a conferência.
+        trailingIcon = {
+            val trocarSinal = stringResource(R.string.conferencia_trocar_sinal)
+            TextButton(onClick = {
+                editado = noFim(Dinheiro.trocarSinal(texto))
+                onTexto(editado.text)
+            }) {
+                Text("+/−", Modifier.semantics { contentDescription = trocarSinal })
+            }
+        },
         supportingText = {
             Column {
                 when {
@@ -530,6 +551,9 @@ private fun CampoDaConta(conta: ContaNaConferencia, texto: String, ultimo: Boole
         modifier = Modifier.fillMaxWidth(),
     )
 }
+
+/** O [texto] com o cursor depois do último caractere. */
+private fun noFim(texto: String) = TextFieldValue(texto, TextRange(texto.length))
 
 /** O valor em reais com o "+" na frente do positivo, como uma diferença. */
 private fun comSinal(centavos: Long): String = (if (centavos > 0) "+" else "") + Dinheiro.formatar(centavos)

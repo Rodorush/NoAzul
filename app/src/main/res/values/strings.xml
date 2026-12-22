@@ -217,6 +217,7 @@
     <string name="conferencia_sem_contas">Nenhuma conta está no fluxo de caixa. Marque uma em Cadastros → Contas.</string>
     <string name="conferencia_esperado">O app espera: %1$s</string>
     <string name="conferencia_primeira">Primeira conferência: o saldo vira o ponto de partida.</string>
+    <string name="conferencia_trocar_sinal">Trocar o sinal do saldo</string>
     <string name="conferencia_exemplo">Exemplo: 1.234,56, ou -50,00 no negativo</string>
     <string name="conferencia_diferenca">Diferença: %1$s</string>
     <string name="conferencia_bate">Bate com o app.</string>

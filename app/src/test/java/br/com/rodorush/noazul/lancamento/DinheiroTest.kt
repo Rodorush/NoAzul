@@ -20,6 +20,18 @@ class DinheiroTest {
     }
 
     @Test
+    fun `trocar o sinal poe e tira o menos, e o saldo continua valendo`() {
+        assertEquals("-50,00", Dinheiro.trocarSinal("50,00"))
+        assertEquals("50,00", Dinheiro.trocarSinal("-50,00"))
+        assertEquals("-", Dinheiro.trocarSinal(""))
+        assertEquals("", Dinheiro.trocarSinal("-"))
+        for (texto in listOf("1.234,56", " 50", "R$ 50", "-R$ 50", "R$ -50,00")) {
+            val saldo = Dinheiro.centavosComSinalDe(texto)!!
+            assertEquals(-saldo, Dinheiro.centavosComSinalDe(Dinheiro.trocarSinal(texto)))
+        }
+    }
+
+    @Test
     fun `le o valor com virgula decimal e ponto de milhar`() {
         assertEquals(123456L, Dinheiro.centavosDe("1.234,56"))
         assertEquals(123456789L, Dinheiro.centavosDe("1.234.567,89"))
