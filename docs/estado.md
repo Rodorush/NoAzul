@@ -49,7 +49,7 @@ Retrato de 22/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-**C2, MVP Android**, aberto (etiqueta `C2 MVP`), com 19 cartões e 72 pontos, 18 deles e 70 pontos concluídos (medido em 22/12/2026). O objetivo é um fluxo de caixa sólido no app, conta a conta, com as categorias. A conferência contra o saldo de cada conta no banco começa com o uso diário, logo depois do C2, e até lá os saldos do app servem para testar telas e regras, não para decidir pagamento. A planilha segue em uso como referência aproximada. O trabalho do ciclo fica na branch `feat/c2-mvp`.
+**C2, MVP Android**, aberto (etiqueta `C2 MVP`), com os 19 cartões e os 72 pontos concluídos (medido em 22/12/2026). O objetivo é um fluxo de caixa sólido no app, conta a conta, com as categorias. A conferência contra o saldo de cada conta no banco começa com o uso diário, logo depois do C2, e até lá os saldos do app servem para testar telas e regras, não para decidir pagamento. A planilha segue em uso como referência aproximada. O trabalho do ciclo fica na branch `feat/c2-mvp`.
 
 **C1, coletor de notificações**, também aberto (etiqueta `C1 Coletor`). Os 10 cartões e os 21 pontos estão concluídos, e o código está na `main`. Falta só o tempo de amostra: as capturas reais começaram em 13/12, e o ciclo fecha quando elas cobrirem de 1 a 2 semanas. O segundo celular, do outro membro da casa, entra só perto do uso beta.
 
@@ -57,7 +57,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Com o OK do usuário no último cartão do C2, o README com capturas de tela (https://trello.com/c/XqeaTVt5), fechar o ciclo: PR da `feat/c2-mvp` para a `main` e os números em `docs/sprints/ciclo-2.md`.
+1. Fechar o C2: PR da `feat/c2-mvp` para a `main` e os números em `docs/sprints/ciclo-2.md`.
 2. Fechar o C1 até 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
 3. Com o C2 fechado, começar o uso diário por uma conferência de todas as contas, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
 
