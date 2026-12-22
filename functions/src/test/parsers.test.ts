@@ -106,9 +106,9 @@ describe('Mercado Pago', () => {
   });
 
   test('o estorno, com a loja e o valor do título', () => {
-    assert.deepEqual(mercadoPago('LOJA EXEMPLO te devolveu R$ 1.357,90', 'Para mais detalhes, acesse aqui.'), {
+    assert.deepEqual(mercadoPago('LOJA EXEMPLO te devolveu R$ 1.234,56', 'Para mais detalhes, acesse aqui.'), {
       tipo: 'estorno',
-      valorCentavos: 135790,
+      valorCentavos: 123456,
       estabelecimento: 'LOJA EXEMPLO',
     });
     assert.equal(mercadoPago('LOJA EXEMPLO te devolveu R$ 10 em cupons', 'Para mais detalhes, acesse aqui.'), null);
