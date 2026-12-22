@@ -1,0 +1,231 @@
+package br.com.rodorush.noazul.demonstracao
+
+import br.com.rodorush.noazul.cadastro.Banco
+import br.com.rodorush.noazul.cadastro.Cadastros
+import br.com.rodorush.noazul.cadastro.Cartao
+import br.com.rodorush.noazul.cadastro.Categoria
+import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.Pessoa
+import br.com.rodorush.noazul.cadastro.TipoConta
+import br.com.rodorush.noazul.caixadeentrada.MotivoSemCadastro
+import br.com.rodorush.noazul.caixadeentrada.Pendente
+import br.com.rodorush.noazul.caixadeentrada.StatusPendente
+import br.com.rodorush.noazul.fatura.Compra
+import br.com.rodorush.noazul.fatura.Faturas
+import br.com.rodorush.noazul.fluxo.Ancora
+import br.com.rodorush.noazul.fluxo.SaldoProjetado
+import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.Origem
+import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.recorrencia.Recorrencia
+import br.com.rodorush.noazul.recorrencia.Recorrencias
+import br.com.rodorush.noazul.recorrencia.RegraDoDia
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.YearMonth
+
+/**
+ * Uma casa inventada, com pessoas, lojas e valores que não são de ninguém. As datas andam com o dia de
+ * [hoje], e os lançamentos nascem pelas regras do app: o previsto, das [recorrencias], e a fatura, das
+ * [compras].
+ *
+ * Todo mês acaba com o mesmo saldo em cada conta ([SALDOS_NO_FIM_DO_MES]), menor que o aluguel do dia
+ * 1º. Assim o mês seguinte sempre entra no vermelho e volta ao azul no salário, que é o que o app
+ * existe para mostrar.
+ */
+internal class CasaDeDemonstracao(private val hoje: LocalDate) {
+
+    private val mes = YearMonth.from(hoje)
+
+    val cadastros = Cadastros(
+        pessoas = listOf(
+            Pessoa(ANA, "Ana", uid = ANA, nomeCompleto = "Ana Exemplo da Silva"),
+            Pessoa(BRUNO, "Bruno", nomeCompleto = "Bruno Exemplo da Silva"),
+        ),
+        contas = listOf(
+            Conta(ITAU, "Itaú", TipoConta.CAIXA, ANA, banco = Banco.ITAU),
+            Conta(PICPAY, "PicPay", TipoConta.CAIXA, BRUNO, banco = Banco.PICPAY),
+            Conta(RESERVA, "Reserva de emergência", TipoConta.INVESTIMENTO, ANA, banco = Banco.ITAU),
+        ),
+        cartoes = listOf(
+            Cartao(CARTAO, "Itaú", ANA, ITAU, diaFechamento = 28, diaVencimento = 5, banco = Banco.ITAU, finais = listOf("1234", "5678")),
+        ),
+        categorias = listOf(
+            Categoria("moradia", "Moradia"),
+            Categoria("aluguel", "Aluguel", mae = "moradia"),
+            Categoria("contas", "Contas da casa", mae = "moradia"),
+            Categoria("alimentacao", "Alimentação"),
+            Categoria("mercado", "Mercado", mae = "alimentacao"),
+            Categoria("transporte", "Transporte"),
+            Categoria("combustivel", "Combustível", mae = "transporte"),
+            Categoria("educacao", "Educação"),
+            Categoria("saude", "Saúde"),
+            Categoria("salario", "Salário"),
+        ),
+    )
+
+    /** Com o previsto já gerado até o mês seguinte, para o fluxo de caixa não pedir a geração. */
+    val recorrencias = listOf(
+        recorrencia("salario-ana", "Salário Ana", 5_400_00, RegraDoDia.DIA_UTIL, 5, ITAU, "salario"),
+        recorrencia("salario-bruno", "Salário Bruno", 3_200_00, RegraDoDia.DIA_FIXO, 15, PICPAY, "salario"),
+        recorrencia("aluguel", "Aluguel", -2_200_00, RegraDoDia.DIA_FIXO, 1, ITAU, "aluguel"),
+        recorrencia("escola", "Escola", -1_650_00, RegraDoDia.DIA_FIXO, 10, ITAU, "educacao"),
+        recorrencia("condominio", "Condomínio", -480_00, RegraDoDia.DIA_FIXO, 10, ITAU, "moradia"),
+        recorrencia("luz", "Luz", -210_00, RegraDoDia.DIA_FIXO, 12, ITAU, "contas"),
+        recorrencia("internet", "Internet", -120_00, RegraDoDia.DIA_FIXO, 12, ITAU, "contas"),
+        recorrencia("plano", "Plano de saúde", -1_120_00, RegraDoDia.DIA_FIXO, 18, PICPAY, "saude"),
+        recorrencia("carro", "Seguro do carro", -650_00, RegraDoDia.DIA_FIXO, 20, PICPAY, "transporte"),
+        recorrencia("academia", "Academia", -250_00, RegraDoDia.DIA_FIXO, 25, PICPAY, "saude"),
+    )
+
+    val compras = listOf(
+        compra("padaria", 1, "Padaria do Bairro", -32_50, "alimentacao"),
+        compra("posto", 2, "Posto Avenida", -180_00, "combustivel"),
+        compra("mercado", 4, "Supermercado Boa Compra", -412_80, "mercado"),
+        compra("livraria", 6, "Livraria Página Um", -89_90, "educacao").copy(estornadaEm = hoje.minusDays(3)),
+        compra("farmacia", 9, "Farmácia da Praça", -64_30, "saude", doPush = false),
+        compra("mercado-anterior", 32, "Supermercado Boa Compra", -438_20, "mercado"),
+        compra("geladeira", 35, "Geladeira", -3_600_00, "moradia", doPush = false).copy(parcelas = 10),
+    )
+
+    /** A fatura que já venceu foi paga no dia. A que ainda vai vencer é só a soma das compras. */
+    private val faturasPagas = Faturas.de(compras, cadastros.cartoes, gravadas = emptyList())
+        .filter { it.vencimento.isBefore(hoje) }
+        .map { it.derivada.copy(status = StatusLancamento.REALIZADO) }
+
+    val lancamentos: List<Lancamento> = doMesAnteriorAteHoje() + previstos() + entreContas() + doPush() + faturasPagas
+
+    /**
+     * Uma conferência de cada conta do fluxo de caixa, cinco dias antes de hoje. O saldo dela é o que faz
+     * a conta acabar o mês no saldo de [SALDOS_NO_FIM_DO_MES].
+     */
+    val ancoras: List<Ancora> = run {
+        val dia = hoje.minusDays(6)
+        val fim = mes.atEndOfMonth()
+        val aPagar = Faturas.de(compras, cadastros.cartoes, faturasPagas).filter { it.gravada == null }.map { it.derivada }
+        SALDOS_NO_FIM_DO_MES.map { (conta, saldo) ->
+            val zerada = Ancora(conta, dia, 0)
+            val movido = checkNotNull(
+                SaldoProjetado.projetar(listOf(zerada), lancamentos + aPagar, cadastros.contas, fim, fim, conta),
+            ).final.saldoCentavos
+            zerada.copy(valorCentavos = saldo - movido)
+        }
+    }
+
+    val pendentes = listOf(
+        Pendente(
+            id = "p1",
+            pacote = "com.nu.production",
+            titulo = "Compra no crédito aprovada",
+            texto = "Compra de R$ 47,90 APROVADA em CAFE DA ESQUINA para o cartão com final 4321.",
+            postedAt = ontemAs(LocalTime.of(16, 5)),
+            status = StatusPendente.SEM_CADASTRO,
+            motivo = MotivoSemCadastro.SEM_CARTAO,
+        ),
+        Pendente(
+            id = "p2",
+            pacote = "com.itau",
+            titulo = "Compra parcelada",
+            texto = "Compra de R$ 540,00 em 3x na LOJA CASA NOVA, no cartão final 1234.",
+            postedAt = ontemAs(LocalTime.of(11, 32)),
+            status = StatusPendente.NAO_ENTENDIDA,
+        ),
+    )
+
+    private fun recorrencia(
+        id: String,
+        descricao: String,
+        valorCentavos: Long,
+        regra: RegraDoDia,
+        dia: Int,
+        conta: String,
+        categoria: String,
+    ) = Recorrencia(
+        id = id,
+        descricao = descricao,
+        valorCentavos = valorCentavos,
+        natureza = if (valorCentavos > 0) Natureza.RECEITA else Natureza.DESPESA,
+        regra = regra,
+        dia = dia,
+        conta = conta,
+        categoria = categoria,
+        geradoAte = Recorrencias.horizonte(hoje),
+    )
+
+    private fun compra(id: String, diasAtras: Long, loja: String, valorCentavos: Long, categoria: String, doPush: Boolean = true) =
+        Compra(
+            id = id,
+            cartao = CARTAO,
+            data = hoje.minusDays(diasAtras),
+            descricao = loja,
+            valorCentavos = valorCentavos,
+            categoria = categoria,
+            origem = if (doPush) Origem.CAPTURA else Origem.MANUAL,
+            captura = id.takeIf { doPush },
+        )
+
+    /** O que as recorrências já trouxeram no mês passado e neste, pago no dia. */
+    private fun doMesAnteriorAteHoje() = listOf(mes.minusMonths(1), mes)
+        .flatMap { m -> recorrencias.map { Recorrencias.ocorrencia(it, m) } }
+        .filter { it.data.isBefore(hoje) }
+        .map { it.copy(status = StatusLancamento.REALIZADO) }
+
+    private fun previstos() = recorrencias.flatMap {
+        Recorrencias.aGerar(it.copy(geradoAte = null), cadastros.contas, hoje)?.lancamentos.orEmpty()
+    }
+
+    /** O aporte na reserva, no dia 10, e o Pix de uma conta do casal para a outra, no dia 16. */
+    private fun entreContas() = listOf(mes.minusMonths(1), mes, mes.plusMonths(1)).flatMap { m ->
+        listOf(
+            transferencia("reserva-$m", m.atDay(10), "Reserva do mês", -800_00, ITAU, RESERVA),
+            transferencia("pix-$m", m.atDay(16), "Pix para as contas da casa", -1_100_00, PICPAY, ITAU),
+        )
+    }
+
+    private fun transferencia(id: String, data: LocalDate, descricao: String, valorCentavos: Long, de: String, para: String) =
+        Lancamento(
+            id = id,
+            data = data,
+            descricao = descricao,
+            valorCentavos = valorCentavos,
+            status = if (data.isBefore(hoje)) StatusLancamento.REALIZADO else StatusLancamento.PREVISTO,
+            natureza = Natureza.TRANSFERENCIA,
+            conta = de,
+            contraConta = para,
+        )
+
+    private fun doPush() = listOf(
+        doPush("pix-recebido", 1, "Pix recebido de Carla", 120_00, PICPAY, categoria = null),
+        doPush("feira", 3, "Feira Livre", -58_40, ITAU, "alimentacao"),
+    )
+
+    private fun doPush(id: String, diasAtras: Long, descricao: String, valorCentavos: Long, conta: String, categoria: String?) =
+        Lancamento(
+            id = "cap-$id",
+            data = hoje.minusDays(diasAtras),
+            descricao = descricao,
+            valorCentavos = valorCentavos,
+            status = StatusLancamento.REALIZADO,
+            natureza = if (valorCentavos > 0) Natureza.RECEITA else Natureza.DESPESA,
+            origem = Origem.CAPTURA,
+            conta = conta,
+            categoria = categoria,
+            captura = id,
+        )
+
+    private fun ontemAs(hora: LocalTime) = hoje.minusDays(1).atTime(hora).atZone(Pendente.FUSO).toInstant()
+
+    companion object {
+        /** O uid de quem está logado na demonstração, que é também o id da pessoa na casa. */
+        const val ANA = "ana"
+
+        private const val BRUNO = "bruno"
+        private const val ITAU = "itau"
+        private const val PICPAY = "picpay"
+        private const val RESERVA = "reserva"
+        private const val CARTAO = "cartao"
+
+        private val SALDOS_NO_FIM_DO_MES = mapOf(ITAU to 1_450_00L, PICPAY to 400_00L)
+    }
+}
