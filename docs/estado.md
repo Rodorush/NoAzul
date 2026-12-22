@@ -56,7 +56,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. O próximo cartão do C2 no `Ciclo atual`.
+1. O próximo cartão do C2 no `Ciclo atual`. Sugerido: o estorno que risca a compra na fatura (https://trello.com/c/hNn7rlrE), que tem um aviso real à espera na caixa de entrada. O README com capturas de tela vem depois dele, que muda a tela da fatura. O da casa e do convite está sem descrição, e falta decidir se fica no C2.
 2. Fechar o C1 entre 20/12 e 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
 3. Com o C2 fechado, começar o uso diário por uma conferência de todas as contas, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
 
@@ -73,7 +73,6 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 - **Pix entre contas da casa.**
   - **[SUPOSIÇÃO]** Os dois bancos avisam o mesmo Pix em até 5 min. O único par real tem menos de 1 s. O teste com o dado real imprime o maior intervalo a cada exportação.
   - **[SUPOSIÇÃO]** O Pix avisado por um banco só saiu da conta corrente que a outra pessoa tem no app. Para conferir, comparar o saldo do Nubank no app com o do banco nas primeiras conferências do uso diário.
-  - **[SUPOSIÇÃO]** O nome seguido do CPF no aviso do Nubank é o da conta de empresa, fora do app, e o aviso continua receita. Perguntar ao casal de que conta saíram os avisos desse formato.
 - **Cashback do Mercado Pago.** A Function o lança como receita na conta Mercado Pago, no dia do aviso. **[SUPOSIÇÃO]** Ele cai no saldo da conta nesse dia. Conferir no extrato do Mercado Pago nas primeiras conferências do uso diário.
 - **Compilação no Cloud Build.** **[SUPOSIÇÃO]** O Cloud Build roda o script `build` do `functions/package.json` quando ele existe, e o `gcp-build` vazio o evita. Conferir no log do primeiro deploy da Function.
 - **Resto da parcela.** A compra parcelada põe o resto dos centavos na primeira parcela. **[SUPOSIÇÃO]** Os bancos fazem igual. Para conferir, comparar com uma fatura real que tenha compra parcelada com valor que não divide por igual.
