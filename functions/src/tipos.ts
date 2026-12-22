@@ -19,7 +19,9 @@ export type Aviso =
   /** Dinheiro que entrou na conta: Pix, TED, transferência ou cashback. */
   | ({ tipo: 'entrada'; valorCentavos: number; descricao: string } & OutroLado)
   /** Dinheiro que saiu da conta por Pix ou transferência. */
-  | ({ tipo: 'saida'; valorCentavos: number; descricao: string } & OutroLado);
+  | ({ tipo: 'saida'; valorCentavos: number; descricao: string } & OutroLado)
+  /** Compra no cartão de crédito que a loja devolveu. Não lança: marca a compra dela como estornada. */
+  | { tipo: 'estorno'; valorCentavos: number; estabelecimento: string };
 
 /** Quem está do outro lado de um Pix ou transferência, para reconhecer as pessoas da casa. */
 export interface OutroLado {

@@ -74,6 +74,17 @@ describe('valor do aviso do banco', () => {
     assert.equal(valorDoAviso(nubank('p', 0, '4,20', { canal: 'NUBANK_NOTIFICATION_CHANNEL_PROMOTIONS' })), null);
     assert.equal(valorDoAviso(carteira('w', 0)), null);
   });
+
+  test('o estorno não disputa o aviso da Carteira com a compra', () => {
+    const estorno: Vizinha = {
+      id: 'e', pacote: 'com.mercadopago.wallet', titulo: 'PADARIA EXEMPLO te devolveu R$ 4,20', texto: 'Para mais detalhes, acesse aqui.',
+      canal: '100', postedAtMs: T0 + 2_000, status: 'nova',
+    };
+    assert.equal(valorDoAviso(estorno), null);
+    const w = carteira('w', 0);
+    assert.equal(carteiraSemPar(estorno, [w, estorno]), null);
+    assert.equal(parDaCarteira(w, [w, estorno, nubank('b', 30)])?.id, 'b');
+  });
 });
 
 describe('par da Carteira', () => {

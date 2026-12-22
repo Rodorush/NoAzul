@@ -105,6 +105,15 @@ describe('Mercado Pago', () => {
     });
   });
 
+  test('o estorno, com a loja e o valor do título', () => {
+    assert.deepEqual(mercadoPago('LOJA EXEMPLO te devolveu R$ 1.357,90', 'Para mais detalhes, acesse aqui.'), {
+      tipo: 'estorno',
+      valorCentavos: 135790,
+      estabelecimento: 'LOJA EXEMPLO',
+    });
+    assert.equal(mercadoPago('LOJA EXEMPLO te devolveu R$ 10 em cupons', 'Para mais detalhes, acesse aqui.'), null);
+  });
+
   test('o cashback entra na conta', () => {
     assert.deepEqual(mercadoPago('Você ganhou R$ 0,47 de cashback', 'Continue usando seu Cartão de Crédito Mercado Pago para ganhar mais.'), {
       tipo: 'entrada',

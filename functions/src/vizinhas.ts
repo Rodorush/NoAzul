@@ -61,12 +61,13 @@ function valorDaCarteira(c: Vizinha): number | null {
 /**
  * O valor do aviso de um app de banco, em centavos: o do aviso que o parser reconheceu ou, no aviso que
  * ele não entendeu, o primeiro valor em reais, para o banco sem parser também achar o par na Carteira.
- * `null` para a propaganda, o aviso sem dinheiro e o app que não é de banco.
+ * `null` para a propaganda, o aviso sem dinheiro, o app que não é de banco e o estorno, que tem o valor da
+ * compra e tomaria dela o aviso da Carteira.
  */
 export function valorDoAviso(c: Vizinha): number | null {
   if (!BANCOS[c.pacote]) return null;
   const r = classificar(c);
-  if (r.status === 'reconhecida') return r.aviso.valorCentavos;
+  if (r.status === 'reconhecida') return r.aviso.tipo === 'estorno' ? null : r.aviso.valorCentavos;
   if (r.status !== 'naoEntendida') return null;
   const m = new RegExp(VALOR).exec(`${c.titulo ?? ''} ${c.texto}`);
   return m ? centavos(m[1], m[2]) : null;

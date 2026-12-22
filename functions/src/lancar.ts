@@ -11,7 +11,9 @@ export type SemCadastro =
   | 'contaAmbigua'
   | 'contaForaDoFluxo'
   /** É um Pix de uma pessoa da casa que tem mais de uma conta corrente, e o outro banco não avisou. */
-  | 'contraContaAmbigua';
+  | 'contraContaAmbigua'
+  /** É um estorno, e nenhuma compra do cartão tem a loja e o valor dele. */
+  | 'semCompra';
 
 /** O documento que o aviso vira, ou o motivo de ele não virar nada ainda. */
 export type Lancamento =
@@ -38,7 +40,7 @@ export function descricao(texto: string, padrao: string): string {
  * O cartão ativo do banco. Com o final no aviso, é o que tem esse final entre os dele. Sem o final, como
  * no Mercado Pago, é o único cartão ativo do banco.
  */
-function cartaoDo(banco: string, final: string | undefined, cartoes: Cartao[]): Cartao | SemCadastro {
+export function cartaoDo(banco: string, final: string | undefined, cartoes: Cartao[]): Cartao | SemCadastro {
   const doBanco = cartoes.filter((k) => !k.arquivada && k.banco === banco);
   const candidatos = final ? doBanco.filter((k) => k.finais.includes(final)) : doBanco;
   if (candidatos.length === 1) return candidatos[0];
@@ -57,12 +59,13 @@ export function contaDo(banco: string, contas: Conta[]): Conta | SemCadastro {
 /**
  * O documento que o [aviso] da captura [captura] vira, com os campos que a regra do Firestore aceita.
  * A compra no crédito vai para `purchases`, à vista, e o resto vai para `transactions`, realizado. O id
- * é `cap-{captura}`, para a mesma captura nunca gravar dois.
+ * é `cap-{captura}`, para a mesma captura nunca gravar dois. O estorno não passa por aqui: ele marca a
+ * compra que já existe (`estorno.ts`).
  */
 export function lancar(
   captura: string,
   banco: string,
-  aviso: Aviso,
+  aviso: Exclude<Aviso, { tipo: 'estorno' }>,
   postedAt: Date,
   contas: Conta[],
   cartoes: Cartao[],

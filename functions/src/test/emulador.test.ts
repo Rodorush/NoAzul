@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { deleteApp, initializeApp, type App } from 'firebase-admin/app';
-import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { VIDA_DA_IGNORADA_MS } from '../processar.js';
 
 const NO_EMULADOR = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
@@ -309,6 +309,79 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
       await casa.collection('captures').doc('px-e1').set({ ...bradescoEnvia(base, '66,00'), status: 'lancada', lancamento: 'transactions/cap-px-e1' });
       assert.equal((await interpretada('px-e2', nubankRecebe(base + 1_000, '66,00'))).status, 'lancada');
       assert.equal((await lancamentoDe('px-e2'))?.natureza, 'receita');
+    });
+  });
+
+  describe('estorno do Mercado Pago', () => {
+    const mercadoPago = (instante: number, titulo: string, texto: string) => captura({
+      pacote: 'com.mercadopago.wallet', titulo, texto, canal: '100', postedAt: Timestamp.fromMillis(instante),
+    });
+    const compra = (instante: number, valor: string) =>
+      mercadoPago(instante, `Você pagou R$ ${valor} a LOJA EXEMPLO`, 'O valor vai entrar na próxima fatura do seu Cartão Mercado Pago.');
+    const estorno = (instante: number, valor: string) =>
+      mercadoPago(instante, `LOJA EXEMPLO te devolveu R$ ${valor}`, 'Para mais detalhes, acesse aqui.');
+    const compraDe = async (id: string) => (await casa.collection('purchases').doc(id).get()).data();
+    const lerDeNovo = async (id: string) => {
+      const ref = casa.collection('captures').doc(id);
+      await ref.update({ status: 'nova', reprocessarEm: Timestamp.now() });
+      return esperar(ref);
+    };
+
+    test('sem o cartão do banco, espera na caixa', async () => {
+      const d = await interpretada('es-sem', estorno(INSTANTE + 18_000_000, '70,00'));
+      assert.equal(d.status, 'semCadastro');
+      assert.equal(d.motivo, 'semCartao');
+      await casa.collection('cards').doc('mp').set({
+        nome: 'Mercado Pago', titular: 'p', contaDebito: 'nu', diaFechamento: 3, diaVencimento: 10, arquivada: false, banco: 'mercadopago',
+      });
+    });
+
+    test('marca a compra de mesma loja e valor, sem lançar outra, e o reprocessamento não a remarca', async () => {
+      const base = INSTANTE + 19_800_000;
+      assert.equal((await interpretada('es-a1', compra(base, '71,00'))).status, 'lancada');
+      const d = await interpretada('es-a2', estorno(base + 60_000, '71,00'));
+      assert.equal(d.status, 'lancada');
+      assert.equal(d.lancamento, 'purchases/cap-es-a1');
+      assert.deepEqual(await compraDe('cap-es-a1'), {
+        cartao: 'mp', data: '2026-12-16', descricao: 'LOJA EXEMPLO', valorCentavos: -7100, parcelas: 1, origem: 'captura', captura: 'es-a1',
+        estornadaEm: '2026-12-16',
+      });
+      assert.equal(await compraDe('cap-es-a2'), undefined);
+
+      // O casal desmarcou no app.
+      await casa.collection('purchases').doc('cap-es-a1').update({ estornadaEm: FieldValue.delete() });
+      const depois = await lerDeNovo('es-a2');
+      assert.equal(depois.status, 'lancada');
+      assert.equal(depois.lancamento, 'purchases/cap-es-a1');
+      assert.equal((await compraDe('cap-es-a1'))?.estornadaEm, undefined);
+    });
+
+    test('sem a compra, espera na caixa, e lido de novo marca a que o casal lançou à mão', async () => {
+      const antes = await interpretada('es-b1', estorno(INSTANTE + 21_600_000, '72,00'));
+      assert.equal(antes.status, 'semCadastro');
+      assert.equal(antes.motivo, 'semCompra');
+      await casa.collection('purchases').doc('manual1').set({
+        cartao: 'mp', data: '2026-12-15', descricao: 'Loja exemplo', valorCentavos: -7200, parcelas: 3, origem: 'manual',
+      });
+      const depois = await lerDeNovo('es-b1');
+      assert.equal(depois.status, 'lancada');
+      assert.equal(depois.lancamento, 'purchases/manual1');
+      assert.equal(depois.motivo, undefined);
+      assert.equal((await compraDe('manual1'))?.estornadaEm, '2026-12-16');
+    });
+
+    test('dois estornos iguais gravados juntos marcam duas compras', async () => {
+      const base = INSTANTE + 23_400_000;
+      assert.equal((await interpretada('es-c1', compra(base, '73,00'))).status, 'lancada');
+      assert.equal((await interpretada('es-c2', compra(base + 60_000, '73,00'))).status, 'lancada');
+      const lote = db.batch();
+      lote.set(casa.collection('captures').doc('es-c3'), estorno(base + 120_000, '73,00'));
+      lote.set(casa.collection('captures').doc('es-c4'), estorno(base + 180_000, '73,00'));
+      await lote.commit();
+      const lidas = await Promise.all(['es-c3', 'es-c4'].map((id) => esperar(casa.collection('captures').doc(id))));
+      assert.deepEqual(lidas.map((d) => d.lancamento).sort(), ['purchases/cap-es-c1', 'purchases/cap-es-c2']);
+      assert.equal((await compraDe('cap-es-c1'))?.estornadaEm, '2026-12-16');
+      assert.equal((await compraDe('cap-es-c2'))?.estornadaEm, '2026-12-16');
     });
   });
 

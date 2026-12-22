@@ -1,6 +1,7 @@
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { classificar } from './classificar.js';
-import { lancar } from './lancar.js';
+import { compraDoEstorno, type Compra } from './estorno.js';
+import { cartaoDo, diaDe, lancar, type SemCadastro } from './lancar.js';
 import type { Cartao, Conta, Pessoa } from './tipos.js';
 import { JANELA_PIX_MS, destinoDoPix, lancarTransferencia } from './transferencia.js';
 import { carteiraSemPar, parDaCarteira, repeticaoDe, type Vizinha } from './vizinhas.js';
@@ -27,6 +28,16 @@ function pessoaDe(id: string, d: FirebaseFirestore.DocumentData): Pessoa {
 function cartaoDe(id: string, d: FirebaseFirestore.DocumentData): Cartao {
   const finais = typeof d.finais === 'string' ? d.finais.split(',').filter(Boolean) : [];
   return { id, banco: d.banco, finais, arquivada: d.arquivada === true };
+}
+
+function compraDe(d: FirebaseFirestore.QueryDocumentSnapshot): Compra {
+  return {
+    id: d.id,
+    data: String(d.get('data')),
+    descricao: String(d.get('descricao')),
+    valorCentavos: Number(d.get('valorCentavos')),
+    estornadaEm: d.get('estornadaEm') as string | undefined,
+  };
 }
 
 function vizinhaDe(d: FirebaseFirestore.QueryDocumentSnapshot): Vizinha {
@@ -86,6 +97,10 @@ function resultado(campos: CamposDoResultado) {
  * - O Pix entre contas da casa vira uma transferência só (`destinoDoPix`). O aviso do outro banco sobre
  *   o mesmo Pix, se já chegou e não foi lançado, vira `duplicada` deste na mesma transação, e este vira
  *   `duplicada` dele se ele já foi.
+ * - O estorno não lança: ele grava o dia dele em `estornadaEm` na compra de mesmo valor e mesma loja do
+ *   cartão (`compraDoEstorno`), e a captura vira `lancada`, apontando para ela. Sem a compra, ela vira
+ *   `semCadastro`. A captura que já apontava para uma compra não marca de novo, nem outra: o que o casal
+ *   desmarcou no app não volta.
  * - O resto vira `naoEntendida`, também para a caixa de entrada.
  * - O aviso do banco lançado, `semCadastro` ou `naoEntendida` absorve a captura da Carteira que chegou
  *   antes dele e ficou sem par (`carteiraSemPar`): ela vira `duplicada` dele, na mesma transação.
@@ -158,6 +173,27 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
       tx.get(casa.collection('people')).then((s) => s.docs.map((d) => pessoaDe(d.id, d.data()))),
     ]);
     const { banco, aviso } = classificacao;
+    const semCadastro = (motivo: SemCadastro): Resultado => {
+      tx.update(ref, resultado({ status: 'semCadastro', motivo }));
+      return { status: 'semCadastro', motivo, ...absorverCarteira() };
+    };
+    if (aviso.tipo === 'estorno') {
+      const marcada = snap.get('lancamento') as string | undefined;
+      if (marcada) {
+        tx.update(ref, resultado({ status: 'lancada', lancamento: marcada }));
+        return { status: 'lancada' };
+      }
+      const cartao = cartaoDo(banco, undefined, cartoes);
+      if (typeof cartao === 'string') return semCadastro(cartao);
+      const dia = diaDe(postedAt.toDate());
+      const compras = casa.collection('purchases');
+      const doValor = await tx.get(compras.where('cartao', '==', cartao.id).where('valorCentavos', '==', -aviso.valorCentavos));
+      const compra = compraDoEstorno(doValor.docs.map(compraDe), aviso.estabelecimento, aviso.valorCentavos, dia);
+      if (!compra) return semCadastro('semCompra');
+      tx.update(compras.doc(compra.id), { estornadaEm: dia });
+      tx.update(ref, resultado({ status: 'lancada', lancamento: `purchases/${compra.id}` }));
+      return { status: 'lancada' };
+    }
     let pix = destinoDoPix(esta, banco, aviso, vizinhas, pessoas, contas);
     if (pix?.tipo === 'jaLancada') {
       // O par lançado como receita ou despesa, de antes de a pessoa ter o nome completo, só conta o lado
@@ -174,10 +210,7 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
       : pix
         ? lancarTransferencia(id, pix.de, pix.para, aviso.valorCentavos, postedAt.toDate(), pessoas)
         : lancar(id, banco, aviso, postedAt.toDate(), contas, cartoes);
-    if ('semCadastro' in lancamento) {
-      tx.update(ref, resultado({ status: 'semCadastro', motivo: lancamento.semCadastro }));
-      return { status: 'semCadastro', motivo: lancamento.semCadastro, ...absorverCarteira() };
-    }
+    if ('semCadastro' in lancamento) return semCadastro(lancamento.semCadastro);
     const destino = casa.collection(lancamento.colecao).doc(lancamento.id);
     // O reprocessamento não troca o que já foi lançado, nem a categoria posta no app.
     if (!(await tx.get(destino)).exists) tx.create(destino, lancamento.dados);
