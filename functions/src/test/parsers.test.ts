@@ -146,6 +146,9 @@ describe('Mercado Pago', () => {
 
   test('o pagamento sem a fatura do cartão não é reconhecido', () => {
     assert.equal(mercadoPago('Você pagou R$ 11,00 a LOJA', 'O dinheiro saiu da sua conta.'), null);
+    // A palavra de propaganda no nome da loja não descarta o pagamento.
+    assert.equal(mercadoPago('Você pagou R$ 11,00 a LOJA PROMOÇÃO', 'O dinheiro saiu da sua conta.'), null);
+    assert.equal(mercadoPago('Você pagou R$ 11,00 a LOJA', 'O dinheiro saiu do seu cofrinho.'), null);
   });
 });
 

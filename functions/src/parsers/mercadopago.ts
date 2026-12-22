@@ -16,7 +16,9 @@ const PROPAGANDA = /empréstimo|prêmio|Promoção|raspe|cofrinho|parcelar em at
  */
 export function mercadoPago(titulo: string, texto: string): Leitura {
   let m = PAGOU.exec(titulo);
-  if (m && texto.includes('próxima fatura do seu Cartão Mercado Pago')) {
+  if (m) {
+    // Pagamento nunca é propaganda, ainda que o nome da loja pareça: o que não é do cartão vai para o casal ver.
+    if (!texto.includes('próxima fatura do seu Cartão Mercado Pago')) return null;
     return { tipo: 'credito', valorCentavos: centavos(m[1], m[2]), estabelecimento: m[3] };
   }
   m = ESTORNO.exec(titulo);
