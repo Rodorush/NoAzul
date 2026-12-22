@@ -19,10 +19,11 @@ enum class Coluna { A_RECEBER, RECEBIDO, A_PAGAR, PAGO }
  */
 data class LinhaDoFluxo(val lancamento: Lancamento, val valor: Long, val saldo: Long?) {
 
+    /** Só a fatura que os estornos zeraram tem valor zero, e ela continua entre as saídas. */
     val coluna: Coluna
         get() = when {
-            lancamento.status == StatusLancamento.PREVISTO -> if (valor < 0) Coluna.A_PAGAR else Coluna.A_RECEBER
-            else -> if (valor < 0) Coluna.PAGO else Coluna.RECEBIDO
+            lancamento.status == StatusLancamento.PREVISTO -> if (valor <= 0) Coluna.A_PAGAR else Coluna.A_RECEBER
+            else -> if (valor <= 0) Coluna.PAGO else Coluna.RECEBIDO
         }
 }
 
@@ -85,7 +86,7 @@ data class FluxoDoMes(
             val linhas = lancamentos
                 .filter { YearMonth.from(it.data) == mes }
                 .mapNotNull { l -> valorNaVista(l, conta)?.let { l to it } }
-                .sortedWith(compareBy({ it.first.data }, { it.second < 0 }))
+                .sortedWith(compareBy({ it.first.data }, { it.second <= 0 }))
                 .map { (l, valor) ->
                     saldo = saldo?.plus(SaldoProjetado.movimento(l, vigentes, caixa, conta))
                     LinhaDoFluxo(l, valor, saldo)

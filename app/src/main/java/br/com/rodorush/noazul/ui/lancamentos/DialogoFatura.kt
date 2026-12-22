@@ -158,7 +158,8 @@ internal fun DialogoFatura(
                     val detalhe = listOfNotNull(
                         item.data.format(FORMATO_DATA),
                         doPush.takeIf { compra.origem == Origem.CAPTURA && !credito },
-                        estornada.takeIf { riscado },
+                        // Também na que a fatura fechada cobrou: o crédito dela está em outra fatura.
+                        estornada.takeIf { compra.estornadaEm != null && !credito },
                     )
                     ListItem(
                         headlineContent = { Text(nome, textDecoration = risco) },

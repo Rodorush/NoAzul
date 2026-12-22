@@ -188,6 +188,8 @@ class FluxoDoMesTest {
     fun `a coluna segue o status e o sinal do valor mostrado`() {
         val l = previsto(dia(5), -100)
         assertEquals(Coluna.A_PAGAR, LinhaDoFluxo(l, -100, null).coluna)
+        // A fatura que os estornos zeraram.
+        assertEquals(Coluna.A_PAGAR, LinhaDoFluxo(l, 0, null).coluna)
         assertEquals(Coluna.A_RECEBER, LinhaDoFluxo(l, 100, null).coluna)
         val r = l.copy(status = StatusLancamento.REALIZADO)
         assertEquals(Coluna.PAGO, LinhaDoFluxo(r, -100, null).coluna)

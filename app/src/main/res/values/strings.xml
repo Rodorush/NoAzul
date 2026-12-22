@@ -197,7 +197,7 @@
     <string name="faturas_compras">Compras</string>
     <string name="faturas_sem_compras">Nenhuma compra lançada nesta fatura.</string>
     <string name="faturas_parcela">%1$s %2$d/%3$d</string>
-    <!-- A compra riscada, com o dia do estorno. -->
+    <!-- O detalhe da compra estornada, riscada ou não. -->
     <string name="faturas_estornada_em">estornada em %1$s</string>
     <!-- A linha do crédito, com o nome da loja. -->
     <string name="faturas_estorno">Estorno: %1$s</string>
