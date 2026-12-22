@@ -14,8 +14,9 @@
 //
 // O relancar serve para a captura lançada que a Function passou a ler de outro
 // jeito. Num lote só, ele apaga o lançamento ou a compra cap-{id} que veio do
-// push e volta a captura a `nova`. A categoria posta no app se perde, e ele a
-// avisa. Nada é gravado sem --gravar.
+// push e volta a captura a `nova`. A categoria posta no app e a marca de
+// estorno se perdem, e ele as avisa. A captura do estorno, que aponta para a
+// compra que ela marcou, não se relança. Nada é gravado sem --gravar.
 //
 // Uso:
 //   node scripts/capturas.mjs exportar <hid> [--saida <json>]
@@ -115,6 +116,9 @@ async function relancar(fs, hid, ids, gravar) {
     const captura = todas.find((c) => c.id === id);
     if (!captura) falhar(`a captura ${id} não existe`);
     const caminho = captura.lancamento;
+    if (captura.status === 'lancada' && caminho?.startsWith('purchases/') && caminho !== `purchases/cap-${id}`) {
+      falhar(`a captura ${id} é um estorno: a compra que ela marcou se desmarca no app`);
+    }
     if (captura.status !== 'lancada' || !/^(transactions|purchases)\/cap-/.test(caminho ?? '') || !caminho.endsWith(`/cap-${id}`)) {
       falhar(`a captura ${id} não está lançada (${captura.status})`);
     }
@@ -122,9 +126,10 @@ async function relancar(fs, hid, ids, gravar) {
     const doc = body.find((r) => r.found)?.found;
     // O apagado no app voltaria pelo relançamento, e o manual é do casal.
     if (!doc) falhar(`o lançamento da captura ${id} foi apagado no app`);
-    const { origem, natureza, categoria } = deCampos(doc.fields);
+    const { origem, natureza, categoria, estornadaEm } = deCampos(doc.fields);
     if (origem !== 'captura') falhar(`o lançamento da captura ${id} não veio do push`);
-    console.log(`capturas: ${id}: ${natureza ?? 'compra'} a apagar e ler de novo${categoria ? ' (TEM CATEGORIA, que se perde)' : ''}`);
+    const perdas = [categoria && 'CATEGORIA', estornadaEm && 'ESTORNO'].filter(Boolean);
+    console.log(`capturas: ${id}: ${natureza ?? 'compra'} a apagar e ler de novo${perdas.length ? ` (TEM ${perdas.join(' E ')}, que se perde)` : ''}`);
     // Com o updateTime, o que o casal mudar no meio faz o lote inteiro falhar.
     escritas.push({ delete: doc.name, currentDocument: { updateTime: doc.updateTime } }, voltarANova(captura, agora));
   }
