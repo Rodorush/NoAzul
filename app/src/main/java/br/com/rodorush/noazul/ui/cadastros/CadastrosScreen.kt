@@ -567,6 +567,16 @@ private fun DialogoCartao(
         }
         CampoDia(stringResource(R.string.cadastros_dia_fechamento), fechamento) { fechamento = it }
         CampoDia(stringResource(R.string.cadastros_dia_vencimento), vencimento) { vencimento = it }
+        // A fatura de cada compra sai dos dias de agora do cartão, e não dos que valiam no dia dela.
+        val mudouOsDias = original != null && diaValido(fechamento) && diaValido(vencimento) &&
+            (fechamento.toInt() != original.diaFechamento || vencimento.toInt() != original.diaVencimento)
+        if (mudouOsDias) {
+            Text(
+                stringResource(R.string.cadastros_dias_aviso),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         SeletorBanco(banco) { bancoEscolhido = it }
         CampoFinais(finais, invalido = listaDeFinais == null) { finais = it }
     }
