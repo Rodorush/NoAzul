@@ -4,9 +4,9 @@ package br.com.rodorush.noazul.captura
 object Allowlist {
 
     /**
-     * Apps de banco e a Carteira do Google, pelo pacote, com o nome que a caixa de entrada mostra. Os
-     * pacotes não foram conferidos na fonte: o build debug loga o pacote de cada notificação
-     * descartada, e é por esse log que eles se confirmam.
+     * Apps de banco e a Carteira do Google, pelo pacote, com o nome que a caixa de entrada mostra. O
+     * pacote se confirma pela primeira captura real do app, e os já confirmados estão no
+     * `docs/estado.md`. O build debug loga o pacote de cada notificação descartada.
      */
     val nomes: Map<String, String> = mapOf(
         "com.nu.production" to "Nubank",

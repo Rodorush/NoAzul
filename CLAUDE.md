@@ -12,7 +12,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - A fatura vence no dia do cartão, ou no dia útil seguinte, e sai da conta de débito dele.
    - O valor da fatura é a soma das compras do ciclo até o casal pôr o valor do banco.
    - A compra estornada antes de a fatura fechar aparece riscada e sai da soma. Depois de fechada, ela continua na fatura dela, e o estorno entra como crédito na que está aberta. O app grava só o dia do estorno na compra, nunca uma compra positiva.
-3. **Nada é obrigatório na entrada.** A categoria vem sugerida, e "sem categoria" é válido. Só vai para a caixa de entrada o aviso que o parser não reconheceu, o que não achou a conta ou o cartão, o estorno sem a compra e o da Carteira do Google sem o aviso do banco da mesma operação.
+3. **Nada é obrigatório na entrada.** A categoria vem sugerida, e "sem categoria" é válido. Só vai para a caixa de entrada o aviso que o parser não reconheceu, o que não achou a conta ou o cartão, o estorno sem a compra, o Pix entre contas da casa sem uma conta certa do outro lado, o que falhou na leitura por mais de 1 hora e o da Carteira do Google sem o aviso do banco da mesma operação.
 4. **O previsto nasce sozinho**, das recorrências. Valor variável sai da média ou da mediana do histórico.
    - A recorrência cai num dia fixo do mês ou no N-ésimo dia útil, como o salário do quinto dia útil. Dia útil é de segunda a sexta, fora o calendário bancário da ANBIMA: os feriados nacionais, a segunda e a terça de Carnaval, a Sexta-feira Santa e Corpus Christi. Feriado municipal não entra.
    - O previsto nasce até o fim do mês seguinte, só com data de hoje em diante.
@@ -43,7 +43,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
   - Parser só para formato visto numa captura real, com a fixture sintética no formato dela.
 - **Regras do Firestore** em `firestore.rules`, com teste em `firestore-tests/` na mesma mudança.
   - Coleção nova da casa nasce negada e abre no cartão que a cria, com teste.
-  - O cliente não muda `memberIds`. Quem grava com credencial de admin não passa pelas regras: a Cloud Function, pelo Admin SDK, e o `scripts/casa.mjs`, pela sessão da Firebase CLI.
+  - O cliente não muda `memberIds`. Quem grava com credencial de admin não passa pelas regras: a Cloud Function, pelo Admin SDK, e os scripts `casa.mjs`, `planilha.mjs` e `capturas.mjs`, pela sessão da Firebase CLI.
 - **Não copiar código do financerto-app.** Ele é AGPL-3.0, e este projeto é Apache-2.0. Ler para tirar ideias pode.
 - **Web estático, sem renderização no servidor.** React + Vite no Firebase Hosting, sem Next.js. O web fica todo atrás de login e não precisa de SEO, e o backend são as Cloud Functions. Um servidor traria sessão com o Admin SDK e uma superfície de ataque a mais.
 - **Logs** pela `io.github.rodorush:customlogs`, nunca `android.util.Log` direto. Nada de valor, texto de notificação ou e-mail em log.

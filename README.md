@@ -91,14 +91,14 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - O Pix de quem não tem outra conta no app veio de fora e continua receita ou despesa.
 - A Carteira do Google repete o aviso do banco da compra e do Pix por aproximação e não lança: o aviso dela fica como duplicado do aviso do banco de mesmo valor que chega em até 60 s, antes ou depois.
 - **Estorno:** o aviso do Mercado Pago de que a loja devolveu o dinheiro não lança nada. Ele marca como estornada a compra do cartão com a mesma loja e o mesmo valor, a mais recente se houver mais de uma ([Faturas do cartão](#faturas-do-cartão)). Sem essa compra, como no estorno de uma parte do valor, ele vai para a [Caixa de entrada](#caixa-de-entrada).
-- Os bancos com parser são Nubank, Inter, Mercado Pago, Bradesco e XP, nos formatos dos avisos que já chegaram. O aviso que nenhum parser entende, o que não acha a conta ou o cartão, o estorno sem a compra, o Pix da casa sem a outra conta certa e o da Carteira sem o do banco vão para a [Caixa de entrada](#caixa-de-entrada).
+- Os bancos com parser são Nubank, Inter, Mercado Pago, Bradesco e XP, nos formatos dos avisos que já chegaram. O aviso que nenhum parser entende, o que não acha a conta ou o cartão, o estorno sem a compra, o Pix da casa sem a outra conta certa, o da Carteira sem o do banco e o que falhou na leitura por mais de 1 hora vão para a [Caixa de entrada](#caixa-de-entrada).
 
 ### Caixa de entrada
-- O aviso do push que não vira lançamento sozinho: o que nenhum parser reconhece (`naoEntendida`), o da Carteira do Google sem o aviso do banco, que também fica `naoEntendida`, e o reconhecido que não acha a conta, o cartão, a compra do estorno ou a outra conta do Pix da casa (`semCadastro`). O da Carteira e o do Pix da casa saem sozinhos quando o aviso do banco que faltava chega. Uma faixa no topo do fluxo de caixa diz quantos esperam e leva à caixa. Sem aviso à espera, a faixa não aparece.
+- O aviso do push que não vira lançamento sozinho: o que nenhum parser reconhece (`naoEntendida`), o da Carteira do Google sem o aviso do banco, que também fica `naoEntendida`, e o reconhecido que não acha a conta, o cartão, a compra do estorno ou a outra conta do Pix da casa (`semCadastro`). O que falhou na leitura por mais de 1 hora também fica `semCadastro`. O da Carteira e o do Pix da casa saem sozinhos quando o aviso do banco que faltava chega. Uma faixa no topo do fluxo de caixa diz quantos esperam e leva à caixa. Sem aviso à espera, a faixa não aparece.
 - Cada aviso mostra o app, o dia e a hora, o título e o texto como chegaram e, no `semCadastro`, o que faltou, como "nenhum cartão ativo deste banco tem o final do aviso". O mais novo vem primeiro.
 - **Lançar:** abre o formulário do lançamento com o dia do aviso, o título como descrição e o texto no topo, para ler o valor. Vale receita, despesa, transferência ou compra no cartão, como no lançamento à mão. O lançamento e a saída do aviso da caixa sobem juntos. O lançamento fica manual e se edita e se apaga como os outros.
 - **Descartar:** para o aviso que não move dinheiro ou que já está lançado, com Desfazer. O descartado se apaga em 30 dias.
-- **Ler de novo:** no aviso sem a conta ou o cartão, depois de cadastrar o que faltava, e no estorno sem a compra, depois de lançá-la no fluxo de caixa. A Cloud Function lê o aviso de novo e o lança, com a marca "push", ou marca a compra como estornada.
+- **Ler de novo:** no aviso sem a conta ou o cartão, depois de cadastrar o que faltava, no estorno sem a compra, depois de lançá-la no fluxo de caixa, e no que falhou na leitura. A Cloud Function lê o aviso de novo e o lança, com a marca "push", ou marca a compra como estornada.
 
 ### Tela inicial
 - Mostra o que falta liberar para o coletor funcionar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
@@ -143,7 +143,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 ### Saldo conferido
 - No topo do fluxo de caixa, cada conta do fluxo mostra o que o app espera no banco hoje, e "Todas", a soma delas. Embaixo fica o dia da última conferência, e a conta do fluxo que ainda não foi conferida aparece num aviso.
-- **Conferir:** um campo por conta ativa do fluxo de caixa, com o nome dela. O casal digita o saldo de cada uma como o app do banco mostra, e o app mostra, antes de gravar, o que espera em cada conta, a diferença de cada uma e a do total. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente.
+- **Conferir:** um campo por conta ativa do fluxo de caixa, com o nome dela. O casal digita o saldo de cada uma como o app do banco mostra, e o app mostra, antes de gravar, o que espera em cada conta, a diferença de cada uma e a do total. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente, que o botão "+/−" do campo põe e tira.
 - Todas as contas são conferidas juntas: o Salvar só habilita com todos os campos preenchidos, e a conta zerada vai com 0. Conferir de novo no mesmo dia troca os saldos daquele dia.
 - O realizado sem conta entra no total, fora dos campos. Quando ele explica a diferença de uma conta, o total bate, e basta dar a conta a ele.
 
@@ -343,7 +343,8 @@ FUNCTIONS_DISCOVERY_TIMEOUT=120 firebase deploy --only functions
 ```
 
 - **A ordem:** o Firestore vai primeiro, porque a regra que aceita a compra e o lançamento do push precisa estar no ar antes de o app recebê-los. O mesmo deploy aplica o `firestore.indexes.json`, que liga a política de TTL no campo `expiraEm` das capturas.
-- **O predeploy** compila e roda os testes de `functions/`, e para sem publicar se um deles falha. O Cloud Build não compila de novo: o `gcp-build` vazio do `package.json` o impede.
+- **O predeploy** compila e roda os testes de `functions/`, e para sem publicar se um deles falha. O Cloud Build não compila de novo: o `gcp-build` vazio do `package.json` o impede ([documentação](https://cloud.google.com/docs/buildpacks/nodejs)).
+- **A nova tentativa:** a `interpretarCaptura` tem `retry`, e a Firebase CLI pede confirmação no primeiro deploy com ele. Sem terminal interativo, ela para e pede `--force`.
 - **O `FUNCTIONS_DISCOVERY_TIMEOUT`**, em segundos, dá tempo à Firebase CLI para carregar o código e ler as funções. Num clone em `/mnt/c` operado pelo WSL, a carga leva quase 30 s, e o prazo padrão é de 10 s.
 
 **Reprocessar.** A Function lê a captura quando ela é gravada com o status `nova`. A captura de antes do deploy, a que um parser novo passa a entender e a que ganhou a conta ou o cartão que faltava se leem de novo pelo script, com a sessão da Firebase CLI, como o da casa:
@@ -449,6 +450,8 @@ Roda a cada escrita numa captura e só segue quando a captura fica com o status 
 7. **Destino** (`functions/src/lancar.ts`): a compra no crédito vai para o cartão ativo do banco com o final do aviso entre os finais dele, ou, sem final, para o único cartão ativo do banco. O resto vai para a conta corrente ativa do banco no fluxo de caixa. Sem um deles, ou com mais de um, a captura fica `semCadastro`, com o motivo.
 8. **Gravação:** a compra vai para `purchases/cap-{id}`, à vista, e o resto para `transactions/cap-{id}`, realizado, com a data do aviso no fuso de Brasília. Os dois têm `origem: 'captura'` e `captura` com o id dela. O documento nasce só se ainda não existe: o reprocessamento não troca a categoria posta no app. A captura fica `lancada`, com o caminho do documento em `lancamento`. A `lancada` que volta a `nova` recria o documento que o casal apagou, e por isso o `reprocessar` a deixa de fora, a não ser que o `--status` a peça.
 
+**Falha na leitura** (`functions/src/tentativa.ts`): o gatilho tem `retry`, e o erro, como o Firestore fora do ar, repete a chamada. A leitura que passa de 30 s também conta como falha. A captura que ainda falha 1 hora depois de gravada vai para a caixa de entrada como `semCadastro`, com o motivo `falhaNaLeitura`. O log leva o id, o tipo e o código do erro, nunca a mensagem.
+
 O banco sai do pacote da notificação (`functions/src/bancos.ts`), com o mesmo id do campo `banco` da conta e do cartão no app. Os parsers (`functions/src/parsers/`) cobrem só os formatos vistos em capturas reais:
 
 | Banco | Crédito | Estorno | Débito | Entrada | Saída |
@@ -460,7 +463,7 @@ O banco sai do pacote da notificação (`functions/src/bancos.ts`), com o mesmo 
 
 O aviso da fatura do Mercado Pago e da XP e a propaganda do canal geral do Mercado Pago são `informativo`. Os outros bancos da allowlist ainda não têm parser.
 
-**O status da captura:** `lancada`, `ignorada` (com o `motivo`: `propaganda`, `informativo` ou `teste`), `duplicada` (com o `duplicadaDe`: a captura repetida, o aviso do banco, na da Carteira do Google, ou o do outro banco, no Pix da casa), `semCadastro` (com o `motivo`: `semCartao`, `cartaoAmbiguo`, `semConta`, `contaAmbigua`, `contaForaDoFluxo`, `contraContaAmbigua` ou `semCompra`) e `naoEntendida`. A Function grava também o `processadaEm`. A cada leitura, a captura fica só com os campos do resultado novo: a reprocessada perde o motivo, a origem da duplicata, o lançamento e o `expiraEm` do resultado anterior.
+**O status da captura:** `lancada`, `ignorada` (com o `motivo`: `propaganda`, `informativo` ou `teste`), `duplicada` (com o `duplicadaDe`: a captura repetida, o aviso do banco, na da Carteira do Google, ou o do outro banco, no Pix da casa), `semCadastro` (com o `motivo`: `semCartao`, `cartaoAmbiguo`, `semConta`, `contaAmbigua`, `contaForaDoFluxo`, `contraContaAmbigua`, `semCompra` ou `falhaNaLeitura`) e `naoEntendida`. A Function grava também o `processadaEm`. A cada leitura, a captura fica só com os campos do resultado novo: a reprocessada perde o motivo, a origem da duplicata, o lançamento e o `expiraEm` do resultado anterior.
 
 **A captura que o casal resolve.** A `naoEntendida` e a `semCadastro` esperam na [Caixa de entrada](#caixa-de-entrada), e o app as muda só assim:
 - a lançada à mão fica `lancada`, com o `lancamento` em `transactions/cap-{id}` ou `purchases/cap-{id}`, de `origem: 'manual'`, gravado no mesmo lote. O id é o mesmo que a Function daria, e a leitura nova não lança outro;
@@ -558,6 +561,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O lançamento que veio da planilha muda só pela planilha. No app, só a categoria dele se edita.
 - A primeira fatura de cada cartão tem só as compras lançadas no app. A diferença para o banco se corrige no valor da fatura.
 - Só o Mercado Pago tem o aviso de estorno lido. O dos outros bancos, que ainda não chegou, vai para a caixa de entrada, e a compra se marca como estornada à mão.
+- A fatura de cada compra sai dos dias de fechamento e vencimento que o cartão tem agora. Mudar um deles leva as compras antigas para outras faturas, e uma fatura já paga pode ser descontada de novo. O formulário do cartão avisa antes de salvar.
 - O estorno de uma parte do valor não tem marca na compra: ele se corrige no valor da fatura.
 - O crédito de estorno que passa das compras da fatura não vai para a seguinte: a fatura fica em zero.
 - O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje.
