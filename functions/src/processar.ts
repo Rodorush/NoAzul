@@ -84,6 +84,27 @@ function resultado(campos: CamposDoResultado) {
 }
 
 /**
+ * Põe a captura ainda `nova` na caixa de entrada, sem ler o aviso. É a saída da que a leitura não
+ * consegue processar (`lerComPrazo`). Ela fica `semCadastro`, com o motivo `falhaNaLeitura`: o app deixa
+ * lê-la de novo, e o aviso do outro banco sobre o mesmo Pix ainda a acha. A que já tinha virado
+ * lançamento volta a `lancada`, com ele, e a que já tem resultado não muda.
+ */
+export async function deixarNaCaixaDeEntrada(db: Firestore, hid: string, id: string): Promise<Resultado | null> {
+  const ref = db.collection('households').doc(hid).collection('captures').doc(id);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists || snap.get('status') !== 'nova') return null;
+    const lancamento = snap.get('lancamento') as string | undefined;
+    if (lancamento) {
+      tx.update(ref, resultado({ status: 'lancada', lancamento }));
+      return { status: 'lancada' };
+    }
+    tx.update(ref, resultado({ status: 'semCadastro', motivo: 'falhaNaLeitura' }));
+    return { status: 'semCadastro', motivo: 'falhaNaLeitura' };
+  });
+}
+
+/**
  * Interpreta a captura `households/{hid}/captures/{id}` com status `nova`, numa transação, e grava o
  * resultado nela, sem os campos do resultado anterior. A captura que não está `nova` não muda.
  *

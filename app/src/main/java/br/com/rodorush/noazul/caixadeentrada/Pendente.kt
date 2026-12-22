@@ -45,6 +45,9 @@ enum class MotivoSemCadastro(val valor: String) {
 
     /** É um estorno, e nenhuma compra do cartão tem a loja e o valor dele. */
     SEM_COMPRA("semCompra"),
+
+    /** A Cloud Function falhou por mais de 1 hora e não chegou a ler o aviso. */
+    FALHA_NA_LEITURA("falhaNaLeitura"),
     ;
 
     companion object {
