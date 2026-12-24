@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Retrato de 22/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
+Retrato de 23/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
 
 ## O que existe
 
@@ -10,7 +10,7 @@ Retrato de 22/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - App Android `br.com.rodorush.noazul` com o SHA-1 da chave de debug desta máquina.
   - Firestore `(default)` em `southamerica-east1`. Só os membros leem a casa, o cliente cria captura, o membro resolve a pendente na caixa de entrada, e o membro cria e altera os cadastros, as recorrências, os lançamentos manuais, transferência e fatura do cartão incluídas, as compras manuais no cartão e as âncoras, uma por conta por dia e a do caixa todo. No que veio do push ou da planilha, o cliente muda só a categoria e, na compra, o estorno.
   - As regras publicadas são as do `firestore.rules`, com o TTL das capturas do `firestore.indexes.json`.
-  - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`, ainda sem a nova tentativa na falha nem a correção do Mercado Pago que o repositório já tem. O Artifact Registry da região apaga as imagens com mais de 1 dia.
+  - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`, na versão do repositório. O Artifact Registry da região apaga as imagens com mais de 1 dia.
   - A casa do casal existe, por enquanto só com o uid do usuário. O segundo membro entra pelo `scripts/casa.mjs adicionar`.
   - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. No fluxo de caixa estão as 3 contas correntes e 1 das 4 caixinhas, que o casal marcou no app (medido em 18/12/2026). A pessoa do usuário está ligada ao uid dele, e a do segundo membro espera ele entrar no app.
   - A casa não tem recorrência nem lançamento à mão. Os 34 lançamentos e as 36 compras no cartão vieram do push. 5 dos lançamentos são transferências entre contas da casa, e 1 das compras está estornada (medido em 22/12/2026).
@@ -57,9 +57,8 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Implantar a Cloud Function com a nova tentativa e a correção do Mercado Pago.
-2. Fechar o C1 até 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
-3. Começar o uso diário por uma conferência de todas as contas, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
+1. Fechar o C1 até 27/12, quando as capturas cobrirem de 1 a 2 semanas, num PR só de docs a partir da `main`, com os números em `docs/sprints/ciclo-1.md`.
+2. Começar o uso diário por uma conferência de todas as contas, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
 
 ## Em aberto
 
