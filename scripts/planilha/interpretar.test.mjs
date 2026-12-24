@@ -40,7 +40,7 @@ describe('interpretarAba', () => {
     const r = interpretarAba(dezembro(), { regras: REGRAS, hoje: HOJE });
     assert.deepEqual(r.erros, []);
     assert.deepEqual(r.conferencia, { somas: true, saldo: true });
-    assert.deepEqual(r.ancora, { data: '2026-12-01', valorCentavos: 100000 });
+    assert.deepEqual(r.ancora, { data: '2026-12-01', valorCentavos: 100000, conferidaEm: '2026-12-05' });
     assert.deepEqual(
       r.lancamentos.map((l) => [l.data, l.descricao, l.valorCentavos, l.status, l.natureza]),
       [
@@ -55,6 +55,34 @@ describe('interpretarAba', () => {
     assert.deepEqual(porDescricao['Reserva Viagem'].destino, REGRAS.transferencias['Reserva Viagem']);
     assert.equal(porDescricao['Cartão Banco X'].cartao, 'Banco X');
     assert.match(textos(r.avisos), /"Vale" com valor zero: pulada/);
+  });
+
+  test('o saldo da planilha é o S.Acumulado: o da última linha e o primeiro menor, com a data da linha', () => {
+    const r = interpretarAba(dezembro(), { regras: REGRAS, hoje: HOJE });
+    // 1.000,00 até a fatura de 10/12 (−800,55), que fica abaixo da conta de
+    // luz de 03/12 na planilha, e o 13º previsto de 28/12 (+1.800,00).
+    assert.deepEqual(r.saldoPlanilha, { finalCentavos: 199945, menor: { data: '2026-12-10', valorCentavos: 19945 } });
+  });
+
+  test('a âncora sem realizado depois da linha 2 vale como conferida no dia dela', () => {
+    const aba = abaMensal('12-2026', ['2026-12-01', 'Saldo', 500], [
+      ['2026-12-01', 'Padaria', null, null, 20, 20],
+      ['2026-12-09', 'Conta de água', null, null, 50, null],
+      ['2026-12-15', 'Vale', 0, 0, null, null],
+    ]);
+    const r = interpretarAba(aba, { hoje: HOJE });
+    assert.deepEqual(r.erros, []);
+    assert.equal(r.ancora.conferidaEm, '2026-12-01');
+    assert.deepEqual(r.saldoPlanilha, { finalCentavos: 45000, menor: { data: '2026-12-09', valorCentavos: 45000 } });
+  });
+
+  test('em mês fechado, a âncora conta como realizado só o que a planilha dá como realizado', () => {
+    const novembro = abaMensal('11-2026', ['2026-11-01', 'Saldo', 500], [
+      ['2026-11-05', 'Conta de água', null, null, 50, 50],
+      ['2026-11-20', 'Cartão Banco X', null, null, 200, null],
+    ]);
+    const r = interpretarAba(novembro, { hoje: HOJE });
+    assert.equal(r.ancora.conferidaEm, '2026-11-05');
   });
 
   test('sem regras, a transferência entra como despesa', () => {

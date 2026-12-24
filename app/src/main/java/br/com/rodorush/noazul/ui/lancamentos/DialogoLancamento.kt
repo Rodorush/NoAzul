@@ -1,0 +1,333 @@
+package br.com.rodorush.noazul.ui.lancamentos
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import br.com.rodorush.noazul.R
+import br.com.rodorush.noazul.cadastro.Cadastros
+import br.com.rodorush.noazul.fatura.Compra
+import br.com.rodorush.noazul.fatura.ErroCompra
+import br.com.rodorush.noazul.fatura.ValidacaoCompra
+import br.com.rodorush.noazul.lancamento.Dinheiro
+import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.Origem
+import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.lancamento.Transferencia
+import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.ui.comum.CampoData
+import br.com.rodorush.noazul.ui.comum.CampoDescricao
+import br.com.rodorush.noazul.ui.comum.Opcoes
+import br.com.rodorush.noazul.ui.comum.Rotulo
+import br.com.rodorush.noazul.ui.comum.Seletor
+import br.com.rodorush.noazul.ui.comum.opcoesDeCategoria
+import br.com.rodorush.noazul.ui.comum.opcoesDeConta
+import br.com.rodorush.noazul.ui.comum.opcoesDeTransferencia
+import br.com.rodorush.noazul.ui.comum.textoNatureza
+import java.time.LocalDate
+
+/**
+ * Formulário do lançamento e da compra no cartão. O lançamento novo é sempre manual, de receita,
+ * despesa ou transferência, e o tipo "Cartão" faz dele uma compra, que vai para a fatura do cartão. A
+ * transferência vai de uma conta para outra, sem categoria, e [Transferencia] decide como ela é
+ * gravada. No importado, só a categoria se edita, e nada se apaga. O lançamento não vira compra, nem a
+ * compra vira lançamento. A compra já gravada, a do push inclusive, se marca e se desmarca como estornada.
+ *
+ * @param original o lançamento como está gravado, ou `null` num lançamento novo ou numa compra.
+ * @param dataInicial o dia que o formulário mostra ao abrir.
+ * @param contaInicial a conta do lançamento novo ao abrir, ou `null` para sem conta.
+ * @param compraOriginal a compra como está gravada, quando o formulário abre uma compra.
+ * @param onSalvarCompra grava a compra e devolve o erro que impediu a gravação, ou `null`.
+ * @param descricaoInicial a descrição do lançamento novo ao abrir, como o título do aviso que veio da
+ * caixa de entrada.
+ * @param aviso o texto da notificação que o lançamento novo resolve, mostrado no topo para o casal ler o
+ * valor, ou `null` fora da caixa de entrada. O app não interpreta o texto: quem interpreta é a Cloud
+ * Function.
+ */
+@Composable
+internal fun DialogoLancamento(
+    original: Lancamento?,
+    cadastros: Cadastros,
+    dataInicial: LocalDate,
+    hoje: LocalDate,
+    onSalvar: (Lancamento) -> ErroLancamento?,
+    onApagar: (Lancamento) -> Unit,
+    onFechar: () -> Unit,
+    contaInicial: String? = null,
+    compraOriginal: Compra? = null,
+    onSalvarCompra: (Compra) -> ErroCompra? = { null },
+    onApagarCompra: (Compra) -> Unit = {},
+    descricaoInicial: String = "",
+    aviso: String? = null,
+) {
+    val importado = original?.origem == Origem.IMPORT
+    val doPush = original?.origem == Origem.CAPTURA || compraOriginal?.origem == Origem.CAPTURA
+    // No importado e no do push, só a categoria muda, e na compra do push, também o estorno.
+    val soCategoria = importado || doPush
+    val editavel = !soCategoria
+    var natureza by rememberSaveable { mutableStateOf(original?.natureza ?: Natureza.DESPESA) }
+    // A compra no cartão, que não é uma natureza de lançamento.
+    var naCompra by rememberSaveable { mutableStateOf(compraOriginal != null) }
+    val valorOriginal = original?.valorCentavos ?: compraOriginal?.valorCentavos
+    var valor by rememberSaveable { mutableStateOf(valorOriginal?.let(Dinheiro::paraEditar).orEmpty()) }
+    var data by rememberSaveable { mutableStateOf(dataInicial.toString()) }
+    var descricao by rememberSaveable { mutableStateOf(original?.descricao ?: compraOriginal?.descricao ?: descricaoInicial) }
+    // No lançamento novo, o status segue a data até ser escolhido: futuro é previsto.
+    var status by rememberSaveable { mutableStateOf(original?.status) }
+    var conta by rememberSaveable { mutableStateOf((if (original != null) original.conta else contaInicial).orEmpty()) }
+    var categoria by rememberSaveable { mutableStateOf((original?.categoria ?: compraOriginal?.categoria).orEmpty()) }
+    // As pontas da transferência como ela está gravada: o importado pode vir sem conta.
+    val pontasOriginais = original?.takeIf { it.natureza == Natureza.TRANSFERENCIA }?.let(Transferencia::deEPara)
+    var de by rememberSaveable { mutableStateOf(pontasOriginais?.first.orEmpty()) }
+    var para by rememberSaveable { mutableStateOf(pontasOriginais?.second.orEmpty()) }
+    var cartao by rememberSaveable { mutableStateOf(compraOriginal?.cartao.orEmpty()) }
+    var parcelas by rememberSaveable { mutableStateOf((compraOriginal?.parcelas ?: 1).toString()) }
+    var estornadaEm by rememberSaveable { mutableStateOf(compraOriginal?.estornadaEm?.toString()) }
+    var erro by remember { mutableStateOf<ErroLancamento?>(null) }
+    var erroCompra by remember { mutableStateOf<ErroCompra?>(null) }
+
+    val dia = LocalDate.parse(data)
+    val statusEfetivo = status ?: if (dia.isAfter(hoje)) StatusLancamento.PREVISTO else StatusLancamento.REALIZADO
+    val centavos = Dinheiro.centavosDe(valor)
+    val valorInvalido = valor.isNotBlank() && centavos == null
+    val transferencia = !naCompra && natureza == Natureza.TRANSFERENCIA
+    val numeroDeParcelas = parcelas.trim().toIntOrNull()?.takeIf { it in 1..ValidacaoCompra.PARCELAS_MAX }
+    val estorno = estornadaEm?.let(LocalDate::parse)
+    // O tipo Cartão é a opção null: a compra não é uma natureza de lançamento.
+    val tipos: List<Natureza?> = when {
+        compraOriginal != null -> listOf(null)
+        soCategoria -> listOf(natureza)
+        original != null -> listOf(Natureza.DESPESA, Natureza.RECEITA, Natureza.TRANSFERENCIA)
+        else -> listOf(Natureza.DESPESA, Natureza.RECEITA, Natureza.TRANSFERENCIA, null)
+    }
+
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text(original?.descricao ?: compraOriginal?.descricao ?: stringResource(R.string.lancamentos_novo)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (importado) Rotulo(stringResource(R.string.lancamentos_importado))
+                if (doPush) {
+                    Rotulo(stringResource(if (naCompra) R.string.compras_veio_do_push else R.string.lancamentos_veio_do_push))
+                }
+                aviso?.let {
+                    Rotulo(stringResource(R.string.caixa_de_entrada_aviso))
+                    Text(it, style = MaterialTheme.typography.bodyMedium)
+                }
+                Opcoes(
+                    rotulo = stringResource(R.string.lancamentos_natureza),
+                    opcoes = tipos,
+                    escolhida = if (naCompra) null else natureza,
+                    texto = { tipo -> if (tipo == null) stringResource(R.string.lancamentos_cartao) else textoNatureza(tipo) },
+                    enabled = editavel,
+                ) {
+                    naCompra = it == null
+                    if (it != null) {
+                        // A conta já escolhida vira a origem da transferência.
+                        if (it == Natureza.TRANSFERENCIA && de.isEmpty()) de = conta
+                        natureza = it
+                    }
+                }
+                OutlinedTextField(
+                    value = valor,
+                    onValueChange = { valor = it },
+                    label = { Text(stringResource(R.string.lancamentos_valor)) },
+                    singleLine = true,
+                    enabled = editavel,
+                    isError = valorInvalido,
+                    supportingText = if (valorInvalido) {
+                        { Text(stringResource(R.string.lancamentos_valor_exemplo)) }
+                    } else {
+                        null
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                CampoData(dia, editavel) { data = it.toString() }
+                CampoDescricao(descricao, editavel) { descricao = it }
+                if (naCompra) {
+                    CamposDaCompra(cadastros, compraOriginal, cartao, parcelas, numeroDeParcelas, dia, editavel, { cartao = it }) { parcelas = it }
+                    if (compraOriginal != null) {
+                        CampoEstorno(
+                            compra = compraOriginal.copy(
+                                data = dia,
+                                valorCentavos = -(centavos ?: 0),
+                                parcelas = numeroDeParcelas ?: 1,
+                            ),
+                            cartao = cadastros.cartoes.firstOrNull { it.id == cartao },
+                            hoje = hoje,
+                            dia = estorno,
+                        ) { estornadaEm = it?.toString() }
+                    }
+                } else {
+                    Opcoes(
+                        rotulo = stringResource(R.string.lancamentos_status),
+                        opcoes = StatusLancamento.entries,
+                        escolhida = statusEfetivo,
+                        texto = {
+                            stringResource(if (it == StatusLancamento.PREVISTO) R.string.lancamentos_previsto else R.string.lancamentos_realizado)
+                        },
+                        enabled = editavel,
+                    ) { status = it }
+                }
+                if (transferencia) {
+                    // Só o importado chega sem conta: o caixa todo, como na planilha.
+                    val semConta = if (importado) listOf("" to stringResource(R.string.lancamentos_sem_conta)) else emptyList()
+                    Seletor(
+                        stringResource(R.string.lancamentos_de),
+                        semConta + opcoesDeTransferencia(cadastros.contas, pontasOriginais?.first),
+                        de,
+                        enabled = editavel,
+                    ) { de = it }
+                    Seletor(
+                        stringResource(R.string.lancamentos_para),
+                        semConta + opcoesDeTransferencia(cadastros.contas, pontasOriginais?.second),
+                        para,
+                        enabled = editavel,
+                    ) { para = it }
+                } else if (!naCompra) {
+                    Seletor(
+                        stringResource(R.string.lancamentos_conta),
+                        listOf("" to stringResource(R.string.lancamentos_sem_conta)) + opcoesDeConta(cadastros.contas, original?.conta),
+                        conta,
+                        enabled = editavel,
+                    ) { conta = it }
+                }
+                // A transferência não é receita nem despesa. Só a que não se edita mostra a categoria, que é o que muda nela.
+                if (!transferencia || soCategoria) {
+                    Seletor(
+                        stringResource(R.string.lancamentos_categoria),
+                        listOf("" to stringResource(R.string.lancamentos_sem_categoria)) +
+                            opcoesDeCategoria(cadastros.categorias, original?.categoria ?: compraOriginal?.categoria),
+                        categoria,
+                    ) { categoria = it }
+                }
+                val texto = when {
+                    naCompra -> erroCompra?.let { mensagemCompra(it) }
+                    transferencia && erro == ErroLancamento.CONTA_INVALIDA -> stringResource(R.string.lancamentos_erro_conta_transferencia)
+                    else -> erro?.let { mensagem(it) }
+                }
+                texto?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val absoluto = centavos ?: 0
+                    if (naCompra && compraOriginal != null && doPush) {
+                        erroCompra = onSalvarCompra(compraOriginal.copy(categoria = categoria.ifEmpty { null }, estornadaEm = estorno))
+                        if (erroCompra == null) onFechar()
+                        return@TextButton
+                    }
+                    if (naCompra) {
+                        erroCompra = onSalvarCompra(
+                            Compra(
+                                id = compraOriginal?.id.orEmpty(),
+                                cartao = cartao,
+                                data = dia,
+                                descricao = descricao,
+                                valorCentavos = -absoluto,
+                                parcelas = numeroDeParcelas ?: 0,
+                                categoria = categoria.ifEmpty { null },
+                                origem = compraOriginal?.origem ?: Origem.MANUAL,
+                                estornadaEm = estorno,
+                            ),
+                        )
+                        if (erroCompra == null) onFechar()
+                        return@TextButton
+                    }
+                    val novo = when {
+                        original != null && soCategoria -> original.copy(categoria = categoria.ifEmpty { null })
+                        transferencia -> {
+                            val gravacao = Transferencia.gravacao(de, para, absoluto, cadastros.contas, original)
+                            Lancamento(
+                                id = original?.id.orEmpty(),
+                                data = dia,
+                                descricao = descricao,
+                                valorCentavos = gravacao.valorCentavos,
+                                status = statusEfetivo,
+                                natureza = natureza,
+                                conta = gravacao.conta,
+                                contraConta = gravacao.contraConta,
+                                recorrencia = original?.recorrencia,
+                            )
+                        }
+                        else -> Lancamento(
+                            id = original?.id.orEmpty(),
+                            data = dia,
+                            descricao = descricao,
+                            valorCentavos = if (natureza == Natureza.RECEITA) absoluto else -absoluto,
+                            status = statusEfetivo,
+                            natureza = natureza,
+                            conta = conta.ifEmpty { null },
+                            categoria = categoria.ifEmpty { null },
+                            recorrencia = original?.recorrencia,
+                        )
+                    }
+                    erro = onSalvar(novo)
+                    if (erro == null) onFechar()
+                },
+                enabled = soCategoria || (
+                    centavos != null && centavos > 0 && descricao.isNotBlank() &&
+                        (!transferencia || (de.isNotEmpty() && para.isNotEmpty() && de != para)) &&
+                        (!naCompra || (cartao.isNotEmpty() && numeroDeParcelas != null))
+                    ),
+            ) { Text(stringResource(R.string.lancamentos_salvar)) }
+        },
+        dismissButton = {
+            Row {
+                if (original != null && original.origem != Origem.IMPORT) {
+                    TextButton(onClick = {
+                        onApagar(original)
+                        onFechar()
+                    }) { Text(stringResource(R.string.lancamentos_apagar)) }
+                }
+                if (compraOriginal != null) {
+                    TextButton(onClick = {
+                        onApagarCompra(compraOriginal)
+                        onFechar()
+                    }) { Text(stringResource(R.string.lancamentos_apagar)) }
+                }
+                TextButton(onClick = onFechar) { Text(stringResource(R.string.lancamentos_cancelar)) }
+            }
+        },
+    )
+}
+
+@Composable
+internal fun mensagem(erro: ErroLancamento): String = when (erro) {
+    ErroLancamento.DESCRICAO_VAZIA -> stringResource(R.string.lancamentos_erro_descricao_vazia)
+    ErroLancamento.DESCRICAO_LONGA ->
+        stringResource(R.string.lancamentos_erro_descricao_longa, ValidacaoLancamento.DESCRICAO_MAX)
+    ErroLancamento.VALOR_INVALIDO -> stringResource(R.string.lancamentos_erro_valor)
+    ErroLancamento.REALIZADO_FUTURO -> stringResource(R.string.lancamentos_erro_realizado_futuro)
+    ErroLancamento.CONTA_INVALIDA -> stringResource(R.string.lancamentos_erro_conta)
+    ErroLancamento.CONTRA_CONTA_INVALIDA -> stringResource(R.string.lancamentos_erro_contra_conta)
+    ErroLancamento.CATEGORIA_INVALIDA -> stringResource(R.string.lancamentos_erro_categoria)
+    ErroLancamento.NATUREZA_INVALIDA -> stringResource(R.string.lancamentos_erro_natureza)
+    ErroLancamento.IMPORTADO_IMUTAVEL -> stringResource(R.string.lancamentos_erro_importado)
+    ErroLancamento.DO_PUSH_IMUTAVEL -> stringResource(R.string.lancamentos_erro_do_push)
+    ErroLancamento.RECORRENCIA_IMUTAVEL -> stringResource(R.string.lancamentos_erro_recorrencia)
+    ErroLancamento.INDISPONIVEL -> stringResource(R.string.lancamentos_erro_indisponivel)
+    ErroLancamento.CARTAO_INVALIDO -> stringResource(R.string.lancamentos_erro_cartao)
+}

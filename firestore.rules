@@ -40,6 +40,286 @@ service cloud.firestore {
         && d.status == 'nova';
     }
 
+    // Os cadastros (pessoas, contas, cartões e categorias) referenciam uns aos
+    // outros pelo id do documento. O formato fechado impede que um id com "/"
+    // aponte para outro caminho.
+    function idValido(id) {
+      return id is string && id.matches('[A-Za-z0-9_-]{1,64}');
+    }
+
+    function doc(hid, colecao, id) {
+      return /databases/$(database)/documents/households/$(hid)/$(colecao)/$(id);
+    }
+
+    // Nome visível de um cadastro: não vazio e até 60 caracteres. O
+    // arquivamento troca o apagar, para o histórico não perder a referência.
+    function cadastroValido(d) {
+      return d.nome is string && d.nome.trim().size() > 0 && d.nome.size() <= 60
+        && d.arquivada is bool;
+    }
+
+    function pessoaDaCasa(hid, id) {
+      return idValido(id) && exists(doc(hid, 'people', id));
+    }
+
+    // A pessoa da casa é o titular de contas e cartões. Ela existe antes de ter
+    // conta no app; o uid, que a liga à conta dela, só o admin grava. O
+    // nomeCompleto, opcional, é o que os bancos escrevem nos avisos, e a Cloud
+    // Function reconhece por ele o Pix entre contas da casa.
+    function pessoaValida() {
+      let d = request.resource.data;
+      return d.keys().hasAll(['nome', 'arquivada'])
+        && d.keys().hasOnly(['nome', 'arquivada', 'uid', 'nomeCompleto'])
+        && (!('nomeCompleto' in d) || (textoAte(d.nomeCompleto, 100) && d.nomeCompleto.trim().size() > 0))
+        && cadastroValido(d);
+    }
+
+    // Banco opcional de uma conta ou de um cartão: o id que a Cloud Function
+    // usa para achar onde o aviso do push cai. A lista dos bancos fica no app
+    // e na Function; a regra confere só o formato.
+    function bancoValido(d) {
+      return !('banco' in d) || (d.banco is string && d.banco.matches('[a-z]{1,20}'));
+    }
+
+    // O tipo não muda depois de criado: a conta caixa que debita um cartão
+    // não pode virar investimento. A marca fluxoDeCaixa, que decide se o saldo
+    // da conta entra no fluxo de caixa, não depende do tipo e muda quando o
+    // casal quiser. Que a conta que debita um cartão ativo fique no fluxo, só
+    // o app confere: a regra não consulta os cartões.
+    function contaValida(hid) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa'])
+        && d.keys().hasOnly(['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa', 'banco'])
+        && cadastroValido(d)
+        && d.tipo in ['caixa', 'investimento']
+        && d.fluxoDeCaixa is bool
+        && bancoValido(d)
+        && pessoaDaCasa(hid, d.titular);
+    }
+
+    function diaDoMes(v) {
+      return v is int && v >= 1 && v <= 31;
+    }
+
+    // O cartão só debita a fatura em conta caixa do fluxo de caixa. Os
+    // finais, opcionais, são os 4 últimos dígitos de cada cartão da mesma
+    // fatura, num texto como "0001,5678": a regra não percorre lista.
+    function cartaoValido(hid) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['nome', 'titular', 'contaDebito', 'diaFechamento', 'diaVencimento', 'arquivada'])
+        && d.keys().hasOnly(['nome', 'titular', 'contaDebito', 'diaFechamento', 'diaVencimento', 'arquivada', 'banco', 'finais'])
+        && cadastroValido(d)
+        && bancoValido(d)
+        && (!('finais' in d) || (d.finais is string && d.finais.matches('[0-9]{4}(,[0-9]{4}){0,9}')))
+        && pessoaDaCasa(hid, d.titular)
+        && diaDoMes(d.diaFechamento)
+        && diaDoMes(d.diaVencimento)
+        && idValido(d.contaDebito)
+        && get(doc(hid, 'accounts', d.contaDebito)).data.tipo == 'caixa'
+        && get(doc(hid, 'accounts', d.contaDebito)).data.fluxoDeCaixa == true;
+    }
+
+    // Dois níveis: a mãe, se houver, é uma categoria sem mãe. O nível não muda
+    // depois de criado, e assim a mãe que tem filhas nunca vira filha.
+    function categoriaValida(hid) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['nome', 'arquivada'])
+        && d.keys().hasOnly(['nome', 'mae', 'arquivada'])
+        && cadastroValido(d)
+        && (!('mae' in d) || (idValido(d.mae) && !('mae' in get(doc(hid, 'categories', d.mae)).data)));
+    }
+
+    // Dia do fluxo de caixa, "AAAA-MM-DD", sem fuso horário. A regra confere o
+    // formato; o dia que não existe no mês (31/04) o app não gera.
+    function dataValida(v) {
+      return v is string && v.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])');
+    }
+
+    // Descrição visível de um lançamento ou de uma recorrência: não vazia e
+    // até 200 caracteres.
+    function descricaoValida(v) {
+      return v is string && v.trim().size() > 0 && v.size() <= 200;
+    }
+
+    // Conta opcional de um lançamento ou de uma recorrência: uma conta do
+    // fluxo de caixa, de qualquer tipo, porque a conta fora dele não paga
+    // despesa. O documento que já estava numa conta que saiu do fluxo
+    // continua se alterando, sem trocar de conta.
+    function contaDoFluxo(hid, d) {
+      return !('conta' in d) || (idValido(d.conta)
+        && ((resource != null && resource.data.get('conta', null) == d.conta)
+          || get(doc(hid, 'accounts', d.conta)).data.fluxoDeCaixa == true));
+    }
+
+    function categoriaDaCasa(hid, d) {
+      return !('categoria' in d) || (idValido(d.categoria) && exists(doc(hid, 'categories', d.categoria)));
+    }
+
+    // O que veio do push (origem 'captura') aponta para a captura de onde
+    // veio, e só ele tem o campo captura.
+    function vinculoDaCaptura(d) {
+      return (d.origem == 'captura') == ('captura' in d)
+        && (!('captura' in d) || idValido(d.captura));
+    }
+
+    // O cliente cria o que veio do push só para desfazer o apagar: o id é o
+    // que a Cloud Function dá, cap-{captura}, e a captura existe na casa.
+    function desfazCaptura(hid, id) {
+      let d = request.resource.data;
+      return d.origem == 'captura'
+        && id == 'cap-' + d.captura
+        && exists(doc(hid, 'captures', d.captura));
+    }
+
+    // O que veio do push é receita, despesa ou transferência entre contas da
+    // casa, com as duas contas, diferentes, como a Cloud Function grava.
+    function naturezaDoPush() {
+      let d = request.resource.data;
+      return d.natureza in ['receita', 'despesa']
+        || (d.natureza == 'transferencia' && 'conta' in d && d.contraConta != d.conta);
+    }
+
+    // Captura que espera na caixa de entrada do app: a que o parser não
+    // entendeu e a reconhecida que não achou a conta ou o cartão.
+    function pendente(c) {
+      return c.status in ['naoEntendida', 'semCadastro'];
+    }
+
+    // O membro resolve na caixa de entrada a captura pendente. Muda só o
+    // status e os campos do resultado, e o texto do aviso fica como chegou.
+    // - Lançada à mão: o lançamento ou a compra cap-{id}, gravado no mesmo
+    //   lote, com o caminho dele em lancamento, como a Cloud Function grava.
+    // - Descartada: ignorada, com o motivo descartada e o expiraEm do TTL, 30
+    //   dias depois do aviso, como a ignorada da Cloud Function.
+    // - Lida de novo: a semCadastro, depois de o casal cadastrar o que
+    //   faltava, e a descartada, no desfazer, voltam a nova, e a Cloud
+    //   Function a lê. A lançada não volta: a leitura nova recriaria o que o
+    //   casal apagou.
+    function resolveCaptura(hid, id) {
+      let antes = resource.data;
+      let d = request.resource.data;
+      let mudou = d.diff(antes).affectedKeys();
+      return (pendente(antes) && d.status == 'lancada'
+          && mudou.hasOnly(['status', 'lancamento', 'motivo'])
+          && !('motivo' in d)
+          && ((d.lancamento == 'transactions/cap-' + id && existsAfter(doc(hid, 'transactions', 'cap-' + id)))
+            || (d.lancamento == 'purchases/cap-' + id && existsAfter(doc(hid, 'purchases', 'cap-' + id)))))
+        || (pendente(antes) && d.status == 'ignorada'
+          && mudou.hasOnly(['status', 'motivo', 'expiraEm'])
+          && d.motivo == 'descartada'
+          && d.expiraEm == antes.postedAt + duration.value(30, 'd'))
+        || ((antes.status == 'semCadastro' || (antes.status == 'ignorada' && antes.get('motivo', null) == 'descartada'))
+          && d.status == 'nova'
+          && mudou.hasOnly(['status', 'motivo', 'expiraEm'])
+          && !('motivo' in d)
+          && !('expiraEm' in d));
+    }
+
+    // Lançamento do fluxo de caixa, com o valor em centavos e o sinal do lado
+    // do caixa: receita positiva, despesa e fatura negativas. A transferência,
+    // e só ela, tem a contraConta, a outra conta própria, de qualquer tipo, e
+    // o valor dela leva o sinal do lado da conta: o aporte sai, e o resgate
+    // entra. A conta, opcional, é do fluxo de caixa (contaDoFluxo). Sem conta,
+    // o lançamento conta no caixa como um todo, como na planilha. O previsto
+    // gerado por uma recorrência aponta para ela em recorrencia. Só a fatura
+    // tem o cartao, e a importada vem sem ele.
+    function lancamentoValido(hid) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem'])
+        && d.keys().hasOnly(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem', 'conta', 'categoria', 'contraConta', 'recorrencia', 'cartao', 'captura'])
+        && dataValida(d.data)
+        && descricaoValida(d.descricao)
+        && d.valorCentavos is int && d.valorCentavos != 0
+        && d.status in ['previsto', 'realizado']
+        && d.origem in ['manual', 'import', 'captura']
+        && vinculoDaCaptura(d)
+        && ((d.natureza == 'receita' && d.valorCentavos > 0)
+          || (d.natureza in ['despesa', 'fatura'] && d.valorCentavos < 0)
+          || d.natureza == 'transferencia')
+        && (d.natureza == 'transferencia') == ('contraConta' in d)
+        && (!('contraConta' in d) || (idValido(d.contraConta) && exists(doc(hid, 'accounts', d.contraConta))))
+        && contaDoFluxo(hid, d)
+        && categoriaDaCasa(hid, d)
+        && (!('recorrencia' in d) || (idValido(d.recorrencia) && exists(doc(hid, 'recurrences', d.recorrencia))))
+        && (!('cartao' in d) || (d.natureza == 'fatura' && idValido(d.cartao) && exists(doc(hid, 'cards', d.cartao))));
+    }
+
+    // O cliente lança à mão receita, despesa e transferência. A transferência
+    // manual tem as duas contas, diferentes, e a conta é do lado do fluxo de
+    // caixa. A fatura do cliente é a que ele paga ou corrige com o valor do
+    // banco: ela tem o cartão e a conta, e o id fatura-{cartao}-AAAA-MM, do mês
+    // do vencimento, deixa uma só por cartão por mês. A fatura sem cartão chega
+    // pelo import.
+    function manualDoCliente(id) {
+      let d = request.resource.data;
+      return d.origem == 'manual'
+        && (d.natureza in ['receita', 'despesa']
+          || (d.natureza == 'transferencia' && 'conta' in d && d.contraConta != d.conta)
+          || (d.natureza == 'fatura' && 'cartao' in d && 'conta' in d && !('recorrencia' in d)
+            && id.matches('fatura-' + d.cartao + '-[0-9]{4}-(0[1-9]|1[0-2])')));
+    }
+
+    // Compra no cartão de crédito. Ela não é linha do fluxo de caixa: a fatura
+    // do cartão é a soma das compras do ciclo, e o app a calcula. O valor é a
+    // compra inteira, negativo como a despesa, e a compra parcelada põe uma
+    // parcela em cada fatura, com pelo menos um centavo cada. A estornada, com
+    // o dia do estorno em estornadaEm, continua com o valor dela: o app a risca
+    // na fatura ou a devolve como crédito.
+    function compraValida(hid) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem'])
+        && d.keys().hasOnly(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem', 'categoria', 'captura', 'estornadaEm'])
+        && d.origem in ['manual', 'captura']
+        && vinculoDaCaptura(d)
+        && idValido(d.cartao) && exists(doc(hid, 'cards', d.cartao))
+        && dataValida(d.data)
+        && descricaoValida(d.descricao)
+        && d.valorCentavos is int && d.valorCentavos < 0
+        && d.parcelas is int && d.parcelas >= 1 && d.parcelas <= 48
+        && d.parcelas + d.valorCentavos <= 0
+        && (!('estornadaEm' in d) || (dataValida(d.estornadaEm) && d.estornadaEm >= d.data))
+        && categoriaDaCasa(hid, d);
+    }
+
+    // Recorrência: a regra que gera o previsto todo mês, num dia fixo (1 a 31,
+    // e no mês mais curto o último dia) ou no N-ésimo dia útil (1 a 23). Só
+    // receita e despesa recorrem, com o sinal da natureza, como no lançamento.
+    // A conta, opcional, é do fluxo de caixa (contaDoFluxo). geradoAte,
+    // "AAAA-MM", é o último mês já gerado: o app gera só os meses depois dele.
+    function recorrenciaValida(hid) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['descricao', 'valorCentavos', 'natureza', 'regra', 'dia', 'arquivada'])
+        && d.keys().hasOnly(['descricao', 'valorCentavos', 'natureza', 'regra', 'dia', 'arquivada', 'conta', 'categoria', 'geradoAte'])
+        && descricaoValida(d.descricao)
+        && d.valorCentavos is int
+        && ((d.natureza == 'receita' && d.valorCentavos > 0) || (d.natureza == 'despesa' && d.valorCentavos < 0))
+        && d.dia is int
+        && ((d.regra == 'fixo' && d.dia >= 1 && d.dia <= 31) || (d.regra == 'util' && d.dia >= 1 && d.dia <= 23))
+        && d.arquivada is bool
+        && (!('geradoAte' in d) || (d.geradoAte is string && d.geradoAte.matches('[0-9]{4}-(0[1-9]|1[0-2])')))
+        && contaDoFluxo(hid, d)
+        && categoriaDaCasa(hid, d);
+    }
+
+    // Âncora: o saldo conferido no banco, que vale no fim do dia data. O valor
+    // em centavos pode ser zero ou negativo. Com conta, é o saldo daquela
+    // conta, de qualquer tipo e com ou sem a marca do fluxo de caixa: o motor
+    // do saldo filtra pela marca. Sem conta, é a âncora do caixa todo, que
+    // guarda o que não tem âncora própria, como o lançamento sem conta. O id
+    // junta a conta e a data, para haver uma âncora por conta por dia e a mais
+    // recente não ficar ambígua.
+    function ancoraValida(hid, id) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['data', 'valorCentavos'])
+        && d.keys().hasOnly(['data', 'valorCentavos', 'conta'])
+        && dataValida(d.data)
+        && d.valorCentavos is int
+        && ((!('conta' in d) && id == 'caixa-' + d.data)
+          || ('conta' in d && idValido(d.conta)
+            && id == 'conta-' + d.conta + '-' + d.data
+            && exists(doc(hid, 'accounts', d.conta))));
+    }
+
     // Só os membros leem a casa, pelo get ou pela consulta filtrada por
     // memberIds array-contains. O cliente não cria, não altera e não apaga a
     // casa, nem mexe em memberIds: enquanto o app não tem criação de casa nem
@@ -47,10 +327,90 @@ service cloud.firestore {
     match /households/{hid} {
       allow read: if logado() && request.auth.uid in resource.data.memberIds;
 
-      // O cliente só cria a captura. O status muda pela Cloud Function.
+      // O cliente cria a captura, e o status muda pela Cloud Function. A
+      // pendente, o membro resolve na caixa de entrada (resolveCaptura).
+      // Ninguém apaga pelo cliente: a ignorada sai pelo TTL do expiraEm.
       match /captures/{captureId} {
         allow read: if membro(hid);
         allow create: if membro(hid) && capturaValida();
+        allow update: if membro(hid) && resolveCaptura(hid, captureId);
+      }
+
+      // Cadastros: o membro lê, cria e altera. Ninguém apaga pelo cliente.
+      match /people/{pessoaId} {
+        allow read: if membro(hid);
+        allow create: if membro(hid) && pessoaValida() && !('uid' in request.resource.data);
+        allow update: if membro(hid) && pessoaValida()
+          && request.resource.data.get('uid', null) == resource.data.get('uid', null);
+      }
+
+      match /accounts/{contaId} {
+        allow read: if membro(hid);
+        allow create: if membro(hid) && contaValida(hid);
+        allow update: if membro(hid) && contaValida(hid)
+          && request.resource.data.tipo == resource.data.tipo;
+      }
+
+      match /cards/{cartaoId} {
+        allow read: if membro(hid);
+        allow create, update: if membro(hid) && cartaoValido(hid);
+      }
+
+      match /categories/{categoriaId} {
+        allow read: if membro(hid);
+        allow create: if membro(hid) && categoriaValida(hid);
+        allow update: if membro(hid) && categoriaValida(hid)
+          && ('mae' in request.resource.data) == ('mae' in resource.data);
+      }
+
+      // Lançamentos: o membro lê, cria, altera e apaga o manual. O importado
+      // espelha a planilha: o cliente muda nele só a categoria, e só o import
+      // (admin) o grava e o remove. O que veio do push, que a Cloud Function
+      // grava pelo Admin SDK, muda só a categoria e se apaga, e o cliente o
+      // recria só para desfazer o apagar. O vínculo com a recorrência nasce
+      // com o lançamento e não muda.
+      match /transactions/{lancamentoId} {
+        allow read: if membro(hid);
+        allow create: if membro(hid) && lancamentoValido(hid)
+          && (manualDoCliente(lancamentoId)
+            || (desfazCaptura(hid, lancamentoId) && naturezaDoPush()
+              && !('recorrencia' in request.resource.data)));
+        allow update: if membro(hid) && lancamentoValido(hid)
+          && request.resource.data.get('recorrencia', null) == resource.data.get('recorrencia', null)
+          && ((resource.data.origem == 'manual' && manualDoCliente(lancamentoId))
+            || (resource.data.origem in ['import', 'captura']
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categoria'])));
+        allow delete: if membro(hid) && resource.data.origem in ['manual', 'captura'];
+      }
+
+      // Compras no cartão: o membro lê, cria, altera e apaga a que lançou à mão.
+      // Na compra do push, que a Cloud Function grava pelo Admin SDK, o cliente
+      // muda só a categoria e o estorno e a apaga, e a recria só para desfazer
+      // o apagar.
+      match /purchases/{compraId} {
+        allow read: if membro(hid);
+        allow create: if membro(hid) && compraValida(hid)
+          && (request.resource.data.origem == 'manual' || desfazCaptura(hid, compraId));
+        allow update: if membro(hid) && compraValida(hid)
+          && ((resource.data.origem == 'manual' && request.resource.data.origem == 'manual')
+            || (resource.data.origem == 'captura'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categoria', 'estornadaEm'])));
+        allow delete: if membro(hid) && resource.data.origem in ['manual', 'captura'];
+      }
+
+      // Recorrências: o membro lê, cria e altera, e ninguém apaga, como nos
+      // cadastros: o previsto gerado aponta para a recorrência dele.
+      match /recurrences/{recorrenciaId} {
+        allow read: if membro(hid);
+        allow create, update: if membro(hid) && recorrenciaValida(hid);
+      }
+
+      // Âncoras: o membro lê, cria e confere de novo no mesmo dia, por cima.
+      // A conferência grava as das contas e a do caixa todo num lote só.
+      // Ninguém apaga, para guardar o histórico das conferências.
+      match /anchors/{ancoraId} {
+        allow read: if membro(hid);
+        allow create, update: if membro(hid) && ancoraValida(hid, ancoraId);
       }
     }
   }

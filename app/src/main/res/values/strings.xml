@@ -8,8 +8,12 @@
 
     <string name="home_conectado_como">Conectado como %1$s</string>
     <string name="home_conectado">Conectado</string>
-    <string name="home_em_construcao">O fluxo de caixa chega nos próximos ciclos.</string>
     <string name="home_sair">Sair</string>
+    <string name="home_cadastros">Cadastros</string>
+    <string name="home_lancamentos">Fluxo de caixa</string>
+
+    <string name="comum_escolher">Escolher</string>
+    <string name="comum_tentar_de_novo">Tentar de novo</string>
 
     <string name="coletor_servico">No Azul: lançamentos pelas notificações</string>
     <string name="coletor_titulo">Coletor de notificações</string>
@@ -25,4 +29,289 @@
     <string name="coletor_casa_verificando">Verificando…</string>
     <string name="coletor_casa_encontrada">Encontrada</string>
     <string name="coletor_casa_nao_encontrada">Ainda não criada. Nada é gravado até ela existir.</string>
+
+    <string name="cadastros_titulo">Cadastros</string>
+    <string name="cadastros_voltar">Voltar</string>
+    <string name="cadastros_adicionar">Adicionar</string>
+    <string name="cadastros_aba_pessoas">Pessoas</string>
+    <string name="cadastros_aba_contas">Contas</string>
+    <string name="cadastros_aba_cartoes">Cartões</string>
+    <string name="cadastros_aba_categorias">Categorias</string>
+    <string name="cadastros_sem_casa">A casa do casal não foi encontrada. Confira a conexão e tente de novo.</string>
+    <string name="cadastros_erro">Não foi possível ler os cadastros.</string>
+    <string name="cadastros_mostrar_arquivados">Mostrar arquivados</string>
+    <string name="cadastros_arquivado">Arquivado</string>
+    <string name="cadastros_falha_ao_salvar">O servidor recusou a gravação, e o cadastro voltou ao que era.</string>
+
+    <string name="cadastros_vazio_pessoas">Nenhuma pessoa cadastrada. A pessoa é titular de contas e cartões.</string>
+    <string name="cadastros_vazio_contas">Nenhuma conta cadastrada.</string>
+    <string name="cadastros_vazio_cartoes">Nenhum cartão cadastrado.</string>
+    <string name="cadastros_vazio_categorias">Nenhuma categoria cadastrada.</string>
+    <string name="cadastros_falta_pessoa">Cadastre antes uma pessoa, que é a titular.</string>
+    <string name="cadastros_falta_conta_corrente">Cadastre antes uma conta corrente no fluxo de caixa, onde a fatura é debitada.</string>
+
+    <string name="cadastros_pessoa_entrou">Entrou no app</string>
+    <string name="cadastros_pessoa_nao_entrou">Ainda não entrou no app</string>
+    <string name="cadastros_pessoa_sem_contas">Nenhuma conta</string>
+    <!-- Em português, o "one" cobre 0 e 1: o zero tem texto próprio, cadastros_pessoa_sem_contas. -->
+    <plurals name="cadastros_pessoa_contas">
+        <item quantity="one">%d conta</item>
+        <item quantity="other">%d contas</item>
+    </plurals>
+    <plurals name="cadastros_pessoa_cartoes">
+        <item quantity="one">%d cartão</item>
+        <item quantity="other">%d cartões</item>
+    </plurals>
+    <string name="cadastros_conta_detalhe">%1$s · %2$s</string>
+    <string name="cadastros_conta_no_fluxo">no fluxo de caixa</string>
+    <string name="cadastros_cartao_detalhe">%1$s · fecha dia %2$d, vence dia %3$d · débito em %4$s</string>
+    <string name="cadastros_cartao_finais">finais %1$s</string>
+    <string name="cadastros_categoria_primeiro_nivel">Categoria</string>
+    <string name="cadastros_categoria_sub">Subcategoria de %1$s</string>
+    <string name="cadastros_desconhecido">(não encontrado)</string>
+
+    <string name="cadastros_nova_pessoa">Nova pessoa</string>
+    <string name="cadastros_nova_conta">Nova conta</string>
+    <string name="cadastros_novo_cartao">Novo cartão</string>
+    <string name="cadastros_nova_categoria">Nova categoria</string>
+    <string name="cadastros_nome">Nome</string>
+    <string name="cadastros_nome_completo">Nome completo (opcional)</string>
+    <string name="cadastros_nome_completo_dica">Como nos avisos do banco. Com ele, o Pix entre contas da casa vira transferência.</string>
+    <string name="cadastros_tipo">Tipo</string>
+    <string name="cadastros_tipo_caixa">Conta corrente</string>
+    <string name="cadastros_tipo_investimento">Investimento</string>
+    <string name="cadastros_tipo_fixo">O tipo não muda depois de criada.</string>
+    <string name="cadastros_fluxo_de_caixa">Fluxo de caixa</string>
+    <string name="cadastros_fluxo_de_caixa_dica">O saldo desta conta entra no fluxo de caixa.</string>
+    <string name="cadastros_titular">Titular</string>
+    <string name="cadastros_conta_debito">Débito da fatura</string>
+    <string name="cadastros_dia_fechamento">Dia do fechamento</string>
+    <string name="cadastros_dia_vencimento">Dia do vencimento</string>
+    <string name="cadastros_dias_aviso">Com os dias novos, as compras antigas deste cartão também mudam de fatura, e uma fatura já paga pode ser descontada de novo. Depois de salvar, confira as faturas no fluxo de caixa.</string>
+    <string name="cadastros_banco">Banco</string>
+    <string name="cadastros_banco_nenhum">Nenhum</string>
+    <string name="cadastros_banco_dica">É por ele que o aviso do banco acha onde cair.</string>
+    <string name="cadastros_finais">Finais do cartão</string>
+    <string name="cadastros_finais_exemplo">0001, 5678</string>
+    <string name="cadastros_finais_dica">Os 4 últimos dígitos de cada cartão desta fatura, como o físico e o virtual.</string>
+    <string name="cadastros_mae">Dentro de</string>
+    <string name="cadastros_mae_nenhuma">Nenhuma: é uma categoria</string>
+    <string name="cadastros_nivel_fixo">É uma categoria. O nível não muda depois de criada.</string>
+    <string name="cadastros_salvar">Salvar</string>
+    <string name="cadastros_cancelar">Cancelar</string>
+    <string name="cadastros_arquivar">Arquivar</string>
+    <string name="cadastros_restaurar">Restaurar</string>
+    <string name="cadastros_contador">%1$d/%2$d</string>
+
+    <string name="cadastros_erro_nome_vazio">Dê um nome.</string>
+    <string name="cadastros_erro_nome_longo">O nome tem até %1$d caracteres.</string>
+    <string name="cadastros_erro_titular">Escolha o titular.</string>
+    <string name="cadastros_erro_conta_debito">Escolha uma conta corrente do fluxo de caixa para o débito.</string>
+    <string name="cadastros_erro_conta_debita_cartao">Esta conta debita a fatura de um cartão ativo e não sai do fluxo de caixa.</string>
+    <string name="cadastros_erro_dia">O dia vai de %1$d a %2$d.</string>
+    <string name="cadastros_erro_finais">Cada final tem 4 dígitos, separados por vírgula.</string>
+    <string name="cadastros_erro_finais_max">O cartão tem até %1$d finais, de 4 dígitos cada.</string>
+    <string name="cadastros_erro_final_repetido">Um destes finais já é de outro cartão ativo do mesmo banco.</string>
+    <string name="cadastros_erro_mae">Escolha uma categoria de primeiro nível.</string>
+    <string name="cadastros_erro_tipo">O tipo da conta não muda depois de criada.</string>
+    <string name="cadastros_erro_nivel">A categoria não muda de nível depois de criada.</string>
+    <string name="cadastros_erro_indisponivel">Os cadastros ainda não carregaram.</string>
+
+    <string name="lancamentos_titulo">Fluxo de caixa</string>
+    <string name="lancamentos_voltar">Voltar</string>
+    <string name="lancamentos_adicionar">Adicionar</string>
+    <string name="lancamentos_mes_anterior">Mês anterior</string>
+    <string name="lancamentos_proximo_mes">Próximo mês</string>
+    <string name="lancamentos_vazio">Nenhum lançamento neste mês.</string>
+    <string name="lancamentos_sem_casa">A casa do casal não foi encontrada. Confira a conexão e tente de novo.</string>
+    <string name="lancamentos_erro">Não foi possível ler os lançamentos.</string>
+    <string name="lancamentos_previsto">Previsto</string>
+    <string name="lancamentos_realizado">Realizado</string>
+    <string name="lancamentos_planilha">planilha</string>
+    <string name="lancamentos_recorrente">recorrente</string>
+    <string name="lancamentos_do_push">push</string>
+    <string name="lancamentos_recorrencias">Recorrências</string>
+    <string name="lancamentos_realizar">Marcar como realizado</string>
+    <string name="lancamentos_desconhecido">(não encontrado)</string>
+
+    <string name="lancamentos_novo">Novo lançamento</string>
+    <string name="lancamentos_natureza">Tipo</string>
+    <string name="lancamentos_receita">Receita</string>
+    <string name="lancamentos_despesa">Despesa</string>
+    <string name="lancamentos_fatura">Fatura</string>
+    <string name="lancamentos_transferencia">Transferência</string>
+    <string name="lancamentos_cartao">Cartão</string>
+    <string name="lancamentos_parcelas">Parcelas</string>
+    <string name="lancamentos_parcelas_dica">De 1 a %1$d.</string>
+    <string name="lancamentos_compra_na_fatura">Entra na fatura que vence em %1$s.</string>
+    <string name="lancamentos_compra_nas_faturas">Uma parcela em cada fatura, de %1$s a %2$s.</string>
+    <string name="lancamentos_valor">Valor</string>
+    <string name="lancamentos_valor_exemplo">Exemplo: 1.234,56</string>
+    <string name="lancamentos_data">Data</string>
+    <string name="lancamentos_descricao">Descrição</string>
+    <string name="lancamentos_status">Status</string>
+    <string name="lancamentos_conta">Conta</string>
+    <string name="lancamentos_sem_conta">Sem conta</string>
+    <string name="lancamentos_de">De</string>
+    <string name="lancamentos_para">Para</string>
+    <string name="lancamentos_fora_do_fluxo">%1$s (fora do fluxo)</string>
+    <!-- A linha da transferência na lista: de onde o dinheiro sai e para onde vai. -->
+    <string name="lancamentos_de_para">%1$s → %2$s</string>
+    <string name="lancamentos_categoria">Categoria</string>
+    <string name="lancamentos_sem_categoria">Sem categoria</string>
+    <string name="lancamentos_subcategoria">%1$s › %2$s</string>
+    <string name="lancamentos_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui muda só a categoria.</string>
+    <string name="compras_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui mudam só a categoria e o estorno.</string>
+    <string name="lancamentos_importado">Veio da planilha. Data, valor e status se corrigem nela, e aqui muda só a categoria.</string>
+    <string name="lancamentos_contador">%1$d/%2$d</string>
+    <string name="lancamentos_salvar">Salvar</string>
+    <string name="lancamentos_cancelar">Cancelar</string>
+    <string name="lancamentos_apagar">Apagar</string>
+    <string name="lancamentos_ok">OK</string>
+
+    <string name="lancamentos_apagado">Lançamento apagado.</string>
+    <string name="lancamentos_compra_apagada">Compra apagada.</string>
+    <string name="lancamentos_desfazer">Desfazer</string>
+    <string name="lancamentos_falha_ao_salvar">O servidor recusou a gravação, e o lançamento voltou ao que era.</string>
+    <string name="lancamentos_falha_ao_apagar">O servidor recusou apagar, e o lançamento voltou à lista.</string>
+
+    <string name="lancamentos_falha_ao_conferir">O servidor recusou o saldo conferido.</string>
+
+    <string name="fluxo_todas">Todas · %1$s</string>
+    <string name="fluxo_conta">%1$s · %2$s</string>
+    <string name="fluxo_sem_conferencia">sem conferência</string>
+    <string name="fluxo_saldo_anterior">Saldo anterior</string>
+    <string name="fluxo_conta_sem_conferencia">Esta conta não tem saldo conferido até o fim deste mês.</string>
+    <string name="fluxo_casa_sem_conferencia">Nenhum saldo conferido até o fim deste mês.</string>
+    <!-- As colunas da planilha: o previsto é "a receber" ou "a pagar", e o realizado, "recebido" ou "pago". -->
+    <string name="fluxo_a_receber">a receber</string>
+    <string name="fluxo_recebido">recebido</string>
+    <string name="fluxo_a_pagar">a pagar</string>
+    <string name="fluxo_pago">pago</string>
+    <!-- A compra do dia do fechamento já vai para a fatura seguinte. -->
+    <string name="fluxo_fatura_fecha">fecha em %1$s</string>
+    <string name="fluxo_fatura_fechada">fechada em %1$s</string>
+
+    <string name="faturas_datas">%1$s · vence em %2$s · debitada em %3$s</string>
+    <string name="faturas_valor_dica">A soma das compras. Troque pelo valor do banco quando ele for diferente.</string>
+    <string name="faturas_valor_gravado">Valor gravado: a compra nova e o estorno deste ciclo não mudam mais a fatura. As compras somam %1$s.</string>
+    <string name="faturas_compras">Compras</string>
+    <string name="faturas_sem_compras">Nenhuma compra lançada nesta fatura.</string>
+    <string name="faturas_parcela">%1$s %2$d/%3$d</string>
+    <!-- O detalhe da compra estornada, riscada ou não. -->
+    <string name="faturas_estornada_em">estornada em %1$s</string>
+    <!-- A linha do crédito, com o nome da loja. -->
+    <string name="faturas_estorno">Estorno: %1$s</string>
+    <string name="faturas_voltar_as_compras">Voltar às compras</string>
+    <string name="faturas_voltou_as_compras">A fatura voltou à soma das compras.</string>
+
+    <string name="conferencia_nenhuma">Nenhum saldo conferido</string>
+    <string name="conferencia_em">No banco hoje, pelo app. Conferido em %1$s.</string>
+    <!-- Só aparece com pelo menos uma conta sem conferência. -->
+    <plurals name="conferencia_contas_sem_conferencia">
+        <item quantity="one">%d conta sem conferência</item>
+        <item quantity="other">%d contas sem conferência</item>
+    </plurals>
+    <string name="conferencia_conferir">Conferir</string>
+    <string name="conferencia_titulo">Conferir os saldos</string>
+    <string name="conferencia_instrucao">Digite o saldo de cada conta como o app do banco mostra agora. Todas entram, e a conta zerada vai com 0.</string>
+    <string name="conferencia_sem_contas">Nenhuma conta está no fluxo de caixa. Marque uma em Cadastros → Contas.</string>
+    <string name="conferencia_esperado">O app espera: %1$s</string>
+    <string name="conferencia_primeira">Primeira conferência: o saldo vira o ponto de partida.</string>
+    <string name="conferencia_trocar_sinal">Trocar o sinal do saldo</string>
+    <string name="conferencia_exemplo">Exemplo: 1.234,56, ou -50,00 no negativo</string>
+    <string name="conferencia_diferenca">Diferença: %1$s</string>
+    <string name="conferencia_bate">Bate com o app.</string>
+    <string name="conferencia_sem_conta">Sem conta, desde a última conferência: %1$s</string>
+    <string name="conferencia_total">Total pelo app: %1$s</string>
+    <string name="conferencia_diferenca_total">Diferença no total: %1$s</string>
+    <string name="conferencia_total_bate">O total bate com o app.</string>
+    <string name="conferencia_dica">A diferença é o que falta lançar ou marcar com ✓.</string>
+    <string name="conferencia_dica_sem_conta">A diferença de uma conta pode ser um lançamento sem conta: dê a conta a ele.</string>
+
+    <string name="lancamentos_erro_descricao_vazia">Escreva a descrição.</string>
+    <string name="lancamentos_erro_descricao_longa">A descrição tem até %1$d caracteres.</string>
+    <string name="lancamentos_erro_valor">Digite um valor maior que zero.</string>
+    <string name="lancamentos_erro_realizado_futuro">O realizado já está no banco: a data vai até hoje.</string>
+    <string name="lancamentos_erro_conta">Escolha uma conta do fluxo de caixa.</string>
+    <string name="lancamentos_erro_conta_transferencia">Uma das duas contas tem de ser do fluxo de caixa.</string>
+    <string name="lancamentos_erro_contra_conta">Escolha duas contas diferentes.</string>
+    <string name="lancamentos_erro_categoria">Escolha uma categoria que exista.</string>
+    <string name="lancamentos_erro_natureza">O app lança à mão receita, despesa e transferência.</string>
+    <string name="lancamentos_erro_importado">No lançamento da planilha, só a categoria muda.</string>
+    <string name="lancamentos_erro_do_push">No que veio do aviso do banco, só a categoria muda.</string>
+    <string name="lancamentos_erro_recorrencia">O vínculo com a recorrência não muda.</string>
+    <string name="lancamentos_erro_indisponivel">Os lançamentos ainda não carregaram.</string>
+    <string name="lancamentos_erro_cartao">Esta fatura não bate com um cartão da casa.</string>
+    <string name="compras_erro_parcelas">As parcelas vão de 1 a %1$d, com pelo menos um centavo cada.</string>
+    <string name="compras_erro_cartao">Escolha um cartão ativo da casa.</string>
+    <string name="compras_erro_origem">Na compra que veio do aviso do banco, só a categoria e o estorno mudam.</string>
+    <string name="compras_erro_estorno">O estorno não pode ser de antes da compra.</string>
+    <string name="compras_estornada">Estornada</string>
+    <string name="compras_estornada_dica">A loja devolveu a compra inteira.</string>
+    <string name="compras_estorno_data">Data do estorno</string>
+    <string name="compras_estorno_riscada">A compra fica riscada e sai da soma da fatura.</string>
+    <string name="compras_estorno_credito">A fatura da compra já tinha fechado nesse dia: o crédito de %1$s entra na que vence em %2$s.</string>
+    <string name="compras_erro_indisponivel">As compras ainda não carregaram.</string>
+
+    <string name="recorrencias_titulo">Recorrências</string>
+    <string name="recorrencias_voltar">Voltar</string>
+    <string name="recorrencias_adicionar">Adicionar</string>
+    <string name="recorrencias_sem_casa">A casa do casal não foi encontrada. Confira a conexão e tente de novo.</string>
+    <string name="recorrencias_erro">Não foi possível ler as recorrências.</string>
+    <string name="recorrencias_vazio">Nenhuma recorrência. O salário, o aluguel e as contas de todo mês cadastrados aqui viram previsto sozinhos no fluxo de caixa.</string>
+    <string name="recorrencias_mostrar_arquivadas">Mostrar arquivadas</string>
+    <string name="recorrencias_arquivada">Arquivada</string>
+    <string name="recorrencias_falha_ao_salvar">O servidor recusou a gravação, e a recorrência ficou como era.</string>
+    <string name="recorrencias_sem_conexao">Sem conexão, a recorrência não foi salva. Salvar precisa de rede, para levar a mudança ao previsto já nascido.</string>
+    <string name="recorrencias_todo_dia">todo dia %1$d</string>
+    <string name="recorrencias_enesimo_dia_util">%1$dº dia útil</string>
+    <string name="recorrencias_conta_fora">A conta saiu do fluxo de caixa, e o previsto não nasce. Escolha outra conta.</string>
+
+    <string name="recorrencias_nova">Nova recorrência</string>
+    <string name="recorrencias_como_nasce">O previsto nasce no fluxo de caixa até o fim do mês que vem, de hoje em diante.</string>
+    <string name="recorrencias_mudanca">A mudança vale também para o previsto já nascido que ninguém editou, e arquivar o apaga.</string>
+    <string name="recorrencias_regra">Repete</string>
+    <string name="recorrencias_dia_fixo">Dia fixo</string>
+    <string name="recorrencias_dia_util">Dia útil</string>
+    <string name="recorrencias_dia">Dia do mês</string>
+    <string name="recorrencias_qual_dia_util">Qual dia útil</string>
+    <string name="recorrencias_dica_dia_fixo">No mês mais curto, vale o último dia.</string>
+    <string name="recorrencias_dica_dia_util">De segunda a sexta, sem feriado nacional, Carnaval, Sexta-feira Santa e Corpus Christi. No mês com menos, vale o último.</string>
+    <string name="recorrencias_salvar">Salvar</string>
+    <string name="recorrencias_cancelar">Cancelar</string>
+    <string name="recorrencias_arquivar">Arquivar</string>
+    <string name="recorrencias_reativar">Reativar</string>
+
+    <string name="recorrencias_erro_dia">O dia vai de 1 a %1$d.</string>
+    <string name="recorrencias_erro_natureza">Só receita e despesa se repetem.</string>
+    <string name="recorrencias_erro_indisponivel">As recorrências ainda não carregaram.</string>
+
+    <string name="caixa_de_entrada_titulo">Caixa de entrada</string>
+    <string name="caixa_de_entrada_voltar">Voltar</string>
+    <string name="caixa_de_entrada_sem_casa">A casa do casal não foi encontrada. Confira a conexão e tente de novo.</string>
+    <string name="caixa_de_entrada_erro">Não foi possível ler a caixa de entrada.</string>
+    <string name="caixa_de_entrada_vazio">Nada para ver. O aviso do push que não vira lançamento sozinho aparece aqui.</string>
+    <plurals name="caixa_de_entrada_faixa">
+        <item quantity="one">%d aviso para ver</item>
+        <item quantity="other">%d avisos para ver</item>
+    </plurals>
+    <string name="caixa_de_entrada_detalhe">%1$s · %2$s</string>
+    <string name="caixa_de_entrada_nao_entendida">O app não reconheceu este aviso. Lance à mão ou descarte.</string>
+    <string name="caixa_de_entrada_sem_cartao">Nenhum cartão ativo deste banco tem o final do aviso. Ponha o banco e os finais no cartão, em Cadastros, e toque em Ler de novo.</string>
+    <string name="caixa_de_entrada_cartao_ambiguo">Mais de um cartão ativo deste banco serve para o aviso. Confira os finais em Cadastros, ou lance à mão.</string>
+    <string name="caixa_de_entrada_sem_conta">O banco não tem conta corrente ativa. Ponha o banco na conta, em Cadastros, e toque em Ler de novo.</string>
+    <string name="caixa_de_entrada_conta_ambigua">O banco tem mais de uma conta corrente no fluxo de caixa. Lance à mão na conta certa.</string>
+    <string name="caixa_de_entrada_conta_fora_do_fluxo">A conta corrente deste banco está fora do fluxo de caixa. Marque-a em Cadastros e toque em Ler de novo, ou lance à mão.</string>
+    <string name="caixa_de_entrada_contra_conta_ambigua">É um Pix entre contas da casa, e a outra pessoa tem mais de uma conta corrente. Lance como transferência, com a conta certa.</string>
+    <string name="caixa_de_entrada_sem_compra">É um estorno, e nenhuma compra do cartão tem esta loja e este valor. Se ela está na fatura com outro nome, marque-a como estornada e descarte o aviso. Se ela falta, lance-a no fluxo de caixa e toque em Ler de novo.</string>
+    <string name="caixa_de_entrada_falha_na_leitura">O serviço falhou, e este aviso não chegou a ser lido. Toque em Ler de novo.</string>
+    <string name="caixa_de_entrada_sem_cadastro">O aviso não achou a conta ou o cartão onde cair.</string>
+    <string name="caixa_de_entrada_lancar">Lançar</string>
+    <string name="caixa_de_entrada_descartar">Descartar</string>
+    <string name="caixa_de_entrada_ler_de_novo">Ler de novo</string>
+    <string name="caixa_de_entrada_descartada">Aviso descartado.</string>
+    <string name="caixa_de_entrada_desfazer">Desfazer</string>
+    <string name="caixa_de_entrada_falha_ao_salvar">O servidor recusou a gravação, e o aviso voltou à caixa.</string>
+    <string name="caixa_de_entrada_aviso">Aviso do banco</string>
 </resources>

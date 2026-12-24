@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -26,12 +27,19 @@ import br.com.rodorush.noazul.ui.coletor.EstadoColetor
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 
 /**
- * Tela provisória depois do login, até o fluxo de caixa existir.
+ * Tela inicial depois do login: o estado do coletor e o caminho para o fluxo de caixa e os
+ * cadastros.
  *
  * @param coletor a seção do coletor de notificações, separada para o preview não depender do Koin.
  */
 @Composable
-fun HomeScreen(usuario: Usuario, onSair: () -> Unit, coletor: @Composable () -> Unit) {
+fun HomeScreen(
+    usuario: Usuario,
+    onSair: () -> Unit,
+    onCadastros: () -> Unit,
+    onLancamentos: () -> Unit,
+    coletor: @Composable () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -47,12 +55,10 @@ fun HomeScreen(usuario: Usuario, onSair: () -> Unit, coletor: @Composable () -> 
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(16.dp))
+        FilledTonalButton(onClick = onLancamentos) { Text(stringResource(R.string.home_lancamentos)) }
         Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.home_em_construcao),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-        )
+        FilledTonalButton(onClick = onCadastros) { Text(stringResource(R.string.home_cadastros)) }
         Spacer(Modifier.height(24.dp))
         coletor()
         Spacer(Modifier.height(32.dp))
@@ -64,7 +70,7 @@ fun HomeScreen(usuario: Usuario, onSair: () -> Unit, coletor: @Composable () -> 
 @Composable
 private fun HomeScreenPreview() {
     NoAzulTheme {
-        HomeScreen(Usuario(uid = "uid", nome = "Fulano"), onSair = {}) {
+        HomeScreen(Usuario(uid = "uid", nome = "Fulano"), onSair = {}, onCadastros = {}, onLancamentos = {}) {
             ColetorSecao(
                 estado = EstadoColetor(acessoNotificacoes = true, bateriaSemRestricao = false, casa = EstadoCasa.ENCONTRADA),
                 onAbrirAcesso = {},

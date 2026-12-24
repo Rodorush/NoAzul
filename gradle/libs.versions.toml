@@ -14,6 +14,7 @@ googleid = "1.2.1"
 coroutines = "1.11.0"
 customlogs = "0.1.0"
 junit = "4.13.2"
+orgJson = "20261213"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -38,6 +39,7 @@ kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-cor
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 customlogs = { module = "io.github.rodorush:customlogs", version.ref = "customlogs" }
 junit = { module = "junit:junit", version.ref = "junit" }
+org-json = { module = "org.json:json", version.ref = "orgJson" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

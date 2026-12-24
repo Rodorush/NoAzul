@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- O app com a casa inventada, para as capturas de tela do README. A permissão DUMP, que o
+             shell do adb tem e os outros apps não, deixa só o adb abrir. -->
+        <activity
+            android:name=".demonstracao.DemonstracaoActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:taskAffinity="br.com.rodorush.noazul.demonstracao" />
+    </application>
+</manifest>

@@ -14,18 +14,20 @@
 ## Sumário
 
 1. [Sobre o projeto](#sobre-o-projeto)
-2. [Funcionalidades](#funcionalidades)
-3. [Arquitetura](#arquitetura)
-4. [Fluxo de dados](#fluxo-de-dados)
-5. [Pré-requisitos](#pré-requisitos)
-6. [Configuração e instalação](#configuração-e-instalação)
-7. [Estrutura do repositório](#estrutura-do-repositório)
-8. [Testes](#testes)
-9. [Segurança e privacidade](#segurança-e-privacidade)
-10. [Limitações conhecidas](#limitações-conhecidas)
-11. [Roteiro](#roteiro)
-12. [Licença](#licença)
-13. [Autor](#autor)
+2. [Demonstração](#demonstração)
+3. [Funcionalidades](#funcionalidades)
+4. [Arquitetura](#arquitetura)
+5. [Fluxo de dados](#fluxo-de-dados)
+6. [Pré-requisitos](#pré-requisitos)
+7. [Configuração e instalação](#configuração-e-instalação)
+8. [Estrutura do repositório](#estrutura-do-repositório)
+9. [Cloud Function](#cloud-function)
+10. [Testes](#testes)
+11. [Segurança e privacidade](#segurança-e-privacidade)
+12. [Limitações conhecidas](#limitações-conhecidas)
+13. [Roteiro](#roteiro)
+14. [Licença](#licença)
+15. [Autor](#autor)
 
 ---
 
@@ -33,7 +35,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento: por enquanto o app Android faz login com Google e coleta as notificações dos apps de banco, sem interpretá-las ainda, e um script lê e confere a planilha de referência. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento. Por enquanto, o app Android faz login com Google e coleta as notificações dos apps de banco, e uma Cloud Function as lança: a compra no crédito vai para a fatura do cartão, e o débito e o Pix, para a conta. O app também lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -41,13 +43,31 @@ O app nasce de uma planilha de fluxo de caixa diário que funciona há anos, e m
 
 - **Partir do saldo real conferido.** O saldo de cada dia é o saldo atual mais o que ainda está **previsto** até aquela data. O que já foi **realizado** está no saldo do banco.
 - **Cartão é uma linha de fatura.** As compras alimentam a fatura prevista sozinhas, e o fluxo de caixa trabalha com a fatura.
-- **Caixa paga as despesas; investimento é patrimônio.** Conta corrente e carteira entram no fluxo de caixa. Conta de investimento entra só no patrimônio, e o dinheiro passa de uma para a outra por transferência (aporte e resgate).
+- **O fluxo de caixa é das contas marcadas.** Cada conta, corrente ou de investimento, entra no fluxo de caixa se tiver a marca "Fluxo de caixa": uma caixinha que paga as contas entra, e uma conta corrente parada fica fora. Todas compõem o patrimônio, e o dinheiro entra no fluxo ou sai dele por transferência (aporte e resgate).
 
 Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objetivo é o contrário:
 
 - a compra chega pelo push do banco;
 - o previsto do mês seguinte nasce das recorrências;
 - a categoria vem sugerida e nunca é obrigatória.
+
+O app não copia o formato da planilha: ele trabalha conta a conta, e a referência dos números é o saldo de cada conta no banco. A planilha segue em uso durante a construção, como referência aproximada, e é importada no fim, com ajuste, antes de sair de cena.
+
+---
+
+## Demonstração
+
+As telas mostram uma casa inventada: pessoas, lojas e valores não são de ninguém.
+
+| Fluxo de caixa | Fatura do cartão | Conferência |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o saldo negativo em vermelho no aluguel e na fatura e de volta ao positivo no salário"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, e uma compra estornada, riscada"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com uma conta que bate com o app e outra com diferença"> |
+| O saldo depois de cada lançamento, com o negativo em vermelho | As compras que formam a fatura, com parcela e estorno | O saldo de cada conta no banco e a diferença |
+
+| Caixa de entrada | Recorrências | Cadastros |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/caixa-de-entrada.png" width="240" alt="Caixa de entrada com dois avisos de banco, cada um com o motivo de não ter sido lançado e os botões Lançar e Descartar"> | <img src="docs/screenshots/recorrencias.png" width="240" alt="Lista de recorrências, com o dia do mês ou o dia útil, a conta, a categoria e o valor de cada uma"> | <img src="docs/screenshots/cadastros.png" width="240" alt="Cadastro das contas, com duas contas correntes no fluxo de caixa e uma reserva de investimento fora dele"> |
+| O aviso do banco que não virou lançamento sozinho | O que gera o previsto do mês seguinte | As contas, com a marca do fluxo de caixa |
 
 ---
 
@@ -58,18 +78,101 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 
 ### Coletor de notificações
 - Lê só as notificações dos apps de banco e da Carteira do Google listados em `captura/Allowlist.kt`. As dos outros apps são descartadas antes de o texto ser lido.
-- Grava o texto bruto e o canal da notificação em `households/{hid}/captures`, sem interpretá-los. A maioria dos bancos manda a propaganda num canal próprio, e o parser vai descartá-la por ele. Com o cache offline do Firestore, a captura feita sem rede sobe quando a conexão volta, e a casa sai do cache quando a consulta ao servidor falha por rede.
+- Grava o texto bruto e o canal da notificação em `households/{hid}/captures`, sem interpretá-los. A maioria dos bancos manda a propaganda num canal próprio, e a Cloud Function a descarta por ele. Com o cache offline do Firestore, a captura feita sem rede sobe quando a conexão volta, e a casa sai do cache quando a consulta ao servidor falha por rede.
 - Descarta o resumo de grupo, a notificação sem título nem texto e a repetição da mesma notificação, para a mesma compra não virar duas capturas. A repetição é a mesma notificação com o mesmo texto e a mesma hora: duas compras iguais no mesmo lugar viram duas capturas.
+
+### Lançamento pelo push
+- A [Cloud Function](#cloud-function) lê cada captura nova. A compra no cartão de crédito vira compra na fatura do cartão, à vista, e o débito, o Pix, a TED e o cashback viram lançamento realizado na conta corrente do banco.
+- O cartão é o do banco do aviso com o final dele entre os finais do cartão. Sem final no aviso, como no Mercado Pago, é o único cartão ativo do banco. A conta é a conta corrente ativa do banco, no fluxo de caixa ([Banco e finais](#cadastros)).
+- A propaganda, o lembrete e o aviso sem dinheiro movido não lançam nada. O mesmo aviso do mesmo app em até 10 s é a repetição dele e também não lança.
+- **Pix entre contas da casa:** vira uma transferência só, com De e Para, e não receita nem despesa. A pessoa é reconhecida pelo nome completo do cadastro ([Cadastros](#cadastros)).
+  - Quando os dois bancos avisam, com até 5 min entre um e outro, o segundo aviso fica como duplicado do primeiro.
+  - Quando só um avisa, a outra conta é a única conta corrente ativa da outra pessoa. Se ela tem mais de uma, o aviso vai para a [Caixa de entrada](#caixa-de-entrada) e sai de lá se o do outro banco chegar.
+  - O Pix de quem não tem outra conta no app veio de fora e continua receita ou despesa.
+- A Carteira do Google repete o aviso do banco da compra e do Pix por aproximação e não lança: o aviso dela fica como duplicado do aviso do banco de mesmo valor que chega em até 60 s, antes ou depois.
+- **Estorno:** o aviso do Mercado Pago de que a loja devolveu o dinheiro não lança nada. Ele marca como estornada a compra do cartão com a mesma loja e o mesmo valor, a mais recente se houver mais de uma ([Faturas do cartão](#faturas-do-cartão)). Sem essa compra, como no estorno de uma parte do valor, ele vai para a [Caixa de entrada](#caixa-de-entrada).
+- Os bancos com parser são Nubank, Inter, Mercado Pago, Bradesco e XP, nos formatos dos avisos que já chegaram. O aviso que nenhum parser entende, o que não acha a conta ou o cartão, o estorno sem a compra, o Pix da casa sem a outra conta certa, o da Carteira sem o do banco e o que falhou na leitura por mais de 1 hora vão para a [Caixa de entrada](#caixa-de-entrada).
+
+### Caixa de entrada
+- O aviso do push que não vira lançamento sozinho: o que nenhum parser reconhece (`naoEntendida`), o da Carteira do Google sem o aviso do banco, que também fica `naoEntendida`, e o reconhecido que não acha a conta, o cartão, a compra do estorno ou a outra conta do Pix da casa (`semCadastro`). O que falhou na leitura por mais de 1 hora também fica `semCadastro`. O da Carteira e o do Pix da casa saem sozinhos quando o aviso do banco que faltava chega. Uma faixa no topo do fluxo de caixa diz quantos esperam e leva à caixa. Sem aviso à espera, a faixa não aparece.
+- Cada aviso mostra o app, o dia e a hora, o título e o texto como chegaram e, no `semCadastro`, o que faltou, como "nenhum cartão ativo deste banco tem o final do aviso". O mais novo vem primeiro.
+- **Lançar:** abre o formulário do lançamento com o dia do aviso, o título como descrição e o texto no topo, para ler o valor. Vale receita, despesa, transferência ou compra no cartão, como no lançamento à mão. O lançamento e a saída do aviso da caixa sobem juntos. O lançamento fica manual e se edita e se apaga como os outros.
+- **Descartar:** para o aviso que não move dinheiro ou que já está lançado, com Desfazer. O descartado se apaga em 30 dias.
+- **Ler de novo:** no aviso sem a conta ou o cartão, depois de cadastrar o que faltava, no estorno sem a compra, depois de lançá-la no fluxo de caixa, e no que falhou na leitura. A Cloud Function lê o aviso de novo e o lança, com a marca "push", ou marca a compra como estornada.
 
 ### Tela inicial
 - Mostra o que falta liberar para o coletor funcionar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
+- Leva ao fluxo de caixa e aos cadastros.
+
+### Fluxo de caixa
+- O fluxo de caixa de um mês, como a aba da planilha: os lançamentos em ordem de data, com as setas para o mês anterior e o seguinte. O previsto fica em amarelo, como a célula prevista da planilha.
+- **Saldo linha a linha:** a primeira linha é o saldo anterior, o do fim do mês anterior, e cada lançamento mostra embaixo do valor o saldo depois dele. O saldo negativo fica em vermelho. No mesmo dia, as entradas vêm antes das saídas.
+- **A coluna da planilha:** cada lançamento diz onde cairia na planilha. O previsto é "a receber" ou "a pagar", e o realizado, "recebido" ou "pago".
+- **Por conta:** no topo, "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o saldo de hoje no banco. Tocar numa conta mostra só os lançamentos dela, com o saldo dela. O lançamento sem conta aparece só em "Todas". Com uma conta escolhida, o lançamento novo já vem nela.
+- O realizado com data até a âncora aparece com o valor e não muda o saldo, porque já está no saldo conferido, como o realizado na planilha. Em "Todas", o mesmo vale para a transferência entre contas do fluxo e para o lançamento de conta fora do fluxo.
+- Cada mês parte das conferências de até o fim dele, como a aba da planilha parte da conferência dela. O mês que acabou antes da primeira conferência fica sem saldo.
+- **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta do fluxo de caixa e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto. O realizado é o que já está no banco, então não tem data futura. O tipo "Cartão" lança uma compra, que vai para a fatura do cartão ([Faturas do cartão](#faturas-do-cartão)).
+- **Transferência:** de uma conta para outra da casa, com De e Para no lugar da conta e da categoria. É um lançamento só, que mexe nas duas contas, e não é receita nem despesa.
+  - As duas contas são diferentes, e pelo menos uma é do fluxo de caixa. A outra pode ser de qualquer tipo, e a conta fora do fluxo aparece com "(fora do fluxo)".
+  - O Pix entre contas do fluxo sai de uma e entra na outra, e o total não muda. O aporte, para uma conta fora do fluxo, tira do total, e o resgate põe.
+  - Na lista, a linha mostra "De → Para". Numa conta, ela aparece com o lado dela: "a pagar" ou "pago" na conta de onde o dinheiro sai, e "a receber" ou "recebido" na conta onde ele entra.
+  - Com uma conta escolhida no topo, o De da transferência nova já vem nela.
+- **Realizar:** o ✓ marca o previsto como realizado, sem abrir o formulário. O previsto de data futura foi pago adiantado e passa para hoje. O atrasado mantém a data, porque o caso comum é marcar depois o que foi pago no dia.
+- **Apagar:** o lançamento feito à mão ou vindo do push se apaga, e o aviso oferece Desfazer.
+- **Previsto da recorrência:** nasce das [Recorrências](#recorrências), com a marca "recorrente", e se realiza, se edita e se apaga como o lançado à mão. O botão de repetir, na barra, leva às recorrências.
+- **Lançamento do push:** vem do aviso do banco ([Lançamento pelo push](#lançamento-pelo-push)), realizado, com a marca "push". Aqui muda só a categoria: valor, data e descrição são os do aviso. Ele se apaga, com Desfazer.
+- **Caixa de entrada:** com aviso do push à espera, uma faixa abaixo da conferência diz quantos são e leva à [Caixa de entrada](#caixa-de-entrada).
+- **Lançamento da planilha:** vem do import ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)), com a marca "planilha". Ele espelha a planilha. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
+- O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas. A transferência é gravada na conta do lado do fluxo de caixa, com a outra em `contraConta`, e o valor leva o sinal dessa conta: o aporte é negativo, e o resgate, positivo (`lancamento/Transferencia.kt`).
+- Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
+
+### Faturas do cartão
+- **Compra no cartão:** o botão de adicionar tem o tipo "Cartão", com cartão, valor, data, descrição, parcelas e categoria opcional. A compra não vira linha do fluxo de caixa: a linha é a fatura do cartão.
+- **A fatura da compra:** a que fecha depois dela. A compra do dia do fechamento já vai para a fatura seguinte. O formulário mostra o vencimento da fatura em que a compra entra.
+- **Vencimento:** no dia do cartão, no mês do fechamento se o vencimento vem depois dele, e no mês seguinte se não. O dia 31 cai no último dia do mês mais curto. O vencimento fora de dia útil passa para o dia útil seguinte, pelo mesmo calendário das recorrências.
+- **Parcelas:** a compra parcelada põe uma parcela em cada fatura seguida, com o resto dos centavos na primeira. A parcelada que já corria antes do app entra com as parcelas que faltam e a data de hoje.
+- **A linha da fatura:** "Fatura" e o nome do cartão, no vencimento, na conta de débito do cartão, prevista, com "fecha em" ou "fechada em". O valor é a soma das parcelas do ciclo e muda sozinho com a compra nova. O ✓ marca a fatura como paga, como os outros previstos.
+- **Tocar na fatura** mostra o fechamento, o vencimento, a conta de débito e as compras, com a parcela de cada uma. Tocar numa compra a abre para editar ou apagar, com Desfazer. A compra do push tem a marca "push", e nela mudam só a categoria e o estorno.
+- **Compra estornada:** a que o aviso do banco ou a chave "Estornada", no formulário da compra, marca com o dia do estorno.
+  - Se a fatura dela ainda não tinha fechado nesse dia, a compra aparece riscada e sai da soma.
+  - Se já tinha, o banco cobra a compra nessa fatura: ela continua lá, com o dia do estorno, e a fatura aberta no dia do estorno ganha a linha "Estorno" e o nome da loja, com o valor positivo.
+  - Na parcelada, a regra vale para cada parcela, e o crédito junta as já cobradas.
+  - A fatura que os estornos zeram fica no fluxo de caixa, sem o ✓.
+- **Valor do banco:** trocar o valor da fatura e salvar grava a fatura com ele. Daí em diante, a compra nova e o estorno do ciclo não mudam mais a fatura, e o formulário mostra quanto as compras somam. "Voltar às compras" apaga o valor gravado e oferece Desfazer.
+- O cartão arquivado continua com as faturas das compras dele.
+
+### Saldo conferido
+- No topo do fluxo de caixa, cada conta do fluxo mostra o que o app espera no banco hoje, e "Todas", a soma delas. Embaixo fica o dia da última conferência, e a conta do fluxo que ainda não foi conferida aparece num aviso.
+- **Conferir:** um campo por conta ativa do fluxo de caixa, com o nome dela. O casal digita o saldo de cada uma como o app do banco mostra, e o app mostra, antes de gravar, o que espera em cada conta, a diferença de cada uma e a do total. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente, que o botão "+/−" do campo põe e tira.
+- Todas as contas são conferidas juntas: o Salvar só habilita com todos os campos preenchidos, e a conta zerada vai com 0. Conferir de novo no mesmo dia troca os saldos daquele dia.
+- O realizado sem conta entra no total, fora dos campos. Quando ele explica a diferença de uma conta, o total bate, e basta dar a conta a ele.
+
+### Recorrências
+- O salário, o aluguel e as contas de todo mês, com valor, descrição e, opcionais, conta do fluxo de caixa e categoria, como no lançamento. Só receita e despesa se repetem, com valor fixo.
+- **O dia:** um dia fixo do mês, de 1 a 31, que no mês mais curto cai no último dia, ou o N-ésimo dia útil, de 1 a 23, como o salário do 5º dia útil. Dia útil é de segunda a sexta, fora os feriados nacionais e os dias sem expediente bancário (a segunda e a terça de Carnaval, a Sexta-feira Santa e Corpus Christi), como no calendário da ANBIMA. No mês com menos dias úteis, vale o último.
+- **O previsto nasce sozinho:** com o fluxo de caixa aberto, cada recorrência ativa grava o previsto até o fim do mês seguinte, só com data de hoje em diante, porque o que já passou está no saldo do banco. O mês que já nasceu não nasce de novo, nem depois de o previsto dele ser apagado.
+- **Mudar a recorrência** leva junto o previsto de data futura que ninguém editou. Se o dia novo já passou no mês, o previsto fica no dia dele e recebe o resto da mudança. O previsto editado, o realizado e o de data passada ficam como estão. Salvar precisa de rede: sem conexão, a tela avisa, e nada é gravado.
+- **Arquivar** apaga o previsto de data futura que ninguém editou, e **reativar** o devolve. Junto volta o previsto do mês corrente e do seguinte que tinha sido apagado à mão.
+- A recorrência numa conta que saiu do fluxo de caixa não gera e aparece na lista com aviso.
+- Nada se apaga: a recorrência arquivada sai da lista e volta pela chave "Mostrar arquivadas".
+
+### Cadastros
+- Pessoas, contas, cartões e categorias da casa, numa aba cada, com criar, editar e arquivar. Nada se apaga: o item arquivado sai da lista e volta pela chave "Mostrar arquivados".
+- **Pessoa** é titular de contas e cartões. Ela existe antes de entrar no app, e o uid dela se liga pelo script ([Criar a casa do casal](#3-criar-a-casa-do-casal)). A lista mostra quantas contas e cartões ativos cada pessoa tem e se ela já entrou no app. O nome completo, opcional, é o que os bancos escrevem nos avisos, e é por ele que o Pix entre contas da casa vira transferência. Acento e maiúscula não importam.
+- **Conta** é conta corrente (caixa) ou investimento. O tipo não muda depois de criada.
+- **Fluxo de caixa:** a chave da conta diz se o saldo dela entra no fluxo de caixa, qualquer que seja o tipo. A conta corrente nasce marcada, e o investimento, desmarcado; até ser tocada, a chave da conta nova acompanha o tipo escolhido. A marca muda quando o casal quiser, menos na conta que debita a fatura de um cartão ativo, que fica no fluxo. A lista mostra "no fluxo de caixa" nas contas marcadas.
+- **Cartão** tem titular, dia de fechamento e de vencimento, e a conta corrente do fluxo de caixa onde a fatura é debitada.
+- **Banco e finais:** a conta e o cartão dizem o banco, opcional, e o cartão diz os finais, os 4 últimos dígitos de cada cartão da mesma fatura, como o físico e o virtual. São eles que ligam o aviso do banco à conta e ao cartão. O mesmo final não se repete em dois cartões ativos do mesmo banco. O banco do cartão novo vem do da conta de débito até ser escolhido.
+- **Categoria** tem dois níveis: a subcategoria fica sob uma categoria de primeiro nível e pode trocar de categoria, mas nenhuma muda de nível depois de criada.
+- Sem rede, o cadastro já aparece na lista e sobe quando a conexão volta. Se o servidor recusar, o item volta ao que era, e a tela avisa.
 
 ### Casa do casal
 - Os dados do casal ficam numa "casa" no Firestore, e só os membros dela leem e escrevem. A casa nasce por script admin ([Criar a casa do casal](#3-criar-a-casa-do-casal)).
 
-### Leitura da planilha de referência
-- Lê as abas mensais da planilha de fluxo de caixa (`.xlsx`) e devolve a âncora de saldo e os lançamentos de cada mês, com status previsto ou realizado ([Ler a planilha de referência](#4-ler-a-planilha-de-referência)).
+### Leitura e import da planilha
+- Lê as abas mensais da planilha de fluxo de caixa (`.xlsx`) e devolve a âncora de saldo e os lançamentos de cada mês, com status previsto ou realizado ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)).
 - Confere cada aba contra a própria planilha: as somas das colunas e o saldo acumulado da última linha.
+- Grava na casa os lançamentos das abas até o mês corrente. Importar de novo atualiza o que mudou na planilha, sem duplicar.
 
 O que vem depois está no [Roteiro](#roteiro).
 
@@ -80,10 +183,10 @@ O que vem depois está no [Roteiro](#roteiro).
 | Parte | Pasta | Tecnologia |
 |---|---|---|
 | App Android | `app/` | Kotlin, Jetpack Compose, Material 3, Koin, Firestore com cache offline, Firebase Auth |
-| Backend | `functions/` (planejado, C2) | Cloud Functions em TypeScript |
+| Backend | `functions/` | Cloud Function de 2ª geração em TypeScript, no Node 22, com o Admin SDK |
 | Web | `hosting/` (planejado, C5) | React, Vite e TypeScript, estático no Firebase Hosting |
 | Regras do Firestore | `firestore.rules`, `firestore-tests/` | Regras de segurança, testadas no emulador com `@firebase/rules-unit-testing` |
-| Scripts | `scripts/` | Node, sem dependências. O da casa grava com a sessão da Firebase CLI |
+| Scripts | `scripts/` | Node, sem dependências. Os que gravam na casa usam a sessão da Firebase CLI |
 
 - **Captura no app, interpretação no backend.** O app grava o texto bruto, e o parser de cada banco roda numa Cloud Function. Quando um banco muda o texto do aviso, a correção é um deploy, sem reinstalar o app. Pelo mesmo motivo, a lista dos canais de propaganda de cada banco fica no servidor: o usuário não desliga nada no celular.
 - **Compartilhamento.** Os dados ficam numa "casa" no Firestore, e só os membros dela leem e escrevem. A casa nasce por script admin: o app ainda não cria casa nem convida.
@@ -105,13 +208,51 @@ NotificationListenerService (app Android)
 Firestore: households/{hid}/captures
         │
         ▼
-Cloud Function: parser por banco              (planejado, C2)
-        │
+Cloud Function interpretarCaptura (parser por banco)
+  • propaganda, aviso sem dinheiro e repetição: não lançam
+  • Carteira do Google: duplicada do aviso do banco de mesmo valor
+  • não entendido, sem a conta ou o cartão, estorno sem a compra, ou Carteira sem par: caixa de entrada no app, que lança à mão
+  • compra no crédito ──► households/{hid}/purchases, e o estorno marca a compra que já está lá
+        │  débito, Pix, TED e cashback
         ▼
-Lançamentos → faturas → saldo projetado       (planejado)
+Firestore: households/{hid}/transactions      ◄── lançamento à mão no app
+        │                                     ◄── import da planilha (scripts/planilha.mjs)
+        │                                     ◄── previsto das recorrências (households/{hid}/recurrences)
+        ▼
+Saldo projetado → fluxo de caixa no app       ◄── faturas, das compras em households/{hid}/purchases
+        ▲
+Firestore: households/{hid}/anchors           ◄── conferência conta a conta no app
 ```
 
-O saldo projetado do dia D soma as âncoras de saldo das contas caixa, os realizados depois da âncora e os previstos até D.
+O saldo projetado do dia D soma as âncoras de saldo das contas do fluxo de caixa, os realizados depois da âncora e os previstos até D. A âncora é o saldo conferido no fim do dia dela, e o realizado com data até esse dia já está nela. O motor desse cálculo está em `fluxo/SaldoProjetado.kt`, e o fluxo do mês linha a linha, em `fluxo/FluxoDoMes.kt`:
+
+- Vale a âncora mais recente de cada conta do fluxo e a do caixa todo. O lançamento sem conta, ou de conta sem âncora própria, segue a do caixa todo.
+- O previsto entra na data dele, mesmo atrasado. O realizado entra só com data depois da âncora que ele segue.
+- O aporte, de uma conta do fluxo para uma de fora, é saída, e o resgate é entrada. A transferência entre contas do fluxo soma zero.
+- O saldo é o do fim de cada dia. O menor saldo do período vem com a data, e no empate vale o primeiro dia.
+- Numa conta só, vale a âncora dela e o que cada lançamento move nela, com a transferência que chega com o sinal trocado. A âncora do caixa todo e o lançamento sem conta ficam de fora, e a conta sem âncora própria não tem saldo só dela.
+- O fluxo do mês usa as âncoras de até o fim do mês, e a última linha de cada dia tem o saldo projetado do dia.
+
+A âncora nasce da conferência no app (`fluxo/Conferencia.kt`) e fica em `households/{hid}/anchors`, uma por conta por dia, com o id `conta-{id}-AAAA-MM-DD`, e a do caixa todo com o id `caixa-AAAA-MM-DD`:
+
+- **O que o app espera em cada conta** é a última âncora dela mais os realizados dela com data depois da âncora, até hoje. O previsto não entra, porque ainda não está no banco. O total é o saldo projetado de hoje sem os previstos.
+- **A conferência grava a âncora de cada conta no fim de ontem:** o saldo informado menos o que os realizados de hoje movem na conta. Assim o realizado de hoje entra no saldo, lançado antes ou depois da conferência.
+- **A âncora do caixa todo guarda o que não tem âncora própria**, como o lançamento sem conta. A conferência a grava junto com as das contas, num lote só, com o oposto do que os realizados de hoje sem âncora própria movem, quase sempre zero. O realizado sem conta de até ontem já está nos saldos informados, e o de hoje em diante entra no total.
+- A âncora do caixa todo que veio antes, da planilha ou de uma conferência de campo único, perde a vigência na primeira conferência conta a conta.
+
+O previsto das recorrências nasce pelo `recorrencia/Recorrencias.kt`, e a recorrência fica em `households/{hid}/recurrences`:
+
+- **O previsto é um lançamento** em `transactions`, com o id `{recorrência}-AAAA-MM` e o campo `recorrencia`, que aponta para ela e não muda. O id fixo impede o mesmo mês de nascer duas vezes.
+- **`geradoAte`** guarda o último mês gerado. A geração segue nos meses depois dele, até o seguinte ao de hoje, e grava o novo `geradoAte` junto, numa transação que cria só o previsto que ainda não existe. Assim o mesmo mês gerado nos dois celulares não sobrescreve o previsto editado nem o realizado.
+- **Salvar a recorrência** é outra transação: relê no servidor a recorrência e o previsto já gerado e grava ela e o previsto que segue a mudança. O previsto intocado é o igual ao que a versão gravada gera no mesmo mês. Assim o previsto que o outro celular realizou não volta a previsto, e o `geradoAte` não anda para trás. Reativar volta o `geradoAte` ao mês anterior ao de hoje, para o previsto apagado no arquivamento renascer.
+- O dia útil sai de `recorrencia/DiasUteis.kt`, com os feriados móveis calculados a partir da Páscoa.
+
+A fatura de cada cartão nasce pelo `fatura/Faturas.kt`, e a compra fica em `households/{hid}/purchases`:
+
+- **A fatura que é a soma das compras não é gravada.** O app a calcula das compras e dos cartões e a junta aos lançamentos antes do saldo projetado, como um previsto na conta de débito do cartão. A compra que a Cloud Function grava entra do mesmo jeito.
+- **A fatura gravada** fica em `transactions`, com o id `fatura-{cartão}-AAAA-MM`, do mês do vencimento, e o campo `cartao`. Ela nasce do ✓ ou do valor do banco e toma o lugar da soma das compras. O id fixo deixa uma fatura por cartão por mês, mesmo com os dois celulares gravando.
+- **O valor da compra** é a compra inteira, negativo como a despesa, e a parcela sai da divisão pelo número de parcelas.
+- **O estorno** é só o dia dele, no campo `estornadaEm` da compra, que mantém o valor. O app compara esse dia com o fechamento da fatura de cada parcela e decide se a risca ou se a devolve como crédito.
 
 ---
 
@@ -125,6 +266,7 @@ O saldo projetado do dia D soma as âncoras de saldo das contas caixa, os realiz
   - [Firebase CLI](https://firebase.google.com/docs/cli).
   - Java 21 ou mais novo, que o emulador do Firestore exige.
 - **Para o leitor da planilha:** Node 22 ou mais novo, pelo `node --test` com glob.
+- **Para a Cloud Function:** Node 22, a Firebase CLI e o projeto no plano Blaze, que as Cloud Functions exigem.
 
 ---
 
@@ -150,20 +292,26 @@ Sem a casa, o coletor descarta as notificações, e a tela inicial do app avisa.
 O script precisa da Firebase CLI logada (`firebase login`) com uma conta dona do projeto. Ele grava com a sessão dela, por cima das regras, e não usa chave de conta de serviço. O projeto é o `default` do `.firebaserc`, ou o de `FIREBASE_PROJECT`. O script acha o firebase-tools pelo `firebase` do `PATH`, ou na pasta de `FIREBASE_TOOLS_DIR`.
 
 ```bash
-node scripts/casa.mjs criar <uid> [<uid>]    # cria a casa
-node scripts/casa.mjs adicionar <hid> <uid>  # põe o segundo membro
+node scripts/casa.mjs criar <uid> [<uid>]             # cria a casa
+node scripts/casa.mjs adicionar <hid> <uid>           # põe o segundo membro
+node scripts/casa.mjs ligar <hid> <pessoaId> <uid>    # liga a pessoa da casa ao uid dela
 ```
 
-### 4. Ler a planilha de referência
+O `ligar` vem depois de a pessoa ser cadastrada no app, e o id dela está em `households/{hid}/people`, no console do Firebase. O uid tem de ser membro da casa. Um uid se liga a uma pessoa só, e a pessoa ligada não troca de uid.
 
-A planilha de fluxo de caixa é a referência do app até a aprovação em uso diário. O script lê uma cópia dela em `dados-reais/`, que o git ignora, e ainda não grava na casa.
+### 4. Ler e importar a planilha
+
+A planilha de fluxo de caixa do casal é importada no fim da construção, com ajuste, antes de sair de cena (C7). O script lê uma cópia dela em `dados-reais/`, que o git ignora, confere as abas e grava o histórico na casa.
 
 ```bash
 node scripts/planilha.mjs dados-reais/planilha.xlsx [--regras <json>] [--json <saída>] [--hoje AAAA-MM-DD]
+node scripts/planilha.mjs dados-reais/planilha.xlsx --casa <hid> [--gravar] [--ate AAAA-MM]
 ```
 
 - **Abas lidas:** as de nome `MM-AAAA` ou `Resumo mês MM-AAAA`, com o cabeçalho Data, Descrição, A Receber, Recebido, A Pagar, Pago e S.Acumulado. As outras abas e as colunas a partir da H ficam de fora.
 - **Âncora e status:** a linha 2 ("Saldo…") é a âncora do mês. O status sai dos valores, não da cor: é previsto quando há A Receber sem Recebido ou A Pagar sem Pago. Numa aba de mês anterior ao `--hoje`, o previsto que sobrou entra como realizado.
+- **Âncora conferida:** a âncora já inclui todo realizado da aba, mesmo o de data depois da linha 2, porque o S.Acumulado soma só os previstos. Por isso ela vale como conferida no dia do último realizado da aba (`ancora.conferidaEm` no `--json`).
+- **Saldo da planilha:** o `--json` traz, em `saldoPlanilha`, o S.Acumulado da última linha e o menor dele, com a data da linha, lidos sem calcular. É o gabarito do saldo projetado do app.
 - **Tipo do lançamento:** a linha cuja descrição começa por `Cartão ` é fatura. A transferência para conta própria vem do arquivo de regras.
 - **Erros:** data fora do mês da aba, cabeçalho diferente e soma ou saldo que não batem com a planilha param o script com código 1. A data errada se corrige na planilha.
 
@@ -179,6 +327,36 @@ O arquivo de regras fica em `dados-reais/planilha-regras.json`, lido sem `--regr
 
 O `--json` grava o resultado completo, com dado real: o destino é `dados-reais/`.
 
+**Import para a casa.** Com `--casa`, o script compara os lançamentos das abas com os importados da casa e imprime, por mês, quantos são novos, quantos mudam, quantos ficam iguais e quantos saem. Nada é gravado sem `--gravar`. Ele grava com a sessão da Firebase CLI, como o script da casa ([Criar a casa do casal](#3-criar-a-casa-do-casal)), em `households/{hid}/transactions`.
+
+- **Meses:** os das abas até o `--ate`, que por padrão é o mês de `--hoje`. A aba de mês futuro fica de fora. O mês que o casal fechar no app em paralelo com a planilha também fica de fora: passe no `--ate` o mês anterior a ele. O import avisa quando um mês importado já tem lançamento feito à mão, que é o sinal desse mês.
+- **Sem duplicar:** o id do importado sai do mês, da data e da descrição. Mudar na planilha o valor ou o status de uma linha atualiza o mesmo lançamento e mantém a categoria posta no app. Mudar a data ou a descrição troca o lançamento por outro. A linha apagada da planilha sai da casa, mas só nos meses importados.
+- **Transferência:** a linha do arquivo de regras vira transferência para a conta da casa cujo nome e tipo são os do `destino` e do `tipo`. Ela precisa existir, ativa e única, antes do import.
+- **Erros:** com erro em alguma aba do intervalo, ou sem a conta de uma transferência, nada é gravado.
+
+### 5. Implantar a Cloud Function
+
+```bash
+cd functions && npm ci && cd ..
+firebase deploy --only firestore
+FUNCTIONS_DISCOVERY_TIMEOUT=120 firebase deploy --only functions
+```
+
+- **A ordem:** o Firestore vai primeiro, porque a regra que aceita a compra e o lançamento do push precisa estar no ar antes de o app recebê-los. O mesmo deploy aplica o `firestore.indexes.json`, que liga a política de TTL no campo `expiraEm` das capturas.
+- **O predeploy** compila e roda os testes de `functions/`, e para sem publicar se um deles falha. O Cloud Build não compila de novo: o `gcp-build` vazio do `package.json` o impede ([documentação](https://cloud.google.com/docs/buildpacks/nodejs)).
+- **A nova tentativa:** a `interpretarCaptura` tem `retry`, e a Firebase CLI pede confirmação no primeiro deploy com ele. Sem terminal interativo, ela para e pede `--force`.
+- **O `FUNCTIONS_DISCOVERY_TIMEOUT`**, em segundos, dá tempo à Firebase CLI para carregar o código e ler as funções. Num clone em `/mnt/c` operado pelo WSL, a carga leva quase 30 s, e o prazo padrão é de 10 s.
+
+**Reprocessar.** A Function lê a captura quando ela é gravada com o status `nova`. A captura de antes do deploy, a que um parser novo passa a entender e a que ganhou a conta ou o cartão que faltava se leem de novo pelo script, com a sessão da Firebase CLI, como o da casa:
+
+```bash
+node scripts/capturas.mjs reprocessar <hid> [--status nova,naoEntendida,semCadastro] [--desde AAAA-MM-DD] [--gravar]
+node scripts/capturas.mjs relancar <hid> --id <captura>[,<captura>] [--gravar]
+node scripts/capturas.mjs exportar <hid> [--saida <json>]
+```
+
+O `reprocessar` mostra quantas capturas voltariam a `nova`, e nada muda sem `--gravar`. A captura lançada fica fora do padrão: voltando a `nova`, ela recria o que o casal apagou. A Function não troca o que já lançou. Para a captura lançada que ela passou a ler de outro jeito, o `relancar` apaga o que veio do push e volta a captura a `nova`, num lote só. Ele recusa a que o casal lançou à mão ou apagou e a do estorno, e avisa quando o lançamento tem categoria ou estorno, que se perdem. O `exportar` grava as capturas em `dados-reais/capturas.json`, a entrada do teste dos parsers com o dado real.
+
 ---
 
 ## Estrutura do repositório
@@ -188,24 +366,47 @@ NoAzul/
 ├── app/                          App Android
 │   ├── src/main/java/br/com/rodorush/noazul/
 │   │   ├── auth/                 Login com Google
+│   │   ├── cadastro/             Pessoas, contas, cartões e categorias, com a validação
 │   │   ├── captura/              Coletor e allowlist
+│   │   ├── caixadeentrada/       Capturas pendentes e o que o casal faz com elas
 │   │   ├── casa/                 Casa do casal no Firestore
+│   │   ├── lancamento/           Lançamentos, a validação e o valor em reais
+│   │   ├── fluxo/                Saldo projetado, fluxo do mês, conferência e âncoras
+│   │   ├── fatura/               Compras no cartão, faturas e a validação da compra
+│   │   ├── recorrencia/          Recorrências, dias úteis e a geração do previsto
 │   │   ├── di/                   Módulos do Koin
 │   │   └── ui/                   Telas em Compose
+│   ├── src/debug/                Demonstração: o app com uma casa inventada, só no build debug
 │   ├── src/test/                 Testes unitários (JUnit)
+│   ├── src/testDebug/            Testes da demonstração
 │   └── google-services.json      (não versionado)
+├── functions/                    Cloud Function interpretarCaptura
+│   └── src/
+│       ├── index.ts              O gatilho em households/{hid}/captures
+│       ├── processar.ts          A transação: duplicata, leitura e gravação
+│       ├── classificar.ts        Canal, parser e valor: o que a captura é
+│       ├── lancar.ts             O cartão ou a conta e o documento gravado
+│       ├── vizinhas.ts           A repetição do aviso e o par da Carteira do Google
+│       ├── transferencia.ts      O Pix entre contas da casa
+│       ├── bancos.ts             Pacote, banco, canais de propaganda e parser
+│       ├── parsers/              Um parser por banco
+│       └── test/                 Testes, com o dado real e no emulador
 ├── firestore-tests/              Testes das regras, no emulador
 ├── scripts/
-│   ├── casa.mjs                  Cria a casa e põe membros
-│   ├── planilha.mjs              Lê e confere a planilha de referência
-│   └── planilha/                 Leitor de .xlsx, interpretação das abas e testes
+│   ├── casa.mjs                  Cria a casa, põe membros e liga a pessoa ao uid
+│   ├── capturas.mjs              Exporta, reprocessa e relança as capturas da casa
+│   ├── planilha.mjs              Lê e confere a planilha do casal e grava o histórico na casa
+│   ├── planilha/                 Leitor de .xlsx, interpretação das abas, import e testes
+│   └── lib/                      Cliente do Firestore pela sessão da Firebase CLI
 ├── docs/
 │   ├── estado.md                 Estado do projeto e próximo passo
+│   ├── screenshots/              Capturas de tela da Demonstração
 │   └── sprints/                  Registro de cada ciclo fechado
 ├── gradle/
 │   └── libs.versions.toml        Catálogo central de versões
 ├── firestore.rules               Regras do Firestore
-├── firebase.json                 Regras e emulador
+├── firestore.indexes.json        TTL das capturas ignoradas
+├── firebase.json                 Regras, índices, Function e emuladores
 ├── .firebaserc                   Projeto Firebase padrão
 ├── dados-reais/                  (não versionado) dado real para testes locais
 ├── local.properties              (não versionado)
@@ -217,11 +418,77 @@ NoAzul/
 
 ---
 
+## Cloud Function
+
+O backend mora em `functions/`, com runtime `nodejs22`. O ponto de entrada é `functions/src/index.ts`, compilado para `functions/lib/index.js`, que exporta a `interpretarCaptura`, de 2ª geração, um gatilho `onDocumentWritten` em `households/{hid}/captures/{id}`. Ela roda em `southamerica-east1`, a região do Firestore, e grava pelo Admin SDK, por cima das regras.
+
+### interpretarCaptura
+
+Roda a cada escrita numa captura e só segue quando a captura fica com o status `nova`: a gravação do coletor, a do `reprocessar`, a do "Ler de novo" e a do Desfazer do descarte na caixa de entrada, e nenhuma das dela. Numa transação (`functions/src/processar.ts`):
+
+1. Relê a captura e para se ela já não está `nova`.
+2. **Repetição** (`functions/src/vizinhas.ts`): procura a captura do mesmo pacote, com o mesmo título e o mesmo texto, de até 10 s antes. Achando, grava `duplicada`, com `duplicadaDe`. No empate do instante, vale a de menor id, e as duas chegam à mesma resposta. Os 10 s separam a Carteira do Google, que repete o aviso em até 1,2 s, de dois Pix iguais de verdade, feitos com 25 s entre eles.
+3. **Leitura** (`functions/src/classificar.ts`), nesta ordem:
+   - da Carteira do Google sai só o valor, na compra e no Pix por aproximação (o passo seguinte); o aviso dela em outro formato vai para a caixa de entrada com valor e é `informativo` sem ele;
+   - o pacote do `adb shell cmd notification post`, do build debug, é `ignorada`, com o motivo `teste`;
+   - o canal de propaganda e o de lembrete do banco são `ignorada`, sem ler o texto;
+   - o parser do banco reconhece a compra no crédito, o estorno, a compra no débito, a entrada e a saída;
+   - o aviso sem valor em reais é `ignorada`, com o motivo `informativo`;
+   - o resto é `naoEntendida`.
+4. **Carteira do Google** (`functions/src/vizinhas.ts`): o aviso dela repete o do banco e nunca lança, porque não diz se a compra foi no crédito ou no débito. Ela procura o aviso de app de banco com o mesmo valor, de até 60 s antes ou depois, que não seja `duplicada`, e fica com o mais próximo. O valor do aviso do banco sai do parser ou, no aviso que ele não entende, do primeiro valor em reais do texto. O estorno, que tem o valor da compra, não entra. Cada aviso do banco tem no máximo uma captura da Carteira.
+   - Achando, a Carteira fica `duplicada`, com `duplicadaDe` apontando o aviso do banco.
+   - Sem achar, ela fica `naoEntendida` e vai para a caixa de entrada.
+   - O aviso do banco que chega depois, lançado, `semCadastro` ou `naoEntendida`, absorve na mesma transação a Carteira da janela que ficou sem par ou que ainda está `nova`, menos a que repete outra captura da Carteira. Ela vira `duplicada` dele e sai da caixa de entrada.
+5. **Estorno** (`functions/src/estorno.ts`): grava o dia dele em `estornadaEm`, na compra do cartão do banco com o mesmo valor e a mesma loja, sem diferença de caixa nem de acento, de até o dia do estorno e ainda não estornada. Vale a mais recente. A captura fica `lancada`, com o `lancamento` apontando para a compra, e não segue adiante.
+   - Sem a compra, ela fica `semCadastro`, com o motivo `semCompra`.
+   - A captura que já aponta para uma compra não marca de novo, nem outra: o estorno que o casal desmarcou no app não volta no reprocessamento.
+6. **Pix entre contas da casa** (`functions/src/transferencia.ts`): vale para a entrada e a saída cujo outro lado é uma pessoa da casa, pelo `nomeCompleto` dela ou porque o aviso diz que é o próprio titular. O nome seguido do CPF ou do CNPJ é o da conta de empresa, que não está no app, e não conta.
+   - Procura o par: o aviso de outro banco no sentido contrário, com o mesmo valor, de até 5 min antes ou depois, com os titulares das duas contas batendo com os nomes. Vale o mais próximo, e cada aviso tem um par só.
+   - Com o par já lançado, a captura fica `duplicada` dele. Com o par ainda `nova` ou `semCadastro`, ela lança a transferência, e o par vira `duplicada` dela na mesma transação.
+   - Sem par, a outra conta é a única conta corrente ativa, com banco, da outra pessoa. Com mais de uma, a captura fica `semCadastro`, com o motivo `contraContaAmbigua`. Sem nenhuma, ela segue como receita ou despesa.
+   - A transferência é gravada como a do app: a `conta` é o lado do fluxo de caixa, a `contraConta` é o outro, e o valor leva o sinal da `conta`.
+7. **Destino** (`functions/src/lancar.ts`): a compra no crédito vai para o cartão ativo do banco com o final do aviso entre os finais dele, ou, sem final, para o único cartão ativo do banco. O resto vai para a conta corrente ativa do banco no fluxo de caixa. Sem um deles, ou com mais de um, a captura fica `semCadastro`, com o motivo.
+8. **Gravação:** a compra vai para `purchases/cap-{id}`, à vista, e o resto para `transactions/cap-{id}`, realizado, com a data do aviso no fuso de Brasília. Os dois têm `origem: 'captura'` e `captura` com o id dela. O documento nasce só se ainda não existe: o reprocessamento não troca a categoria posta no app. A captura fica `lancada`, com o caminho do documento em `lancamento`. A `lancada` que volta a `nova` recria o documento que o casal apagou, e por isso o `reprocessar` a deixa de fora, a não ser que o `--status` a peça.
+
+**Falha na leitura** (`functions/src/tentativa.ts`): o gatilho tem `retry`, e o erro, como o Firestore fora do ar, repete a chamada. A leitura que passa de 30 s também conta como falha. A captura que ainda falha 1 hora depois de gravada vai para a caixa de entrada como `semCadastro`, com o motivo `falhaNaLeitura`. O log leva o id, o tipo e o código do erro, nunca a mensagem.
+
+O banco sai do pacote da notificação (`functions/src/bancos.ts`), com o mesmo id do campo `banco` da conta e do cartão no app. Os parsers (`functions/src/parsers/`) cobrem só os formatos vistos em capturas reais:
+
+| Banco | Crédito | Estorno | Débito | Entrada | Saída |
+|---|---|---|---|---|---|
+| Nubank | compra aprovada, com o final | | compra no débito | transferência recebida | |
+| Inter | compra no crédito, com o final | | | | |
+| Mercado Pago | pagamento na fatura do cartão, sem o final | dinheiro devolvido pela loja | | cashback e Pix recebido | |
+| Bradesco | | | compra no débito | Pix e TED recebidos | Pix enviado |
+
+O aviso da fatura do Mercado Pago e da XP e a propaganda do canal geral do Mercado Pago são `informativo`. Os outros bancos da allowlist ainda não têm parser.
+
+**O status da captura:** `lancada`, `ignorada` (com o `motivo`: `propaganda`, `informativo` ou `teste`), `duplicada` (com o `duplicadaDe`: a captura repetida, o aviso do banco, na da Carteira do Google, ou o do outro banco, no Pix da casa), `semCadastro` (com o `motivo`: `semCartao`, `cartaoAmbiguo`, `semConta`, `contaAmbigua`, `contaForaDoFluxo`, `contraContaAmbigua`, `semCompra` ou `falhaNaLeitura`) e `naoEntendida`. A Function grava também o `processadaEm`. A cada leitura, a captura fica só com os campos do resultado novo: a reprocessada perde o motivo, a origem da duplicata, o lançamento e o `expiraEm` do resultado anterior.
+
+**A captura que o casal resolve.** A `naoEntendida` e a `semCadastro` esperam na [Caixa de entrada](#caixa-de-entrada), e o app as muda só assim:
+- a lançada à mão fica `lancada`, com o `lancamento` em `transactions/cap-{id}` ou `purchases/cap-{id}`, de `origem: 'manual'`, gravado no mesmo lote. O id é o mesmo que a Function daria, e a leitura nova não lança outro;
+- a descartada fica `ignorada`, com o motivo `descartada` e o `expiraEm`;
+- a `semCadastro` lida de novo, e a descartada no Desfazer, voltam a `nova`, sem o motivo e sem o `expiraEm`.
+
+**TTL.** A captura `ignorada`, a descartada pelo app inclusive, e a `duplicada` levam o `expiraEm`, 30 dias depois do aviso, e o Firestore a apaga pela política de TTL do `firestore.indexes.json`. As outras ficam.
+
+**Log:** só o id da captura e o resultado, sem texto nem valor.
+
+---
+
 ## Testes
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor e dos view models.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, da conferência, dos dias úteis, da geração do previsto, das faturas, das capturas pendentes, dos view models e da casa inventada da demonstração, em cada dia de um ano.
+
+O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final, a última linha do fluxo do mês e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
+
+```bash
+node scripts/planilha.mjs dados-reais/planilha.xlsx --json dados-reais/planilha.json
+```
+
+O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar outra vez.
 
 ### Regras do Firestore
 
@@ -239,11 +506,30 @@ npm test
 node --test "scripts/planilha/*.test.mjs"
 ```
 
-Os testes montam planilhas sintéticas. O teste com a planilha real lê `dados-reais/planilha.xlsx` e é pulado quando ela não existe.
+Os testes montam planilhas sintéticas, inclusive os do import, que conferem o id estável e o que muda num reimport. O teste com a planilha real lê `dados-reais/planilha.xlsx` e é pulado quando ela não existe.
+
+### Cloud Function
+
+```bash
+cd functions
+npm ci
+npm test                 # parsers, leitura e destino, com fixtures sintéticas
+npm run test:emulador    # a Function no emulador, com o Firestore do emulador
+```
+
+As fixtures seguem o formato dos avisos reais, com nome, valor e final inventados. O teste com o dado real lê `dados-reais/capturas.json`, que o `scripts/capturas.mjs exportar` grava, e é pulado sem ele. Ele confere que todo aviso de dinheiro movido é reconhecido e imprime a contagem por resultado e o maior intervalo entre os dois bancos que avisam o mesmo Pix, sem texto nem valor. O teste no emulador sobe com o projeto `demo-noazul` e confere a compra, a transferência, a propaganda, a repetição em 5 s e em 30 s, a Carteira do Google, o Pix entre contas da casa, o estorno e o reprocessamento.
 
 ### No aparelho
 
-No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'texto'` gera uma notificação que o coletor grava. O pacote dela, `com.android.shell`, entra na allowlist só no debug, e o canal gravado é `shell_cmd`.
+No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'texto'` gera uma notificação que o coletor grava. O pacote dela, `com.android.shell`, entra na allowlist só no debug, e o canal gravado é `shell_cmd`. A Cloud Function a marca como `ignorada`, com o motivo `teste`.
+
+**A demonstração.** O build debug abre as mesmas telas sobre uma casa inventada (`app/src/debug/`), que fica na memória e não passa pelo Firebase. As capturas de tela da [Demonstração](#demonstração) saem dela. Só o adb a abre:
+
+```bash
+adb shell am start -n br.com.rodorush.noazul/.demonstracao.DemonstracaoActivity
+```
+
+As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Ela é só de leitura: salvar e apagar não mudam nada.
 
 ---
 
@@ -252,11 +538,18 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 - **Login** pelo Firebase Authentication, com conta Google. O app não guarda senha.
 - **Regras do Firestore** em `firestore.rules`, testadas no emulador.
   - Só os membros leem a casa.
-  - O cliente só cria captura, no formato do coletor e em nome de quem grava. Não altera nem apaga.
+  - O cliente cria captura no formato do coletor e em nome de quem grava, e ninguém apaga. A captura pendente, `naoEntendida` ou `semCadastro`, o membro resolve na caixa de entrada mudando só o status e os campos do resultado. A lançada à mão aponta para o lançamento ou a compra `cap-{id}` gravado no mesmo lote. A descartada leva o motivo `descartada` e o `expiraEm` de 30 dias depois do aviso. Só a `semCadastro` e a descartada voltam a `nova`. O texto do aviso não muda, e a lançada não volta.
+  - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que a marca do fluxo de caixa é booleana, que o cartão debita numa conta corrente do fluxo de caixa, o formato do banco e dos finais e que a subcategoria fica sob uma categoria de primeiro nível. O nome completo da pessoa é opcional, com até 100 caracteres. O uid dela só o admin grava.
+  - Nos lançamentos, o membro cria, altera e apaga o manual, de receita, despesa ou transferência. A transferência manual tem as duas contas, diferentes, e a conta do lado do fluxo de caixa. No importado, muda só a categoria, e só o import o grava e o remove. No que veio do push, muda só a categoria, e o membro o apaga e o recria só com o id `cap-{captura}` de uma captura da casa, que é o Desfazer. A transferência do push volta com as duas contas, diferentes. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é do fluxo de caixa, que a categoria existe e que o vínculo com a recorrência aponta para uma recorrência da casa e não muda. O lançamento que já estava numa conta que saiu do fluxo continua se alterando, sem trocar de conta. O membro grava também a fatura do cartão, com o cartão da casa, a conta e o id `fatura-{cartão}-AAAA-MM`, e só a fatura tem o cartão.
+  - Nas compras no cartão, o membro lê, cria, altera e apaga a que lançou à mão. A regra confere o cartão da casa, a data, a descrição, o valor inteiro e negativo, as parcelas de 1 a 48, com pelo menos um centavo cada, que a categoria existe e que o dia do estorno, opcional, não é de antes da compra. Na compra do push, o membro muda só a categoria e o estorno e a apaga, e a recria só com o id `cap-{captura}` de uma captura da casa, que é o Desfazer.
+  - Nas recorrências, o membro lê, cria e altera, e ninguém apaga. A regra confere a descrição, o valor inteiro com o sinal da natureza, que só receita e despesa se repetem, o dia no intervalo da regra, o último mês gerado no formato AAAA-MM, que a conta é do fluxo de caixa e que a categoria existe.
+  - Nas âncoras, o membro lê, cria e confere de novo no mesmo dia, e ninguém apaga. A regra confere a data, o valor inteiro, que a conta, quando há, existe na casa e que o id junta a conta e a data.
   - O que não tem regra é negado.
-- **Escrita por cima das regras** só com credencial de admin. O `scripts/casa.mjs` usa a sessão de dono da Firebase CLI, sem chave de conta de serviço.
+- **Escrita por cima das regras** só com credencial de admin.
+  - A Cloud Function grava pelo Admin SDK, com a conta de serviço do projeto: o resultado na captura e a compra ou o lançamento do push.
+  - Os scripts usam a sessão de dono da Firebase CLI, sem chave de conta de serviço. O `casa.mjs` cria a casa, põe membros e liga a pessoa ao uid, o `planilha.mjs` grava o histórico da planilha, e o `capturas.mjs` volta capturas a `nova` e, no `relancar`, apaga o que veio delas.
 - **Captura mínima.** O coletor lê só os pacotes da allowlist e guarda o pacote, o título, o texto, a hora e o uid de quem capturou.
-- **Logs** pela [CustomLogs](https://github.com/Rodorush/CustomLogs), sem valor, texto de notificação ou e-mail. No build release, os erros vão para o Crashlytics.
+- **Logs** pela [CustomLogs](https://github.com/Rodorush/CustomLogs), sem valor, texto de notificação ou e-mail. No build release, os erros vão para o Crashlytics. A Cloud Function registra só o id da captura e o resultado.
 - **Dado financeiro real** nunca entra no repositório: os testes usam fixtures sintéticas, e o que precisa de dado real lê de `dados-reais/`, que o git ignora.
 - **Configuração local** (`google-services.json`, `local.properties`) fica fora do versionamento.
 
@@ -265,11 +558,28 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 ## Limitações conhecidas
 
 - A captura existe só no Android: o iOS não deixa um app ler notificações de outros apps.
-- O app ainda não interpreta as capturas. Os parsers e os lançamentos chegam no C2.
-- O leitor da planilha ainda não grava na casa. A gravação do histórico chega no C2, com o modelo de lançamentos.
+- O lançamento que veio da planilha muda só pela planilha. No app, só a categoria dele se edita.
+- A primeira fatura de cada cartão tem só as compras lançadas no app. A diferença para o banco se corrige no valor da fatura.
+- Só o Mercado Pago tem o aviso de estorno lido. O dos outros bancos, que ainda não chegou, vai para a caixa de entrada, e a compra se marca como estornada à mão.
+- A fatura de cada compra sai dos dias de fechamento e vencimento que o cartão tem agora. Mudar um deles leva as compras antigas para outras faturas, e uma fatura já paga pode ser descontada de novo. O formulário do cartão avisa antes de salvar.
+- O estorno de uma parte do valor não tem marca na compra: ele se corrige no valor da fatura.
+- O crédito de estorno que passa das compras da fatura não vai para a seguinte: a fatura fica em zero.
+- O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje.
+- O Pix entre contas da casa avisado por um banco só supõe que o dinheiro saiu da conta corrente que a outra pessoa tem no app. Se ele saiu de uma conta fora do app, o saldo dela fica errado: apagar a transferência e lançar a receita à mão. O Nubank não avisa o Pix enviado, e o Bradesco avisa os dois lados.
+- O Pix da casa cujos dois avisos chegam com mais de 5 min entre eles pode contar duas vezes, quando cada pessoa tem uma conta corrente só. Com mais de uma, o segundo aviso vai para a caixa de entrada.
+- A recorrência tem valor fixo, e só receita e despesa se repetem. O valor pela média do histórico fica para o C3.
+- O previsto das recorrências nasce só até o fim do mês seguinte, e só com o fluxo de caixa aberto e com rede: sem conexão, ele espera a próxima abertura. Salvar a recorrência também precisa de rede.
+- O dia útil não conhece feriado estadual nem municipal: o previsto que cai num deles se corrige à mão.
+- A conta arquivada que continua marcada com "Fluxo de caixa" sai da conferência, mas a última âncora dela fica no total. Ao encerrar uma conta, desmarcar a marca.
+- Que a conta que debita um cartão ativo fique no fluxo de caixa, só o app confere. A regra do Firestore não consulta os cartões.
+- O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
 - A allowlist é fixa no código: um banco novo pede um build novo.
-- Um app de banco que reenvia o mesmo aviso com hora nova gera uma captura duplicada. É a troca para não perder duas compras iguais no mesmo lugar, e a captura não grava o que separaria um caso do outro.
+- O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.
+- A Carteira do Google não lança: o aviso dela sem o do banco em até 60 s vai para a caixa de entrada, onde se lança à mão, no crédito ou no débito. Lançado à mão antes de o aviso do banco chegar, ele não é absorvido, e a compra conta duas vezes até um dos dois ser apagado.
+- O parser conhece só os formatos de aviso que já chegaram. O de formato novo, como o da compra parcelada, fica `naoEntendida` e vai para a caixa de entrada, onde se lança à mão.
+- O aviso lança na conta corrente do banco no fluxo de caixa. Com duas do mesmo banco, como uma de cada pessoa, ele fica `semCadastro` e vai para a caixa de entrada, onde se lança à mão na conta certa.
+- O cashback do Mercado Pago entra na conta Mercado Pago no dia do aviso.
 - No Android 13 ou mais novo, o app instalado fora da Play Store pode precisar de "Permitir configurações restritas", nas informações do app, antes de receber o acesso a notificações. Nessas versões, a tela inicial leva até lá.
 
 ---
@@ -280,12 +590,12 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 |---|---|
 | C0 Quadro e repositório | Quadro de acompanhamento e repositório prontos |
 | C1 Coletor | Notificações reais no Firestore e o histórico da planilha lido e conferido |
-| C2 MVP Android | O casal fecha um mês no app, em paralelo com a planilha |
+| C2 MVP Android | Fluxo de caixa sólido no app, conta a conta, com as categorias |
 | C3 Sugestões e projeção | O previsto do mês seguinte nasce sozinho, a partir do histórico |
 | C4 Open Finance | O Meu Pluggy confere e completa o que o push captou |
 | C5 Web | O casal usa o No Azul no navegador |
-| C6 Investimentos | Patrimônio = caixa + investimento, com o investimento fora do fluxo de caixa |
-| C7 Aprovação | O No Azul é aprovado em uso diário, e a planilha sai de cena |
+| C6 Investimentos | O patrimônio soma todas as contas, dentro e fora do fluxo de caixa |
+| C7 Aprovação | A planilha é importada com ajuste, o No Azul é aprovado em uso diário, e a planilha sai de cena |
 
 O ciclo em andamento está em [`docs/estado.md`](docs/estado.md).
 

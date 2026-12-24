@@ -4,23 +4,27 @@ package br.com.rodorush.noazul.captura
 object Allowlist {
 
     /**
-     * Apps de banco e a Carteira do Google. Os nomes não foram conferidos na fonte: o build debug
-     * loga o pacote de cada notificação descartada, e é por esse log que eles se confirmam.
+     * Apps de banco e a Carteira do Google, pelo pacote, com o nome que a caixa de entrada mostra. O
+     * pacote se confirma pela primeira captura real do app, e os já confirmados estão no
+     * `docs/estado.md`. O build debug loga o pacote de cada notificação descartada.
      */
-    val bancos: Set<String> = setOf(
-        "com.nu.production", // Nubank
-        "br.com.intermedium", // Inter
-        "com.mercadopago.wallet", // Mercado Pago
-        "com.google.android.apps.walletnfcrel", // Carteira do Google
-        "br.com.bb.android", // Banco do Brasil
-        "com.bradesco", // Bradesco
-        "com.itau", // Itaú
-        "com.itaucard.activity", // Itaucard
-        "br.com.xp.carteira", // XP
-        "br.gov.caixa.tem", // Caixa Tem
-        "com.picpay", // PicPay
-        "com.paypal.android.p2pmobile", // PayPal
+    val nomes: Map<String, String> = mapOf(
+        "com.nu.production" to "Nubank",
+        "br.com.intermedium" to "Inter",
+        "com.mercadopago.wallet" to "Mercado Pago",
+        "com.google.android.apps.walletnfcrel" to "Carteira do Google",
+        "br.com.bb.android" to "Banco do Brasil",
+        "com.bradesco" to "Bradesco",
+        "com.itau" to "Itaú",
+        "com.itaucard.activity" to "Itaucard",
+        "br.com.xp.carteira" to "XP",
+        "br.gov.caixa.tem" to "Caixa Tem",
+        "com.picpay" to "PicPay",
+        "com.paypal.android.p2pmobile" to "PayPal",
     )
+
+    /** Os pacotes de [nomes]: só as notificações deles viram captura. */
+    val bancos: Set<String> = nomes.keys
 
     /** Pacote das notificações de `adb shell cmd notification post`, para o teste no aparelho. */
     const val SHELL = "com.android.shell"

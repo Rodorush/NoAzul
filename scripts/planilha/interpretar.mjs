@@ -7,6 +7,10 @@
 // O S.Acumulado (G) soma C − D − E + F linha a linha. Por isso o status sai dos
 // valores, não da cor da célula: é previsto quando há A Receber sem Recebido ou
 // A Pagar sem Pago. As colunas a partir da H são tabelas laterais, ignoradas.
+//
+// A âncora já inclui todo realizado da aba, mesmo o de data depois da linha 2:
+// o S.Acumulado soma só os previstos. Por isso ela vale como conferida no dia
+// do último realizado.
 
 import { lerXlsx } from './xlsx.mjs';
 
@@ -36,10 +40,16 @@ const centavos = (valor) => Math.round(valor * 100);
  *   transferência para conta própria, com `{ destino, tipo, banco, titular }`.
  * @param opcoes.hoje "AAAA-MM-DD". Numa aba de mês anterior ao de hoje, o
  *   previsto que sobrou entra como realizado.
- * @returns `{ aba, mes, ancora, lancamentos, avisos, erros, conferencia }`. Os
- *   valores vêm em centavos, com sinal: receita positiva, despesa negativa.
- *   Os lançamentos vêm ordenados por data. Com erro, a aba não serve de
- *   histórico.
+ * @returns `{ aba, mes, ancora, lancamentos, avisos, erros, conferencia,
+ *   saldoPlanilha }`. Os valores vêm em centavos, com sinal: receita positiva,
+ *   despesa negativa. Os lançamentos vêm ordenados por data. Com erro, a aba
+ *   não serve de histórico.
+ *   - `ancora`: `{ data, valorCentavos, conferidaEm }`. A `data` é a da linha
+ *     2, e `conferidaEm` é a do último realizado da aba, ou a da linha 2 se
+ *     ela for depois.
+ *   - `saldoPlanilha`: `{ finalCentavos, menor: { data, valorCentavos } }`,
+ *     o que o S.Acumulado mostra, lido sem calcular: o da última linha e o
+ *     primeiro menor, com a data da linha. É o gabarito do saldo projetado.
  */
 export function interpretarAba(aba, { regras = {}, hoje }) {
   const mes = mesDaAba(aba.nome);
@@ -48,7 +58,16 @@ export function interpretarAba(aba, { regras = {}, hoje }) {
   const mesFechado = mes < hoje.slice(0, 7);
   const valor = (ref) => aba.celulas.get(ref)?.valor ?? null;
 
-  const r = { aba: aba.nome, mes, ancora: null, lancamentos: [], avisos: [], erros: [], conferencia: null };
+  const r = {
+    aba: aba.nome,
+    mes,
+    ancora: null,
+    lancamentos: [],
+    avisos: [],
+    erros: [],
+    conferencia: null,
+    saldoPlanilha: null,
+  };
   const erro = (linha, texto) => r.erros.push({ linha, texto });
   const aviso = (linha, texto) => r.avisos.push({ linha, texto });
 
@@ -156,6 +175,10 @@ export function interpretarAba(aba, { regras = {}, hoje }) {
   }
 
   if (!r.ancora) erro(2, 'sem a âncora "Saldo"');
+  else {
+    const realizados = r.lancamentos.filter((l) => l.statusPlanilha === 'realizado').map((l) => l.data);
+    r.ancora.conferidaEm = [r.ancora.data, ...realizados].sort().at(-1);
+  }
 
   // Conferência: as somas batem com a linha de SUM, e a âncora mais os
   // previstos da planilha dá o S.Acumulado da última linha.
@@ -176,6 +199,14 @@ export function interpretarAba(aba, { regras = {}, hoje }) {
     conferencia.saldo = false;
   }
   r.conferencia = conferencia;
+
+  let menor = null;
+  for (let n = 2; n <= ultima; n++) {
+    const [A, G] = [valor(`A${n}`), valor(`G${n}`)];
+    if (typeof A !== 'number' || typeof G !== 'number') continue;
+    if (menor === null || centavos(G) < menor.valorCentavos) menor = { data: dataDoSerial(A), valorCentavos: centavos(G) };
+  }
+  if (typeof g === 'number' && menor) r.saldoPlanilha = { finalCentavos: centavos(g), menor };
 
   r.lancamentos.sort((a, b) => a.data.localeCompare(b.data) || a.linha - b.linha);
   return r;

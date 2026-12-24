@@ -1,0 +1,898 @@
+package br.com.rodorush.noazul.ui.lancamentos
+
+import br.com.rodorush.noazul.auth.AuthRepository
+import br.com.rodorush.noazul.auth.Usuario
+import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
+import br.com.rodorush.noazul.caixadeentrada.Pendente
+import br.com.rodorush.noazul.caixadeentrada.StatusPendente
+import br.com.rodorush.noazul.cadastro.Cadastro
+import br.com.rodorush.noazul.cadastro.CadastroRepository
+import br.com.rodorush.noazul.cadastro.Cartao
+import br.com.rodorush.noazul.cadastro.Categoria
+import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.Pessoa
+import br.com.rodorush.noazul.cadastro.TipoConta
+import br.com.rodorush.noazul.casa.CasaRepository
+import br.com.rodorush.noazul.fatura.Compra
+import br.com.rodorush.noazul.fatura.CompraRepository
+import br.com.rodorush.noazul.fatura.ErroCompra
+import br.com.rodorush.noazul.fluxo.Ancora
+import br.com.rodorush.noazul.fluxo.AncoraRepository
+import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.lancamento.LancamentoRepository
+import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.Origem
+import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.recorrencia.Recorrencia
+import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
+import br.com.rodorush.noazul.recorrencia.RegraDoDia
+import br.com.rodorush.noazul.recorrencia.FalhaAoSalvar
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LancamentosViewModelTest {
+
+    private val despachante = UnconfinedTestDispatcher()
+    private val hoje = LocalDate.of(2026, 12, 16)
+    private val auth = AuthRepositoryFalso(Usuario(uid = "ana", nome = null))
+    private val casas = CasaRepositoryFalso(mutableMapOf("ana" to "casa1"))
+    private val cadastros = CadastroRepositoryFalso()
+    private val repositorio = LancamentoRepositoryFalso()
+    private val ancoras = AncoraRepositoryFalso()
+    private val recorrencias = RecorrenciaRepositoryFalso()
+    private val compras = CompraRepositoryFalso()
+    private val caixa = CaixaDeEntradaRepositoryFalso()
+    private val viewModel by lazy {
+        LancamentosViewModel(auth, casas, cadastros, repositorio, ancoras, recorrencias, compras, caixa) { hoje }
+    }
+
+    private val mercado = Lancamento(
+        id = "m1",
+        data = LocalDate.of(2026, 12, 20),
+        descricao = "Mercado",
+        valorCentavos = -12345,
+        status = StatusLancamento.PREVISTO,
+        natureza = Natureza.DESPESA,
+    )
+    private val luz = mercado.copy(
+        id = "imp-1",
+        data = LocalDate.of(2026, 11, 5),
+        descricao = "Luz",
+        status = StatusLancamento.REALIZADO,
+        origem = Origem.IMPORT,
+    )
+
+    @Before
+    fun prepara() = Dispatchers.setMain(despachante)
+
+    @After
+    fun limpa() = Dispatchers.resetMain()
+
+    /** O estado só anda com alguém olhando, como a tela. */
+    private fun TestScope.observar() {
+        backgroundScope.launch { viewModel.estado.collect {} }
+    }
+
+    private fun pronto() = viewModel.estado.value as EstadoLancamentos.Pronto
+
+    @Test
+    fun `comeca no mes de hoje e navega entre os meses`() = runTest(despachante) {
+        repositorio.lancamentos.value = listOf(mercado, luz)
+        observar()
+        assertEquals(YearMonth.of(2026, 12), pronto().mes)
+        assertEquals(listOf("m1"), pronto().lancamentos.map { it.id })
+
+        viewModel.mesAnterior()
+        assertEquals(YearMonth.of(2026, 11), pronto().mes)
+        assertEquals(listOf("imp-1"), pronto().lancamentos.map { it.id })
+
+        viewModel.proximoMes()
+        viewModel.proximoMes()
+        assertEquals(YearMonth.of(2027, 1), pronto().mes)
+        assertTrue(pronto().lancamentos.isEmpty())
+        assertEquals(listOf("casa1" to YearMonth.of(2026, 12), "casa1" to YearMonth.of(2026, 11), "casa1" to YearMonth.of(2026, 12), "casa1" to YearMonth.of(2027, 1)), repositorio.consultas)
+    }
+
+    @Test
+    fun `traz as contas e categorias da casa para o formulario`() = runTest(despachante) {
+        cadastros.contas.value = listOf(Conta("corrente", "Corrente", TipoConta.CAIXA, "p1"))
+        cadastros.categorias.value = listOf(Categoria("uber", "Uber"))
+        observar()
+
+        assertEquals(listOf("corrente"), pronto().cadastros.contas.map { it.id })
+        assertEquals(listOf("uber"), pronto().cadastros.categorias.map { it.id })
+    }
+
+    @Test
+    fun `sem casa avisa, e a falha na leitura vira erro`() = runTest(despachante) {
+        casas.casas.clear()
+        observar()
+        assertEquals(EstadoLancamentos.SemCasa, viewModel.estado.value)
+
+        casas.casas["ana"] = "casa1"
+        repositorio.falharLeitura = true
+        viewModel.tentarDeNovo()
+        assertEquals(EstadoLancamentos.Erro, viewModel.estado.value)
+
+        repositorio.falharLeitura = false
+        viewModel.tentarDeNovo()
+        assertEquals("casa1", pronto().hid)
+    }
+
+    @Test
+    fun `salvar grava o novo com a descricao sem espaco nas pontas`() = runTest(despachante) {
+        observar()
+
+        assertNull(viewModel.salvar(mercado.copy(id = "", descricao = "  Feira  ")))
+
+        assertEquals(listOf("casa1" to mercado.copy(id = "", descricao = "Feira")), repositorio.salvos)
+    }
+
+    @Test
+    fun `o lancamento invalido nao e gravado e devolve o erro`() = runTest(despachante) {
+        observar()
+
+        assertEquals(ErroLancamento.DESCRICAO_VAZIA, viewModel.salvar(mercado.copy(id = "", descricao = " ")))
+        assertEquals(ErroLancamento.VALOR_INVALIDO, viewModel.salvar(mercado.copy(id = "", valorCentavos = 0)))
+        assertTrue(repositorio.salvos.isEmpty())
+    }
+
+    @Test
+    fun `a transferencia e gravada com as duas contas, e a de uma conta so nao`() = runTest(despachante) {
+        cadastros.contas.value = listOf(
+            Conta("corrente", "Corrente", TipoConta.CAIXA, "p1"),
+            Conta("reserva", "Reserva", TipoConta.INVESTIMENTO, "p1"),
+        )
+        observar()
+        val aporte = mercado.copy(
+            id = "",
+            descricao = "Aporte",
+            valorCentavos = -30_000,
+            natureza = Natureza.TRANSFERENCIA,
+            conta = "corrente",
+            contraConta = "reserva",
+        )
+
+        assertNull(viewModel.salvar(aporte))
+        assertEquals(ErroLancamento.CONTRA_CONTA_INVALIDA, viewModel.salvar(aporte.copy(contraConta = "corrente")))
+        assertEquals(ErroLancamento.CONTA_INVALIDA, viewModel.salvar(aporte.copy(conta = "reserva", contraConta = "corrente")))
+
+        assertEquals(listOf("casa1" to aporte), repositorio.salvos)
+    }
+
+    @Test
+    fun `realizar a transferencia prevista mantem as contas e o sinal`() = runTest(despachante) {
+        cadastros.contas.value = listOf(
+            Conta("corrente", "Corrente", TipoConta.CAIXA, "p1"),
+            Conta("reserva", "Reserva", TipoConta.INVESTIMENTO, "p1"),
+        )
+        val resgate = mercado.copy(
+            id = "t1",
+            descricao = "Resgate",
+            valorCentavos = 10_000,
+            natureza = Natureza.TRANSFERENCIA,
+            conta = "corrente",
+            contraConta = "reserva",
+        )
+        repositorio.lancamentos.value = listOf(resgate)
+        observar()
+
+        assertNull(viewModel.realizar(resgate))
+
+        assertEquals(listOf("casa1" to resgate.copy(status = StatusLancamento.REALIZADO, data = hoje)), repositorio.salvos)
+    }
+
+    @Test
+    fun `antes de ler a casa, ou com o id fora da lista, nada e gravado`() = runTest(despachante) {
+        casas.casas.clear()
+        observar()
+        assertEquals(ErroLancamento.INDISPONIVEL, viewModel.salvar(mercado.copy(id = "")))
+
+        casas.casas["ana"] = "casa1"
+        viewModel.tentarDeNovo()
+        assertEquals(ErroLancamento.INDISPONIVEL, viewModel.salvar(mercado.copy(id = "sumiu")))
+        assertTrue(repositorio.salvos.isEmpty())
+    }
+
+    @Test
+    fun `realizar o previsto futuro grava o realizado com a data de hoje`() = runTest(despachante) {
+        repositorio.lancamentos.value = listOf(mercado)
+        observar()
+
+        assertNull(viewModel.realizar(mercado))
+
+        assertEquals(listOf("casa1" to mercado.copy(status = StatusLancamento.REALIZADO, data = hoje)), repositorio.salvos)
+    }
+
+    @Test
+    fun `realizar o previsto atrasado ou de hoje mantem a data`() = runTest(despachante) {
+        val atrasado = mercado.copy(id = "m2", data = LocalDate.of(2026, 12, 10))
+        val deHoje = mercado.copy(id = "m3", data = hoje)
+        repositorio.lancamentos.value = listOf(atrasado, deHoje)
+        observar()
+
+        assertNull(viewModel.realizar(atrasado))
+        assertNull(viewModel.realizar(deHoje))
+
+        assertEquals(
+            listOf(
+                "casa1" to atrasado.copy(status = StatusLancamento.REALIZADO),
+                "casa1" to deHoje.copy(status = StatusLancamento.REALIZADO),
+            ),
+            repositorio.salvos,
+        )
+    }
+
+    @Test
+    fun `o realizado com data futura nao e gravado`() = runTest(despachante) {
+        observar()
+
+        assertEquals(
+            ErroLancamento.REALIZADO_FUTURO,
+            viewModel.salvar(mercado.copy(id = "", status = StatusLancamento.REALIZADO)),
+        )
+        assertTrue(repositorio.salvos.isEmpty())
+    }
+
+    @Test
+    fun `no importado grava so a troca de categoria`() = runTest(despachante) {
+        cadastros.categorias.value = listOf(Categoria("casa", "Casa"))
+        repositorio.lancamentos.value = listOf(luz)
+        observar()
+        viewModel.mesAnterior()
+
+        assertEquals(ErroLancamento.IMPORTADO_IMUTAVEL, viewModel.salvar(luz.copy(valorCentavos = -1)))
+        assertNull(viewModel.salvar(luz.copy(categoria = "casa")))
+
+        assertEquals(listOf("casa1" to luz.copy(categoria = "casa")), repositorio.salvos)
+    }
+
+    @Test
+    fun `apagar avisa, e desfazer devolve o mesmo lancamento na mesma casa`() = runTest(despachante) {
+        repositorio.lancamentos.value = listOf(mercado)
+        observar()
+
+        viewModel.apagar(mercado)
+        assertEquals(listOf("casa1" to "m1"), repositorio.apagados)
+        assertEquals(AvisoLancamentos.Apagado(mercado), viewModel.aviso.value)
+
+        viewModel.avisoVisto()
+        viewModel.desfazer()
+        assertEquals(listOf("casa1" to mercado), repositorio.salvos)
+        assertNull(viewModel.aviso.value)
+
+        // O desfazer vale uma vez só.
+        viewModel.desfazer()
+        assertEquals(1, repositorio.salvos.size)
+    }
+
+    @Test
+    fun `apagar outro logo depois troca o aviso, e o desfazer devolve o ultimo`() = runTest(despachante) {
+        val feira = mercado.copy(id = "m2", descricao = "Feira")
+        repositorio.lancamentos.value = listOf(mercado, feira)
+        observar()
+
+        viewModel.apagar(mercado)
+        viewModel.apagar(feira)
+        assertEquals(AvisoLancamentos.Apagado(feira), viewModel.aviso.value)
+
+        viewModel.desfazer()
+        assertEquals(listOf("casa1" to feira), repositorio.salvos)
+    }
+
+    @Test
+    fun `o realizar recusado vira aviso, sem gravar`() = runTest(despachante) {
+        // A categoria que não existe mais na casa: o lançamento não passa pela validação.
+        val semCategoria = mercado.copy(categoria = "sumiu")
+        repositorio.lancamentos.value = listOf(semCategoria)
+        observar()
+
+        assertEquals(ErroLancamento.CATEGORIA_INVALIDA, viewModel.realizar(semCategoria))
+
+        assertEquals(AvisoLancamentos.NaoRealizado(ErroLancamento.CATEGORIA_INVALIDA), viewModel.aviso.value)
+        assertTrue(repositorio.salvos.isEmpty())
+    }
+
+    @Test
+    fun `a volta a tela depois da parada nao passa pelo carregando`() = runTest(despachante) {
+        repositorio.lancamentos.value = listOf(mercado)
+        val primeira = backgroundScope.launch { viewModel.estado.collect {} }
+        assertEquals("casa1", pronto().hid)
+        primeira.cancel()
+        advanceTimeBy(6_000)
+
+        val vistos = mutableListOf<EstadoLancamentos>()
+        backgroundScope.launch { viewModel.estado.collect { vistos += it } }
+
+        assertTrue(vistos.none { it is EstadoLancamentos.Carregando })
+        assertEquals(listOf("m1"), pronto().lancamentos.map { it.id })
+        // A lista voltou a ouvir o Firestore.
+        assertEquals(2, repositorio.consultas.size)
+    }
+
+    @Test
+    fun `o importado nao se apaga pelo app`() = runTest(despachante) {
+        repositorio.lancamentos.value = listOf(luz)
+        observar()
+
+        viewModel.apagar(luz)
+
+        assertTrue(repositorio.apagados.isEmpty())
+        assertNull(viewModel.aviso.value)
+    }
+
+    @Test
+    fun `o do push muda so a categoria, se apaga e o desfazer o devolve`() = runTest(despachante) {
+        val pix = mercado.copy(
+            id = "cap-x1",
+            descricao = "Pix de Fulano",
+            valorCentavos = 5_000,
+            status = StatusLancamento.REALIZADO,
+            natureza = Natureza.RECEITA,
+            origem = Origem.CAPTURA,
+            captura = "x1",
+        )
+        repositorio.lancamentos.value = listOf(pix)
+        cadastros.categorias.value = listOf(Categoria("casa", "Casa"))
+        observar()
+
+        assertEquals(ErroLancamento.DO_PUSH_IMUTAVEL, viewModel.salvar(pix.copy(valorCentavos = 1)))
+        assertNull(viewModel.salvar(pix.copy(categoria = "casa")))
+        viewModel.apagar(pix)
+        assertEquals(listOf("casa1" to "cap-x1"), repositorio.apagados)
+        assertEquals(AvisoLancamentos.Apagado(pix), viewModel.aviso.value)
+        viewModel.desfazer()
+
+        assertEquals(listOf("casa1" to pix.copy(categoria = "casa"), "casa1" to pix), repositorio.salvos)
+    }
+
+    @Test
+    fun `a recusa do servidor vira aviso`() = runTest(despachante) {
+        repositorio.lancamentos.value = listOf(mercado)
+        observar()
+        repositorio.recusar = true
+
+        assertNull(viewModel.salvar(mercado.copy(id = "")))
+        assertEquals(AvisoLancamentos.FalhaAoSalvar, viewModel.aviso.value)
+
+        viewModel.apagar(mercado)
+        assertEquals(AvisoLancamentos.FalhaAoApagar, viewModel.aviso.value)
+    }
+
+    @Test
+    fun `a troca de conta le os lancamentos da casa da conta nova`() = runTest(despachante) {
+        casas.casas["bia"] = "casa2"
+        observar()
+        assertEquals("casa1", pronto().hid)
+
+        auth.usuario.value = Usuario(uid = "bia", nome = null)
+        assertEquals("casa2", pronto().hid)
+
+        auth.usuario.value = null
+        assertEquals(EstadoLancamentos.SemCasa, viewModel.estado.value)
+    }
+
+    private val corrente = Conta("corrente", "Corrente", TipoConta.CAIXA, "p1")
+    private val carteira = Conta("carteira", "Carteira", TipoConta.CAIXA, "p1")
+
+    @Test
+    fun `a conferencia le os lancamentos depois da ancora vigente mais antiga e espera o saldo de cada conta`() =
+        runTest(despachante) {
+            cadastros.contas.value = listOf(corrente, carteira)
+            ancoras.lista.value = listOf(
+                Ancora("corrente", LocalDate.of(2026, 12, 5), 1),
+                Ancora("corrente", LocalDate.of(2026, 12, 10), 100_000),
+                Ancora("carteira", LocalDate.of(2026, 12, 12), 2_000),
+            )
+            val pago = mercado.copy(id = "m2", data = LocalDate.of(2026, 12, 12), status = StatusLancamento.REALIZADO, conta = "corrente")
+            val antes = mercado.copy(id = "m3", data = LocalDate.of(2026, 12, 9), status = StatusLancamento.REALIZADO, conta = "corrente")
+            repositorio.lancamentos.value = listOf(mercado, pago, antes)
+            observar()
+
+            assertEquals(listOf("casa1" to LocalDate.of(2026, 12, 10)), repositorio.cortes)
+            val conferencia = pronto().conferencia
+            assertEquals(
+                listOf("corrente" to 100_000L - 12_345, "carteira" to 2_000L),
+                conferencia.contas.map { it.conta.id to it.esperadoNoBanco },
+            )
+            assertEquals(100_000L - 12_345 + 2_000, conferencia.total)
+        }
+
+    @Test
+    fun `sem ancora a conferencia le desde ontem, e as ancoras gravadas passam a valer`() = runTest(despachante) {
+        cadastros.contas.value = listOf(corrente)
+        observar()
+        assertEquals(listOf("casa1" to hoje.minusDays(1)), repositorio.cortes)
+        assertNull(pronto().conferencia.total)
+        assertNull(pronto().conferencia.contas.single().esperadoNoBanco)
+
+        ancoras.lista.value = listOf(Ancora("corrente", hoje.minusDays(1), 5_000), Ancora(null, hoje.minusDays(1), 0))
+        assertEquals(5_000L, pronto().conferencia.contas.single().esperadoNoBanco)
+        assertEquals(5_000L, pronto().conferencia.total)
+    }
+
+    @Test
+    fun `conferir grava a ancora de cada conta e a do caixa todo no fim de ontem, sem o realizado de hoje`() =
+        runTest(despachante) {
+            cadastros.contas.value = listOf(corrente, carteira)
+            val pagoHoje = mercado.copy(id = "m2", data = hoje, status = StatusLancamento.REALIZADO, conta = "corrente")
+            val semConta = mercado.copy(id = "m3", data = hoje, status = StatusLancamento.REALIZADO, valorCentavos = -500)
+            repositorio.lancamentos.value = listOf(mercado, pagoHoje, semConta)
+            observar()
+
+            assertTrue(viewModel.conferir(mapOf("corrente" to -10_000L, "carteira" to 300L)))
+
+            val ontem = hoje.minusDays(1)
+            assertEquals(
+                listOf(
+                    "casa1" to listOf(
+                        Ancora("corrente", ontem, -10_000L + 12_345),
+                        Ancora("carteira", ontem, 300),
+                        Ancora(null, ontem, 500),
+                    ),
+                ),
+                ancoras.gravadas,
+            )
+        }
+
+    @Test
+    fun `sem a casa lida ou sem o saldo de todas as contas nada e gravado, e a recusa do servidor vira aviso`() =
+        runTest(despachante) {
+            cadastros.contas.value = listOf(corrente, carteira)
+            casas.casas.clear()
+            observar()
+            val saldos = mapOf("corrente" to 1_000L, "carteira" to 0L)
+            assertFalse(viewModel.conferir(saldos))
+
+            casas.casas["ana"] = "casa1"
+            viewModel.tentarDeNovo()
+            assertFalse(viewModel.conferir(mapOf("corrente" to 1_000L)))
+            assertTrue(ancoras.gravadas.isEmpty())
+
+            ancoras.recusar = true
+            assertTrue(viewModel.conferir(saldos))
+            assertEquals(AvisoLancamentos.FalhaAoConferir, viewModel.aviso.value)
+        }
+
+    @Test
+    fun `escolher uma conta mostra o fluxo so dela, e a que sai do fluxo volta ao total`() = runTest(despachante) {
+        cadastros.contas.value = listOf(corrente, carteira)
+        ancoras.lista.value = listOf(Ancora("corrente", hoje.minusDays(1), 1_000), Ancora("carteira", hoje.minusDays(1), 300))
+        val naCorrente = mercado.copy(id = "m2", data = LocalDate.of(2026, 12, 18), valorCentavos = -200, conta = "corrente")
+        repositorio.lancamentos.value = listOf(mercado, naCorrente)
+        observar()
+        assertNull(pronto().fluxo.conta)
+        assertEquals(listOf("m2", "m1"), pronto().fluxo.linhas.map { it.lancamento.id })
+        assertEquals(1_300L, pronto().fluxo.saldoAnterior)
+
+        viewModel.escolherConta("corrente")
+        assertEquals("corrente", pronto().fluxo.conta)
+        assertEquals(listOf("m2" to 800L), pronto().fluxo.linhas.map { it.lancamento.id to it.saldo })
+        // A lista do formulário continua com o mês todo.
+        assertEquals(listOf("m1", "m2"), pronto().lancamentos.map { it.id })
+
+        cadastros.contas.value = listOf(corrente.copy(fluxoDeCaixa = false), carteira)
+        assertNull(pronto().fluxo.conta)
+        cadastros.contas.value = listOf(corrente.copy(arquivada = true), carteira)
+        assertNull(pronto().fluxo.conta)
+
+        cadastros.contas.value = listOf(corrente, carteira)
+        viewModel.escolherConta(null)
+        assertNull(pronto().fluxo.conta)
+    }
+
+    @Test
+    fun `o previsto atrasado de antes da ancora entra no saldo do mes seguinte`() = runTest(despachante) {
+        cadastros.contas.value = listOf(corrente)
+        ancoras.lista.value = listOf(Ancora("corrente", hoje.minusDays(1), 1_000))
+        val atrasado = mercado.copy(id = "a1", data = LocalDate.of(2026, 12, 10), valorCentavos = -100, conta = "corrente")
+        repositorio.lancamentos.value = listOf(atrasado)
+        observar()
+        assertEquals(900L, pronto().fluxo.saldoFinal)
+
+        viewModel.proximoMes()
+        assertEquals(YearMonth.of(2027, 1), pronto().fluxo.mes)
+        assertEquals(900L, pronto().fluxo.saldoAnterior)
+    }
+
+    @Test
+    fun `o mes que acabou antes da ultima conferencia le desde a ancora dele`() = runTest(despachante) {
+        cadastros.contas.value = listOf(corrente)
+        ancoras.lista.value = listOf(Ancora("corrente", LocalDate.of(2026, 10, 15), 1_000), Ancora("corrente", hoje.minusDays(1), 5_000))
+        val outubro = mercado.copy(id = "o1", data = LocalDate.of(2026, 10, 20), status = StatusLancamento.REALIZADO, valorCentavos = -100, conta = "corrente")
+        repositorio.lancamentos.value = listOf(outubro)
+        observar()
+        assertEquals(5_000L, pronto().fluxo.saldoAnterior)
+
+        viewModel.mesAnterior()
+        assertEquals(LocalDate.of(2026, 10, 15), repositorio.cortes.last().second)
+        assertEquals(900L, pronto().fluxo.saldoAnterior)
+    }
+
+    private val aluguel = Recorrencia("aluguel", "Aluguel", -150_000, Natureza.DESPESA, RegraDoDia.DIA_FIXO, 25)
+
+    @Test
+    fun `o previsto das recorrencias por nascer e pedido uma vez, e a em dia ou arquivada nao`() = runTest(despachante) {
+        val emDia = aluguel.copy(id = "luz", geradoAte = YearMonth.of(2027, 1))
+        val arquivada = aluguel.copy(id = "velha", arquivada = true)
+        recorrencias.lista.value = listOf(aluguel, emDia, arquivada)
+        observar()
+        assertEquals(listOf(Triple("casa1", "aluguel", hoje)), recorrencias.geracoes.map { Triple(it.hid, it.id, it.hoje) })
+
+        // Com a geração em andamento, a nova emissão não pede de novo.
+        cadastros.contas.value = listOf(corrente)
+        assertEquals(1, recorrencias.geracoes.size)
+
+        // A geração terminou e gravou o mês: nada mais falta.
+        recorrencias.geracoes.single().aoTerminar()
+        recorrencias.lista.value = listOf(aluguel.copy(geradoAte = YearMonth.of(2027, 1)), emDia, arquivada)
+        assertEquals(1, recorrencias.geracoes.size)
+    }
+
+    @Test
+    fun `a geracao que falhou e pedida de novo na emissao seguinte`() = runTest(despachante) {
+        recorrencias.lista.value = listOf(aluguel)
+        observar()
+        recorrencias.geracoes.single().aoTerminar()
+
+        cadastros.contas.value = listOf(corrente)
+        assertEquals(2, recorrencias.geracoes.size)
+    }
+
+    @Test
+    fun `a recorrencia com a conta fora do fluxo de caixa nao gera`() = runTest(despachante) {
+        cadastros.contas.value = listOf(corrente.copy(fluxoDeCaixa = false))
+        recorrencias.lista.value = listOf(aluguel.copy(conta = "corrente"))
+        observar()
+        assertTrue(recorrencias.geracoes.isEmpty())
+
+        cadastros.contas.value = listOf(corrente)
+        assertEquals(listOf("aluguel"), recorrencias.geracoes.map { it.id })
+        assertEquals(listOf(corrente), recorrencias.geracoes.single().contas)
+    }
+
+    @Test
+    fun `a falha ao ler as recorrencias nao derruba o fluxo de caixa`() = runTest(despachante) {
+        recorrencias.falharLeitura = true
+        repositorio.lancamentos.value = listOf(mercado)
+        observar()
+
+        assertEquals(listOf("m1"), pronto().lancamentos.map { it.id })
+        assertTrue(recorrencias.geracoes.isEmpty())
+    }
+
+    @Test
+    fun `conta os avisos que esperam na caixa de entrada`() = runTest(despachante) {
+        observar()
+        assertEquals(0, pronto().pendentes)
+
+        val aviso = Pendente("c1", "com.exemplo.banco", "Aviso", "R$ 1,23", Instant.parse("2026-12-15T12:00:00Z"), StatusPendente.NAO_ENTENDIDA)
+        caixa.lista.value = listOf(aviso, aviso.copy(id = "c2", status = StatusPendente.SEM_CADASTRO))
+        assertEquals(2, pronto().pendentes)
+    }
+
+    @Test
+    fun `a falha ao ler a caixa de entrada nao derruba o fluxo de caixa`() = runTest(despachante) {
+        caixa.falharLeitura = true
+        repositorio.lancamentos.value = listOf(mercado)
+        observar()
+
+        assertEquals(listOf("m1"), pronto().lancamentos.map { it.id })
+        assertEquals(0, pronto().pendentes)
+    }
+
+    @Test
+    fun `editar o previsto da recorrencia mantem o vinculo, e troca-lo nao grava`() = runTest(despachante) {
+        val gerado = mercado.copy(id = "aluguel-2026-12", recorrencia = "aluguel")
+        repositorio.lancamentos.value = listOf(gerado)
+        observar()
+
+        assertNull(viewModel.realizar(gerado))
+        assertEquals(ErroLancamento.RECORRENCIA_IMUTAVEL, viewModel.salvar(gerado.copy(recorrencia = null)))
+
+        assertEquals(listOf("casa1" to gerado.copy(status = StatusLancamento.REALIZADO, data = hoje)), repositorio.salvos)
+    }
+
+    // Cartão que fecha no dia 20 e vence no 28, debitado na corrente. 28/12/2026 é segunda-feira.
+    private val nubank = Cartao("nu", "Nubank", "p1", contaDebito = "corrente", diaFechamento = 20, diaVencimento = 28)
+    private val feira = Compra("c1", "nu", LocalDate.of(2026, 12, 10), "Feira", -10_000)
+    private val farmacia = Compra("c2", "nu", LocalDate.of(2026, 12, 18), "Farmácia", -2_000)
+
+    /** A casa com a corrente conferida ontem em R$ 500,00, o cartão e as [lista] compras. */
+    private fun comCompras(vararg lista: Compra) {
+        cadastros.contas.value = listOf(corrente)
+        cadastros.cartoes.value = listOf(nubank)
+        ancoras.lista.value = listOf(Ancora("corrente", hoje.minusDays(1), 50_000))
+        compras.lista.value = lista.toList()
+    }
+
+    private fun faturaDeDezembro() = pronto().faturas.first { it.id == "fatura-nu-2026-12" }
+
+    @Test
+    fun `a fatura nasce das compras no mes do vencimento, na conta de debito`() = runTest(despachante) {
+        // A compra do dia do fechamento já vai para a fatura de janeiro.
+        val noFechamento = Compra("c3", "nu", LocalDate.of(2026, 12, 20), "Livro", -3_000)
+        comCompras(feira, farmacia, noFechamento)
+        observar()
+
+        val linha = pronto().fluxo.linhas.single()
+        assertEquals("fatura-nu-2026-12", linha.lancamento.id)
+        assertEquals(LocalDate.of(2026, 12, 28), linha.lancamento.data)
+        assertEquals(-12_000L, linha.valor)
+        assertEquals(38_000L, linha.saldo)
+        assertEquals("corrente", linha.lancamento.conta)
+        assertEquals(StatusLancamento.PREVISTO, linha.lancamento.status)
+        assertEquals(listOf("nu"), pronto().cadastros.cartoes.map { it.id })
+        assertTrue(repositorio.salvos.isEmpty())
+
+        viewModel.escolherConta("corrente")
+        assertEquals(listOf("fatura-nu-2026-12"), pronto().fluxo.linhas.map { it.lancamento.id })
+
+        viewModel.proximoMes()
+        val janeiro = pronto().fluxo.linhas.single()
+        assertEquals("fatura-nu-2027-01", janeiro.lancamento.id)
+        assertEquals(-3_000L, janeiro.valor)
+        assertEquals(35_000L, janeiro.saldo)
+    }
+
+    @Test
+    fun `o check grava a fatura realizada no id dela, e a gravada toma o lugar da soma`() = runTest(despachante) {
+        comCompras(feira)
+        observar()
+        val derivada = faturaDeDezembro().derivada
+
+        assertNull(viewModel.realizar(derivada))
+        val paga = derivada.copy(status = StatusLancamento.REALIZADO, data = hoje)
+        assertEquals(listOf("casa1" to paga), repositorio.salvos)
+
+        repositorio.lancamentos.value = listOf(paga)
+        compras.lista.value = listOf(feira, farmacia)
+        assertEquals(paga, faturaDeDezembro().gravada)
+        assertEquals(listOf(paga), pronto().fluxo.linhas.map { it.lancamento })
+        assertEquals(-12_000L, faturaDeDezembro().somaCentavos)
+    }
+
+    @Test
+    fun `o valor do banco grava a fatura, e voltar as compras a apaga com desfazer`() = runTest(despachante) {
+        comCompras(feira)
+        observar()
+        val doBanco = faturaDeDezembro().derivada.copy(valorCentavos = -12_500)
+
+        assertNull(viewModel.salvar(doBanco))
+        assertEquals(listOf("casa1" to doBanco), repositorio.salvos)
+
+        repositorio.lancamentos.value = listOf(doBanco)
+        assertEquals(-12_500L, pronto().fluxo.linhas.single().valor)
+        viewModel.voltarAsCompras(faturaDeDezembro())
+        assertEquals(listOf("casa1" to "fatura-nu-2026-12"), repositorio.apagados)
+        assertEquals(AvisoLancamentos.VoltouAsCompras(doBanco), viewModel.aviso.value)
+
+        viewModel.desfazer()
+        assertEquals("casa1" to doBanco, repositorio.salvos.last())
+    }
+
+    @Test
+    fun `a fatura sem mudanca nao e gravada, e a que nao existe nao se salva`() = runTest(despachante) {
+        comCompras(feira)
+        observar()
+        val derivada = faturaDeDezembro().derivada
+
+        assertNull(viewModel.salvar(derivada))
+        assertEquals(ErroLancamento.INDISPONIVEL, viewModel.salvar(derivada.copy(id = "fatura-nu-2027-05")))
+        assertEquals(ErroLancamento.CARTAO_INVALIDO, viewModel.salvar(derivada.copy(conta = "outra", valorCentavos = -1)))
+        viewModel.apagar(derivada)
+        assertTrue(repositorio.salvos.isEmpty())
+        assertTrue(repositorio.apagados.isEmpty())
+    }
+
+    @Test
+    fun `salvar a compra valida e grava, com a descricao sem espaco nas pontas`() = runTest(despachante) {
+        comCompras(feira)
+        observar()
+
+        assertNull(viewModel.salvarCompra(Compra("", "nu", hoje, "  Padaria  ", -500, parcelas = 2)))
+        assertEquals(listOf("casa1" to Compra("", "nu", hoje, "Padaria", -500, parcelas = 2)), compras.salvas)
+        assertEquals(ErroCompra.CARTAO_INVALIDO, viewModel.salvarCompra(Compra("", "outro", hoje, "Padaria", -500)))
+        assertEquals(ErroCompra.INDISPONIVEL, viewModel.salvarCompra(feira.copy(id = "nao-existe")))
+        assertNull(viewModel.salvarCompra(feira.copy(valorCentavos = -9_000)))
+        assertEquals(2, compras.salvas.size)
+    }
+
+    @Test
+    fun `apagar a compra avisa, desfazer a devolve, e a recusa avisa`() = runTest(despachante) {
+        comCompras(feira)
+        observar()
+
+        viewModel.apagarCompra(feira)
+        assertEquals(listOf("casa1" to "c1"), compras.apagadas)
+        assertEquals(AvisoLancamentos.CompraApagada(feira), viewModel.aviso.value)
+        viewModel.desfazer()
+        assertEquals(listOf("casa1" to feira), compras.salvas)
+
+        compras.recusar = true
+        viewModel.apagarCompra(feira)
+        assertEquals(AvisoLancamentos.FalhaAoApagar, viewModel.aviso.value)
+    }
+
+    @Test
+    fun `marcar o estorno grava a compra, e a fatura a perde da soma`() = runTest(despachante) {
+        val doPush = feira.copy(id = "cap-x2", origem = Origem.CAPTURA, captura = "x2")
+        comCompras(doPush, farmacia)
+        observar()
+
+        assertEquals(ErroCompra.ESTORNO_ANTES_DA_COMPRA, viewModel.salvarCompra(doPush.copy(estornadaEm = LocalDate.of(2026, 12, 9))))
+        val estornada = doPush.copy(estornadaEm = LocalDate.of(2026, 12, 18))
+        assertNull(viewModel.salvarCompra(estornada))
+        assertEquals(listOf("casa1" to estornada), compras.salvas)
+
+        compras.lista.value = listOf(estornada, farmacia)
+        val linha = pronto().fluxo.linhas.single()
+        assertEquals(-2_000L, linha.valor)
+        assertEquals(48_000L, linha.saldo)
+    }
+
+    @Test
+    fun `a compra do push muda so a categoria, se apaga e o desfazer a devolve`() = runTest(despachante) {
+        val doPush = feira.copy(id = "cap-x2", origem = Origem.CAPTURA, captura = "x2")
+        comCompras(doPush)
+        cadastros.categorias.value = listOf(Categoria("casa", "Casa"))
+        observar()
+
+        assertEquals(ErroCompra.ORIGEM_INVALIDA, viewModel.salvarCompra(doPush.copy(valorCentavos = -1)))
+        assertNull(viewModel.salvarCompra(doPush.copy(categoria = "casa")))
+        viewModel.apagarCompra(doPush)
+        assertEquals(listOf("casa1" to "cap-x2"), compras.apagadas)
+        viewModel.desfazer()
+
+        assertEquals(listOf("casa1" to doPush.copy(categoria = "casa"), "casa1" to doPush), compras.salvas)
+    }
+
+    private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {
+        override val usuario = MutableStateFlow(inicial)
+        override suspend fun entrarComGoogle(idToken: String) = Unit
+        override suspend fun sair() = Unit
+    }
+
+    private class CasaRepositoryFalso(val casas: MutableMap<String, String>) : CasaRepository {
+        override suspend fun casaDe(uid: String): String? = casas[uid]
+    }
+
+    private class CadastroRepositoryFalso : CadastroRepository {
+        val contas = MutableStateFlow<List<Conta>>(emptyList())
+        val categorias = MutableStateFlow<List<Categoria>>(emptyList())
+        val cartoes = MutableStateFlow<List<Cartao>>(emptyList())
+
+        override fun pessoas(hid: String): Flow<List<Pessoa>> = emptyFlow()
+        override fun contas(hid: String): Flow<List<Conta>> = contas
+        override fun cartoes(hid: String): Flow<List<Cartao>> = cartoes
+        override fun categorias(hid: String): Flow<List<Categoria>> = categorias
+        override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit) = Unit
+    }
+
+    /** Os lançamentos de todas as casas numa lista só, filtrados pelo mês na consulta. */
+    private class LancamentoRepositoryFalso : LancamentoRepository {
+        val lancamentos = MutableStateFlow<List<Lancamento>>(emptyList())
+        val consultas = mutableListOf<Pair<String, YearMonth>>()
+        val cortes = mutableListOf<Pair<String, LocalDate>>()
+        val salvos = mutableListOf<Pair<String, Lancamento>>()
+        val apagados = mutableListOf<Pair<String, String>>()
+        var falharLeitura = false
+        var recusar = false
+
+        override fun doMes(hid: String, mes: YearMonth): Flow<List<Lancamento>> = flow {
+            consultas += hid to mes
+            if (falharLeitura) throw IllegalStateException("leitura falhou")
+            lancamentos.map { lista -> lista.filter { YearMonth.from(it.data) == mes } }.collect { emit(it) }
+        }
+
+        override fun depoisDe(hid: String, data: LocalDate): Flow<List<Lancamento>> = flow {
+            cortes += hid to data
+            lancamentos.map { lista -> lista.filter { it.data.isAfter(data) } }.collect { emit(it) }
+        }
+
+        override fun previstos(hid: String): Flow<List<Lancamento>> =
+            lancamentos.map { lista -> lista.filter { it.status == StatusLancamento.PREVISTO }.sortedBy { it.data } }
+
+        override fun faturas(hid: String): Flow<List<Lancamento>> =
+            lancamentos.map { lista -> lista.filter { it.natureza == Natureza.FATURA && it.cartao != null } }
+
+        override fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit) {
+            if (recusar) aoFalhar() else salvos += hid to lancamento
+        }
+
+        override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) {
+            if (recusar) aoFalhar() else apagados += hid to id
+        }
+    }
+
+    /** As recorrências, as mesmas para todas as casas. A geração fica pendente até o teste terminá-la. */
+    private class RecorrenciaRepositoryFalso : RecorrenciaRepository {
+        data class Geracao(val hid: String, val id: String, val contas: List<Conta>, val hoje: LocalDate, val aoTerminar: () -> Unit)
+
+        val lista = MutableStateFlow<List<Recorrencia>>(emptyList())
+        val geracoes = mutableListOf<Geracao>()
+        var falharLeitura = false
+
+        override fun todas(hid: String): Flow<List<Recorrencia>> = flow {
+            if (falharLeitura) throw IllegalStateException("leitura falhou")
+            lista.collect { emit(it) }
+        }
+
+        override fun salvar(hid: String, recorrencia: Recorrencia, hoje: LocalDate, aoFalhar: (FalhaAoSalvar) -> Unit) = Unit
+
+        override fun gerar(hid: String, id: String, contas: List<Conta>, hoje: LocalDate, aoTerminar: () -> Unit) {
+            geracoes += Geracao(hid, id, contas, hoje, aoTerminar)
+        }
+    }
+
+    /** As compras, as mesmas para todas as casas. */
+    private class CompraRepositoryFalso : CompraRepository {
+        val lista = MutableStateFlow<List<Compra>>(emptyList())
+        val salvas = mutableListOf<Pair<String, Compra>>()
+        val apagadas = mutableListOf<Pair<String, String>>()
+        var recusar = false
+
+        override fun todas(hid: String): Flow<List<Compra>> = lista
+
+        override fun salvar(hid: String, compra: Compra, aoFalhar: () -> Unit) {
+            if (recusar) aoFalhar() else salvas += hid to compra
+        }
+
+        override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) {
+            if (recusar) aoFalhar() else apagadas += hid to id
+        }
+    }
+
+    /** As capturas pendentes, as mesmas para todas as casas. O fluxo de caixa só as conta. */
+    private class CaixaDeEntradaRepositoryFalso : CaixaDeEntradaRepository {
+        val lista = MutableStateFlow<List<Pendente>>(emptyList())
+        var falharLeitura = false
+
+        override fun pendentes(hid: String): Flow<List<Pendente>> = flow {
+            if (falharLeitura) throw IllegalStateException("leitura falhou")
+            lista.collect { emit(it) }
+        }
+
+        override fun lancar(hid: String, captura: Pendente, lancamento: Lancamento, aoFalhar: () -> Unit) = Unit
+        override fun lancarCompra(hid: String, captura: Pendente, compra: Compra, aoFalhar: () -> Unit) = Unit
+        override fun descartar(hid: String, captura: Pendente, aoFalhar: () -> Unit) = Unit
+        override fun lerDeNovo(hid: String, id: String, aoFalhar: () -> Unit) = Unit
+    }
+
+    /** As âncoras, as mesmas para todas as casas. */
+    private class AncoraRepositoryFalso : AncoraRepository {
+        val lista = MutableStateFlow<List<Ancora>>(emptyList())
+        val gravadas = mutableListOf<Pair<String, List<Ancora>>>()
+        var recusar = false
+
+        override fun todas(hid: String): Flow<List<Ancora>> = lista
+
+        override fun gravar(hid: String, ancoras: List<Ancora>, aoFalhar: () -> Unit) {
+            if (recusar) aoFalhar() else gravadas += hid to ancoras
+        }
+    }
+}

@@ -4,19 +4,27 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
 
 ## Regras de produto
 
-1. **A planilha do usuário é a referência** até o ciclo C7 aprovar o No Azul em uso diário. Numa divergência entre o app e a planilha, o app está errado até prova em contrário.
-2. **A granularidade é a da planilha.** O fluxo de caixa trabalha com faturas de cartão, não compra a compra. A compra capturada alimenta a fatura prevista sem pedir confirmação.
-3. **Nada é obrigatório na entrada.** A categoria vem sugerida, e "sem categoria" é válido. Só vai para a caixa de entrada o que o parser não reconheceu.
+1. **O app se constrói pelo modelo dele, conta a conta, e não pelo da planilha.** A planilha do casal continua em uso durante a construção, como referência aproximada. A referência dos números é o saldo de cada conta no banco, pela conferência.
+   - Com o fluxo de caixa, as contas e as categorias sólidos, o casal usa o app e a planilha em paralelo.
+   - A planilha é importada no fim, com o casal ajustando o que falta nela, e sai de cena quando o C7 aprovar o No Azul em uso diário.
+2. **O fluxo de caixa trabalha com faturas de cartão, não compra a compra.** A compra capturada alimenta a fatura prevista sem pedir confirmação.
+   - A compra cai na fatura que fecha depois dela, e a do dia do fechamento já vai para a seguinte. A compra parcelada põe uma parcela em cada fatura seguida.
+   - A fatura vence no dia do cartão, ou no dia útil seguinte, e sai da conta de débito dele.
+   - O valor da fatura é a soma das compras do ciclo até o casal pôr o valor do banco.
+   - A compra estornada antes de a fatura fechar aparece riscada e sai da soma. Depois de fechada, ela continua na fatura dela, e o estorno entra como crédito na que está aberta. O app grava só o dia do estorno na compra, nunca uma compra positiva.
+3. **Nada é obrigatório na entrada.** A categoria vem sugerida, e "sem categoria" é válido. Só vai para a caixa de entrada o aviso que o parser não reconheceu, o que não achou a conta ou o cartão, o estorno sem a compra, o Pix entre contas da casa sem uma conta certa do outro lado, o que falhou na leitura por mais de 1 hora e o da Carteira do Google sem o aviso do banco da mesma operação.
 4. **O previsto nasce sozinho**, das recorrências. Valor variável sai da média ou da mediana do histórico.
-   - A recorrência cai num dia fixo do mês ou no N-ésimo dia útil, como o salário do quinto dia útil. Dia útil é de segunda a sexta, sem feriado nacional.
-5. **Caixa paga as despesas; investimento é patrimônio.** Toda conta é `caixa` (na tela, "conta corrente": corrente, carteira) ou `investimento`.
-   - O saldo projetado cruza só contas caixa. O saldo de investimento nunca amortiza despesa.
-   - Patrimônio = caixa + investimento.
-   - O dinheiro passa de um tipo para o outro só por transferência. O aporte é saída do caixa, e o resgate é entrada.
-   - Pix entre contas caixa do próprio casal é transferência interna, não despesa nem receita.
-   - O cartão só debita a fatura em conta caixa.
-   - Toda conta e todo cartão têm um titular, que é um dos membros da casa.
-6. **Saldo projetado do dia D** = Σ âncoras das contas caixa + Σ realizados depois da âncora + Σ previstos até D.
+   - A recorrência cai num dia fixo do mês ou no N-ésimo dia útil, como o salário do quinto dia útil. Dia útil é de segunda a sexta, fora o calendário bancário da ANBIMA: os feriados nacionais, a segunda e a terça de Carnaval, a Sexta-feira Santa e Corpus Christi. Feriado municipal não entra.
+   - O previsto nasce até o fim do mês seguinte, só com data de hoje em diante.
+5. **O fluxo de caixa soma as contas marcadas com "Fluxo de caixa".** Toda conta é `caixa` (na tela, "conta corrente": corrente, carteira) ou `investimento`, e tem a marca, que não depende do tipo. A conta corrente nasce marcada, o investimento nasce desmarcado, e a marca muda quando o casal quiser.
+   - O saldo projetado soma só as contas marcadas, cada uma com o seu saldo, e o total é a soma delas. A conta desmarcada não paga despesa.
+   - Patrimônio = todas as contas.
+   - O dinheiro entra no fluxo de caixa ou sai dele só por transferência entre uma conta marcada e uma desmarcada. O aporte é saída, e o resgate é entrada.
+   - Pix entre contas marcadas do próprio casal é transferência interna, não despesa nem receita, e não muda o total.
+   - O cartão só debita a fatura em conta corrente marcada.
+   - Toda conta e todo cartão têm um titular, que é uma das pessoas da casa. A pessoa existe antes de ter conta no app, e o uid dela se liga quando ela entra.
+6. **Saldo projetado do dia D** = Σ âncoras das contas do fluxo de caixa + Σ realizados depois da âncora + Σ previstos até D.
+   - A âncora é o saldo conferido no fim do dia dela: o realizado com data até esse dia já está nela.
 7. **Categorias têm dois níveis: categoria e subcategoria**, as duas cadastradas pelo usuário. Exemplo: Transporte → Uber, Combustível, Pedágios.
    - O lançamento aponta para uma subcategoria ou só para a categoria.
    - Relatórios, médias e orçamento por categoria somam as subcategorias dela.
@@ -27,13 +35,15 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
 - **Dinheiro em centavos, `Long`**, com sinal. Nunca `Double` ou `Float` para valor.
 - **Dado financeiro real nunca entra no repositório**: planilha, notificações capturadas, extratos, nomes e valores da família.
   - Fixtures de teste são sintéticas ou anonimizadas.
+  - Captura de tela que entra no repositório sai da demonstração do build debug (`app/src/debug/`), nunca da casa do casal.
   - Teste que precisa do dado real lê de `dados-reais/`, que o git ignora, e é pulado quando o arquivo não existe.
-  - O repositório pode vir a ser público.
+  - O repositório é público: o que entra num commit fica visível para qualquer pessoa, mesmo apagado depois.
 - **Captura de push.** O app Android grava o texto bruto do que passa pela allowlist de pacotes. Fora a allowlist, descarta só o resumo de grupo, a notificação sem título nem texto e a repetição da mesma notificação, sem interpretar o texto. Toda interpretação fica na Cloud Function, para um banco que muda o texto ser corrigido sem reinstalar o app.
   - O `com.android.shell`, pacote do `adb shell cmd notification post`, entra na allowlist só no build debug.
+  - Parser só para formato visto numa captura real, com a fixture sintética no formato dela.
 - **Regras do Firestore** em `firestore.rules`, com teste em `firestore-tests/` na mesma mudança.
   - Coleção nova da casa nasce negada e abre no cartão que a cria, com teste.
-  - O cliente não muda `memberIds`. Quem grava com credencial de admin não passa pelas regras: a Cloud Function, pelo Admin SDK, e o `scripts/casa.mjs`, pela sessão da Firebase CLI.
+  - O cliente não muda `memberIds`. Quem grava com credencial de admin não passa pelas regras: a Cloud Function, pelo Admin SDK, e os scripts `casa.mjs`, `planilha.mjs` e `capturas.mjs`, pela sessão da Firebase CLI.
 - **Não copiar código do financerto-app.** Ele é AGPL-3.0, e este projeto é Apache-2.0. Ler para tirar ideias pode.
 - **Web estático, sem renderização no servidor.** React + Vite no Firebase Hosting, sem Next.js. O web fica todo atrás de login e não precisa de SEO, e o backend são as Cloud Functions. Um servidor traria sessão com o Admin SDK e uma superfície de ataque a mais.
 - **Logs** pela `io.github.rodorush:customlogs`, nunca `android.util.Log` direto. Nada de valor, texto de notificação ou e-mail em log.
