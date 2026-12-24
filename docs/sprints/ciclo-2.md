@@ -8,7 +8,7 @@ Registro de execução. Quadro: https://trello.com/b/ph6OFop5, etiqueta `C2 MVP`
 |---|---|---|---|---|---|
 | 15/12/2026 | 22/12/2026 | 19/19 | 72/72 | 12,5 | 0,17 |
 
-Pontos por semana: 72,2.
+Pontos por semana: 72,2. A revisão e o fechamento levaram mais 0,5 h do usuário, fora da tabela porque não são de nenhum cartão com pontos.
 
 | Semana | Cartões | Pontos | Horas |
 |---|---|---|---|
