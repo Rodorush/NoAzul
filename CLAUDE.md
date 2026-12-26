@@ -12,7 +12,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - A fatura vence no dia do cartão, ou no dia útil seguinte, e sai da conta de débito dele.
    - O valor da fatura é a soma das compras do ciclo até o casal pôr o valor do banco.
    - A compra estornada antes de a fatura fechar aparece riscada e sai da soma. Depois de fechada, ela continua na fatura dela, e o estorno entra como crédito na que está aberta. O app grava só o dia do estorno na compra, nunca uma compra positiva.
-3. **Nada é obrigatório na entrada.** A categoria vem sugerida, e "sem categoria" é válido. Só vai para a caixa de entrada o aviso que o parser não reconheceu, o que não achou a conta ou o cartão, o estorno sem a compra, o Pix entre contas da casa sem uma conta certa do outro lado, o que falhou na leitura por mais de 1 hora e o da Carteira do Google sem o aviso do banco da mesma operação.
+3. **Nada é obrigatório na entrada.** A categoria vem sugerida, e "sem categoria" é válido. Só vai para a caixa de entrada o aviso que o parser não reconheceu, o que não achou a conta ou o cartão, o estorno sem a compra, o Pix entre contas da casa sem uma conta certa do outro lado, o saque sem a conta Dinheiro, o que falhou na leitura por mais de 1 hora e o da Carteira do Google sem o aviso do banco da mesma operação.
 4. **O previsto nasce sozinho**, das recorrências. Valor variável sai da média ou da mediana do histórico.
    - A recorrência cai num dia fixo do mês ou no N-ésimo dia útil, como o salário do quinto dia útil. Dia útil é de segunda a sexta, fora o calendário bancário da ANBIMA: os feriados nacionais, a segunda e a terça de Carnaval, a Sexta-feira Santa e Corpus Christi. Feriado municipal não entra.
    - O previsto nasce até o fim do mês seguinte, só com data de hoje em diante.
@@ -21,6 +21,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - Patrimônio = todas as contas.
    - O dinheiro entra no fluxo de caixa ou sai dele só por transferência entre uma conta marcada e uma desmarcada. O aporte é saída, e o resgate é entrada.
    - Pix entre contas marcadas do próprio casal é transferência interna, não despesa nem receita, e não muda o total.
+   - O dinheiro em espécie é uma conta corrente sem banco. O saque é transferência para ela, e não despesa: a despesa é o que se gasta dela, lançada à mão.
    - O cartão só debita a fatura em conta corrente marcada.
    - Toda conta e todo cartão têm um titular, que é uma das pessoas da casa. A pessoa existe antes de ter conta no app, e o uid dela se liga quando ela entra.
 6. **Saldo projetado do dia D** = Σ âncoras das contas do fluxo de caixa + Σ realizados depois da âncora + Σ previstos até D.

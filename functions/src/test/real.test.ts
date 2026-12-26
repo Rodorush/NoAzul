@@ -25,6 +25,9 @@ const TRANSACIONAIS = [
   / te devolveu R\$ [\d.,]+$/,
 ];
 
+/** O texto do saque, que vem com o nome do banco no título. */
+const SAQUE = /^Você fez um saque /;
+
 test('as capturas reais se classificam, e todo aviso de dinheiro movido é reconhecido', { skip: SEM_ARQUIVO }, () => {
   const capturas: { id: string; pacote: string; titulo?: string; texto: string; canal?: string }[] = JSON.parse(readFileSync(ARQUIVO, 'utf8'));
   const contagem = new Map<string, number>();
@@ -33,7 +36,7 @@ test('as capturas reais se classificam, e todo aviso de dinheiro movido é recon
     const r = classificar(c);
     const chave = r.status === 'reconhecida' ? `reconhecida ${r.banco} ${r.aviso.tipo}` : r.status === 'ignorada' ? `ignorada ${r.motivo}` : r.status;
     contagem.set(chave, (contagem.get(chave) ?? 0) + 1);
-    const transacional = c.canal !== 'NUBANK_NOTIFICATION_CHANNEL_PROMOTIONS' && TRANSACIONAIS.some((t) => t.test((c.titulo ?? '').trim()));
+    const transacional = c.canal !== 'NUBANK_NOTIFICATION_CHANNEL_PROMOTIONS' && (TRANSACIONAIS.some((t) => t.test((c.titulo ?? '').trim())) || SAQUE.test(c.texto.trim()));
     if (transacional && r.status !== 'reconhecida') perdidas.push(`${c.id} (${c.pacote})`);
   }
   for (const [chave, n] of [...contagem].sort()) console.log(`  ${String(n).padStart(3)}  ${chave}`);

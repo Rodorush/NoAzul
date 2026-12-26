@@ -395,6 +395,25 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
     });
   });
 
+  test('o saque sem a conta Dinheiro espera na caixa e, lido de novo com ela, vira transferência', async () => {
+    const ref = casa.collection('captures').doc('sq');
+    const d = await interpretada('sq', captura({
+      pacote: 'com.bradesco', titulo: 'BRADESCO', texto: 'Você fez um saque com o cartão de débito final 9876 de R$ 80,00 no caixa eletrônico 1234567.',
+      canal: 'relationship_inbox', postedAt: Timestamp.fromMillis(INSTANTE + 27_000_000),
+    }));
+    assert.equal(d.status, 'semCadastro');
+    assert.equal(d.motivo, 'semContaDinheiro');
+    await casa.collection('accounts').doc('dinheiro').set({ nome: 'Dinheiro', tipo: 'caixa', titular: 'beto', arquivada: false, fluxoDeCaixa: true });
+    await ref.update({ status: 'nova', reprocessarEm: Timestamp.now() });
+    const lida = await esperar(ref);
+    assert.equal(lida.status, 'lancada');
+    assert.equal(lida.motivo, undefined);
+    assert.deepEqual((await casa.collection('transactions').doc('cap-sq').get()).data(), {
+      data: '2026-12-16', descricao: 'Saque', valorCentavos: -8000, status: 'realizado',
+      natureza: 'transferencia', origem: 'captura', conta: 'brad', contraConta: 'dinheiro', captura: 'sq',
+    });
+  });
+
   test('o reprocessamento não troca o que já foi lançado, nem a categoria posta', async () => {
     const compra = casa.collection('purchases').doc('cap-compra1');
     await compra.update({ categoria: 'lazer' });

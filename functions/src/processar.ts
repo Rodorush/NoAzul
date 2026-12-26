@@ -3,7 +3,7 @@ import { classificar } from './classificar.js';
 import { compraDoEstorno, type Compra } from './estorno.js';
 import { cartaoDo, diaDe, lancar, type SemCadastro } from './lancar.js';
 import type { Cartao, Conta, Pessoa } from './tipos.js';
-import { JANELA_PIX_MS, destinoDoPix, lancarTransferencia } from './transferencia.js';
+import { JANELA_PIX_MS, destinoDoPix, lancarSaque, lancarTransferencia } from './transferencia.js';
 import { CARTEIRA_ANTES_MS, CARTEIRA_DEPOIS_MS, carteiraSemPar, parDaCarteira, repeticaoDe, type Vizinha } from './vizinhas.js';
 
 /** A captura ignorada ou duplicada se apaga depois disso, pela política de TTL do campo `expiraEm`. */
@@ -125,6 +125,7 @@ export async function deixarNaCaixaDeEntrada(db: Firestore, hid: string, id: str
  * - O Pix entre contas da casa vira uma transferência só (`destinoDoPix`). O aviso do outro banco sobre
  *   o mesmo Pix, se já chegou e não foi lançado, vira `duplicada` deste na mesma transação, e este vira
  *   `duplicada` dele se ele já foi.
+ * - O saque vira uma transferência para a conta Dinheiro (`lancarSaque`).
  * - O estorno não lança: ele grava o dia dele em `estornadaEm` na compra de mesmo valor e mesma loja do
  *   cartão (`compraDoEstorno`), e a captura vira `lancada`, apontando para ela. Sem a compra, ela vira
  *   `semCadastro`. A captura que já apontava para uma compra não marca de novo, nem outra: o que o casal
@@ -235,7 +236,9 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
       ? { semCadastro: 'contraContaAmbigua' as const }
       : pix
         ? lancarTransferencia(id, pix.de, pix.para, aviso.valorCentavos, postedAt.toDate(), pessoas)
-        : lancar(id, banco, aviso, postedAt.toDate(), contas, cartoes);
+        : aviso.tipo === 'saque'
+          ? lancarSaque(id, banco, aviso.valorCentavos, postedAt.toDate(), contas)
+          : lancar(id, banco, aviso, postedAt.toDate(), contas, cartoes);
     if ('semCadastro' in lancamento) return semCadastro(lancamento.semCadastro);
     const destino = casa.collection(lancamento.colecao).doc(lancamento.id);
     // O reprocessamento não troca o que já foi lançado, nem a categoria posta no app.

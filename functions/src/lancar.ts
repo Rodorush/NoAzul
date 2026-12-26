@@ -12,6 +12,8 @@ export type SemCadastro =
   | 'contaForaDoFluxo'
   /** É um Pix de uma pessoa da casa que tem mais de uma conta corrente, e o outro banco não avisou. */
   | 'contraContaAmbigua'
+  /** É um saque, e a casa não tem a conta Dinheiro, a conta corrente sem banco, ou tem mais de uma. */
+  | 'semContaDinheiro'
   /** É um estorno, e nenhuma compra do cartão tem a loja e o valor dele. */
   | 'semCompra';
 
@@ -59,13 +61,13 @@ export function contaDo(banco: string, contas: Conta[]): Conta | SemCadastro {
 /**
  * O documento que o [aviso] da captura [captura] vira, com os campos que a regra do Firestore aceita.
  * A compra no crédito vai para `purchases`, à vista, e o resto vai para `transactions`, realizado. O id
- * é `cap-{captura}`, para a mesma captura nunca gravar dois. O estorno não passa por aqui: ele marca a
- * compra que já existe (`estorno.ts`).
+ * é `cap-{captura}`, para a mesma captura nunca gravar dois. O estorno não passa por aqui, porque marca a
+ * compra que já existe (`estorno.ts`), nem o saque, que é transferência (`transferencia.ts`).
  */
 export function lancar(
   captura: string,
   banco: string,
-  aviso: Exclude<Aviso, { tipo: 'estorno' }>,
+  aviso: Exclude<Aviso, { tipo: 'estorno' | 'saque' }>,
   postedAt: Date,
   contas: Conta[],
   cartoes: Cartao[],

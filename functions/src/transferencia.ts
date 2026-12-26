@@ -112,11 +112,7 @@ export function destinoDoPix(
   return candidatas.length === 1 ? { tipo: 'transferencia', ...sentido(candidatas[0]) } : { tipo: 'ambigua' };
 }
 
-/**
- * A transferência de [de] para [para] como o app a grava (`lancamento/Transferencia.kt`): a conta é o
- * lado do fluxo de caixa, a contraConta é o outro, e o valor leva o sinal do lado da conta. Com os dois
- * lados no fluxo, a conta é a de onde o dinheiro sai.
- */
+/** A transferência de [de] para [para], dita pelo nome dos titulares. */
 export function lancarTransferencia(
   captura: string,
   de: Conta,
@@ -129,13 +125,48 @@ export function lancarTransferencia(
   const texto = de.titular === para.titular
     ? `Transferência entre contas de ${nome(de)}`
     : `Transferência de ${nome(de)} para ${nome(para)}`;
+  return gravada(captura, de, para, valorCentavos, postedAt, descricao(texto, 'Transferência'));
+}
+
+/**
+ * A conta Dinheiro, do dinheiro em espécie: a conta corrente ativa sem banco. Com mais de uma, é a do
+ * [titular], se ele tem uma só. Senão, `null`.
+ */
+function contaDinheiro(titular: string, contas: Conta[]): Conta | null {
+  const semBanco = contas.filter((c) => !c.arquivada && c.tipo === 'caixa' && !c.banco);
+  const candidatas = semBanco.length > 1 ? semBanco.filter((c) => c.titular === titular) : semBanco;
+  return candidatas.length === 1 ? candidatas[0] : null;
+}
+
+/** O saque de [valorCentavos] na conta do [banco]: uma transferência dela para a conta Dinheiro. */
+export function lancarSaque(captura: string, banco: string, valorCentavos: number, postedAt: Date, contas: Conta[]): Lancamento {
+  const de = contaDo(banco, contas);
+  if (typeof de === 'string') return { semCadastro: de };
+  const para = contaDinheiro(de.titular, contas);
+  if (!para) return { semCadastro: 'semContaDinheiro' };
+  return gravada(captura, de, para, valorCentavos, postedAt, 'Saque');
+}
+
+/**
+ * A transferência de [de] para [para] como o app a grava (`lancamento/Transferencia.kt`): a conta é o
+ * lado do fluxo de caixa, a contraConta é o outro, e o valor leva o sinal do lado da conta. Com os dois
+ * lados no fluxo, a conta é a de onde o dinheiro sai.
+ */
+function gravada(
+  captura: string,
+  de: Conta,
+  para: Conta,
+  valorCentavos: number,
+  postedAt: Date,
+  texto: string,
+): Extract<Lancamento, { colecao: string }> {
   const sai = de.fluxoDeCaixa || !para.fluxoDeCaixa;
   return {
     colecao: 'transactions',
     id: `cap-${captura}`,
     dados: {
       data: diaDe(postedAt),
-      descricao: descricao(texto, 'Transferência'),
+      descricao: texto,
       valorCentavos: sai ? -valorCentavos : valorCentavos,
       status: 'realizado',
       natureza: 'transferencia',

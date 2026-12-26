@@ -193,6 +193,13 @@ describe('Bradesco', () => {
     });
   });
 
+  test('saque no caixa eletrônico', () => {
+    assert.deepEqual(bradesco('BRADESCO', 'Você fez um saque com o cartão de débito final 9876 de R$ 1.200,00 no caixa eletrônico 1234567.'), {
+      tipo: 'saque',
+      valorCentavos: 120000,
+    });
+  });
+
   test('Pix recebido e enviado', () => {
     assert.deepEqual(bradesco('Pix recebido', 'Você recebeu um Pix de R$ 11,00 de Fulana de Tal'), {
       tipo: 'entrada',
