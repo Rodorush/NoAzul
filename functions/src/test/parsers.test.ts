@@ -39,6 +39,13 @@ describe('Nubank', () => {
     );
   });
 
+  test('a compra negada é informativa', () => {
+    assert.equal(
+      nubank('Compra no crédito negada', 'Compra de R$ 125,90 NEGADA em PADARIA EXEMPLO para o cartão com final 1234, pois o limite disponível não é suficiente.'),
+      'informativo',
+    );
+  });
+
   test('compra no débito, sem final', () => {
     assert.deepEqual(nubank('Compra no débito aprovada', 'Compra de R$ 7,80 em LojaExemplo'), {
       tipo: 'debito',
@@ -57,6 +64,18 @@ describe('Nubank', () => {
     assert.deepEqual(
       nubank('Transferência recebida', 'Você recebeu uma transferência de R$ 26,00 de BELTRANO EXEMPLO.'),
       { tipo: 'entrada', valorCentavos: 2600, descricao: 'Transferência de BELTRANO EXEMPLO', pessoa: 'BELTRANO EXEMPLO' },
+    );
+  });
+
+  test('transferência de empresa, com o CPF e o CNPJ, é entrada sem a pessoa', () => {
+    assert.deepEqual(
+      nubank('Transferência recebida', 'Você recebeu uma transferência de FULANA DE TAL EXEMPLO 12345678901, CNPJ: 12.3**.***/****-** no valor: R$ 1.310,05'),
+      { tipo: 'entrada', valorCentavos: 131005, descricao: 'Transferência de FULANA DE TAL EXEMPLO' },
+    );
+    // Sem o CPF no nome, o CNPJ basta para não ser a conta da pessoa.
+    assert.deepEqual(
+      nubank('Transferência recebida', 'Você recebeu uma transferência de EMPRESA EXEMPLO LTDA, CNPJ: 12.3**.***/****-** no valor: R$ 26,00.'),
+      { tipo: 'entrada', valorCentavos: 2600, descricao: 'Transferência de EMPRESA EXEMPLO LTDA' },
     );
   });
 
@@ -84,6 +103,10 @@ describe('Inter', () => {
       (inter('Compra no crédito', 'Olá, Fulano. Você acaba de comprar R$ 9,00 em LOJA. A compra foi no crédito internacional, com o cartão final 4321.') as { final: string }).final,
       '4321',
     );
+  });
+
+  test('a tentativa de compra a reconhecer é informativa', () => {
+    assert.equal(inter('Reconhecer transação', 'Houve uma tentativa de compra no valor de R$\u00a0125,90 em LOJA EXEMPLO 12. Clique aqui para mais detalhes.'), 'informativo');
   });
 
   test('a propaganda com valor não é compra', () => {
@@ -142,6 +165,8 @@ describe('Mercado Pago', () => {
     assert.equal(mercadoPago('Vai deixar o prêmio passar?', 'Concorra ao prêmio de R$ 800 mil.'), 'informativo');
     assert.equal(mercadoPago('Você tem um empréstimo pré-aprovado!', 'Aproveite seus R$ 1.500.'), 'informativo');
     assert.equal(mercadoPago('Compre, raspe e ganhe mais!', 'A partir de R$ 50 no Mercado Livre.'), 'informativo');
+    assert.equal(mercadoPago('Concorra a R$800.000! 💳', 'Você já acumulou 123 número(s) da sorte. Clique aqui e participe da compra da sorte!'), 'informativo');
+    assert.equal(mercadoPago('Seu crédito segue disponível! ✅', 'Financie o seu carro hoje mesmo com o seu crédito aprovado de R$50.000.'), 'informativo');
   });
 
   test('o pagamento sem a fatura do cartão não é reconhecido', () => {
@@ -149,6 +174,12 @@ describe('Mercado Pago', () => {
     // A palavra de propaganda no nome da loja não descarta o pagamento.
     assert.equal(mercadoPago('Você pagou R$ 11,00 a LOJA PROMOÇÃO', 'O dinheiro saiu da sua conta.'), null);
     assert.equal(mercadoPago('Você pagou R$ 11,00 a LOJA', 'O dinheiro saiu do seu cofrinho.'), null);
+    assert.equal(mercadoPago('Você pagou R$ 11,00 a LOTERIA DA SORTE', 'O dinheiro saiu da sua conta.'), null);
+    assert.deepEqual(mercadoPago('Você pagou R$ 11,00 a LOTERIA DA SORTE', 'O valor vai entrar na próxima fatura do seu Cartão Mercado Pago.'), {
+      tipo: 'credito',
+      valorCentavos: 1100,
+      estabelecimento: 'LOTERIA DA SORTE',
+    });
   });
 });
 
@@ -205,6 +236,10 @@ describe('Carteira do Google', () => {
 
   test('Pix por aproximação', () => {
     assert.equal(lerCarteira('Seu Pix de R$\u00a047,00 foi concluído', 'Você pagou Fulana Exemplo'), 4700);
+  });
+
+  test('a compra recusada é informativa', () => {
+    assert.equal(lerCarteira('PADARIA EXEMPLO', 'RECUSADA: R$\u00a0125,90 com Banco Exemplo Mastercard ••1234'), 'informativo');
   });
 
   test('outro formato não é lido', () => {

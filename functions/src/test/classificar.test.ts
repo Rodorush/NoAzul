@@ -17,6 +17,12 @@ test('o aviso da Carteira em outro formato vai para a caixa com valor e é infor
   assert.deepEqual(classificar({ pacote: CARTEIRA, titulo: 'Cartão adicionado', texto: 'Seu cartão está pronto para usar' }), { status: 'ignorada', motivo: 'informativo' });
 });
 
+test('a compra recusada é informativa, no banco e na Carteira do Google', () => {
+  assert.deepEqual(classificar({ pacote: CARTEIRA, titulo: 'LOJA', texto: 'RECUSADA: R$\u00a04,20 com Cartão ••1234' }), { status: 'ignorada', motivo: 'informativo' });
+  const negada = 'Compra de R$ 4,20 NEGADA em LOJA para o cartão com final 1234, pois o limite disponível não é suficiente.';
+  assert.deepEqual(classificar({ pacote: NUBANK, titulo: 'Compra no crédito negada', texto: negada }), { status: 'ignorada', motivo: 'informativo' });
+});
+
 test('o canal de propaganda é ignorado sem ler o texto, mesmo com cara de compra', () => {
   assert.deepEqual(classificar({ pacote: NUBANK, texto: COMPRA, canal: 'NUBANK_NOTIFICATION_CHANNEL_PROMOTIONS' }), { status: 'ignorada', motivo: 'propaganda' });
   assert.deepEqual(classificar({ pacote: 'com.mercadopago.wallet', texto: 'R$ 5', canal: '700' }), { status: 'ignorada', motivo: 'propaganda' });

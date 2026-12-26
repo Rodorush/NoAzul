@@ -84,7 +84,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 ### Lançamento pelo push
 - A [Cloud Function](#cloud-function) lê cada captura nova. A compra no cartão de crédito vira compra na fatura do cartão, à vista, e o débito, o Pix, a TED e o cashback viram lançamento realizado na conta corrente do banco.
 - O cartão é o do banco do aviso com o final dele entre os finais do cartão. Sem final no aviso, como no Mercado Pago, é o único cartão ativo do banco. A conta é a conta corrente ativa do banco, no fluxo de caixa ([Banco e finais](#cadastros)).
-- A propaganda, o lembrete e o aviso sem dinheiro movido não lançam nada. O mesmo aviso do mesmo app em até 10 s é a repetição dele e também não lança.
+- A propaganda, o lembrete e o aviso sem dinheiro movido, como o da compra recusada, não lançam nada. O mesmo aviso do mesmo app em até 10 s é a repetição dele e também não lança.
 - **Pix entre contas da casa:** vira uma transferência só, com De e Para, e não receita nem despesa. A pessoa é reconhecida pelo nome completo do cadastro ([Cadastros](#cadastros)).
   - Quando os dois bancos avisam, com até 5 min entre um e outro, o segundo aviso fica como duplicado do primeiro.
   - Quando só um avisa, a outra conta é a única conta corrente ativa da outra pessoa. Se ela tem mais de uma, o aviso vai para a [Caixa de entrada](#caixa-de-entrada) e sai de lá se o do outro banco chegar.
@@ -429,7 +429,7 @@ Roda a cada escrita numa captura e só segue quando a captura fica com o status 
 1. Relê a captura e para se ela já não está `nova`.
 2. **Repetição** (`functions/src/vizinhas.ts`): procura a captura do mesmo pacote, com o mesmo título e o mesmo texto, de até 10 s antes. Achando, grava `duplicada`, com `duplicadaDe`. No empate do instante, vale a de menor id, e as duas chegam à mesma resposta. Os 10 s separam a Carteira do Google, que repete o aviso em até 1,2 s, de dois Pix iguais de verdade, feitos com 25 s entre eles.
 3. **Leitura** (`functions/src/classificar.ts`), nesta ordem:
-   - da Carteira do Google sai só o valor, na compra e no Pix por aproximação (o passo seguinte); o aviso dela em outro formato vai para a caixa de entrada com valor e é `informativo` sem ele;
+   - da Carteira do Google sai só o valor, na compra e no Pix por aproximação (o passo seguinte); a compra recusada é `informativo`; o aviso dela em outro formato vai para a caixa de entrada com valor e é `informativo` sem ele;
    - o pacote do `adb shell cmd notification post`, do build debug, é `ignorada`, com o motivo `teste`;
    - o canal de propaganda e o de lembrete do banco são `ignorada`, sem ler o texto;
    - o parser do banco reconhece a compra no crédito, o estorno, a compra no débito, a entrada e a saída;
@@ -461,7 +461,7 @@ O banco sai do pacote da notificação (`functions/src/bancos.ts`), com o mesmo 
 | Mercado Pago | pagamento na fatura do cartão, sem o final | dinheiro devolvido pela loja | | cashback e Pix recebido | |
 | Bradesco | | | compra no débito | Pix e TED recebidos | Pix enviado |
 
-O aviso da fatura do Mercado Pago e da XP e a propaganda do canal geral do Mercado Pago são `informativo`. Os outros bancos da allowlist ainda não têm parser.
+São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do canal geral do Mercado Pago, a compra negada do Nubank e a tentativa de compra que o Inter pede para reconhecer. A transferência do Nubank que traz o CNPJ é da conta de uma empresa: ela é receita, mesmo com o nome de uma pessoa da casa. Os outros bancos da allowlist ainda não têm parser.
 
 **O status da captura:** `lancada`, `ignorada` (com o `motivo`: `propaganda`, `informativo` ou `teste`), `duplicada` (com o `duplicadaDe`: a captura repetida, o aviso do banco, na da Carteira do Google, ou o do outro banco, no Pix da casa), `semCadastro` (com o `motivo`: `semCartao`, `cartaoAmbiguo`, `semConta`, `contaAmbigua`, `contaForaDoFluxo`, `contraContaAmbigua`, `semCompra` ou `falhaNaLeitura`) e `naoEntendida`. A Function grava também o `processadaEm`. A cada leitura, a captura fica só com os campos do resultado novo: a reprocessada perde o motivo, a origem da duplicata, o lançamento e o `expiraEm` do resultado anterior.
 

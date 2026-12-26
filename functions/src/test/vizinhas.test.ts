@@ -143,6 +143,22 @@ describe('par da Carteira', () => {
     assert.equal(parDaCarteira(w, [w, pixDoBradesco('b', 6, '47,00')])?.id, 'b');
   });
 
+  test('a compra recusada não toma a Carteira da que deu certo depois, em outro banco', () => {
+    const negada = nubank('n', 0, '4,20', {
+      titulo: 'Compra no crédito negada', texto: 'Compra de R$ 4,20 NEGADA em PADARIA EXEMPLO para o cartão com final 1234, pois o limite disponível não é suficiente.', status: 'ignorada',
+    });
+    const paga: Vizinha = {
+      id: 'mp', pacote: 'com.mercadopago.wallet', titulo: 'Você pagou R$ 4,20 a PADARIA EXEMPLO', texto: 'O valor vai entrar na próxima fatura do seu Cartão Mercado Pago.',
+      canal: '100', postedAtMs: T0 + 90_000, status: 'lancada',
+    };
+    const recusada = carteira('r', 4, '4,20', { texto: 'RECUSADA: R$\u00a04,20 com Banco Exemplo Mastercard ••1234' });
+    const w = carteira('w', 91);
+    assert.equal(parDaCarteira(w, [negada, recusada, paga, w])?.id, 'mp');
+    assert.equal(parDaCarteira(w, [negada, recusada, w]), null);
+    assert.equal(parDaCarteira(recusada, [negada, recusada, paga, w]), null);
+    assert.equal(carteiraSemPar(paga, [negada, { ...recusada, status: 'naoEntendida' }, paga]), null);
+  });
+
   test('é de um para um: dois Pix iguais acham cada um o seu aviso', () => {
     const w1 = pixDaCarteira('w1', 0, '47,00');
     const w2 = pixDaCarteira('w2', 32, '47,00');

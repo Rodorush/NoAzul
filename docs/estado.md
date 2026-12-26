@@ -62,7 +62,6 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 ## Próximo passo
 
 1. Corrigir a leitura dos avisos parados na caixa de entrada, antes da conferência, na branch `fix/leitura-dos-avisos`:
-   - a compra recusada, a transferência do Nubank com CNPJ e a propaganda nova do Mercado Pago;
    - o saque, que vira transferência para uma conta Dinheiro (https://trello.com/c/UYD85CdG).
 2. Começar o uso diário por uma conferência de todas as contas, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
 3. Abrir o C3.
