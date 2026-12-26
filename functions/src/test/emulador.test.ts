@@ -169,6 +169,16 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
     assert.ok(!(await casa.collection('purchases').doc('cap-cw-carteira1').get()).exists);
   });
 
+  test('a Carteira atrasada, 16 min depois do aviso do banco, também vira duplicada dele', async () => {
+    const base = INSTANTE + 86_400_000;
+    const texto = 'Compra de R$ 6,66 APROVADA em LOJA EXEMPLO para o cartão com final 1234.';
+    assert.equal((await interpretada('ca-banco', captura({ texto, postedAt: Timestamp.fromMillis(base) }))).status, 'lancada');
+    const w = await interpretada('ca-carteira', carteira('6,66', base + 16 * 60_000));
+    assert.equal(w.status, 'duplicada');
+    assert.equal(w.duplicadaDe, 'ca-banco');
+    assert.ok(!(await casa.collection('purchases').doc('cap-ca-carteira').get()).exists);
+  });
+
   test('a Carteira sem par fica na caixa, e o aviso do banco que chega depois a absorve', async () => {
     const base = INSTANTE + 4_200_000;
     assert.equal((await interpretada('cw-carteira2', carteira('8,88', base))).status, 'naoEntendida');

@@ -6,10 +6,16 @@ import { VALOR, centavos } from './valor.js';
 export const JANELA_DUPLICATA_MS = 10_000;
 
 /**
- * O aviso da Carteira do Google e o do banco da mesma operação chegam com até esse intervalo, um antes
- * ou depois do outro. Nas capturas reais, o maior intervalo visto é de 16 s.
+ * Quanto o aviso da Carteira do Google pode vir antes do aviso do banco da mesma operação. Nas capturas
+ * reais, o maior adianto visto é de 6 s.
  */
-export const JANELA_CARTEIRA_MS = 60_000;
+export const CARTEIRA_ANTES_MS = 60_000;
+
+/**
+ * Quanto o aviso da Carteira do Google pode vir depois do aviso do banco da mesma operação. O celular às
+ * vezes a mostra com atraso: nas capturas reais, o maior é de 17 min.
+ */
+export const CARTEIRA_DEPOIS_MS = 30 * 60_000;
 
 /** A captura como a leitura das vizinhas a vê: o aviso, o instante, o status e a origem da duplicata. */
 export interface Vizinha {
@@ -73,31 +79,37 @@ export function valorDoAviso(c: Vizinha): number | null {
   return m ? centavos(m[1], m[2]) : null;
 }
 
+/** Se a captura da Carteira [carteira] veio perto o bastante do aviso do banco [aviso] para ser da mesma operação. */
+function naJanela(carteira: Vizinha, aviso: Vizinha): boolean {
+  const atraso = carteira.postedAtMs - aviso.postedAtMs;
+  return atraso >= -CARTEIRA_ANTES_MS && atraso <= CARTEIRA_DEPOIS_MS;
+}
+
 /** Se o aviso de banco [idBanco] já tem a sua captura da Carteira, sem contar a [exceto]. */
 function temCarteira(idBanco: string, vizinhas: Vizinha[], exceto?: string): boolean {
   return vizinhas.some((v) => v.id !== exceto && v.pacote === CARTEIRA && v.status === 'duplicada' && v.duplicadaDe === idBanco);
 }
 
 /**
- * O aviso do banco de que a captura da Carteira [carteira] é a repetição: o mais próximo dela, com até
- * [JANELA_CARTEIRA_MS] antes ou depois, com o mesmo valor, que não seja ele mesmo uma duplicada e que
- * ainda não tenha a sua captura da Carteira. O aviso do banco vale com qualquer outro status, mesmo
- * `nova`, porque o valor sai do texto dele.
+ * O aviso do banco de que a captura da Carteira [carteira] é a repetição: o mais próximo dela na janela
+ * (`naJanela`), com o mesmo valor, que não seja ele mesmo uma duplicada e que ainda não tenha a sua
+ * captura da Carteira. O aviso do banco vale com qualquer outro status, mesmo `nova`, porque o valor sai
+ * do texto dele.
  */
 export function parDaCarteira(carteira: Vizinha, vizinhas: Vizinha[]): Vizinha | null {
   const valor = valorDaCarteira(carteira);
   if (valor === null) return null;
   return maisProxima(carteira, vizinhas.filter((b) =>
     b.id !== carteira.id && b.status !== 'duplicada'
-    && Math.abs(b.postedAtMs - carteira.postedAtMs) <= JANELA_CARTEIRA_MS
+    && naJanela(carteira, b)
     && valorDoAviso(b) === valor && !temCarteira(b.id, vizinhas, carteira.id)));
 }
 
 /**
- * A captura da Carteira que o aviso do banco [aviso] absorve, quando chega depois dela: a mais próxima,
- * com até [JANELA_CARTEIRA_MS] antes ou depois, com o mesmo valor, que ficou sem par (`naoEntendida`) ou
- * que ainda não foi lida (`nova`). A `nova` que repete outra captura da Carteira fica de fora: absorvê-la
- * deixaria sem par a primeira. `null` se o aviso já tem a sua captura da Carteira.
+ * A captura da Carteira que o aviso do banco [aviso] absorve, quando é lido depois dela: a mais próxima na
+ * janela (`naJanela`), com o mesmo valor, que ficou sem par (`naoEntendida`) ou que ainda não foi lida
+ * (`nova`). A `nova` que repete outra captura da Carteira fica de fora: absorvê-la deixaria sem par a
+ * primeira. `null` se o aviso já tem a sua captura da Carteira.
  */
 export function carteiraSemPar(aviso: Vizinha, vizinhas: Vizinha[]): Vizinha | null {
   const valor = valorDoAviso(aviso);
@@ -105,6 +117,6 @@ export function carteiraSemPar(aviso: Vizinha, vizinhas: Vizinha[]): Vizinha | n
   return maisProxima(aviso, vizinhas.filter((w) =>
     w.id !== aviso.id && w.pacote === CARTEIRA
     && (w.status === 'naoEntendida' || (w.status === 'nova' && !repeticaoDe(w, vizinhas)))
-    && Math.abs(w.postedAtMs - aviso.postedAtMs) <= JANELA_CARTEIRA_MS
+    && naJanela(w, aviso)
     && valorDaCarteira(w) === valor));
 }

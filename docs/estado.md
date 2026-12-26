@@ -62,7 +62,6 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 ## Próximo passo
 
 1. Corrigir a leitura dos avisos parados na caixa de entrada, antes da conferência, na branch `fix/leitura-dos-avisos`:
-   - a Carteira do Google que chega minutos depois do banco (https://trello.com/c/Y76DfZYm);
    - a compra recusada, a transferência do Nubank com CNPJ e a propaganda nova do Mercado Pago;
    - o saque, que vira transferência para uma conta Dinheiro (https://trello.com/c/UYD85CdG).
 2. Começar o uso diário por uma conferência de todas as contas, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
@@ -75,8 +74,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
   - O segundo celular pode ter bancos fora da lista. Conferir com `pm list packages` se ele entrar.
 - **Configurações restritas.** Com o APK instalado pelo adb, o acesso a notificações saiu sem "Permitir configurações restritas". **[SUPOSIÇÃO]** O APK instalado por outro caminho (arquivo, navegador) pede esse passo. O Android 10 do OnePlus de teste não tem essa trava. Verificar se o segundo celular entrar.
 - **Limites da captura nas regras:** pacote até 200 caracteres, título até 500, texto até 4000 e canal até 200. Nas 210 capturas reais medidas em 26/12/2026, o maior título tem 48 caracteres, o maior texto, 271, e o maior canal, 49. **[SUPOSIÇÃO]** Os outros bancos também cabem. Conferir quando eles notificarem e, se algum passar, ajustar regra e teste juntos.
-- **Janela da Carteira do Google.** O aviso da Carteira procura o do banco com o mesmo valor em até 60 s.
-  - O prazo é curto: 4 dos 29 avisos da Carteira chegaram de 1 a 17 min depois do aviso do Nubank e foram para a caixa de entrada (medido em 26/12/2026). A compra já está na fatura pelo aviso do banco: na caixa de entrada, descartar o da Carteira, e não lançar. O teste com o dado real (`functions/src/test/real.test.ts`) falha com uma Carteira sem par, e roda antes de cada deploy: com as capturas exportadas de novo, ele só passa depois da correção (https://trello.com/c/Y76DfZYm).
+- **Janela da Carteira do Google.** O aviso da Carteira procura o do banco com o mesmo valor, de até 30 min antes ou 60 s depois. Nas capturas reais, o maior atraso é de 17 min, e o maior adianto, de 6 s (medido em 26/12/2026). O teste com o dado real (`functions/src/test/real.test.ts`) falha com uma Carteira sem par, e roda antes de cada deploy.
   - **[SUPOSIÇÃO]** O valor é o mesmo nos dois avisos. Numa compra em moeda estrangeira, ele pode diferir, e a Carteira vai para a caixa de entrada. Conferir na primeira compra assim.
 - **Pix entre contas da casa.**
   - **[SUPOSIÇÃO]** Os dois bancos avisam o mesmo Pix em até 5 min. O único par real tem menos de 1 s. O teste com o dado real imprime o maior intervalo a cada exportação.

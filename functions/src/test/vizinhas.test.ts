@@ -2,7 +2,7 @@
 // Fixtures sintéticas, no formato dos avisos reais: nomes, valores e finais são inventados.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { JANELA_CARTEIRA_MS, carteiraSemPar, parDaCarteira, repeticaoDe, valorDoAviso, type Vizinha } from '../vizinhas.js';
+import { CARTEIRA_ANTES_MS, CARTEIRA_DEPOIS_MS, carteiraSemPar, parDaCarteira, repeticaoDe, valorDoAviso, type Vizinha } from '../vizinhas.js';
 
 const T0 = Date.UTC(2026, 11, 16, 12, 0, 0);
 
@@ -94,11 +94,36 @@ describe('par da Carteira', () => {
     assert.equal(parDaCarteira(w, [nubank('b1', -3), w, nubank('b2', 5)])?.id, 'b1');
   });
 
-  test('só dentro da janela e com o mesmo valor', () => {
+  test('só dentro da janela, que vai mais longe para trás, e com o mesmo valor', () => {
     const w = carteira('w', 0);
-    assert.equal(parDaCarteira(w, [w, nubank('b', JANELA_CARTEIRA_MS / 1000)])?.id, 'b');
-    assert.equal(parDaCarteira(w, [w, { ...nubank('b', 0), postedAtMs: T0 + JANELA_CARTEIRA_MS + 1 }]), null);
+    const banco = (ms: number) => ({ ...nubank('b', 0), postedAtMs: T0 + ms });
+    assert.equal(parDaCarteira(w, [w, banco(CARTEIRA_ANTES_MS)])?.id, 'b');
+    assert.equal(parDaCarteira(w, [w, banco(CARTEIRA_ANTES_MS + 1)]), null);
+    assert.equal(parDaCarteira(w, [w, banco(-CARTEIRA_DEPOIS_MS)])?.id, 'b');
+    assert.equal(parDaCarteira(w, [w, banco(-CARTEIRA_DEPOIS_MS - 1)]), null);
     assert.equal(parDaCarteira(w, [w, nubank('b', 2, '2,31')]), null);
+  });
+
+  test('a atrasada, que chega 17 min depois do banco', () => {
+    const w = carteira('w', 17 * 60);
+    assert.equal(parDaCarteira(w, [nubank('b', 0), w])?.id, 'b');
+  });
+
+  test('duas compras de mesmo valor na janela têm cada uma o seu par, em qualquer ordem de leitura', () => {
+    // As duas da Carteira atrasam e chegam juntas, depois das duas compras.
+    const b1 = nubank('b1', 0);
+    const b2 = nubank('b2', 10 * 60);
+    const w1 = carteira('w1', 16 * 60);
+    const w2 = carteira('w2', 16 * 60 + 20);
+    for (const [primeira, segunda] of [[w1, w2], [w2, w1]]) {
+      const par1 = parDaCarteira(primeira, [b1, b2, w1, w2]);
+      const lida = { ...primeira, status: 'duplicada', duplicadaDe: par1?.id };
+      const par2 = parDaCarteira(segunda, [b1, b2, lida, segunda]);
+      assert.deepEqual([par1?.id, par2?.id].sort(), ['b1', 'b2']);
+    }
+    // Só a primeira atrasa: a segunda, em dia, já ficou com a compra dela.
+    const emDia = carteira('w2', 10 * 60 + 4, '4,20', { status: 'duplicada', duplicadaDe: 'b2' });
+    assert.equal(parDaCarteira(w1, [b1, b2, emDia, w1])?.id, 'b1');
   });
 
   test('o aviso do banco ainda não lido também serve, mas a duplicada não', () => {
@@ -150,7 +175,12 @@ describe('Carteira sem par absorvida pelo aviso do banco', () => {
     const b = nubank('b', 0, '4,20', { status: 'nova' });
     const pareada = carteira('w1', -5, '4,20', { status: 'duplicada', duplicadaDe: 'b' });
     assert.equal(carteiraSemPar(b, [pareada, carteira('w2', -3, '4,20', { status: 'naoEntendida' }), b]), null);
-    assert.equal(carteiraSemPar(b, [carteira('w', -61, '4,20', { status: 'naoEntendida' }), b]), null);
+    const naCaixa = (ms: number) => ({ ...carteira('w', 0, '4,20', { status: 'naoEntendida' }), postedAtMs: T0 + ms });
+    assert.equal(carteiraSemPar(b, [naCaixa(-CARTEIRA_ANTES_MS), b])?.id, 'w');
+    assert.equal(carteiraSemPar(b, [naCaixa(-CARTEIRA_ANTES_MS - 1), b]), null);
+    // O aviso do banco lido fora de ordem: ele veio antes, mas subiu depois da Carteira atrasada.
+    assert.equal(carteiraSemPar(b, [naCaixa(CARTEIRA_DEPOIS_MS), b])?.id, 'w');
+    assert.equal(carteiraSemPar(b, [naCaixa(CARTEIRA_DEPOIS_MS + 1), b]), null);
     assert.equal(carteiraSemPar(b, [carteira('w', -5, '2,31', { status: 'naoEntendida' }), b]), null);
     assert.equal(carteiraSemPar(b, [carteira('w', -5, '4,20', { status: 'lancada' }), b]), null);
   });

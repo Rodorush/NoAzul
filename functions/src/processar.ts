@@ -4,10 +4,17 @@ import { compraDoEstorno, type Compra } from './estorno.js';
 import { cartaoDo, diaDe, lancar, type SemCadastro } from './lancar.js';
 import type { Cartao, Conta, Pessoa } from './tipos.js';
 import { JANELA_PIX_MS, destinoDoPix, lancarTransferencia } from './transferencia.js';
-import { carteiraSemPar, parDaCarteira, repeticaoDe, type Vizinha } from './vizinhas.js';
+import { CARTEIRA_ANTES_MS, CARTEIRA_DEPOIS_MS, carteiraSemPar, parDaCarteira, repeticaoDe, type Vizinha } from './vizinhas.js';
 
 /** A captura ignorada ou duplicada se apaga depois disso, pela política de TTL do campo `expiraEm`. */
 export const VIDA_DA_IGNORADA_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Quanto a leitura das vizinhas alcança para cada lado da captura. Não basta a janela do par: a captura já
+ * pareada com o aviso vizinho também entra, para o par ser de um para um, na Carteira e no Pix. Ela fica,
+ * no máximo, à soma dos dois lados da janela.
+ */
+const ALCANCE_DAS_VIZINHAS_MS = Math.max(CARTEIRA_ANTES_MS + CARTEIRA_DEPOIS_MS, 2 * JANELA_PIX_MS);
 
 /**
  * O que aconteceu com a captura, para o log, sem texto nem valor. O `carteira` é o id da captura da
@@ -142,13 +149,11 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
     const instante = postedAt.toMillis();
     const expiraEm = expiraEmDe(instante);
 
-    // Duas janelas do Pix para cada lado, a maior das janelas: a captura já pareada com o aviso vizinho
-    // também entra, para o par ser de um para um, na Carteira e no Pix.
     const vizinhas = (await tx.get(
       casa
         .collection('captures')
-        .where('postedAt', '>=', Timestamp.fromMillis(instante - 2 * JANELA_PIX_MS))
-        .where('postedAt', '<=', Timestamp.fromMillis(instante + 2 * JANELA_PIX_MS)),
+        .where('postedAt', '>=', Timestamp.fromMillis(instante - ALCANCE_DAS_VIZINHAS_MS))
+        .where('postedAt', '<=', Timestamp.fromMillis(instante + ALCANCE_DAS_VIZINHAS_MS)),
     )).docs.map(vizinhaDe);
     const esta: Vizinha = { id, ...captura, postedAtMs: instante, status: 'nova' };
 
