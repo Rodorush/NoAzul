@@ -570,7 +570,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje.
 - O Pix entre contas da casa avisado por um banco só supõe que o dinheiro saiu da conta corrente que a outra pessoa tem no app. Se ele saiu de uma conta fora do app, o saldo dela fica errado: apagar a transferência e lançar a receita à mão. O Nubank não avisa o Pix enviado, e o Bradesco avisa os dois lados.
 - O Pix da casa cujos dois avisos chegam com mais de 5 min entre eles pode contar duas vezes, quando cada pessoa tem uma conta corrente só. Com mais de uma, o segundo aviso vai para a caixa de entrada.
-- A recorrência tem valor fixo, e só receita e despesa se repetem. O valor pela média do histórico fica para o C3.
+- A recorrência tem valor fixo, e só receita e despesa se repetem. O valor pela média e a detecção da recorrência no histórico ficam para depois de alguns meses de uso.
 - O previsto das recorrências nasce só até o fim do mês seguinte, e só com o fluxo de caixa aberto e com rede: sem conexão, ele espera a próxima abertura. Salvar a recorrência também precisa de rede.
 - O dia útil não conhece feriado estadual nem municipal: o previsto que cai num deles se corrige à mão.
 - A conta arquivada que continua marcada com "Fluxo de caixa" sai da conferência, mas a última âncora dela fica no total. Ao encerrar uma conta, desmarcar a marca.
@@ -596,13 +596,13 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 | C0 Quadro e repositório | Quadro de acompanhamento e repositório prontos |
 | C1 Coletor | Notificações reais no Firestore e o histórico da planilha lido e conferido |
 | C2 MVP Android | Fluxo de caixa sólido no app, conta a conta, com as categorias |
-| C3 Sugestões e projeção | O previsto do mês seguinte nasce sozinho, a partir do histórico |
+| C3 Sugestões e projeção | A categoria vem sugerida, a fatura aberta é projetada, e o app avisa o menor saldo do período |
+| C5 Web | O casal usa o No Azul no navegador, e o MVP fica completo |
 | C4 Open Finance | O Meu Pluggy confere e completa o que o push captou |
-| C5 Web | O casal usa o No Azul no navegador |
 | C6 Investimentos | O patrimônio soma todas as contas, dentro e fora do fluxo de caixa |
 | C7 Aprovação | A planilha é importada com ajuste, o No Azul é aprovado em uso diário, e a planilha sai de cena |
 
-O ciclo em andamento está em [`docs/estado.md`](docs/estado.md).
+A tabela está na ordem de execução. O uso diário começa com o MVP completo, depois do C5. O ciclo em andamento está em [`docs/estado.md`](docs/estado.md).
 
 ---
 

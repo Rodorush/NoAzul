@@ -49,7 +49,9 @@ Retrato de 26/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-Nenhum ciclo está aberto. O C0, o C1 e o C2 estão fechados, e o próximo é o C3, sugestões e projeção.
+O C3, sugestões e projeção, está aberto na branch `feat/c3-sugestoes`, com 5 cartões e 13 pontos. O C0, o C1 e o C2 estão fechados.
+
+O MVP fica completo com o C3 e o C5, a versão web, que vem antes do C4. O uso diário só começa com o MVP.
 
 O segundo celular, do outro membro da casa, não tem previsão: se entrar, é só com o app pronto, e nenhum ciclo depende dele.
 
@@ -59,8 +61,9 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Começar o uso diário por uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
-2. Abrir o C3.
+1. Fazer os cartões do C3, nesta ordem: conferir uma conta só, categoria aprendida por estabelecimento, projeção da fatura aberta, alerta do menor saldo e autocompletar no lançamento manual.
+2. Abrir o C5.
+3. Com o MVP pronto, começar o uso diário por uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
 
 ## Em aberto
 
