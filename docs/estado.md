@@ -61,7 +61,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Fazer os cartões do C3, nesta ordem: conferir uma conta só, categoria aprendida por estabelecimento, projeção da fatura aberta, alerta do menor saldo e autocompletar no lançamento manual.
+1. Fazer os cartões do C3, nesta ordem: conferir uma conta só, categoria aprendida por estabelecimento, projeção da fatura aberta, alerta do menor saldo e autocompletar no lançamento manual. O plano do primeiro está nos comentários do cartão (https://trello.com/c/6A68FkKC) e espera o OK do usuário.
 2. Abrir o C5.
 3. Com o MVP pronto, começar o uso diário por uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
 
