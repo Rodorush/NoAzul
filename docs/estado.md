@@ -10,14 +10,14 @@ Retrato de 26/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - App Android `br.com.rodorush.noazul` com o SHA-1 da chave de debug desta máquina.
   - Firestore `(default)` em `southamerica-east1`. Só os membros leem a casa, o cliente cria captura, o membro resolve a pendente na caixa de entrada, e o membro cria e altera os cadastros, as recorrências, os lançamentos manuais, transferência e fatura do cartão incluídas, as compras manuais no cartão e as âncoras, uma por conta por dia e a do caixa todo. No que veio do push ou da planilha, o cliente muda só a categoria e, na compra, o estorno.
   - As regras publicadas são as do `firestore.rules`, com o TTL das capturas do `firestore.indexes.json`.
-  - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`, na versão do repositório. O Artifact Registry da região apaga as imagens com mais de 1 dia.
+  - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`, na versão do C2. A versão do repositório, que lê também a Carteira atrasada, a compra recusada, a transferência com CNPJ e o saque, espera a publicação (seção "Próximo passo"). O Artifact Registry da região apaga as imagens com mais de 1 dia.
   - A casa do casal existe, por enquanto só com o uid do usuário. O segundo membro entra pelo `scripts/casa.mjs adicionar`.
   - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. No fluxo de caixa estão as 4 contas correntes e 1 das 4 caixinhas, que o casal marcou no app (medido em 26/12/2026). A pessoa do usuário está ligada ao uid dele, e a do segundo membro espera ele entrar no app.
   - A casa não tem recorrência nem lançamento à mão. Os 43 lançamentos e as 50 compras no cartão vieram do push. 7 dos lançamentos são transferências entre contas da casa, e 1 das compras está estornada (medido em 26/12/2026).
   - As 4 contas correntes (Bradesco, Inter, Mercado Pago e Nubank) e os 3 cartões (Inter, Mercado Pago e Nubank) têm o banco, e os cartões do Inter e do Nubank, os finais.
   - A casa tem 210 capturas reais, de 13/12 a 26/12 (medido em 26/12/2026): 94 lançadas, 77 ignoradas, 27 duplicadas e 12 na caixa de entrada.
     - Das duplicadas, 26 são da Carteira do Google: 24 apontam cada uma um aviso de banco diferente, e 2 repetem outra captura da Carteira. A outra é o aviso do segundo banco sobre um Pix entre contas da casa.
-    - Das 12 da caixa, 11 são de casos que a Function ainda não lê (seção "Próximo passo"), e 1 é uma compra num cartão do Inter com o final fora do cadastro.
+    - Das 12 da caixa, 11 são de casos que a Function publicada ainda não lê, e 1 é uma compra num cartão do Inter com o final fora do cadastro.
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o texto e o canal, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
@@ -61,8 +61,9 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Começar o uso diário por uma conferência de todas as contas, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
-2. Abrir o C3.
+1. Publicar a Function, reler os avisos parados na caixa de entrada e criar a conta Dinheiro na casa, antes da conferência.
+2. Começar o uso diário por uma conferência de todas as contas, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
+3. Abrir o C3.
 
 ## Em aberto
 
@@ -76,6 +77,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 - **Pix entre contas da casa.**
   - **[SUPOSIÇÃO]** Os dois bancos avisam o mesmo Pix em até 5 min. O único par real tem menos de 1 s. O teste com o dado real imprime o maior intervalo a cada exportação.
   - **[SUPOSIÇÃO]** O Pix avisado por um banco só saiu da conta corrente que a outra pessoa tem no app. Para conferir, comparar o saldo do Nubank no app com o do banco nas primeiras conferências do uso diário.
+- **Tentativa de compra do Inter.** O aviso "Reconhecer transação" fica ignorado. O único real foi de uma compra que não seguiu adiante. **[SUPOSIÇÃO]** Quando a compra segue, o Inter manda também o aviso de compra no crédito. Conferir na próxima tentativa que o casal reconhecer.
 - **Cashback do Mercado Pago.** A Function o lança como receita na conta Mercado Pago, no dia do aviso. **[SUPOSIÇÃO]** Ele cai no saldo da conta nesse dia. Conferir no extrato do Mercado Pago nas primeiras conferências do uso diário.
 - **Estorno no cartão.** O único aviso real é de uma compra com a fatura ainda aberta, que o app do Mercado Pago risca.
   - **[SUPOSIÇÃO]** Com a fatura já fechada, o banco cobra a compra nela e devolve o valor na que está aberta. Vem do resumo de busca de um [texto do Mercado Pago](https://www.mercadopago.com.br/blog/compra-recusada-cancelada-devolvida). Conferir na fatura do banco no primeiro estorno assim.

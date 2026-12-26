@@ -304,7 +304,7 @@
     <string name="caixa_de_entrada_conta_ambigua">O banco tem mais de uma conta corrente no fluxo de caixa. Lance à mão na conta certa.</string>
     <string name="caixa_de_entrada_conta_fora_do_fluxo">A conta corrente deste banco está fora do fluxo de caixa. Marque-a em Cadastros e toque em Ler de novo, ou lance à mão.</string>
     <string name="caixa_de_entrada_contra_conta_ambigua">É um Pix entre contas da casa, e a outra pessoa tem mais de uma conta corrente. Lance como transferência, com a conta certa.</string>
-    <string name="caixa_de_entrada_sem_conta_dinheiro">É um saque, e ele vai para a conta do dinheiro em espécie, uma conta corrente sem banco. Crie uma só, como Dinheiro, em Cadastros, e toque em Ler de novo.</string>
+    <string name="caixa_de_entrada_sem_conta_dinheiro">É um saque, e ele vai para a conta do dinheiro em espécie, a conta corrente sem banco. Tenha uma só, como Dinheiro, em Cadastros, e toque em Ler de novo.</string>
     <string name="caixa_de_entrada_sem_compra">É um estorno, e nenhuma compra do cartão tem esta loja e este valor. Se ela está na fatura com outro nome, marque-a como estornada e descarte o aviso. Se ela falta, lance-a no fluxo de caixa e toque em Ler de novo.</string>
     <string name="caixa_de_entrada_falha_na_leitura">O serviço falhou, e este aviso não chegou a ser lido. Toque em Ler de novo.</string>
     <string name="caixa_de_entrada_sem_cadastro">O aviso não achou a conta ou o cartão onde cair.</string>

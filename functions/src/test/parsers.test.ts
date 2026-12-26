@@ -175,6 +175,8 @@ describe('Mercado Pago', () => {
     assert.equal(mercadoPago('Você pagou R$ 11,00 a LOJA PROMOÇÃO', 'O dinheiro saiu da sua conta.'), null);
     assert.equal(mercadoPago('Você pagou R$ 11,00 a LOJA', 'O dinheiro saiu do seu cofrinho.'), null);
     assert.equal(mercadoPago('Você pagou R$ 11,00 a LOTERIA DA SORTE', 'O dinheiro saiu da sua conta.'), null);
+    // Nem o aviso de dinheiro num formato que ainda não tem parser.
+    assert.equal(mercadoPago('Pix enviado', 'Você enviou R$ 11,00 para LOTERIA DA SORTE.'), null);
     assert.deepEqual(mercadoPago('Você pagou R$ 11,00 a LOTERIA DA SORTE', 'O valor vai entrar na próxima fatura do seu Cartão Mercado Pago.'), {
       tipo: 'credito',
       valorCentavos: 1100,

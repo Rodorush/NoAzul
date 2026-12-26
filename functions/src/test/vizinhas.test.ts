@@ -87,6 +87,29 @@ describe('valor do aviso do banco', () => {
   });
 });
 
+describe('só o pagamento é par da Carteira', () => {
+  const doBanco = (titulo: string, texto: string): Vizinha =>
+    ({ id: 'b', pacote: 'com.bradesco', titulo, texto, postedAtMs: T0, status: 'lancada' });
+
+  test('a entrada e o saque de mesmo valor não tomam o aviso de uma compra que o banco não avisou', () => {
+    const w = carteira('w', 20 * 60, '50,00');
+    for (const b of [
+      doBanco('Pix recebido', 'Você recebeu um Pix de R$ 50,00 de Fulana Exemplo'),
+      doBanco('BRADESCO', 'Você fez um saque com o cartão de débito final 9876 de R$ 50,00 no caixa eletrônico 1234567.'),
+    ]) {
+      assert.equal(valorDoAviso(b), null);
+      assert.equal(parDaCarteira(w, [b, w]), null);
+      assert.equal(carteiraSemPar({ ...b, status: 'nova' }, [b, { ...w, status: 'naoEntendida' }]), null);
+    }
+  });
+
+  test('a compra no débito e o Pix enviado são', () => {
+    const debito = doBanco('BRADESCO', 'Você fez uma compra com seu cartão de débito final 9876, de R$ 50,00, em: PADARIA EXEMPLO.');
+    assert.equal(parDaCarteira(carteira('w', 4, '50,00'), [debito])?.id, 'b');
+    assert.equal(parDaCarteira(pixDaCarteira('w', 4, '50,00'), [pixDoBradesco('b', 0, '50,00')])?.id, 'b');
+  });
+});
+
 describe('par da Carteira', () => {
   test('é o aviso do banco de mesmo valor mais próximo, antes ou depois', () => {
     const w = carteira('w', 0);

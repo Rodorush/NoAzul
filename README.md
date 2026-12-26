@@ -89,7 +89,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - Quando os dois bancos avisam, com até 5 min entre um e outro, o segundo aviso fica como duplicado do primeiro.
   - Quando só um avisa, a outra conta é a única conta corrente ativa da outra pessoa. Se ela tem mais de uma, o aviso vai para a [Caixa de entrada](#caixa-de-entrada) e sai de lá se o do outro banco chegar.
   - O Pix de quem não tem outra conta no app veio de fora e continua receita ou despesa.
-- **Saque:** o aviso do Bradesco vira uma transferência da conta dele para a conta Dinheiro, e o total do fluxo de caixa não muda. A conta Dinheiro é a conta corrente ativa sem banco ([Cadastros](#cadastros)). O que se gasta em espécie se lança à mão nela.
+- **Saque:** o aviso do Bradesco vira uma transferência da conta dele para a conta Dinheiro. Com ela no fluxo de caixa, como toda conta corrente nasce, o total não muda. A conta Dinheiro é a conta corrente ativa sem banco ([Cadastros](#cadastros)). O que se gasta em espécie se lança à mão nela.
 - A Carteira do Google repete o aviso do banco da compra e do Pix por aproximação e não lança: o aviso dela fica como duplicado do aviso do banco de mesmo valor. Ela pode chegar até 60 s antes do banco ou até 30 min depois, porque o celular às vezes a mostra com atraso.
 - **Estorno:** o aviso do Mercado Pago de que a loja devolveu o dinheiro não lança nada. Ele marca como estornada a compra do cartão com a mesma loja e o mesmo valor, a mais recente se houver mais de uma ([Faturas do cartão](#faturas-do-cartão)). Sem essa compra, como no estorno de uma parte do valor, ele vai para a [Caixa de entrada](#caixa-de-entrada).
 - Os bancos com parser são Nubank, Inter, Mercado Pago, Bradesco e XP, nos formatos dos avisos que já chegaram. O aviso que nenhum parser entende, o que não acha a conta ou o cartão, o estorno sem a compra, o Pix da casa sem a outra conta certa, o saque sem a conta Dinheiro, o da Carteira sem o do banco e o que falhou na leitura por mais de 1 hora vão para a [Caixa de entrada](#caixa-de-entrada).
@@ -389,7 +389,7 @@ NoAzul/
 │       ├── classificar.ts        Canal, parser e valor: o que a captura é
 │       ├── lancar.ts             O cartão ou a conta e o documento gravado
 │       ├── vizinhas.ts           A repetição do aviso e o par da Carteira do Google
-│       ├── transferencia.ts      O Pix entre contas da casa
+│       ├── transferencia.ts      O Pix entre contas da casa e o saque
 │       ├── bancos.ts             Pacote, banco, canais de propaganda e parser
 │       ├── parsers/              Um parser por banco
 │       └── test/                 Testes, com o dado real e no emulador
@@ -437,7 +437,7 @@ Roda a cada escrita numa captura e só segue quando a captura fica com o status 
    - o parser do banco reconhece a compra no crédito, o estorno, a compra no débito, a entrada e a saída;
    - o aviso sem valor em reais é `ignorada`, com o motivo `informativo`;
    - o resto é `naoEntendida`.
-4. **Carteira do Google** (`functions/src/vizinhas.ts`): o aviso dela repete o do banco e nunca lança, porque não diz se a compra foi no crédito ou no débito. Ela procura o aviso de app de banco com o mesmo valor, postado até 30 min antes dela ou até 60 s depois, que não seja `duplicada`, e fica com o mais próximo. O valor do aviso do banco sai do parser ou, no aviso que ele não entende, do primeiro valor em reais do texto. O estorno, que tem o valor da compra, não entra. Cada aviso do banco tem no máximo uma captura da Carteira.
+4. **Carteira do Google** (`functions/src/vizinhas.ts`): o aviso dela repete o do banco e nunca lança, porque não diz se a compra foi no crédito ou no débito. Ela procura o aviso de pagamento (compra ou Pix enviado) de app de banco com o mesmo valor, postado até 30 min antes dela ou até 60 s depois, que não seja `duplicada`, e fica com o mais próximo. O valor do aviso do banco sai do parser ou, no aviso que ele não entende, do primeiro valor em reais do texto. A entrada, o saque e o estorno não são pagamento e não entram. Cada aviso do banco tem no máximo uma captura da Carteira.
    - Achando, a Carteira fica `duplicada`, com `duplicadaDe` apontando o aviso do banco.
    - Sem achar, ela fica `naoEntendida` e vai para a caixa de entrada.
    - O aviso do banco que chega depois, lançado, `semCadastro` ou `naoEntendida`, absorve na mesma transação a Carteira da janela que ficou sem par ou que ainda está `nova`, menos a que repete outra captura da Carteira. Ela vira `duplicada` dele e sai da caixa de entrada.
@@ -580,6 +580,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.
 - A Carteira do Google não lança: o aviso dela sem o do banco, de até 30 min antes ou 60 s depois, vai para a caixa de entrada, onde se lança à mão, no crédito ou no débito. Lançado à mão antes de o aviso do banco chegar, ele não é absorvido, e a compra conta duas vezes até um dos dois ser apagado.
+- A conta corrente sem banco é tomada como a do dinheiro em espécie, e o saque cai nela. A conta de um banco que o app não lista também fica sem banco: enquanto ela for a única assim, o saque cai nela, e não na caixa de entrada. Criar a conta Dinheiro com o mesmo titular da conta do saque evita o caso.
 - O par da Carteira do Google sai só do valor e da hora. Se o banco não avisa uma compra, a Carteira dela pode ficar como duplicada de outra compra de mesmo valor, feita até 30 min antes, e a compra não aparece no app. A conferência do saldo mostra a diferença.
 - O parser conhece só os formatos de aviso que já chegaram. O de formato novo, como o da compra parcelada, fica `naoEntendida` e vai para a caixa de entrada, onde se lança à mão.
 - O aviso lança na conta corrente do banco no fluxo de caixa. Com duas do mesmo banco, como uma de cada pessoa, ele fica `semCadastro` e vai para a caixa de entrada, onde se lança à mão na conta certa.

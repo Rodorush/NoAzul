@@ -64,16 +64,19 @@ function valorDaCarteira(c: Vizinha): number | null {
   return r.status === 'carteira' ? r.valorCentavos : null;
 }
 
+/** Os avisos de pagamento, os únicos que a Carteira do Google repete: a compra e o Pix enviado. */
+const PAGAMENTOS = ['credito', 'debito', 'saida'];
+
 /**
- * O valor do aviso de um app de banco, em centavos: o do aviso que o parser reconheceu ou, no aviso que
- * ele não entendeu, o primeiro valor em reais, para o banco sem parser também achar o par na Carteira.
- * `null` para a propaganda, o aviso sem dinheiro, o app que não é de banco e o estorno, que tem o valor da
- * compra e tomaria dela o aviso da Carteira.
+ * O valor do aviso de pagamento de um app de banco, em centavos: o do aviso que o parser reconheceu ou, no
+ * aviso que ele não entendeu, o primeiro valor em reais, para o banco sem parser também achar o par na
+ * Carteira. `null` para a propaganda, o aviso sem dinheiro, o app que não é de banco e o que não é
+ * pagamento (a entrada, o saque e o estorno), que tomaria de uma compra de mesmo valor o aviso da Carteira.
  */
 export function valorDoAviso(c: Vizinha): number | null {
   if (!BANCOS[c.pacote]) return null;
   const r = classificar(c);
-  if (r.status === 'reconhecida') return r.aviso.tipo === 'estorno' ? null : r.aviso.valorCentavos;
+  if (r.status === 'reconhecida') return PAGAMENTOS.includes(r.aviso.tipo) ? r.aviso.valorCentavos : null;
   if (r.status !== 'naoEntendida') return null;
   const m = new RegExp(VALOR).exec(`${c.titulo ?? ''} ${c.texto}`);
   return m ? centavos(m[1], m[2]) : null;

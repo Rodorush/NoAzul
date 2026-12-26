@@ -8,7 +8,7 @@ const RECEBEU = new RegExp(`^Você recebeu ${VALOR}$`);
 // O texto exigido é o do Pix: o mesmo canal traz propaganda, que também pode começar por "Você recebeu".
 const PIX_RECEBIDO = /^O valor que (.+?) te transferiu via Pix(?=\s|\.|$)/;
 // No canal Gerais, o Mercado Pago mistura transação e propaganda, que às vezes traz valor.
-const PROPAGANDA = /empréstimo|prêmio|Promoção|raspe|cofrinho|parcelar em até|retrospectiva|A partir de R\$|Concorra a R\$|da sorte|Financie/i;
+const PROPAGANDA = /empréstimo|prêmio|Promoção|raspe|cofrinho|parcelar em até|retrospectiva|A partir de R\$|Concorra a R\$|número\(s\) da sorte|Financie o seu/i;
 
 /**
  * Os avisos do Mercado Pago vistos nas capturas reais: a compra no cartão de crédito, que vem sem o
