@@ -182,6 +182,17 @@ describe('par da Carteira', () => {
     assert.equal(carteiraSemPar(paga, [negada, { ...recusada, status: 'naoEntendida' }, paga]), null);
   });
 
+  test('o Pix enviado que é duplicado da entrada em outro banco também serve, e a repetição do mesmo banco não', () => {
+    const entrada: Vizinha = {
+      id: 'e', pacote: 'com.nu.production', titulo: 'Transferência recebida', texto: 'Você recebeu uma transferência de R$ 47,00 de BETO DE TAL.', postedAtMs: T0 + 1000, status: 'lancada',
+    };
+    const saida: Vizinha = { ...pixDoBradesco('s', 0, '47,00'), status: 'duplicada', duplicadaDe: 'e' };
+    const w = pixDaCarteira('w', 6, '47,00');
+    assert.equal(parDaCarteira(w, [entrada, saida, w])?.id, 's');
+    const repetida: Vizinha = { ...pixDoBradesco('s2', 5, '47,00'), status: 'duplicada', duplicadaDe: 's' };
+    assert.equal(parDaCarteira(w, [entrada, saida, repetida, w])?.id, 's');
+  });
+
   test('é de um para um: dois Pix iguais acham cada um o seu aviso', () => {
     const w1 = pixDaCarteira('w1', 0, '47,00');
     const w2 = pixDaCarteira('w2', 32, '47,00');

@@ -310,6 +310,30 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
       assert.equal(w.duplicadaDe, 'px-d1');
     });
 
+    test('a entrada lida primeiro tira da caixa a Carteira do Pix enviado, e a que chega depois também acha o par', async () => {
+      const base = INSTANTE + 30_600_000;
+      const captures = casa.collection('captures');
+      const pixDaCarteira = (instante: number, valor: string, extra = {}) => carteira(valor, instante, {
+        titulo: `Seu Pix de R$\u00a0${valor} foi concluído`, texto: 'Você pagou Ana Conceicao Exemplo', canal: 'wallet.updates', ...extra,
+      });
+      // A saída espera sem lançar, e a entrada a absorve: a Function não lê a saída de novo.
+      await captures.doc('px-g2').set({ ...bradescoEnvia(base, '67,00'), status: 'semCadastro' });
+      await captures.doc('px-gw').set(pixDaCarteira(base - 2_000, '67,00', { status: 'naoEntendida' }));
+      const entrada = await interpretada('px-g1', nubankRecebe(base + 1_000, '67,00'));
+      assert.equal(entrada.status, 'lancada');
+      assert.equal((await capturaDe('px-g2'))?.duplicadaDe, 'px-g1');
+      const w = await capturaDe('px-gw');
+      assert.equal(w?.status, 'duplicada');
+      assert.equal(w?.duplicadaDe, 'px-g2');
+
+      const outra = base + 7_200_000;
+      await captures.doc('px-h2').set({ ...bradescoEnvia(outra, '68,00'), status: 'semCadastro' });
+      assert.equal((await interpretada('px-h1', nubankRecebe(outra + 1_000, '68,00'))).status, 'lancada');
+      const depois = await interpretada('px-hw', pixDaCarteira(outra + 6_000, '68,00'));
+      assert.equal(depois.status, 'duplicada');
+      assert.equal(depois.duplicadaDe, 'px-h2');
+    });
+
     test('o par lançado antes como despesa não engole o outro lado, que segue receita', async () => {
       const base = INSTANTE + 16_200_000;
       await casa.collection('transactions').doc('cap-px-e1').set({

@@ -61,7 +61,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Publicar a Function, reler os avisos parados na caixa de entrada e criar a conta Dinheiro na casa, antes da conferência.
+1. Publicar a Function, criar a conta Dinheiro na casa e reler os avisos parados na caixa de entrada, antes da conferência.
 2. Começar o uso diário por uma conferência de todas as contas, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
 3. Abrir o C3.
 

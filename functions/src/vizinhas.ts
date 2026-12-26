@@ -94,16 +94,25 @@ function temCarteira(idBanco: string, vizinhas: Vizinha[], exceto?: string): boo
 }
 
 /**
+ * Se o aviso do banco [b] conta uma operação que nenhum outro aviso do mesmo app já conta. A repetição do
+ * mesmo app não conta, mas a duplicada do aviso de outro banco conta: no Pix entre contas da casa, o Pix
+ * enviado pode ficar como duplicado da entrada, que a Carteira não repete.
+ */
+function contaOperacao(b: Vizinha, vizinhas: Vizinha[]): boolean {
+  return b.status !== 'duplicada' || vizinhas.some((o) => o.id === b.duplicadaDe && o.pacote !== b.pacote);
+}
+
+/**
  * O aviso do banco de que a captura da Carteira [carteira] é a repetição: o mais próximo dela na janela
- * (`naJanela`), com o mesmo valor, que não seja ele mesmo uma duplicada e que ainda não tenha a sua
- * captura da Carteira. O aviso do banco vale com qualquer outro status, mesmo `nova`, porque o valor sai
+ * (`naJanela`), com o mesmo valor, que não seja repetição de outro (`contaOperacao`) e que ainda não tenha
+ * a sua captura da Carteira. O aviso do banco vale com qualquer outro status, mesmo `nova`, porque o valor sai
  * do texto dele.
  */
 export function parDaCarteira(carteira: Vizinha, vizinhas: Vizinha[]): Vizinha | null {
   const valor = valorDaCarteira(carteira);
   if (valor === null) return null;
   return maisProxima(carteira, vizinhas.filter((b) =>
-    b.id !== carteira.id && b.status !== 'duplicada'
+    b.id !== carteira.id && contaOperacao(b, vizinhas)
     && naJanela(carteira, b)
     && valorDoAviso(b) === valor && !temCarteira(b.id, vizinhas, carteira.id)));
 }
