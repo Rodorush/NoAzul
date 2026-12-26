@@ -7,7 +7,9 @@ import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConferenciaTest {
@@ -63,7 +65,7 @@ class ConferenciaTest {
         assertEquals(0L, corrente.diferenca(148_000))
         assertEquals(152_700L, c.total)
         assertEquals(0L, c.semConta)
-        assertEquals(dia(15), c.ultimaConferencia)
+        assertEquals(dia(15), c.conferidaEm)
     }
 
     @Test
@@ -98,7 +100,7 @@ class ConferenciaTest {
         val depois = conferencia(conferidasEm(10, 0, 0) + novas, lancamentos)
         assertEquals(mapOf("corrente" to 80_000L, "carteira" to 2_000L), depois.esperados())
         assertEquals(82_000L, depois.total)
-        assertEquals(hoje, depois.ultimaConferencia)
+        assertEquals(hoje, depois.conferidaEm)
     }
 
     @Test
@@ -181,7 +183,7 @@ class ConferenciaTest {
         val c = conferencia(emptyList(), listOf(lancamento(17, -250, conta = "corrente"), lancamento(17, 100)))
 
         assertNull(c.total)
-        assertNull(c.ultimaConferencia)
+        assertNull(c.conferidaEm)
         assertEquals(2, c.contasSemConferencia)
         assertEquals(
             listOf(Ancora("corrente", ontem, 5_250), Ancora("carteira", ontem, 0), Ancora(null, ontem, -100)),
@@ -237,6 +239,178 @@ class ConferenciaTest {
     @Test(expected = IllegalArgumentException::class)
     fun `sem o saldo de todas as contas nao ha ancora`() {
         conferencia(emptyList(), emptyList()).novasAncoras(mapOf("corrente" to 1_000L))
+    }
+
+    @Test
+    fun `conferir uma conta so troca a ancora dela, e as outras e o total continuam certos`() {
+        val antes = conferidasEm(10, corrente = 100_000, carteira = 5_000)
+        val lancamentos = listOf(
+            lancamento(12, -2_000, conta = "corrente"),
+            lancamento(13, -300, conta = "carteira"),
+            lancamento(17, -3_000, conta = "corrente"),
+            lancamento(17, -40, conta = "carteira"),
+        )
+        val c = conferencia(antes, lancamentos)
+        val nova = c.novaAncora("corrente", 90_000)
+
+        // O realizado de hoje sai da âncora, como na conferência de todas.
+        assertEquals(Ancora("corrente", ontem, 93_000), nova)
+        val depois = conferencia(antes + nova, lancamentos)
+        assertEquals(mapOf("corrente" to 90_000L, "carteira" to 4_660L), depois.esperados())
+        assertEquals(94_660L, depois.total)
+        assertEquals(0L, depois.semConta)
+        // Conferir a outra depois, no mesmo dia, dá o mesmo que conferir as duas juntas.
+        val asDuas = conferencia(antes + nova + depois.novaAncora("carteira", 4_000), lancamentos)
+        val juntas = conferencia(antes + c.novasAncoras(mapOf("corrente" to 90_000L, "carteira" to 4_000L)), lancamentos)
+        assertEquals(juntas.esperados(), asDuas.esperados())
+        assertEquals(juntas.total, asDuas.total)
+    }
+
+    @Test
+    fun `cada conta tem o dia da conferencia dela, e a de todas mostra o mais antigo`() {
+        val antes = conferidasEm(10, 0, 0)
+        val iguais = conferencia(antes, emptyList())
+        assertEquals(dia(11), iguais.conferidaEm)
+        assertFalse(iguais.emDiasDiferentes)
+
+        val depois = conferencia(antes + iguais.novaAncora("corrente", 1_000), emptyList())
+        assertEquals(listOf(hoje, dia(11)), depois.contas.map { it.conferidaEm })
+        assertEquals(dia(11), depois.conferidaEm)
+        assertTrue(depois.emDiasDiferentes)
+
+        // A conta sem conferência não puxa o dia, e a âncora só do caixa todo vale sem nenhuma conta conferida.
+        val soUma = conferencia(listOf(Ancora("corrente", dia(14), 0), Ancora(null, dia(10), 0)), emptyList())
+        assertEquals(dia(15), soUma.conferidaEm)
+        assertFalse(soUma.emDiasDiferentes)
+        assertEquals(dia(11), conferencia(listOf(Ancora(null, dia(10), 0)), emptyList()).conferidaEm)
+    }
+
+    @Test
+    fun `a conta arquivada nao puxa o dia da conferencia mais antiga`() {
+        val comAntiga = contas + Conta("antiga", "Antiga", TipoConta.CAIXA, "p1", arquivada = true)
+        val c = conferencia(conferidasEm(14, 0, 0) + Ancora("antiga", dia(1), 500), emptyList(), comAntiga)
+
+        assertEquals(dia(15), c.conferidaEm)
+        assertFalse(c.emDiasDiferentes)
+    }
+
+    @Test
+    fun `a transferencia entre contas conferidas em dias diferentes conta so na que ainda nao a tem no saldo`() {
+        for (valor in listOf(-2_000L, 2_000L)) {
+            val pix = lancamento(14, valor, natureza = Natureza.TRANSFERENCIA, conta = "corrente", contraConta = "carteira")
+            val antes = conferidasEm(10, corrente = 10_000, carteira = 5_000)
+            val c = conferencia(antes, listOf(pix))
+            assertEquals("$valor", 15_000L, c.total)
+
+            // O saldo da corrente no banco já tem o Pix. O da carteira, conferida antes, ainda não.
+            val daCorrente = conferencia(antes + c.novaAncora("corrente", 10_000 + valor), listOf(pix))
+            assertEquals("$valor", mapOf("corrente" to 10_000 + valor, "carteira" to 5_000 - valor), daCorrente.esperados())
+            assertEquals("$valor", 15_000L, daCorrente.total)
+
+            // E o contrário: conferida só a conta do outro lado.
+            val daCarteira = conferencia(antes + c.novaAncora("carteira", 5_000 - valor), listOf(pix))
+            assertEquals("$valor", mapOf("corrente" to 10_000 + valor, "carteira" to 5_000 - valor), daCarteira.esperados())
+            assertEquals("$valor", 15_000L, daCarteira.total)
+        }
+    }
+
+    @Test
+    fun `a primeira conferencia de uma conta, como a do dinheiro depois de um saque, parte do saldo informado`() {
+        val saque = lancamento(14, -10_000, natureza = Natureza.TRANSFERENCIA, conta = "corrente", contraConta = "carteira")
+        val antes = listOf(Ancora("corrente", dia(10), 50_000), Ancora(null, dia(10), 0))
+        val c = conferencia(antes, listOf(saque))
+        assertNull(c.contas.last().conferidaEm)
+
+        // Dos 100 sacados, sobraram 80 na mão.
+        val depois = conferencia(antes + c.novaAncora("carteira", 8_000), listOf(saque))
+        assertEquals(mapOf("corrente" to 40_000L, "carteira" to 8_000L), depois.esperados())
+        assertEquals(48_000L, depois.total)
+        assertEquals(0L, depois.semConta)
+        assertEquals(0, depois.contasSemConferencia)
+    }
+
+    @Test
+    fun `sem nenhuma conferencia, conferir uma conta so parte dela, e o total e o saldo dela`() {
+        val lancamentos = listOf(lancamento(15, -100, conta = "carteira"), lancamento(15, -70), lancamento(17, -30))
+        val c = conferencia(emptyList(), lancamentos)
+        // O sem conta de até ontem não entra em saldo nenhum, e o de hoje mudaria a conta ao recebê-la.
+        assertEquals(listOf(dia(17)), c.realizadosSemConta.map { it.data })
+
+        val depois = conferencia(listOf(c.novaAncora("corrente", 1_000)), lancamentos)
+        assertEquals(1_000L, depois.total)
+        assertEquals(1, depois.contasSemConferencia)
+    }
+
+    @Test
+    fun `os realizados sem conta sao os de depois da ultima conferencia de todas, em ordem de data`() {
+        val lancamentos = listOf(
+            lancamento(17, -5),
+            lancamento(10, -1),
+            lancamento(11, -2),
+            lancamento(12, -3, StatusLancamento.PREVISTO),
+            lancamento(13, -4, conta = "corrente"),
+        )
+        val antes = conferidasEm(10, 0, 0)
+        val c = conferencia(antes, lancamentos)
+        assertEquals(listOf(-2L, -5L), c.realizadosSemConta.map { it.valorCentavos })
+
+        // A conferência de uma conta não os cobre, e a de todas, sim, menos o de hoje.
+        val deUma = conferencia(antes + c.novaAncora("corrente", 0), lancamentos)
+        assertEquals(listOf(-2L, -5L), deUma.realizadosSemConta.map { it.valorCentavos })
+        val deTodas = conferencia(antes + c.novasAncoras(mapOf("corrente" to 0L, "carteira" to 0L)), lancamentos)
+        assertEquals(listOf(-5L), deTodas.realizadosSemConta.map { it.valorCentavos })
+    }
+
+    @Test
+    fun `o sem conta que ganha a conta antes de salvar fica certo na conta e no total`() {
+        val antes = conferidasEm(10, corrente = 10_000, carteira = 1_000)
+        val lancamentos = listOf(lancamento(16, -700, conta = "corrente"), lancamento(17, -250, conta = "corrente"))
+        val c = conferencia(antes, lancamentos)
+        assertEquals(0L, c.contas.first().diferenca(9_050))
+
+        val depois = conferencia(antes + c.novaAncora("corrente", 9_050), lancamentos)
+        assertEquals(9_050L, depois.contas.first().esperadoNoBanco)
+        assertEquals(10_050L, depois.total)
+    }
+
+    @Test
+    fun `o sem conta de ate ontem se corrige ao ganhar a conta depois de salvar, e o de hoje, so na proxima conferencia`() {
+        val antes = conferidasEm(10, corrente = 10_000, carteira = 1_000)
+        fun depoisDeSalvar(d: Int, conta: String?): Conferencia {
+            val nova = conferencia(antes, listOf(lancamento(d, -700))).novaAncora("corrente", 9_300)
+            return conferencia(antes + nova, listOf(lancamento(d, -700, conta = conta)))
+        }
+        // Sem a conta, os dois contam em dobro no total.
+        assertEquals(9_600L, depoisDeSalvar(16, null).total)
+        assertEquals(9_600L, depoisDeSalvar(17, null).total)
+
+        assertEquals(9_300L, depoisDeSalvar(16, "corrente").contas.first().esperadoNoBanco)
+        assertEquals(10_300L, depoisDeSalvar(16, "corrente").total)
+
+        val deHoje = depoisDeSalvar(17, "corrente")
+        assertEquals(8_600L, deHoje.contas.first().esperadoNoBanco)
+        assertEquals(Ancora("corrente", ontem, 10_000), deHoje.novaAncora("corrente", 9_300))
+    }
+
+    @Test
+    fun `o sem conta ja descontado na conferencia de todas deixa resto no total ate a proxima de todas`() {
+        // Limitação do README: a âncora do caixa todo guarda o oposto do lançamento do dia dela.
+        val antes = conferidasEm(13, corrente = 10_000, carteira = 1_000, caixa = 700)
+        val semConta = conferencia(antes, listOf(lancamento(14, -700)))
+        assertEquals(11_000L, semConta.total)
+
+        val comConta = listOf(lancamento(14, -700, conta = "corrente"))
+        val deUma = antes + conferencia(antes, comConta).novaAncora("corrente", 10_000)
+        assertEquals(10_000L, conferencia(deUma, comConta).contas.first().esperadoNoBanco)
+        assertEquals(11_700L, conferencia(deUma, comConta).total)
+
+        val deTodas = deUma + conferencia(deUma, comConta).novasAncoras(mapOf("corrente" to 10_000L, "carteira" to 1_000L))
+        assertEquals(11_000L, conferencia(deTodas, comConta).total)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `a conta fora da conferencia nao tem ancora nova`() {
+        conferencia(emptyList(), emptyList()).novaAncora("reserva", 1_000)
     }
 
     @Test

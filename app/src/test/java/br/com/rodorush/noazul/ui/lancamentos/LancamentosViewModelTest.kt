@@ -479,6 +479,71 @@ class LancamentosViewModelTest {
         }
 
     @Test
+    fun `conferir uma conta grava so a ancora dela, e a do caixa todo nao anda`() = runTest(despachante) {
+        cadastros.contas.value = listOf(corrente, carteira)
+        val ontem = hoje.minusDays(1)
+        repositorio.lancamentos.value = listOf(
+            mercado.copy(id = "m2", data = hoje, status = StatusLancamento.REALIZADO, conta = "corrente"),
+            mercado.copy(id = "m3", data = hoje, status = StatusLancamento.REALIZADO),
+        )
+        observar()
+
+        assertTrue(viewModel.conferirConta("corrente", -10_000))
+        assertEquals(listOf("casa1" to listOf(Ancora("corrente", ontem, -10_000L + 12_345))), ancoras.gravadas)
+
+        assertTrue(viewModel.conferirConta("carteira", 0))
+        assertEquals("casa1" to listOf(Ancora("carteira", ontem, 0)), ancoras.gravadas.last())
+    }
+
+    @Test
+    fun `conferir a conta fora da conferencia ou sem a casa lida nao grava, e a recusa do servidor vira aviso`() =
+        runTest(despachante) {
+            cadastros.contas.value = listOf(corrente, carteira.copy(fluxoDeCaixa = false))
+            casas.casas.clear()
+            observar()
+            assertFalse(viewModel.conferirConta("corrente", 1_000))
+
+            casas.casas["ana"] = "casa1"
+            viewModel.tentarDeNovo()
+            assertFalse(viewModel.conferirConta("carteira", 1_000))
+            assertFalse(viewModel.conferirConta("nao-existe", 1_000))
+            cadastros.contas.value = listOf(corrente.copy(arquivada = true))
+            assertFalse(viewModel.conferirConta("corrente", 1_000))
+            assertTrue(ancoras.gravadas.isEmpty())
+            assertNull(viewModel.aviso.value)
+
+            cadastros.contas.value = listOf(corrente)
+            ancoras.recusar = true
+            assertTrue(viewModel.conferirConta("corrente", 1_000))
+            assertEquals(AvisoLancamentos.FalhaAoConferir, viewModel.aviso.value)
+        }
+
+    @Test
+    fun `o realizado sem conta de outro mes, listado na conferencia, recebe a conta`() = runTest(despachante) {
+        cadastros.contas.value = listOf(corrente)
+        ancoras.lista.value = listOf(Ancora("corrente", LocalDate.of(2026, 11, 20), 1_000), Ancora(null, LocalDate.of(2026, 11, 20), 0))
+        val semConta = mercado.copy(id = "n1", data = LocalDate.of(2026, 11, 25), status = StatusLancamento.REALIZADO)
+        val coberto = semConta.copy(id = "n2", data = LocalDate.of(2026, 11, 18))
+        repositorio.lancamentos.value = listOf(mercado, semConta, coberto)
+        observar()
+        assertEquals(listOf("m1"), pronto().lancamentos.map { it.id })
+        assertEquals(semConta, pronto().lancamento("n1"))
+        assertEquals(mercado, pronto().lancamento("m1"))
+        assertNull(pronto().lancamento("n2"))
+
+        assertNull(viewModel.salvar(semConta.copy(conta = "corrente")))
+        assertEquals(listOf("casa1" to semConta.copy(conta = "corrente")), repositorio.salvos)
+        // O de fora do mês e da lista continua recusado.
+        assertEquals(ErroLancamento.INDISPONIVEL, viewModel.salvar(coberto.copy(conta = "corrente")))
+        assertEquals(1, repositorio.salvos.size)
+
+        // Com a conta, ele sai da lista.
+        repositorio.lancamentos.value = listOf(mercado, semConta.copy(conta = "corrente"))
+        assertTrue(pronto().conferencia.realizadosSemConta.isEmpty())
+        assertNull(pronto().lancamento("n1"))
+    }
+
+    @Test
     fun `escolher uma conta mostra o fluxo so dela, e a que sai do fluxo volta ao total`() = runTest(despachante) {
         cadastros.contas.value = listOf(corrente, carteira)
         ancoras.lista.value = listOf(Ancora("corrente", hoje.minusDays(1), 1_000), Ancora("carteira", hoje.minusDays(1), 300))

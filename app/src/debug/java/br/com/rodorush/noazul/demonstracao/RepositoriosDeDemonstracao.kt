@@ -22,14 +22,19 @@ import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
 /**
  * Os repositórios do app trocados pelos da [casa] inventada, para entrar depois do `appModule`, que
- * eles substituem. São só de leitura: salvar, apagar e sair não mudam nada, e nada chega ao Firebase.
+ * eles substituem. Os lançamentos e as âncoras mudam só na memória, até a demonstração fechar, para a
+ * conferência se testar no aparelho sem tocar na casa do casal. O resto é só de leitura: salvar, apagar e
+ * sair não mudam nada. Nada chega ao Firebase.
  */
 internal fun moduloDeDemonstracao(casa: CasaDeDemonstracao): Module = module {
     single<AuthRepository> { AuthDeDemonstracao() }
@@ -67,19 +72,35 @@ private class CadastrosDeDemonstracao(private val casa: CasaDeDemonstracao) : Ca
 }
 
 private class LancamentosDeDemonstracao(casa: CasaDeDemonstracao) : LancamentoRepository {
-    private val lancamentos = casa.lancamentos.sortedBy { it.data }
+    private val lancamentos = MutableStateFlow(casa.lancamentos)
+    private var novos = 0
 
-    override fun doMes(hid: String, mes: YearMonth) = flowOf(lancamentos.filter { YearMonth.from(it.data) == mes })
-    override fun depoisDe(hid: String, data: LocalDate) = flowOf(lancamentos.filter { it.data.isAfter(data) })
-    override fun previstos(hid: String) = flowOf(lancamentos.filter { it.status == StatusLancamento.PREVISTO })
-    override fun faturas(hid: String) = flowOf(lancamentos.filter { it.natureza == Natureza.FATURA && it.cartao != null })
-    override fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit) = Unit
-    override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) = Unit
+    override fun doMes(hid: String, mes: YearMonth) = filtrados { YearMonth.from(it.data) == mes }
+    override fun depoisDe(hid: String, data: LocalDate) = filtrados { it.data.isAfter(data) }
+    override fun previstos(hid: String) = filtrados { it.status == StatusLancamento.PREVISTO }
+    override fun faturas(hid: String) = filtrados { it.natureza == Natureza.FATURA && it.cartao != null }
+
+    override fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit) {
+        val gravado = if (lancamento.id.isEmpty()) lancamento.copy(id = "novo-${++novos}") else lancamento
+        lancamentos.update { lista -> lista.filter { it.id != gravado.id } + gravado }
+    }
+
+    override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) =
+        lancamentos.update { lista -> lista.filter { it.id != id } }
+
+    private fun filtrados(quais: (Lancamento) -> Boolean) = lancamentos.map { lista -> lista.filter(quais).sortedBy { it.data } }
 }
 
-private class AncorasDeDemonstracao(private val casa: CasaDeDemonstracao) : AncoraRepository {
-    override fun todas(hid: String) = flowOf(casa.ancoras)
-    override fun gravar(hid: String, ancoras: List<Ancora>, aoFalhar: () -> Unit) = Unit
+private class AncorasDeDemonstracao(casa: CasaDeDemonstracao) : AncoraRepository {
+    private val gravadas = MutableStateFlow(casa.ancoras)
+
+    override fun todas(hid: String): Flow<List<Ancora>> = gravadas
+
+    /** Como no Firestore, a âncora da mesma conta no mesmo dia é trocada. */
+    override fun gravar(hid: String, ancoras: List<Ancora>, aoFalhar: () -> Unit) {
+        val novas = ancoras.map { it.conta to it.data }.toSet()
+        gravadas.update { lista -> lista.filter { (it.conta to it.data) !in novas } + ancoras }
+    }
 }
 
 private class RecorrenciasDeDemonstracao(private val casa: CasaDeDemonstracao) : RecorrenciaRepository {

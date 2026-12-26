@@ -110,7 +110,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Saldo linha a linha:** a primeira linha é o saldo anterior, o do fim do mês anterior, e cada lançamento mostra embaixo do valor o saldo depois dele. O saldo negativo fica em vermelho. No mesmo dia, as entradas vêm antes das saídas.
 - **A coluna da planilha:** cada lançamento diz onde cairia na planilha. O previsto é "a receber" ou "a pagar", e o realizado, "recebido" ou "pago".
 - **Por conta:** no topo, "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o saldo de hoje no banco. Tocar numa conta mostra só os lançamentos dela, com o saldo dela. O lançamento sem conta aparece só em "Todas". Com uma conta escolhida, o lançamento novo já vem nela.
-- O realizado com data até a âncora aparece com o valor e não muda o saldo, porque já está no saldo conferido, como o realizado na planilha. Em "Todas", o mesmo vale para a transferência entre contas do fluxo e para o lançamento de conta fora do fluxo.
+- O realizado com data até a âncora aparece com o valor e não muda o saldo, porque já está no saldo conferido, como o realizado na planilha. Em "Todas", o mesmo vale para a transferência entre contas do fluxo e para o lançamento de conta fora do fluxo. A exceção é a transferência entre contas conferidas em dias diferentes: se só uma delas já a tem no saldo conferido, a linha muda o saldo pelo lado da outra, e o do fim do dia fica certo.
 - Cada mês parte das conferências de até o fim dele, como a aba da planilha parte da conferência dela. O mês que acabou antes da primeira conferência fica sem saldo.
 - **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta do fluxo de caixa e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto. O realizado é o que já está no banco, então não tem data futura. O tipo "Cartão" lança uma compra, que vai para a fatura do cartão ([Faturas do cartão](#faturas-do-cartão)).
 - **Transferência:** de uma conta para outra da casa, com De e Para no lugar da conta e da categoria. É um lançamento só, que mexe nas duas contas, e não é receita nem despesa.
@@ -143,9 +143,12 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - O cartão arquivado continua com as faturas das compras dele.
 
 ### Saldo conferido
-- No topo do fluxo de caixa, cada conta do fluxo mostra o que o app espera no banco hoje, e "Todas", a soma delas. Embaixo fica o dia da última conferência, e a conta do fluxo que ainda não foi conferida aparece num aviso.
-- **Conferir:** um campo por conta ativa do fluxo de caixa, com o nome dela. O casal digita o saldo de cada uma como o app do banco mostra, e o app mostra, antes de gravar, o que espera em cada conta, a diferença de cada uma e a do total. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente, que o botão "+/−" do campo põe e tira.
-- Todas as contas são conferidas juntas: o Salvar só habilita com todos os campos preenchidos, e a conta zerada vai com 0. Conferir de novo no mesmo dia troca os saldos daquele dia.
+- No topo do fluxo de caixa, cada conta do fluxo mostra o que o app espera no banco hoje, e "Todas", a soma delas. Embaixo fica o dia da última conferência: o da conta escolhida ou, em "Todas", o da conferida há mais tempo. A conta do fluxo que ainda não foi conferida aparece num aviso.
+- **Conferir todas:** em "Todas", um campo por conta ativa do fluxo de caixa, com o nome dela. O casal digita o saldo de cada uma como o app do banco mostra, e o app mostra, antes de gravar, o que espera em cada conta, a diferença de cada uma e a do total. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente, que o botão "+/−" do campo põe e tira.
+  - O Salvar só habilita com todos os campos preenchidos, e a conta zerada vai com 0. Conferir de novo no mesmo dia troca os saldos daquele dia.
+- **Conferir uma conta:** com uma conta escolhida no topo, o Conferir pede só o saldo dela, e as outras ficam como estão.
+  - Embaixo do campo aparecem os realizados sem conta desde a última conferência de todas. O que é da conta conferida já está no saldo do banco e conta duas vezes no total até ganhar a conta. Tocar nele abre o formulário, e o saldo digitado fica.
+  - A lista não trava o Salvar. O de até ontem se corrige ao ganhar a conta depois. O de hoje, só na conferência seguinte da conta, e por isso ele ganha a conta antes de salvar.
 - O realizado sem conta entra no total, fora dos campos. Quando ele explica a diferença de uma conta, o total bate, e basta dar a conta a ele.
 
 ### Recorrências
@@ -238,9 +241,10 @@ O saldo projetado do dia D soma as âncoras de saldo das contas do fluxo de caix
 A âncora nasce da conferência no app (`fluxo/Conferencia.kt`) e fica em `households/{hid}/anchors`, uma por conta por dia, com o id `conta-{id}-AAAA-MM-DD`, e a do caixa todo com o id `caixa-AAAA-MM-DD`:
 
 - **O que o app espera em cada conta** é a última âncora dela mais os realizados dela com data depois da âncora, até hoje. O previsto não entra, porque ainda não está no banco. O total é o saldo projetado de hoje sem os previstos.
-- **A conferência grava a âncora de cada conta no fim de ontem:** o saldo informado menos o que os realizados de hoje movem na conta. Assim o realizado de hoje entra no saldo, lançado antes ou depois da conferência.
-- **A âncora do caixa todo guarda o que não tem âncora própria**, como o lançamento sem conta. A conferência a grava junto com as das contas, num lote só, com o oposto do que os realizados de hoje sem âncora própria movem, quase sempre zero. O realizado sem conta de até ontem já está nos saldos informados, e o de hoje em diante entra no total.
-- A âncora do caixa todo que veio antes, da planilha ou de uma conferência de campo único, perde a vigência na primeira conferência conta a conta.
+- **A conferência grava a âncora da conta no fim de ontem:** o saldo informado menos o que os realizados de hoje movem nela. Assim o realizado de hoje entra no saldo, lançado antes ou depois da conferência.
+- **A âncora do caixa todo guarda o que não tem âncora própria**, como o lançamento sem conta. Só a conferência de todas a grava, junto com as das contas, num lote só, com o oposto do que os realizados de hoje sem âncora própria movem, quase sempre zero. O realizado sem conta de até ontem já está nos saldos informados, e o de hoje em diante entra no total.
+- **A conferência de uma conta grava só a âncora dela.** Ela não diz se o lançamento sem conta já está no saldo das outras. Por isso a do caixa todo não anda, e o realizado sem conta desde ela continua no total.
+- A âncora do caixa todo que veio antes, da planilha ou de uma conferência de campo único, perde a vigência na primeira conferência de todas.
 
 O previsto das recorrências nasce pelo `recorrencia/Recorrencias.kt`, e a recorrência fica em `households/{hid}/recurrences`:
 
@@ -532,7 +536,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 adb shell am start -n br.com.rodorush.noazul/.demonstracao.DemonstracaoActivity
 ```
 
-As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Ela é só de leitura: salvar e apagar não mudam nada.
+As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Os lançamentos e as conferências mudam só na memória, até a demonstração fechar. O resto é só de leitura: salvar e apagar não mudam nada.
 
 ---
 
@@ -576,6 +580,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - A conta arquivada que continua marcada com "Fluxo de caixa" sai da conferência, mas a última âncora dela fica no total. Ao encerrar uma conta, desmarcar a marca.
 - Que a conta que debita um cartão ativo fique no fluxo de caixa, só o app confere. A regra do Firestore não consulta os cartões.
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
+- O realizado sem conta que a conferência de todas já descontou, por ser do dia dela, deixa o total errado pelo valor dele se depois ganhar uma conta e ela for conferida sozinha. O saldo da conta fica certo, e a conferência seguinte de todas acerta o total.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.

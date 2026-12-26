@@ -1,5 +1,6 @@
 package br.com.rodorush.noazul.ui.lancamentos
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,6 +80,7 @@ import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.ui.comum.Mensagem
+import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import br.com.rodorush.noazul.ui.theme.corDoPrevisto
@@ -115,6 +117,7 @@ fun LancamentosRota(
         onSalvar = viewModel::salvar,
         onRealizar = { viewModel.realizar(it) },
         onConferir = { viewModel.conferir(it) },
+        onConferirConta = { conta, saldo -> viewModel.conferirConta(conta, saldo) },
         onApagar = viewModel::apagar,
         onSalvarCompra = viewModel::salvarCompra,
         onApagarCompra = viewModel::apagarCompra,
@@ -129,9 +132,9 @@ fun LancamentosRota(
  * O fluxo de caixa de um mês, como a aba da planilha: os lançamentos em ordem de data, cada um com
  * o saldo depois dele, e o previsto destacado como a célula amarela. Lança à mão, marca o previsto
  * como realizado e apaga o manual, com desfazer. No topo, o saldo de hoje no banco no total e em
- * cada conta do fluxo de caixa, que escolhe o que a lista mostra, e a conferência. A barra leva às
- * recorrências, de onde o previsto nasce sozinho. Com aviso do push à espera, uma faixa leva à caixa de
- * entrada.
+ * cada conta do fluxo de caixa, que escolhe o que a lista mostra, e a conferência, de todas as contas ou
+ * só da escolhida. A barra leva às recorrências, de onde o previsto nasce sozinho. Com aviso do push à
+ * espera, uma faixa leva à caixa de entrada.
  *
  * A compra no cartão entra pelo mesmo botão de adicionar e não vira linha: a linha é a fatura do
  * cartão, que soma as compras do ciclo. Tocar na fatura mostra as compras e deixa pôr o valor do banco.
@@ -141,6 +144,8 @@ fun LancamentosRota(
  * @param onEscolherConta mostra só a conta do id, ou o total, com `null`.
  * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
  * @param onConferir grava as âncoras para o saldo de cada conta no banco, pelo id, em centavos, com
+ * sinal.
+ * @param onConferirConta grava só a âncora da conta do id, para o saldo dela no banco, em centavos, com
  * sinal.
  * @param onSalvarCompra grava a compra e devolve o erro que impediu a gravação, ou `null`.
  * @param onVoltarAsCompras apaga o valor gravado da fatura, que volta à soma das compras.
@@ -160,6 +165,7 @@ fun LancamentosScreen(
     onSalvar: (Lancamento) -> ErroLancamento?,
     onRealizar: (Lancamento) -> Unit,
     onConferir: (Map<String, Long>) -> Unit,
+    onConferirConta: (String, Long) -> Unit,
     onApagar: (Lancamento) -> Unit,
     onSalvarCompra: (Compra) -> ErroCompra?,
     onApagarCompra: (Compra) -> Unit,
@@ -173,7 +179,8 @@ fun LancamentosScreen(
     // Ids da fatura e da compra abertas, ou null. A compra abre por cima da fatura dela.
     var faturaAberta by rememberSaveable { mutableStateOf<String?>(null) }
     var compraAberta by rememberSaveable { mutableStateOf<String?>(null) }
-    var conferindo by rememberSaveable { mutableStateOf(false) }
+    // Id da conta na conferência: vazio para todas, null sem diálogo.
+    var conferindo by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val textoAviso = when (aviso) {
         AvisoLancamentos.FalhaAoSalvar -> stringResource(R.string.lancamentos_falha_ao_salvar)
@@ -239,7 +246,11 @@ fun LancamentosScreen(
                 EstadoLancamentos.Erro -> Mensagem(stringResource(R.string.lancamentos_erro), onTentarDeNovo)
                 is EstadoLancamentos.Pronto -> {
                     FaixaContas(estado.conferencia, estado.fluxo.conta, onEscolherConta)
-                    FaixaConferencia(estado.conferencia, onConferir = { conferindo = true })
+                    FaixaConferencia(
+                        estado.conferencia,
+                        estado.fluxo.conta,
+                        onConferir = { conferindo = estado.fluxo.conta.orEmpty() },
+                    )
                     if (estado.pendentes > 0) FaixaCaixaDeEntrada(estado.pendentes, onCaixaDeEntrada)
                     SeletorMes(estado.mes, onMesAnterior, onProximoMes)
                     ListaLancamentos(estado, hoje, onEditar = { editando = it }, onFatura = { faturaAberta = it }, onRealizar = onRealizar)
@@ -248,15 +259,33 @@ fun LancamentosScreen(
         }
     }
 
-    if (pronto != null && conferindo) {
-        DialogoConferencia(
-            pronto.conferencia,
-            onConferir = {
-                onConferir(it)
-                conferindo = false
-            },
-            onFechar = { conferindo = false },
-        )
+    val idConferida = conferindo
+    if (pronto != null && idConferida != null) {
+        val fechar = { conferindo = null }
+        if (idConferida.isEmpty()) {
+            DialogoConferencia(
+                pronto.conferencia,
+                onConferir = {
+                    onConferir(it)
+                    fechar()
+                },
+                onFechar = fechar,
+            )
+        } else {
+            // A conta que saiu do fluxo de caixa ou foi arquivada não se confere, e o diálogo some.
+            pronto.conferencia.contas.firstOrNull { it.conta.id == idConferida }?.let {
+                DialogoConferenciaDaConta(
+                    it,
+                    semConta = pronto.conferencia.realizadosSemConta,
+                    onAbrir = { lancamento -> editando = lancamento },
+                    onConferir = { saldo ->
+                        onConferirConta(idConferida, saldo)
+                        fechar()
+                    },
+                    onFechar = fechar,
+                )
+            }
+        }
     }
 
     val id = editando
@@ -277,7 +306,7 @@ fun LancamentosScreen(
             )
         } else {
             // O id que saiu da lista não mostra nada, para não virar um lançamento novo.
-            pronto.lancamentos.firstOrNull { it.id == id }?.let {
+            pronto.lancamento(id)?.let {
                 DialogoLancamento(it, pronto.cadastros, it.data, hoje, onSalvar, onApagar, fechar)
             }
         }
@@ -354,12 +383,13 @@ private fun FaixaContas(conferencia: Conferencia, escolhida: String?, onEscolher
 }
 
 /**
- * O dia da última conferência, com o botão de conferir. A âncora vale no fim do dia anterior ao da
- * conferência.
+ * O dia da última conferência da conta [escolhida], com o botão que confere só ela. No total, com a
+ * [escolhida] em `null`, o dia da conferência mais antiga entre as contas, e o botão confere todas.
  */
 @Composable
-private fun FaixaConferencia(conferencia: Conferencia, onConferir: () -> Unit) {
-    val dia = conferencia.ultimaConferencia
+private fun FaixaConferencia(conferencia: Conferencia, escolhida: String?, onConferir: () -> Unit) {
+    val conta = conferencia.contas.firstOrNull { it.conta.id == escolhida }
+    val dia = if (conta != null) conta.conferidaEm else conferencia.conferidaEm
     Row(
         Modifier
             .fillMaxWidth()
@@ -368,14 +398,20 @@ private fun FaixaConferencia(conferencia: Conferencia, onConferir: () -> Unit) {
     ) {
         Column(Modifier.weight(1f)) {
             if (dia == null) {
-                Text(stringResource(R.string.conferencia_nenhuma), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(if (conta != null) R.string.conferencia_nenhuma_na_conta else R.string.conferencia_nenhuma),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             } else {
                 Text(
-                    stringResource(R.string.conferencia_em, dia.format(FORMATO_DIA)),
+                    stringResource(
+                        if (conta == null && conferencia.emDiasDiferentes) R.string.conferencia_mais_antiga else R.string.conferencia_em,
+                        dia.format(FORMATO_DIA),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                val semConferencia = conferencia.contasSemConferencia
+                val semConferencia = if (conta == null) conferencia.contasSemConferencia else 0
                 if (semConferencia > 0) {
                     Text(
                         pluralStringResource(R.plurals.conferencia_contas_sem_conferencia, semConferencia, semConferencia),
@@ -466,18 +502,8 @@ private fun DialogoConferencia(conferencia: Conferencia, onConferir: (Map<String
                     }
                 }
                 if (algumaDiferenca) {
-                    Text(
-                        stringResource(R.string.conferencia_dica),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (conferencia.semConta != 0L) {
-                        Text(
-                            stringResource(R.string.conferencia_dica_sem_conta),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    DicaDaConferencia(R.string.conferencia_dica)
+                    if (conferencia.semConta != 0L) DicaDaConferencia(R.string.conferencia_dica_sem_conta)
                 }
             }
         },
@@ -489,6 +515,73 @@ private fun DialogoConferencia(conferencia: Conferencia, onConferir: (Map<String
         dismissButton = {
             TextButton(onClick = onFechar) { Text(stringResource(R.string.lancamentos_cancelar)) }
         },
+    )
+}
+
+/**
+ * Conferência do saldo de uma [conta] só: as outras ficam como estão. Os realizados sem conta aparecem
+ * embaixo, porque o que é desta conta já está no saldo do banco e continua contando no total até ganhar a
+ * conta. A lista avisa e não trava o Salvar.
+ *
+ * @param semConta os realizados sem conta desde a última conferência de todas.
+ * @param onAbrir abre o lançamento do id por cima, para receber a conta. O saldo digitado fica.
+ * @param onConferir recebe o saldo da conta em centavos, com sinal.
+ */
+@Composable
+private fun DialogoConferenciaDaConta(
+    conta: ContaNaConferencia,
+    semConta: List<Lancamento>,
+    onAbrir: (String) -> Unit,
+    onConferir: (Long) -> Unit,
+    onFechar: () -> Unit,
+) {
+    var texto by rememberSaveable { mutableStateOf("") }
+    val saldo = Dinheiro.centavosComSinalDe(texto)
+    val diferenca = saldo?.let(conta::diferenca)
+
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text(stringResource(R.string.conferencia_titulo_conta, conta.conta.nome)) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(R.string.conferencia_instrucao_conta))
+                CampoDaConta(conta, texto, ultimo = true, onTexto = { texto = it })
+                if (diferenca != null && diferenca != 0L) DicaDaConferencia(R.string.conferencia_dica)
+                if (semConta.isNotEmpty()) {
+                    Rotulo(stringResource(R.string.conferencia_realizados_sem_conta))
+                    semConta.forEach { l ->
+                        ListItem(
+                            headlineContent = { Text(l.descricao) },
+                            supportingContent = { Text(l.data.format(FORMATO_DIA)) },
+                            trailingContent = { Text(Dinheiro.formatar(l.valorCentavos)) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.clickable { onAbrir(l.id) },
+                        )
+                    }
+                    DicaDaConferencia(R.string.conferencia_dica_dar_conta)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { saldo?.let(onConferir) }, enabled = saldo != null) {
+                Text(stringResource(R.string.lancamentos_salvar))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onFechar) { Text(stringResource(R.string.lancamentos_cancelar)) }
+        },
+    )
+}
+
+@Composable
+private fun DicaDaConferencia(@StringRes texto: Int) {
+    Text(
+        stringResource(texto),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -751,6 +844,7 @@ private fun LancamentosScreenPreview() {
             onSalvar = { null },
             onRealizar = {},
             onConferir = {},
+            onConferirConta = { _, _ -> },
             onApagar = {},
             onSalvarCompra = { null },
             onApagarCompra = {},

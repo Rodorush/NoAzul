@@ -206,7 +206,10 @@
     <string name="faturas_voltou_as_compras">A fatura voltou à soma das compras.</string>
 
     <string name="conferencia_nenhuma">Nenhum saldo conferido</string>
+    <string name="conferencia_nenhuma_na_conta">Esta conta ainda não foi conferida.</string>
     <string name="conferencia_em">No banco hoje, pelo app. Conferido em %1$s.</string>
+    <!-- Em "Todas", com as contas conferidas em dias diferentes. -->
+    <string name="conferencia_mais_antiga">No banco hoje, pelo app. Conferência mais antiga: %1$s.</string>
     <!-- Só aparece com pelo menos uma conta sem conferência. -->
     <plurals name="conferencia_contas_sem_conferencia">
         <item quantity="one">%d conta sem conferência</item>
@@ -214,7 +217,10 @@
     </plurals>
     <string name="conferencia_conferir">Conferir</string>
     <string name="conferencia_titulo">Conferir os saldos</string>
+    <!-- Com o nome da conta. -->
+    <string name="conferencia_titulo_conta">Conferir %1$s</string>
     <string name="conferencia_instrucao">Digite o saldo de cada conta como o app do banco mostra agora. Todas entram, e a conta zerada vai com 0.</string>
+    <string name="conferencia_instrucao_conta">Digite o saldo da conta como o app do banco mostra agora. As outras contas ficam como estão.</string>
     <string name="conferencia_sem_contas">Nenhuma conta está no fluxo de caixa. Marque uma em Cadastros → Contas.</string>
     <string name="conferencia_esperado">O app espera: %1$s</string>
     <string name="conferencia_primeira">Primeira conferência: o saldo vira o ponto de partida.</string>
@@ -222,12 +228,15 @@
     <string name="conferencia_exemplo">Exemplo: 1.234,56, ou -50,00 no negativo</string>
     <string name="conferencia_diferenca">Diferença: %1$s</string>
     <string name="conferencia_bate">Bate com o app.</string>
-    <string name="conferencia_sem_conta">Sem conta, desde a última conferência: %1$s</string>
+    <string name="conferencia_sem_conta">Sem conta, desde a última conferência de todas: %1$s</string>
     <string name="conferencia_total">Total pelo app: %1$s</string>
     <string name="conferencia_diferenca_total">Diferença no total: %1$s</string>
     <string name="conferencia_total_bate">O total bate com o app.</string>
     <string name="conferencia_dica">A diferença é o que falta lançar ou marcar com ✓.</string>
     <string name="conferencia_dica_sem_conta">A diferença de uma conta pode ser um lançamento sem conta: dê a conta a ele.</string>
+    <!-- Título da lista na conferência de uma conta só. -->
+    <string name="conferencia_realizados_sem_conta">Lançamentos sem conta</string>
+    <string name="conferencia_dica_dar_conta">Se algum é desta conta, toque nele e dê a conta antes de salvar. Sem ela, ele conta duas vezes no total.</string>
 
     <string name="lancamentos_erro_descricao_vazia">Escreva a descrição.</string>
     <string name="lancamentos_erro_descricao_longa">A descrição tem até %1$d caracteres.</string>

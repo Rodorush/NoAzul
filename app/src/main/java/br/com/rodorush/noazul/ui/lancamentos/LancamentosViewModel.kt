@@ -73,7 +73,15 @@ sealed interface EstadoLancamentos {
         val compras: List<Compra> = emptyList(),
         val faturas: List<Fatura> = emptyList(),
         val pendentes: Int = 0,
-    ) : EstadoLancamentos
+    ) : EstadoLancamentos {
+
+        /**
+         * O lançamento gravado com o [id], ou `null` fora do que o formulário abre: os do [mes] e os sem
+         * conta que a [conferencia] lista, que podem ser de outro mês.
+         */
+        fun lancamento(id: String): Lancamento? =
+            lancamentos.firstOrNull { it.id == id } ?: conferencia.realizadosSemConta.firstOrNull { it.id == id }
+    }
 }
 
 /** Aviso que chega depois de o formulário fechar. */
@@ -181,8 +189,7 @@ class LancamentosViewModel(
             if (fatura.gravada == null && limpo == fatura.derivada) return null
             fatura.gravada
         } else {
-            pronto.lancamentos.firstOrNull { it.id == limpo.id && limpo.id.isNotEmpty() }
-                ?: if (limpo.id.isNotEmpty()) return ErroLancamento.INDISPONIVEL else null
+            if (limpo.id.isEmpty()) null else pronto.lancamento(limpo.id) ?: return ErroLancamento.INDISPONIVEL
         }
         ValidacaoLancamento.validar(limpo, pronto.cadastros, original, hoje())?.let { return it }
         repositorio.salvar(pronto.hid, limpo) { _aviso.value = AvisoLancamentos.FalhaAoSalvar }
@@ -262,19 +269,34 @@ class LancamentosViewModel(
     }
 
     /**
-     * Grava as âncoras da conferência de hoje para os [saldos] no banco, um por conta.
+     * Grava as âncoras da conferência de hoje de todas as contas para os [saldos] no banco, um por conta.
      *
      * @param saldos o saldo de cada conta da conferência, pelo id, em centavos, com sinal.
      * @return `false` se a casa ainda não foi lida ou se falta o saldo de alguma conta, e nada é
      * gravado. A recusa do servidor chega depois, em [aviso].
      */
-    fun conferir(saldos: Map<String, Long>): Boolean {
+    fun conferir(saldos: Map<String, Long>): Boolean = gravarAncoras { c ->
+        if (c.contas.any { it.conta.id !in saldos }) null else c.novasAncoras(saldos)
+    }
+
+    /**
+     * Grava só a âncora da [conta] na conferência de hoje. As outras contas e a do caixa todo ficam como
+     * estão.
+     *
+     * @param conta o id de uma conta da conferência.
+     * @param saldo o saldo dela no banco, em centavos, com sinal.
+     * @return `false` se a casa ainda não foi lida ou se a conta não está na conferência, como a que saiu
+     * do fluxo de caixa, e nada é gravado. A recusa do servidor chega depois, em [aviso].
+     */
+    fun conferirConta(conta: String, saldo: Long): Boolean = gravarAncoras { c ->
+        if (c.contas.none { it.conta.id == conta }) null else listOf(c.novaAncora(conta, saldo))
+    }
+
+    /** Grava as âncoras que [novas] tira da conferência de hoje, ou nada, se ela devolver `null`. */
+    private fun gravarAncoras(novas: (Conferencia) -> List<Ancora>?): Boolean {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return false
-        val conferencia = pronto.conferencia
-        if (conferencia.contas.any { it.conta.id !in saldos }) return false
-        ancoras.gravar(pronto.hid, conferencia.novasAncoras(saldos)) {
-            _aviso.value = AvisoLancamentos.FalhaAoConferir
-        }
+        val lista = novas(pronto.conferencia) ?: return false
+        ancoras.gravar(pronto.hid, lista) { _aviso.value = AvisoLancamentos.FalhaAoConferir }
         return true
     }
 
