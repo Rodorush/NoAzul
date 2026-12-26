@@ -3,11 +3,18 @@ import { classificar } from './classificar.js';
 import { compraDoEstorno, type Compra } from './estorno.js';
 import { cartaoDo, diaDe, lancar, type SemCadastro } from './lancar.js';
 import type { Cartao, Conta, Pessoa } from './tipos.js';
-import { JANELA_PIX_MS, destinoDoPix, lancarTransferencia } from './transferencia.js';
-import { carteiraSemPar, parDaCarteira, repeticaoDe, type Vizinha } from './vizinhas.js';
+import { JANELA_PIX_MS, destinoDoPix, lancarSaque, lancarTransferencia } from './transferencia.js';
+import { CARTEIRA_ANTES_MS, CARTEIRA_DEPOIS_MS, carteiraSemPar, parDaCarteira, repeticaoDe, type Vizinha } from './vizinhas.js';
 
 /** A captura ignorada ou duplicada se apaga depois disso, pela política de TTL do campo `expiraEm`. */
 export const VIDA_DA_IGNORADA_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Quanto a leitura das vizinhas alcança para cada lado da captura. Não basta a janela do par: também entra
+ * a captura já pareada com o aviso vizinho, para o par ser de um para um, na Carteira e no Pix. A mais
+ * distante é a do outro banco no Pix entre contas da casa, visto da Carteira atrasada.
+ */
+const ALCANCE_DAS_VIZINHAS_MS = CARTEIRA_DEPOIS_MS + Math.max(CARTEIRA_ANTES_MS, JANELA_PIX_MS);
 
 /**
  * O que aconteceu com a captura, para o log, sem texto nem valor. O `carteira` é o id da captura da
@@ -118,13 +125,15 @@ export async function deixarNaCaixaDeEntrada(db: Firestore, hid: string, id: str
  * - O Pix entre contas da casa vira uma transferência só (`destinoDoPix`). O aviso do outro banco sobre
  *   o mesmo Pix, se já chegou e não foi lançado, vira `duplicada` deste na mesma transação, e este vira
  *   `duplicada` dele se ele já foi.
+ * - O saque vira uma transferência para a conta Dinheiro (`lancarSaque`).
  * - O estorno não lança: ele grava o dia dele em `estornadaEm` na compra de mesmo valor e mesma loja do
  *   cartão (`compraDoEstorno`), e a captura vira `lancada`, apontando para ela. Sem a compra, ela vira
  *   `semCadastro`. A captura que já apontava para uma compra não marca de novo, nem outra: o que o casal
  *   desmarcou no app não volta.
  * - O resto vira `naoEntendida`, também para a caixa de entrada.
  * - O aviso do banco lançado, `semCadastro` ou `naoEntendida` absorve a captura da Carteira que chegou
- *   antes dele e ficou sem par (`carteiraSemPar`): ela vira `duplicada` dele, na mesma transação.
+ *   antes dele e ficou sem par (`carteiraSemPar`): ela vira `duplicada` dele, na mesma transação. O Pix
+ *   entre contas da casa que absorve o aviso do outro banco absorve também a Carteira dele.
  */
 export async function processar(db: Firestore, hid: string, id: string): Promise<Resultado | null> {
   const casa = db.collection('households').doc(hid);
@@ -142,13 +151,11 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
     const instante = postedAt.toMillis();
     const expiraEm = expiraEmDe(instante);
 
-    // Duas janelas do Pix para cada lado, a maior das janelas: a captura já pareada com o aviso vizinho
-    // também entra, para o par ser de um para um, na Carteira e no Pix.
     const vizinhas = (await tx.get(
       casa
         .collection('captures')
-        .where('postedAt', '>=', Timestamp.fromMillis(instante - 2 * JANELA_PIX_MS))
-        .where('postedAt', '<=', Timestamp.fromMillis(instante + 2 * JANELA_PIX_MS)),
+        .where('postedAt', '>=', Timestamp.fromMillis(instante - ALCANCE_DAS_VIZINHAS_MS))
+        .where('postedAt', '<=', Timestamp.fromMillis(instante + ALCANCE_DAS_VIZINHAS_MS)),
     )).docs.map(vizinhaDe);
     const esta: Vizinha = { id, ...captura, postedAtMs: instante, status: 'nova' };
 
@@ -158,13 +165,13 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
       return { status: 'duplicada' };
     }
 
-    /** Marca como duplicada desta captura a da Carteira que chegou antes e ficou sem par. Vai depois das leituras. */
-    const absorverCarteira = (): { carteira?: string } => {
-      const carteira = carteiraSemPar(esta, vizinhas);
+    /** Marca como duplicada do [aviso] a captura da Carteira que chegou antes dele e ficou sem par. Vai depois das leituras. */
+    const absorverCarteira = (aviso: Vizinha = esta): { carteira?: string } => {
+      const carteira = carteiraSemPar(aviso, vizinhas);
       if (!carteira) return {};
       tx.update(
         casa.collection('captures').doc(carteira.id),
-        resultado({ status: 'duplicada', duplicadaDe: id, expiraEm: expiraEmDe(carteira.postedAtMs) }),
+        resultado({ status: 'duplicada', duplicadaDe: aviso.id, expiraEm: expiraEmDe(carteira.postedAtMs) }),
       );
       return { carteira: carteira.id };
     };
@@ -230,7 +237,9 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
       ? { semCadastro: 'contraContaAmbigua' as const }
       : pix
         ? lancarTransferencia(id, pix.de, pix.para, aviso.valorCentavos, postedAt.toDate(), pessoas)
-        : lancar(id, banco, aviso, postedAt.toDate(), contas, cartoes);
+        : aviso.tipo === 'saque'
+          ? lancarSaque(id, banco, aviso.valorCentavos, postedAt.toDate(), contas)
+          : lancar(id, banco, aviso, postedAt.toDate(), contas, cartoes);
     if ('semCadastro' in lancamento) return semCadastro(lancamento.semCadastro);
     const destino = casa.collection(lancamento.colecao).doc(lancamento.id);
     // O reprocessamento não troca o que já foi lançado, nem a categoria posta no app.
@@ -243,6 +252,7 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
         resultado({ status: 'duplicada', duplicadaDe: id, expiraEm: expiraEmDe(par.postedAtMs) }),
       );
     }
-    return { status: 'lancada', ...(par && { par: par.id }), ...absorverCarteira() };
+    // O par não é lido de novo: se ele é o Pix enviado, é aqui que a Carteira dele sai da caixa.
+    return { status: 'lancada', ...(par && { par: par.id, ...absorverCarteira(par) }), ...absorverCarteira() };
   });
 }

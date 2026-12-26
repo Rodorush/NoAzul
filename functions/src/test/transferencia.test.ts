@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { classificar } from '../classificar.js';
-import { JANELA_PIX_MS, destinoDoPix, lancarTransferencia, type Destino } from '../transferencia.js';
+import { JANELA_PIX_MS, destinoDoPix, lancarSaque, lancarTransferencia, type Destino } from '../transferencia.js';
 import type { Conta, Pessoa } from '../tipos.js';
 import type { Vizinha } from '../vizinhas.js';
 
@@ -165,5 +165,54 @@ describe('a transferência gravada', () => {
   test('entre contas da mesma pessoa, diz de quem são', () => {
     const { dados } = lancarTransferencia('abc', brad, conta('mp', 'beto', 'mercadopago'), 5000, quando, PESSOAS);
     assert.equal(dados.descricao, 'Transferência entre contas de Beto');
+  });
+});
+
+describe('o saque', () => {
+  const quando = new Date('2026-12-16T02:30:00Z'); // 15/12, 23h30 em Brasília
+  const saque = (contas: Conta[]) => lancarSaque('abc', 'bradesco', 5000, quando, contas);
+  const doisLados = (contas: Conta[]) => {
+    const l = saque(contas);
+    return 'semCadastro' in l ? l.semCadastro : `${l.dados.conta}>${l.dados.contraConta}`;
+  };
+  const semCarteira = CONTAS.filter((c) => c.id !== 'carteira');
+
+  test('passa da conta do banco para a única conta corrente sem banco, de quem ela for', () => {
+    assert.deepEqual(saque(CONTAS), {
+      colecao: 'transactions',
+      id: 'cap-abc',
+      dados: {
+        data: '2026-12-15', descricao: 'Saque', valorCentavos: -5000, status: 'realizado',
+        natureza: 'transferencia', origem: 'captura', conta: 'brad', contraConta: 'carteira', captura: 'abc',
+      },
+    });
+  });
+
+  test('com mais de uma, vale a do titular da conta do saque, se ele tem uma só', () => {
+    assert.equal(doisLados([...CONTAS, conta('dinheiro', 'beto', undefined)]), 'brad>dinheiro');
+    assert.equal(doisLados([...CONTAS, conta('d1', 'beto', undefined), conta('d2', 'beto', undefined)]), 'semContaDinheiro');
+    assert.equal(doisLados([...CONTAS, conta('outra', 'ana', undefined)]), 'semContaDinheiro');
+  });
+
+  test('sem conta sem banco, espera: a arquivada e o investimento não contam', () => {
+    assert.equal(doisLados(semCarteira), 'semContaDinheiro');
+    assert.equal(doisLados([...semCarteira, conta('velha', 'beto', undefined, { arquivada: true })]), 'semContaDinheiro');
+    assert.equal(doisLados([...semCarteira, conta('caixinha2', 'beto', undefined, { tipo: 'investimento' })]), 'semContaDinheiro');
+  });
+
+  test('com a conta Dinheiro fora do fluxo de caixa, o dinheiro sai dele', () => {
+    const l = saque([...semCarteira, conta('dinheiro', 'beto', undefined, { fluxoDeCaixa: false })]);
+    assert.ok('dados' in l);
+    assert.equal(l.dados.conta, 'brad');
+    assert.equal(l.dados.valorCentavos, -5000);
+  });
+
+  test('sem a conta do banco, o motivo é o dela', () => {
+    assert.equal(doisLados(CONTAS.filter((c) => c.id !== 'brad')), 'semConta');
+  });
+
+  test('não é Pix: não procura par em outro banco', () => {
+    const s = aviso('s', 0, 'com.bradesco', 'BRADESCO', 'Você fez um saque com o cartão de débito final 9876 de R$ 50,00 no caixa eletrônico 1234567.');
+    assert.equal(destino(s, [nubankRecebe('a', 1)]), null);
   });
 });

@@ -69,7 +69,8 @@ enum class Banco(val valor: String, val nome: String) {
  * @property fluxoDeCaixa se o saldo da conta entra no fluxo de caixa. Não depende do tipo: a conta
  * corrente nasce no fluxo, e o investimento, fora dele, e a marca muda quando o casal quiser.
  * @property banco onde a conta fica, ou `null` quando não foi dito. Sem ele, o aviso do push não acha
- * a conta.
+ * a conta. A conta corrente sem banco é a do dinheiro em espécie, e é nela que a Cloud Function põe o
+ * saque.
  */
 data class Conta(
     override val id: String,

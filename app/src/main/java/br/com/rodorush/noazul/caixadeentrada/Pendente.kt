@@ -43,6 +43,9 @@ enum class MotivoSemCadastro(val valor: String) {
     /** É um Pix de uma pessoa da casa que tem mais de uma conta corrente, e o outro banco não avisou. */
     CONTRA_CONTA_AMBIGUA("contraContaAmbigua"),
 
+    /** É um saque, e a casa não tem a conta Dinheiro, a conta corrente sem banco, ou tem mais de uma. */
+    SEM_CONTA_DINHEIRO("semContaDinheiro"),
+
     /** É um estorno, e nenhuma compra do cartão tem a loja e o valor dele. */
     SEM_COMPRA("semCompra"),
 

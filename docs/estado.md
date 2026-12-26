@@ -12,12 +12,10 @@ Retrato de 26/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - As regras publicadas são as do `firestore.rules`, com o TTL das capturas do `firestore.indexes.json`.
   - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`, na versão do repositório. O Artifact Registry da região apaga as imagens com mais de 1 dia.
   - A casa do casal existe, por enquanto só com o uid do usuário. O segundo membro entra pelo `scripts/casa.mjs adicionar`.
-  - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. No fluxo de caixa estão as 4 contas correntes e 1 das 4 caixinhas, que o casal marcou no app (medido em 26/12/2026). A pessoa do usuário está ligada ao uid dele, e a do segundo membro espera ele entrar no app.
-  - A casa não tem recorrência nem lançamento à mão. Os 43 lançamentos e as 50 compras no cartão vieram do push. 7 dos lançamentos são transferências entre contas da casa, e 1 das compras está estornada (medido em 26/12/2026).
-  - As 4 contas correntes (Bradesco, Inter, Mercado Pago e Nubank) e os 3 cartões (Inter, Mercado Pago e Nubank) têm o banco, e os cartões do Inter e do Nubank, os finais.
-  - A casa tem 210 capturas reais, de 13/12 a 26/12 (medido em 26/12/2026): 94 lançadas, 77 ignoradas, 27 duplicadas e 12 na caixa de entrada.
-    - Das duplicadas, 26 são da Carteira do Google: 24 apontam cada uma um aviso de banco diferente, e 2 repetem outra captura da Carteira. A outra é o aviso do segundo banco sobre um Pix entre contas da casa.
-    - Das 12 da caixa, 11 são de casos que a Function ainda não lê (seção "Próximo passo"), e 1 é uma compra num cartão do Inter com o final fora do cadastro.
+  - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. No fluxo de caixa estão as 5 contas correntes, com a Dinheiro, e 1 das 4 caixinhas, que o casal marcou no app (medido em 26/12/2026). A pessoa do usuário está ligada ao uid dele, e a do segundo membro espera ele entrar no app.
+  - A casa não tem recorrência nem lançamento à mão. Os 45 lançamentos e as 51 compras no cartão vieram do push. 8 dos lançamentos são transferências entre contas da casa, uma delas o saque, e 1 das compras está estornada (medido em 26/12/2026).
+  - As 4 contas correntes de banco (Bradesco, Inter, Mercado Pago e Nubank) e os 3 cartões (Inter, Mercado Pago e Nubank) têm o banco, e os cartões do Inter e do Nubank, os finais.
+  - A casa tem 210 capturas reais, de 13/12 a 26/12: 97 lançadas, 82 ignoradas, 31 duplicadas e nenhuma na caixa de entrada (medido em 26/12/2026). Das duplicadas, 30 são da Carteira do Google: 28 apontam cada uma um aviso de banco diferente, e 2 repetem outra captura da Carteira. A outra é o aviso do segundo banco sobre um Pix entre contas da casa.
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o texto e o canal, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
@@ -37,10 +35,10 @@ Retrato de 26/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - A conferência conta a conta no topo do fluxo de caixa. O diálogo tem um campo por conta, com o que o app espera e a diferença, e só salva com todas preenchidas. Grava a âncora de cada conta e a do caixa todo no fim de ontem, num lote só.
   - A demonstração do build debug (`app/src/debug/`): o app com uma casa inventada, em memória, de onde saem as capturas de tela do README.
   - No celular do usuário, um build do C2 está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago, Bradesco, XP e Carteira do Google.
-  - No OnePlus 5 de teste (Android 10, sem app de banco), onde rodam os testes instrumentados, o build do C2 está logado na conta do usuário, com acesso e bateria liberados.
+  - No OnePlus 5 de teste (Android 10, sem app de banco), onde rodam os testes instrumentados, o build da `main` está logado na conta do usuário, com acesso e bateria liberados.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
 - **Leitor e import da planilha:** `scripts/planilha.mjs` lê a cópia da planilha do casal em `dados-reais/` e confere as 13 abas mensais, de 12/2025 a 12/2026, contra as somas e o saldo acumulado da própria planilha. Com `--casa`, mostra o que mudaria nos importados da casa; com `--gravar`, grava, sem duplicar no reimport. É a base da importação final, no C7.
-- **Cloud Function:** a `interpretarCaptura`, em TypeScript, com os parsers de Nubank, Inter, Mercado Pago, Bradesco e XP, o pareamento da Carteira do Google com o aviso do banco (`functions/src/vizinhas.ts`), o Pix entre contas da casa como uma transferência só (`functions/src/transferencia.ts`) e o estorno do Mercado Pago, que marca a compra (`functions/src/estorno.ts`). Nas 210 capturas reais, os avisos de dinheiro movido sem parser são o de um saque do Bradesco (https://trello.com/c/UYD85CdG) e o de uma transferência com CNPJ do Nubank, e 24 dos 29 avisos da Carteira que não são repetição acham o do banco (medido em 26/12/2026). O `scripts/capturas.mjs` exporta as capturas para `dados-reais/`, as reprocessa e relança a que a Function passou a ler de outro jeito.
+- **Cloud Function:** a `interpretarCaptura`, em TypeScript, com os parsers de Nubank, Inter, Mercado Pago, Bradesco e XP, o pareamento da Carteira do Google com o aviso do banco (`functions/src/vizinhas.ts`), o Pix entre contas da casa como uma transferência só, o saque como transferência para a conta Dinheiro (os dois em `functions/src/transferencia.ts`) e o estorno do Mercado Pago, que marca a compra (`functions/src/estorno.ts`). Nas 210 capturas reais, todo aviso de dinheiro movido tem parser, e os 28 avisos da Carteira que não são repetição nem compra recusada acham o do banco (medido em 26/12/2026). O `scripts/capturas.mjs` exporta as capturas para `dados-reais/`, as reprocessa e relança a que a Function passou a ler de outro jeito.
 - **Testes das regras:** em `firestore-tests/`, no emulador. O `@firebase/rules-unit-testing` fica na 5, com o `firebase` 12, porque a 6 exige Node 24.12 e o WSL tem o 22.
 - **Proteções:** as mesmas do ChartPatternTracker.
   - Secret scanning com push protection.
@@ -61,12 +59,8 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Corrigir a leitura dos avisos parados na caixa de entrada, antes da conferência, na branch `fix/leitura-dos-avisos`:
-   - a Carteira do Google que chega minutos depois do banco (https://trello.com/c/Y76DfZYm);
-   - a compra recusada, a transferência do Nubank com CNPJ e a propaganda nova do Mercado Pago;
-   - o saque, que vira transferência para uma conta Dinheiro (https://trello.com/c/UYD85CdG).
-2. Começar o uso diário por uma conferência de todas as contas, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
-3. Abrir o C3.
+1. Começar o uso diário por uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
+2. Abrir o C3.
 
 ## Em aberto
 
@@ -75,12 +69,12 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
   - O segundo celular pode ter bancos fora da lista. Conferir com `pm list packages` se ele entrar.
 - **Configurações restritas.** Com o APK instalado pelo adb, o acesso a notificações saiu sem "Permitir configurações restritas". **[SUPOSIÇÃO]** O APK instalado por outro caminho (arquivo, navegador) pede esse passo. O Android 10 do OnePlus de teste não tem essa trava. Verificar se o segundo celular entrar.
 - **Limites da captura nas regras:** pacote até 200 caracteres, título até 500, texto até 4000 e canal até 200. Nas 210 capturas reais medidas em 26/12/2026, o maior título tem 48 caracteres, o maior texto, 271, e o maior canal, 49. **[SUPOSIÇÃO]** Os outros bancos também cabem. Conferir quando eles notificarem e, se algum passar, ajustar regra e teste juntos.
-- **Janela da Carteira do Google.** O aviso da Carteira procura o do banco com o mesmo valor em até 60 s.
-  - O prazo é curto: 4 dos 29 avisos da Carteira chegaram de 1 a 17 min depois do aviso do Nubank e foram para a caixa de entrada (medido em 26/12/2026). A compra já está na fatura pelo aviso do banco: na caixa de entrada, descartar o da Carteira, e não lançar. O teste com o dado real (`functions/src/test/real.test.ts`) falha com uma Carteira sem par, e roda antes de cada deploy: com as capturas exportadas de novo, ele só passa depois da correção (https://trello.com/c/Y76DfZYm).
+- **Janela da Carteira do Google.** O aviso da Carteira procura o do banco com o mesmo valor, de até 30 min antes ou 60 s depois. Nas capturas reais, o maior atraso é de 17 min, e o maior adianto, de 6 s (medido em 26/12/2026). O teste com o dado real (`functions/src/test/real.test.ts`) falha com uma Carteira sem par, e roda antes de cada deploy.
   - **[SUPOSIÇÃO]** O valor é o mesmo nos dois avisos. Numa compra em moeda estrangeira, ele pode diferir, e a Carteira vai para a caixa de entrada. Conferir na primeira compra assim.
 - **Pix entre contas da casa.**
   - **[SUPOSIÇÃO]** Os dois bancos avisam o mesmo Pix em até 5 min. O único par real tem menos de 1 s. O teste com o dado real imprime o maior intervalo a cada exportação.
   - **[SUPOSIÇÃO]** O Pix avisado por um banco só saiu da conta corrente que a outra pessoa tem no app. Para conferir, comparar o saldo do Nubank no app com o do banco nas primeiras conferências do uso diário.
+- **Tentativa de compra do Inter.** O aviso "Reconhecer transação" fica ignorado. O único real foi de uma compra que não seguiu adiante. **[SUPOSIÇÃO]** Quando a compra segue, o Inter manda também o aviso de compra no crédito. Conferir na próxima tentativa que o casal reconhecer.
 - **Cashback do Mercado Pago.** A Function o lança como receita na conta Mercado Pago, no dia do aviso. **[SUPOSIÇÃO]** Ele cai no saldo da conta nesse dia. Conferir no extrato do Mercado Pago nas primeiras conferências do uso diário.
 - **Estorno no cartão.** O único aviso real é de uma compra com a fatura ainda aberta, que o app do Mercado Pago risca.
   - **[SUPOSIÇÃO]** Com a fatura já fechada, o banco cobra a compra nela e devolve o valor na que está aberta. Vem do resumo de busca de um [texto do Mercado Pago](https://www.mercadopago.com.br/blog/compra-recusada-cancelada-devolvida). Conferir na fatura do banco no primeiro estorno assim.

@@ -169,6 +169,16 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
     assert.ok(!(await casa.collection('purchases').doc('cap-cw-carteira1').get()).exists);
   });
 
+  test('a Carteira atrasada, 16 min depois do aviso do banco, também vira duplicada dele', async () => {
+    const base = INSTANTE + 86_400_000;
+    const texto = 'Compra de R$ 6,66 APROVADA em LOJA EXEMPLO para o cartão com final 1234.';
+    assert.equal((await interpretada('ca-banco', captura({ texto, postedAt: Timestamp.fromMillis(base) }))).status, 'lancada');
+    const w = await interpretada('ca-carteira', carteira('6,66', base + 16 * 60_000));
+    assert.equal(w.status, 'duplicada');
+    assert.equal(w.duplicadaDe, 'ca-banco');
+    assert.ok(!(await casa.collection('purchases').doc('cap-ca-carteira').get()).exists);
+  });
+
   test('a Carteira sem par fica na caixa, e o aviso do banco que chega depois a absorve', async () => {
     const base = INSTANTE + 4_200_000;
     assert.equal((await interpretada('cw-carteira2', carteira('8,88', base))).status, 'naoEntendida');
@@ -300,6 +310,30 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
       assert.equal(w.duplicadaDe, 'px-d1');
     });
 
+    test('a entrada lida primeiro tira da caixa a Carteira do Pix enviado, e a que chega depois também acha o par', async () => {
+      const base = INSTANTE + 30_600_000;
+      const captures = casa.collection('captures');
+      const pixDaCarteira = (instante: number, valor: string, extra = {}) => carteira(valor, instante, {
+        titulo: `Seu Pix de R$\u00a0${valor} foi concluído`, texto: 'Você pagou Ana Conceicao Exemplo', canal: 'wallet.updates', ...extra,
+      });
+      // A saída espera sem lançar, e a entrada a absorve: a Function não lê a saída de novo.
+      await captures.doc('px-g2').set({ ...bradescoEnvia(base, '67,00'), status: 'semCadastro' });
+      await captures.doc('px-gw').set(pixDaCarteira(base - 2_000, '67,00', { status: 'naoEntendida' }));
+      const entrada = await interpretada('px-g1', nubankRecebe(base + 1_000, '67,00'));
+      assert.equal(entrada.status, 'lancada');
+      assert.equal((await capturaDe('px-g2'))?.duplicadaDe, 'px-g1');
+      const w = await capturaDe('px-gw');
+      assert.equal(w?.status, 'duplicada');
+      assert.equal(w?.duplicadaDe, 'px-g2');
+
+      const outra = base + 7_200_000;
+      await captures.doc('px-h2').set({ ...bradescoEnvia(outra, '68,00'), status: 'semCadastro' });
+      assert.equal((await interpretada('px-h1', nubankRecebe(outra + 1_000, '68,00'))).status, 'lancada');
+      const depois = await interpretada('px-hw', pixDaCarteira(outra + 6_000, '68,00'));
+      assert.equal(depois.status, 'duplicada');
+      assert.equal(depois.duplicadaDe, 'px-h2');
+    });
+
     test('o par lançado antes como despesa não engole o outro lado, que segue receita', async () => {
       const base = INSTANTE + 16_200_000;
       await casa.collection('transactions').doc('cap-px-e1').set({
@@ -382,6 +416,25 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
       assert.deepEqual(lidas.map((d) => d.lancamento).sort(), ['purchases/cap-es-c1', 'purchases/cap-es-c2']);
       assert.equal((await compraDe('cap-es-c1'))?.estornadaEm, '2026-12-16');
       assert.equal((await compraDe('cap-es-c2'))?.estornadaEm, '2026-12-16');
+    });
+  });
+
+  test('o saque sem a conta Dinheiro espera na caixa e, lido de novo com ela, vira transferência', async () => {
+    const ref = casa.collection('captures').doc('sq');
+    const d = await interpretada('sq', captura({
+      pacote: 'com.bradesco', titulo: 'BRADESCO', texto: 'Você fez um saque com o cartão de débito final 9876 de R$ 80,00 no caixa eletrônico 1234567.',
+      canal: 'relationship_inbox', postedAt: Timestamp.fromMillis(INSTANTE + 27_000_000),
+    }));
+    assert.equal(d.status, 'semCadastro');
+    assert.equal(d.motivo, 'semContaDinheiro');
+    await casa.collection('accounts').doc('dinheiro').set({ nome: 'Dinheiro', tipo: 'caixa', titular: 'beto', arquivada: false, fluxoDeCaixa: true });
+    await ref.update({ status: 'nova', reprocessarEm: Timestamp.now() });
+    const lida = await esperar(ref);
+    assert.equal(lida.status, 'lancada');
+    assert.equal(lida.motivo, undefined);
+    assert.deepEqual((await casa.collection('transactions').doc('cap-sq').get()).data(), {
+      data: '2026-12-16', descricao: 'Saque', valorCentavos: -8000, status: 'realizado',
+      natureza: 'transferencia', origem: 'captura', conta: 'brad', contraConta: 'dinheiro', captura: 'sq',
     });
   });
 

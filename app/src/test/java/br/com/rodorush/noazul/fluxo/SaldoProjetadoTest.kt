@@ -150,6 +150,16 @@ class SaldoProjetadoTest {
     }
 
     @Test
+    fun `o saque para a conta ainda sem conferencia nao muda o total`() {
+        val ancoras = listOf(Ancora("corrente", dia(1), 1_000), Ancora(null, dia(1), 0))
+        val saque = lancamento(5, -200, StatusLancamento.REALIZADO, Natureza.TRANSFERENCIA, conta = "corrente", contraConta = "carteira")
+        assertEquals(1_000, projetar(ancoras, listOf(saque))!!.final.saldoCentavos)
+        assertEquals(800, projetar(ancoras, listOf(saque), conta = "corrente")!!.final.saldoCentavos)
+        // Sem a âncora dela, a conta Dinheiro ainda não tem saldo próprio.
+        assertNull(projetar(ancoras, listOf(saque), conta = "carteira"))
+    }
+
+    @Test
     fun `vale a ancora mais recente, e a conta sem ancora propria segue a do caixa todo`() {
         val ancoras = listOf(
             Ancora("corrente", dia(1), 1_000),

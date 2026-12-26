@@ -84,17 +84,18 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 ### Lançamento pelo push
 - A [Cloud Function](#cloud-function) lê cada captura nova. A compra no cartão de crédito vira compra na fatura do cartão, à vista, e o débito, o Pix, a TED e o cashback viram lançamento realizado na conta corrente do banco.
 - O cartão é o do banco do aviso com o final dele entre os finais do cartão. Sem final no aviso, como no Mercado Pago, é o único cartão ativo do banco. A conta é a conta corrente ativa do banco, no fluxo de caixa ([Banco e finais](#cadastros)).
-- A propaganda, o lembrete e o aviso sem dinheiro movido não lançam nada. O mesmo aviso do mesmo app em até 10 s é a repetição dele e também não lança.
+- A propaganda, o lembrete e o aviso sem dinheiro movido, como o da compra recusada, não lançam nada. O mesmo aviso do mesmo app em até 10 s é a repetição dele e também não lança.
 - **Pix entre contas da casa:** vira uma transferência só, com De e Para, e não receita nem despesa. A pessoa é reconhecida pelo nome completo do cadastro ([Cadastros](#cadastros)).
   - Quando os dois bancos avisam, com até 5 min entre um e outro, o segundo aviso fica como duplicado do primeiro.
   - Quando só um avisa, a outra conta é a única conta corrente ativa da outra pessoa. Se ela tem mais de uma, o aviso vai para a [Caixa de entrada](#caixa-de-entrada) e sai de lá se o do outro banco chegar.
   - O Pix de quem não tem outra conta no app veio de fora e continua receita ou despesa.
-- A Carteira do Google repete o aviso do banco da compra e do Pix por aproximação e não lança: o aviso dela fica como duplicado do aviso do banco de mesmo valor que chega em até 60 s, antes ou depois.
+- **Saque:** o aviso do Bradesco vira uma transferência da conta dele para a conta Dinheiro. Com ela no fluxo de caixa, como toda conta corrente nasce, o total não muda. A conta Dinheiro é a conta corrente ativa sem banco ([Cadastros](#cadastros)). O que se gasta em espécie se lança à mão nela.
+- A Carteira do Google repete o aviso do banco da compra e do Pix por aproximação e não lança: o aviso dela fica como duplicado do aviso do banco de mesmo valor. Ela pode chegar até 60 s antes do banco ou até 30 min depois, porque o celular às vezes a mostra com atraso.
 - **Estorno:** o aviso do Mercado Pago de que a loja devolveu o dinheiro não lança nada. Ele marca como estornada a compra do cartão com a mesma loja e o mesmo valor, a mais recente se houver mais de uma ([Faturas do cartão](#faturas-do-cartão)). Sem essa compra, como no estorno de uma parte do valor, ele vai para a [Caixa de entrada](#caixa-de-entrada).
-- Os bancos com parser são Nubank, Inter, Mercado Pago, Bradesco e XP, nos formatos dos avisos que já chegaram. O aviso que nenhum parser entende, o que não acha a conta ou o cartão, o estorno sem a compra, o Pix da casa sem a outra conta certa, o da Carteira sem o do banco e o que falhou na leitura por mais de 1 hora vão para a [Caixa de entrada](#caixa-de-entrada).
+- Os bancos com parser são Nubank, Inter, Mercado Pago, Bradesco e XP, nos formatos dos avisos que já chegaram. O aviso que nenhum parser entende, o que não acha a conta ou o cartão, o estorno sem a compra, o Pix da casa sem a outra conta certa, o saque sem a conta Dinheiro, o da Carteira sem o do banco e o que falhou na leitura por mais de 1 hora vão para a [Caixa de entrada](#caixa-de-entrada).
 
 ### Caixa de entrada
-- O aviso do push que não vira lançamento sozinho: o que nenhum parser reconhece (`naoEntendida`), o da Carteira do Google sem o aviso do banco, que também fica `naoEntendida`, e o reconhecido que não acha a conta, o cartão, a compra do estorno ou a outra conta do Pix da casa (`semCadastro`). O que falhou na leitura por mais de 1 hora também fica `semCadastro`. O da Carteira e o do Pix da casa saem sozinhos quando o aviso do banco que faltava chega. Uma faixa no topo do fluxo de caixa diz quantos esperam e leva à caixa. Sem aviso à espera, a faixa não aparece.
+- O aviso do push que não vira lançamento sozinho: o que nenhum parser reconhece (`naoEntendida`), o da Carteira do Google sem o aviso do banco, que também fica `naoEntendida`, e o reconhecido que não acha a conta, o cartão, a compra do estorno, a outra conta do Pix da casa ou a conta Dinheiro do saque (`semCadastro`). O que falhou na leitura por mais de 1 hora também fica `semCadastro`. O da Carteira e o do Pix da casa saem sozinhos quando o aviso do banco que faltava chega. Uma faixa no topo do fluxo de caixa diz quantos esperam e leva à caixa. Sem aviso à espera, a faixa não aparece.
 - Cada aviso mostra o app, o dia e a hora, o título e o texto como chegaram e, no `semCadastro`, o que faltou, como "nenhum cartão ativo deste banco tem o final do aviso". O mais novo vem primeiro.
 - **Lançar:** abre o formulário do lançamento com o dia do aviso, o título como descrição e o texto no topo, para ler o valor. Vale receita, despesa, transferência ou compra no cartão, como no lançamento à mão. O lançamento e a saída do aviso da caixa sobem juntos. O lançamento fica manual e se edita e se apaga como os outros.
 - **Descartar:** para o aviso que não move dinheiro ou que já está lançado, com Desfazer. O descartado se apaga em 30 dias.
@@ -160,6 +161,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - Pessoas, contas, cartões e categorias da casa, numa aba cada, com criar, editar e arquivar. Nada se apaga: o item arquivado sai da lista e volta pela chave "Mostrar arquivados".
 - **Pessoa** é titular de contas e cartões. Ela existe antes de entrar no app, e o uid dela se liga pelo script ([Criar a casa do casal](#3-criar-a-casa-do-casal)). A lista mostra quantas contas e cartões ativos cada pessoa tem e se ela já entrou no app. O nome completo, opcional, é o que os bancos escrevem nos avisos, e é por ele que o Pix entre contas da casa vira transferência. Acento e maiúscula não importam.
 - **Conta** é conta corrente (caixa) ou investimento. O tipo não muda depois de criada.
+- **Dinheiro:** o dinheiro em espécie é uma conta corrente sem banco, e é nela que o saque cai. Com mais de uma conta corrente sem banco, o saque cai na do titular da conta de onde ele saiu, se for uma só. Na conferência, o saldo dela é o que há na mão.
 - **Fluxo de caixa:** a chave da conta diz se o saldo dela entra no fluxo de caixa, qualquer que seja o tipo. A conta corrente nasce marcada, e o investimento, desmarcado; até ser tocada, a chave da conta nova acompanha o tipo escolhido. A marca muda quando o casal quiser, menos na conta que debita a fatura de um cartão ativo, que fica no fluxo. A lista mostra "no fluxo de caixa" nas contas marcadas.
 - **Cartão** tem titular, dia de fechamento e de vencimento, e a conta corrente do fluxo de caixa onde a fatura é debitada.
 - **Banco e finais:** a conta e o cartão dizem o banco, opcional, e o cartão diz os finais, os 4 últimos dígitos de cada cartão da mesma fatura, como o físico e o virtual. São eles que ligam o aviso do banco à conta e ao cartão. O mesmo final não se repete em dois cartões ativos do mesmo banco. O banco do cartão novo vem do da conta de débito até ser escolhido.
@@ -387,7 +389,7 @@ NoAzul/
 │       ├── classificar.ts        Canal, parser e valor: o que a captura é
 │       ├── lancar.ts             O cartão ou a conta e o documento gravado
 │       ├── vizinhas.ts           A repetição do aviso e o par da Carteira do Google
-│       ├── transferencia.ts      O Pix entre contas da casa
+│       ├── transferencia.ts      O Pix entre contas da casa e o saque
 │       ├── bancos.ts             Pacote, banco, canais de propaganda e parser
 │       ├── parsers/              Um parser por banco
 │       └── test/                 Testes, com o dado real e no emulador
@@ -429,16 +431,16 @@ Roda a cada escrita numa captura e só segue quando a captura fica com o status 
 1. Relê a captura e para se ela já não está `nova`.
 2. **Repetição** (`functions/src/vizinhas.ts`): procura a captura do mesmo pacote, com o mesmo título e o mesmo texto, de até 10 s antes. Achando, grava `duplicada`, com `duplicadaDe`. No empate do instante, vale a de menor id, e as duas chegam à mesma resposta. Os 10 s separam a Carteira do Google, que repete o aviso em até 1,2 s, de dois Pix iguais de verdade, feitos com 25 s entre eles.
 3. **Leitura** (`functions/src/classificar.ts`), nesta ordem:
-   - da Carteira do Google sai só o valor, na compra e no Pix por aproximação (o passo seguinte); o aviso dela em outro formato vai para a caixa de entrada com valor e é `informativo` sem ele;
+   - da Carteira do Google sai só o valor, na compra e no Pix por aproximação (o passo seguinte); a compra recusada é `informativo`; o aviso dela em outro formato vai para a caixa de entrada com valor e é `informativo` sem ele;
    - o pacote do `adb shell cmd notification post`, do build debug, é `ignorada`, com o motivo `teste`;
    - o canal de propaganda e o de lembrete do banco são `ignorada`, sem ler o texto;
    - o parser do banco reconhece a compra no crédito, o estorno, a compra no débito, a entrada e a saída;
    - o aviso sem valor em reais é `ignorada`, com o motivo `informativo`;
    - o resto é `naoEntendida`.
-4. **Carteira do Google** (`functions/src/vizinhas.ts`): o aviso dela repete o do banco e nunca lança, porque não diz se a compra foi no crédito ou no débito. Ela procura o aviso de app de banco com o mesmo valor, de até 60 s antes ou depois, que não seja `duplicada`, e fica com o mais próximo. O valor do aviso do banco sai do parser ou, no aviso que ele não entende, do primeiro valor em reais do texto. O estorno, que tem o valor da compra, não entra. Cada aviso do banco tem no máximo uma captura da Carteira.
+4. **Carteira do Google** (`functions/src/vizinhas.ts`): o aviso dela repete o do banco e nunca lança, porque não diz se a compra foi no crédito ou no débito. Ela procura o aviso de pagamento (compra ou Pix enviado) de app de banco com o mesmo valor, postado até 30 min antes dela ou até 60 s depois, que não seja repetição de outro do mesmo app, e fica com o mais próximo. O valor do aviso do banco sai do parser ou, no aviso que ele não entende, do primeiro valor em reais do texto. A entrada, o saque e o estorno que o parser reconhece não são pagamento e não entram. Cada aviso do banco tem no máximo uma captura da Carteira.
    - Achando, a Carteira fica `duplicada`, com `duplicadaDe` apontando o aviso do banco.
    - Sem achar, ela fica `naoEntendida` e vai para a caixa de entrada.
-   - O aviso do banco que chega depois, lançado, `semCadastro` ou `naoEntendida`, absorve na mesma transação a Carteira da janela que ficou sem par ou que ainda está `nova`, menos a que repete outra captura da Carteira. Ela vira `duplicada` dele e sai da caixa de entrada.
+   - O aviso do banco que chega depois, lançado, `semCadastro` ou `naoEntendida`, absorve na mesma transação a Carteira da janela que ficou sem par ou que ainda está `nova`, menos a que repete outra captura da Carteira. Ela vira `duplicada` dele e sai da caixa de entrada. No Pix entre contas da casa, a entrada que absorve o Pix enviado absorve também a Carteira dele.
 5. **Estorno** (`functions/src/estorno.ts`): grava o dia dele em `estornadaEm`, na compra do cartão do banco com o mesmo valor e a mesma loja, sem diferença de caixa nem de acento, de até o dia do estorno e ainda não estornada. Vale a mais recente. A captura fica `lancada`, com o `lancamento` apontando para a compra, e não segue adiante.
    - Sem a compra, ela fica `semCadastro`, com o motivo `semCompra`.
    - A captura que já aponta para uma compra não marca de novo, nem outra: o estorno que o casal desmarcou no app não volta no reprocessamento.
@@ -447,8 +449,9 @@ Roda a cada escrita numa captura e só segue quando a captura fica com o status 
    - Com o par já lançado, a captura fica `duplicada` dele. Com o par ainda `nova` ou `semCadastro`, ela lança a transferência, e o par vira `duplicada` dela na mesma transação.
    - Sem par, a outra conta é a única conta corrente ativa, com banco, da outra pessoa. Com mais de uma, a captura fica `semCadastro`, com o motivo `contraContaAmbigua`. Sem nenhuma, ela segue como receita ou despesa.
    - A transferência é gravada como a do app: a `conta` é o lado do fluxo de caixa, a `contraConta` é o outro, e o valor leva o sinal da `conta`.
-7. **Destino** (`functions/src/lancar.ts`): a compra no crédito vai para o cartão ativo do banco com o final do aviso entre os finais dele, ou, sem final, para o único cartão ativo do banco. O resto vai para a conta corrente ativa do banco no fluxo de caixa. Sem um deles, ou com mais de um, a captura fica `semCadastro`, com o motivo.
-8. **Gravação:** a compra vai para `purchases/cap-{id}`, à vista, e o resto para `transactions/cap-{id}`, realizado, com a data do aviso no fuso de Brasília. Os dois têm `origem: 'captura'` e `captura` com o id dela. O documento nasce só se ainda não existe: o reprocessamento não troca a categoria posta no app. A captura fica `lancada`, com o caminho do documento em `lancamento`. A `lancada` que volta a `nova` recria o documento que o casal apagou, e por isso o `reprocessar` a deixa de fora, a não ser que o `--status` a peça.
+7. **Saque** (`functions/src/transferencia.ts`): vira uma transferência da conta corrente do banco para a conta corrente ativa sem banco. Com mais de uma, vale a do titular da conta do banco, se ele tem uma só. Sem ela, a captura fica `semCadastro`, com o motivo `semContaDinheiro`.
+8. **Destino** (`functions/src/lancar.ts`): a compra no crédito vai para o cartão ativo do banco com o final do aviso entre os finais dele, ou, sem final, para o único cartão ativo do banco. O resto vai para a conta corrente ativa do banco no fluxo de caixa. Sem um deles, ou com mais de um, a captura fica `semCadastro`, com o motivo.
+9. **Gravação:** a compra vai para `purchases/cap-{id}`, à vista, e o resto para `transactions/cap-{id}`, realizado, com a data do aviso no fuso de Brasília. Os dois têm `origem: 'captura'` e `captura` com o id dela. O documento nasce só se ainda não existe: o reprocessamento não troca a categoria posta no app. A captura fica `lancada`, com o caminho do documento em `lancamento`. A `lancada` que volta a `nova` recria o documento que o casal apagou, e por isso o `reprocessar` a deixa de fora, a não ser que o `--status` a peça.
 
 **Falha na leitura** (`functions/src/tentativa.ts`): o gatilho tem `retry`, e o erro, como o Firestore fora do ar, repete a chamada. A leitura que passa de 30 s também conta como falha. A captura que ainda falha 1 hora depois de gravada vai para a caixa de entrada como `semCadastro`, com o motivo `falhaNaLeitura`. O log leva o id, o tipo e o código do erro, nunca a mensagem.
 
@@ -459,11 +462,11 @@ O banco sai do pacote da notificação (`functions/src/bancos.ts`), com o mesmo 
 | Nubank | compra aprovada, com o final | | compra no débito | transferência recebida | |
 | Inter | compra no crédito, com o final | | | | |
 | Mercado Pago | pagamento na fatura do cartão, sem o final | dinheiro devolvido pela loja | | cashback e Pix recebido | |
-| Bradesco | | | compra no débito | Pix e TED recebidos | Pix enviado |
+| Bradesco | | | compra no débito | Pix e TED recebidos | Pix enviado e saque |
 
-O aviso da fatura do Mercado Pago e da XP e a propaganda do canal geral do Mercado Pago são `informativo`. Os outros bancos da allowlist ainda não têm parser.
+São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do canal geral do Mercado Pago, a compra negada do Nubank e a tentativa de compra que o Inter pede para reconhecer. A transferência do Nubank que traz o CNPJ é da conta de uma empresa: ela é receita, mesmo com o nome de uma pessoa da casa. Os outros bancos da allowlist ainda não têm parser.
 
-**O status da captura:** `lancada`, `ignorada` (com o `motivo`: `propaganda`, `informativo` ou `teste`), `duplicada` (com o `duplicadaDe`: a captura repetida, o aviso do banco, na da Carteira do Google, ou o do outro banco, no Pix da casa), `semCadastro` (com o `motivo`: `semCartao`, `cartaoAmbiguo`, `semConta`, `contaAmbigua`, `contaForaDoFluxo`, `contraContaAmbigua`, `semCompra` ou `falhaNaLeitura`) e `naoEntendida`. A Function grava também o `processadaEm`. A cada leitura, a captura fica só com os campos do resultado novo: a reprocessada perde o motivo, a origem da duplicata, o lançamento e o `expiraEm` do resultado anterior.
+**O status da captura:** `lancada`, `ignorada` (com o `motivo`: `propaganda`, `informativo` ou `teste`), `duplicada` (com o `duplicadaDe`: a captura repetida, o aviso do banco, na da Carteira do Google, ou o do outro banco, no Pix da casa), `semCadastro` (com o `motivo`: `semCartao`, `cartaoAmbiguo`, `semConta`, `contaAmbigua`, `contaForaDoFluxo`, `contraContaAmbigua`, `semContaDinheiro`, `semCompra` ou `falhaNaLeitura`) e `naoEntendida`. A Function grava também o `processadaEm`. A cada leitura, a captura fica só com os campos do resultado novo: a reprocessada perde o motivo, a origem da duplicata, o lançamento e o `expiraEm` do resultado anterior.
 
 **A captura que o casal resolve.** A `naoEntendida` e a `semCadastro` esperam na [Caixa de entrada](#caixa-de-entrada), e o app as muda só assim:
 - a lançada à mão fica `lancada`, com o `lancamento` em `transactions/cap-{id}` ou `purchases/cap-{id}`, de `origem: 'manual'`, gravado no mesmo lote. O id é o mesmo que a Function daria, e a leitura nova não lança outro;
@@ -576,7 +579,9 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.
-- A Carteira do Google não lança: o aviso dela sem o do banco em até 60 s vai para a caixa de entrada, onde se lança à mão, no crédito ou no débito. Lançado à mão antes de o aviso do banco chegar, ele não é absorvido, e a compra conta duas vezes até um dos dois ser apagado.
+- A Carteira do Google não lança: o aviso dela sem o do banco, de até 30 min antes ou 60 s depois, vai para a caixa de entrada, onde se lança à mão, no crédito ou no débito. Lançado à mão antes de o aviso do banco chegar, ele não é absorvido, e a compra conta duas vezes até um dos dois ser apagado.
+- A conta corrente sem banco é tomada como a do dinheiro em espécie, e o saque cai nela. A conta de um banco que o app não lista também fica sem banco: enquanto ela for a única assim, o saque cai nela, e não na caixa de entrada. Criar a conta Dinheiro com o mesmo titular da conta do saque evita o caso.
+- O par da Carteira do Google sai só do valor e da hora. Se o banco não avisa uma compra, a Carteira dela pode ficar como duplicada de outra compra de mesmo valor, ou de um aviso de mesmo valor que o parser não entendeu, de até 30 min antes, e a compra não aparece no app. A conferência do saldo mostra a diferença.
 - O parser conhece só os formatos de aviso que já chegaram. O de formato novo, como o da compra parcelada, fica `naoEntendida` e vai para a caixa de entrada, onde se lança à mão.
 - O aviso lança na conta corrente do banco no fluxo de caixa. Com duas do mesmo banco, como uma de cada pessoa, ele fica `semCadastro` e vai para a caixa de entrada, onde se lança à mão na conta certa.
 - O cashback do Mercado Pago entra na conta Mercado Pago no dia do aviso.

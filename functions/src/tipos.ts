@@ -20,6 +20,8 @@ export type Aviso =
   | ({ tipo: 'entrada'; valorCentavos: number; descricao: string } & OutroLado)
   /** Dinheiro que saiu da conta por Pix ou transferência. */
   | ({ tipo: 'saida'; valorCentavos: number; descricao: string } & OutroLado)
+  /** Saque no caixa eletrônico: o dinheiro passa da conta do banco para a conta Dinheiro. */
+  | { tipo: 'saque'; valorCentavos: number }
   /** Compra no cartão de crédito que a loja devolveu. Não lança: marca a compra dela como estornada. */
   | { tipo: 'estorno'; valorCentavos: number; estabelecimento: string };
 

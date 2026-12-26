@@ -2,7 +2,7 @@
 // Fixtures sintéticas, no formato dos avisos reais: nomes, valores e finais são inventados.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { JANELA_CARTEIRA_MS, carteiraSemPar, parDaCarteira, repeticaoDe, valorDoAviso, type Vizinha } from '../vizinhas.js';
+import { CARTEIRA_ANTES_MS, CARTEIRA_DEPOIS_MS, carteiraSemPar, parDaCarteira, repeticaoDe, valorDoAviso, type Vizinha } from '../vizinhas.js';
 
 const T0 = Date.UTC(2026, 11, 16, 12, 0, 0);
 
@@ -87,6 +87,29 @@ describe('valor do aviso do banco', () => {
   });
 });
 
+describe('só o pagamento é par da Carteira', () => {
+  const doBanco = (titulo: string, texto: string): Vizinha =>
+    ({ id: 'b', pacote: 'com.bradesco', titulo, texto, postedAtMs: T0, status: 'lancada' });
+
+  test('a entrada e o saque de mesmo valor não tomam o aviso de uma compra que o banco não avisou', () => {
+    const w = carteira('w', 20 * 60, '50,00');
+    for (const b of [
+      doBanco('Pix recebido', 'Você recebeu um Pix de R$ 50,00 de Fulana Exemplo'),
+      doBanco('BRADESCO', 'Você fez um saque com o cartão de débito final 9876 de R$ 50,00 no caixa eletrônico 1234567.'),
+    ]) {
+      assert.equal(valorDoAviso(b), null);
+      assert.equal(parDaCarteira(w, [b, w]), null);
+      assert.equal(carteiraSemPar({ ...b, status: 'nova' }, [b, { ...w, status: 'naoEntendida' }]), null);
+    }
+  });
+
+  test('a compra no débito e o Pix enviado são', () => {
+    const debito = doBanco('BRADESCO', 'Você fez uma compra com seu cartão de débito final 9876, de R$ 50,00, em: PADARIA EXEMPLO.');
+    assert.equal(parDaCarteira(carteira('w', 4, '50,00'), [debito])?.id, 'b');
+    assert.equal(parDaCarteira(pixDaCarteira('w', 4, '50,00'), [pixDoBradesco('b', 0, '50,00')])?.id, 'b');
+  });
+});
+
 describe('par da Carteira', () => {
   test('é o aviso do banco de mesmo valor mais próximo, antes ou depois', () => {
     const w = carteira('w', 0);
@@ -94,11 +117,36 @@ describe('par da Carteira', () => {
     assert.equal(parDaCarteira(w, [nubank('b1', -3), w, nubank('b2', 5)])?.id, 'b1');
   });
 
-  test('só dentro da janela e com o mesmo valor', () => {
+  test('só dentro da janela, que vai mais longe para trás, e com o mesmo valor', () => {
     const w = carteira('w', 0);
-    assert.equal(parDaCarteira(w, [w, nubank('b', JANELA_CARTEIRA_MS / 1000)])?.id, 'b');
-    assert.equal(parDaCarteira(w, [w, { ...nubank('b', 0), postedAtMs: T0 + JANELA_CARTEIRA_MS + 1 }]), null);
+    const banco = (ms: number) => ({ ...nubank('b', 0), postedAtMs: T0 + ms });
+    assert.equal(parDaCarteira(w, [w, banco(CARTEIRA_ANTES_MS)])?.id, 'b');
+    assert.equal(parDaCarteira(w, [w, banco(CARTEIRA_ANTES_MS + 1)]), null);
+    assert.equal(parDaCarteira(w, [w, banco(-CARTEIRA_DEPOIS_MS)])?.id, 'b');
+    assert.equal(parDaCarteira(w, [w, banco(-CARTEIRA_DEPOIS_MS - 1)]), null);
     assert.equal(parDaCarteira(w, [w, nubank('b', 2, '2,31')]), null);
+  });
+
+  test('a atrasada, que chega 17 min depois do banco', () => {
+    const w = carteira('w', 17 * 60);
+    assert.equal(parDaCarteira(w, [nubank('b', 0), w])?.id, 'b');
+  });
+
+  test('duas compras de mesmo valor na janela têm cada uma o seu par, em qualquer ordem de leitura', () => {
+    // As duas da Carteira atrasam e chegam juntas, depois das duas compras.
+    const b1 = nubank('b1', 0);
+    const b2 = nubank('b2', 10 * 60);
+    const w1 = carteira('w1', 16 * 60);
+    const w2 = carteira('w2', 16 * 60 + 20);
+    for (const [primeira, segunda] of [[w1, w2], [w2, w1]]) {
+      const par1 = parDaCarteira(primeira, [b1, b2, w1, w2]);
+      const lida = { ...primeira, status: 'duplicada', duplicadaDe: par1?.id };
+      const par2 = parDaCarteira(segunda, [b1, b2, lida, segunda]);
+      assert.deepEqual([par1?.id, par2?.id].sort(), ['b1', 'b2']);
+    }
+    // Só a primeira atrasa: a segunda, em dia, já ficou com a compra dela.
+    const emDia = carteira('w2', 10 * 60 + 4, '4,20', { status: 'duplicada', duplicadaDe: 'b2' });
+    assert.equal(parDaCarteira(w1, [b1, b2, emDia, w1])?.id, 'b1');
   });
 
   test('o aviso do banco ainda não lido também serve, mas a duplicada não', () => {
@@ -116,6 +164,33 @@ describe('par da Carteira', () => {
   test('o Pix da Carteira acha o Pix enviado do banco', () => {
     const w = pixDaCarteira('w', 0, '47,00');
     assert.equal(parDaCarteira(w, [w, pixDoBradesco('b', 6, '47,00')])?.id, 'b');
+  });
+
+  test('a compra recusada não toma a Carteira da que deu certo depois, em outro banco', () => {
+    const negada = nubank('n', 0, '4,20', {
+      titulo: 'Compra no crédito negada', texto: 'Compra de R$ 4,20 NEGADA em PADARIA EXEMPLO para o cartão com final 1234, pois o limite disponível não é suficiente.', status: 'ignorada',
+    });
+    const paga: Vizinha = {
+      id: 'mp', pacote: 'com.mercadopago.wallet', titulo: 'Você pagou R$ 4,20 a PADARIA EXEMPLO', texto: 'O valor vai entrar na próxima fatura do seu Cartão Mercado Pago.',
+      canal: '100', postedAtMs: T0 + 90_000, status: 'lancada',
+    };
+    const recusada = carteira('r', 4, '4,20', { texto: 'RECUSADA: R$\u00a04,20 com Banco Exemplo Mastercard ••1234' });
+    const w = carteira('w', 91);
+    assert.equal(parDaCarteira(w, [negada, recusada, paga, w])?.id, 'mp');
+    assert.equal(parDaCarteira(w, [negada, recusada, w]), null);
+    assert.equal(parDaCarteira(recusada, [negada, recusada, paga, w]), null);
+    assert.equal(carteiraSemPar(paga, [negada, { ...recusada, status: 'naoEntendida' }, paga]), null);
+  });
+
+  test('o Pix enviado que é duplicado da entrada em outro banco também serve, e a repetição do mesmo banco não', () => {
+    const entrada: Vizinha = {
+      id: 'e', pacote: 'com.nu.production', titulo: 'Transferência recebida', texto: 'Você recebeu uma transferência de R$ 47,00 de BETO DE TAL.', postedAtMs: T0 + 1000, status: 'lancada',
+    };
+    const saida: Vizinha = { ...pixDoBradesco('s', 0, '47,00'), status: 'duplicada', duplicadaDe: 'e' };
+    const w = pixDaCarteira('w', 6, '47,00');
+    assert.equal(parDaCarteira(w, [entrada, saida, w])?.id, 's');
+    const repetida: Vizinha = { ...pixDoBradesco('s2', 5, '47,00'), status: 'duplicada', duplicadaDe: 's' };
+    assert.equal(parDaCarteira(w, [entrada, saida, repetida, w])?.id, 's');
   });
 
   test('é de um para um: dois Pix iguais acham cada um o seu aviso', () => {
@@ -150,7 +225,12 @@ describe('Carteira sem par absorvida pelo aviso do banco', () => {
     const b = nubank('b', 0, '4,20', { status: 'nova' });
     const pareada = carteira('w1', -5, '4,20', { status: 'duplicada', duplicadaDe: 'b' });
     assert.equal(carteiraSemPar(b, [pareada, carteira('w2', -3, '4,20', { status: 'naoEntendida' }), b]), null);
-    assert.equal(carteiraSemPar(b, [carteira('w', -61, '4,20', { status: 'naoEntendida' }), b]), null);
+    const naCaixa = (ms: number) => ({ ...carteira('w', 0, '4,20', { status: 'naoEntendida' }), postedAtMs: T0 + ms });
+    assert.equal(carteiraSemPar(b, [naCaixa(-CARTEIRA_ANTES_MS), b])?.id, 'w');
+    assert.equal(carteiraSemPar(b, [naCaixa(-CARTEIRA_ANTES_MS - 1), b]), null);
+    // O aviso do banco lido fora de ordem: ele veio antes, mas subiu depois da Carteira atrasada.
+    assert.equal(carteiraSemPar(b, [naCaixa(CARTEIRA_DEPOIS_MS), b])?.id, 'w');
+    assert.equal(carteiraSemPar(b, [naCaixa(CARTEIRA_DEPOIS_MS + 1), b]), null);
     assert.equal(carteiraSemPar(b, [carteira('w', -5, '2,31', { status: 'naoEntendida' }), b]), null);
     assert.equal(carteiraSemPar(b, [carteira('w', -5, '4,20', { status: 'lancada' }), b]), null);
   });

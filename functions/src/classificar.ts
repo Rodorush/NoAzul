@@ -12,8 +12,9 @@ export function classificar(c: Pick<Captura, 'pacote' | 'titulo' | 'texto' | 'ca
   const titulo = (c.titulo ?? '').trim();
   const texto = c.texto.trim();
   if (c.pacote === CARTEIRA) {
-    const valorCentavos = lerCarteira(titulo, texto);
-    if (valorCentavos !== null) return { status: 'carteira', valorCentavos };
+    const leitura = lerCarteira(titulo, texto);
+    if (leitura === 'informativo') return { status: 'ignorada', motivo: 'informativo' };
+    if (leitura !== null) return { status: 'carteira', valorCentavos: leitura };
     return temValor(`${titulo} ${texto}`) ? { status: 'naoEntendida' } : { status: 'ignorada', motivo: 'informativo' };
   }
   if (c.pacote === SHELL) return { status: 'ignorada', motivo: 'teste' };
