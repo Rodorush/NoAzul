@@ -3,6 +3,7 @@ import { type Dia, maisMeses } from '../../regras/dias.ts';
 import { aberta, type Fatura, type ItemDaFatura, itensDe, mesDaCompra, vencimento } from '../../regras/faturas.ts';
 import type { Coluna, LinhaDoFluxo } from '../../regras/fluxoDoMes.ts';
 import { avisoNoVermelho, type MenorSaldo } from '../../regras/menorSaldo.ts';
+import type { LugarConhecido } from '../../regras/lugaresConhecidos.ts';
 import type { Cartao, Casa, Categoria, Compra } from '../../regras/modelos.ts';
 import type { Motivo, Pendente } from '../../regras/pendente.ts';
 import { deEPara } from '../../regras/transferencia.ts';
@@ -19,14 +20,20 @@ const TEXTO_DA_COLUNA: Record<Coluna, string> = {
   pago: 'pago',
 };
 
-/** O nome das contas e das categorias pelo id. */
-export type Nomes = { conta: (id: string | null) => string; categoria: (id: string | null) => string | null };
+/** O nome das contas, dos cartões e das categorias pelo id. */
+export type Nomes = {
+  conta: (id: string | null) => string;
+  cartao: (id: string | null) => string | null;
+  categoria: (id: string | null) => string | null;
+};
 
-export function nomesDe({ contas, categorias }: Pick<Casa, 'contas' | 'categorias'>): Nomes {
+export function nomesDe({ contas, cartoes, categorias }: Pick<Casa, 'contas' | 'cartoes' | 'categorias'>): Nomes {
   const porConta = new Map(contas.map((c) => [c.id, c.nome]));
+  const porCartao = new Map(cartoes.map((c) => [c.id, c.nome]));
   const porCategoria = nomesDasCategorias(categorias);
   return {
     conta: (id) => (id === null ? 'Sem conta' : (porConta.get(id) ?? DESCONHECIDO)),
+    cartao: (id) => (id === null ? null : (porCartao.get(id) ?? null)),
     categoria: (id) => (id === null ? null : (porCategoria.get(id) ?? null)),
   };
 }
@@ -100,6 +107,26 @@ function textoDaConta({ natureza, conta, contraConta, valorCentavos }: LinhaDoFl
   if (natureza !== 'transferencia') return conta === null ? null : nomes.conta(conta);
   const { de, para } = deEPara({ conta, contraConta, valorCentavos });
   return `${nomes.conta(de)} → ${nomes.conta(para)}`;
+}
+
+/** O tipo no formulário: a natureza do lançamento, ou `cartao`, que faz dele uma compra. */
+export const TEXTO_DO_TIPO = {
+  despesa: 'Despesa',
+  receita: 'Receita',
+  transferencia: 'Transferência',
+  cartao: 'Cartão',
+  fatura: 'Fatura',
+};
+
+/** Tudo o que o toque no [lugar] preenche além do nome: o tipo, a conta ou o cartão e a categoria. */
+export function textoDoLugar({ natureza, conta, para, cartao, categoria }: LugarConhecido, nomes: Nomes): string {
+  const daConta = conta === null ? null : nomes.conta(conta);
+  const forma = para === null ? (daConta ?? nomes.cartao(cartao)) : `${daConta} → ${nomes.conta(para)}`;
+  return [TEXTO_DO_TIPO[natureza ?? 'cartao'], forma, nomes.categoria(categoria)].filter((parte) => parte !== null).join(' · ');
+}
+
+export function textoDasSugestoes(quantas: number): string {
+  return quantas === 1 ? '1 categoria sugerida' : `${quantas} categorias sugeridas`;
 }
 
 /** "fecha em 15/12" enquanto a fatura recebe compras, e "fechada em 15/12" depois. */

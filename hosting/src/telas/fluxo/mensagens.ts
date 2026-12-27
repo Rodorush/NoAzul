@@ -80,6 +80,18 @@ export function textoDaFalha(acao: Acao, resultado: Exclude<Resultado, 'feito'>,
   }
 }
 
+/**
+ * O que dizer depois de aceitar uma ou mais categorias sugeridas, ou `null` se deu tudo certo. O que foi apagado
+ * em outro aparelho não é falha quando havia mais: ele só some da lista.
+ */
+export function textoDasNaoAceitas(resultados: readonly Resultado[], alvo: Alvo): string | null {
+  const [unico] = resultados;
+  const falhas = resultados.filter((r) => r !== 'feito' && (r !== 'sumiu' || resultados.length === 1));
+  if (falhas.length === 0) return null;
+  if (unico !== 'feito' && falhas.length === resultados.length && new Set(falhas).size === 1) return textoDaFalha('salvar', unico, alvo);
+  return `Nem tudo foi salvo: ${falhas.length} de ${resultados.length} categorias sem confirmação do servidor. Tente de novo: nada se repete.`;
+}
+
 const SUMIU: Record<Alvo['parte'], string> = {
   lancamentos: 'Este lançamento foi apagado em outro aparelho.',
   compras: 'Esta compra foi apagada em outro aparelho.',

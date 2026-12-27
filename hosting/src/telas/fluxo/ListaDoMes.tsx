@@ -1,15 +1,20 @@
 import type { FluxoDoMes } from '../../regras/fluxoDoMes.ts';
 import { mesPorExtenso, reais } from '../formatos.ts';
 import { corDoSaldo } from './Contas.tsx';
+import { BotaoDaSugestao } from './Sugestoes.tsx';
+import type { SugestaoNaTela } from './sugestoes.ts';
 import type { LinhaNaTela } from './textos.ts';
 
 type Props = {
   fluxo: FluxoDoMes;
   linhas: readonly LinhaNaTela[];
-  /** Os ids que estão sendo marcados como realizados, à espera do servidor. */
+  /** A categoria sugerida para o que ainda não tem uma, pelo id. */
+  sugestoes: ReadonlyMap<string, SugestaoNaTela>;
+  /** Os ids que esperam o servidor, pelo ✓ ou pela categoria aceita. */
   gravando: ReadonlySet<string>;
   aoAbrir: (linha: LinhaNaTela) => void;
   aoRealizar: (id: string) => void;
+  aoAceitar: (sugestao: SugestaoNaTela) => void;
 };
 
 /**
@@ -17,7 +22,7 @@ type Props = {
  * estreita, cada linha é como a do app, com o detalhe embaixo da descrição. Os papéis vão escritos porque o
  * navegador tira os da tabela quando o estilo muda a forma dela.
  */
-export function ListaDoMes({ fluxo, linhas, gravando, aoAbrir, aoRealizar }: Props) {
+export function ListaDoMes({ fluxo, linhas, sugestoes, gravando, aoAbrir, aoRealizar, aoAceitar }: Props) {
   return (
     <div className="quadro">
       <table role="table" aria-label={`Lançamentos de ${mesPorExtenso(fluxo.mes)}`}>
@@ -39,9 +44,11 @@ export function ListaDoMes({ fluxo, linhas, gravando, aoAbrir, aoRealizar }: Pro
             <Linha
               key={linha.id}
               linha={linha}
+              sugestao={sugestoes.get(linha.id)}
               gravando={gravando.has(linha.id)}
               aoAbrir={() => aoAbrir(linha)}
               aoRealizar={() => aoRealizar(linha.id)}
+              aoAceitar={aoAceitar}
             />
           ))}
         </tbody>
@@ -77,12 +84,22 @@ function SaldoAnterior({ fluxo: { saldoAnterior, conta } }: { fluxo: FluxoDoMes 
   );
 }
 
-type PropsDaLinha = { linha: LinhaNaTela; gravando: boolean; aoAbrir: () => void; aoRealizar: () => void };
+type PropsDaLinha = {
+  linha: LinhaNaTela;
+  sugestao: SugestaoNaTela | undefined;
+  gravando: boolean;
+  aoAbrir: () => void;
+  aoRealizar: () => void;
+  aoAceitar: (sugestao: SugestaoNaTela) => void;
+};
 
 /** O clique que abre a linha vale nela toda, e o teclado chega pelo botão da descrição. */
-function Linha({ linha, gravando, aoAbrir, aoRealizar }: PropsDaLinha) {
+function Linha({ linha, sugestao, gravando, aoAbrir, aoRealizar, aoAceitar }: PropsDaLinha) {
+  const daSugestao = (onde: string) =>
+    sugestao && <BotaoDaSugestao nome={sugestao.nome} className={onde} disabled={gravando} aoAceitar={() => aoAceitar(sugestao)} />;
   return (
-    <tr role="row" className={linha.previsto ? 'previsto' : undefined} onClick={aoAbrir}>
+    // O segundo clique de um duplo num botão que some ao gravar cairia na linha e a abriria.
+    <tr role="row" className={linha.previsto ? 'previsto' : undefined} onClick={(e) => e.detail < 2 && aoAbrir()}>
       <td role="cell" className="larga curta">
         {linha.dia}
       </td>
@@ -92,9 +109,10 @@ function Linha({ linha, gravando, aoAbrir, aoRealizar }: PropsDaLinha) {
         </button>
         {linha.marcas.length > 0 && <small className="larga">{linha.marcas.join(' · ')}</small>}
         <small className="estreita">{linha.detalhe}</small>
+        {daSugestao('estreita')}
       </td>
       <td role="cell" className="larga media">
-        {linha.categoria}
+        {linha.categoria ?? daSugestao('')}
       </td>
       <td role="cell" className="larga media">
         {linha.conta}
@@ -108,8 +126,7 @@ function Linha({ linha, gravando, aoAbrir, aoRealizar }: PropsDaLinha) {
       <td role="cell" className="numero saldo">
         {linha.saldo !== null && <span className={corDoSaldo(linha.saldo)}>{reais(linha.saldo)}</span>}
       </td>
-      {/* O segundo clique de um duplo no ✓, com ele já gravado, cairia aqui e abriria a linha. */}
-      <td role="cell" className="marcar" onClick={(e) => e.detail > 1 && e.stopPropagation()}>
+      <td role="cell" className="marcar">
         {linha.aRealizar && (
           <button
             type="button"

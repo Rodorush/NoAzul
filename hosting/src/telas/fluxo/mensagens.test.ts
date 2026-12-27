@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { textoDaFalha, textoDoErro } from './mensagens.ts';
+import { textoDaFalha, textoDasNaoAceitas, textoDoErro } from './mensagens.ts';
 
 test('a falha diz o que aconteceu com o que se tentou', () => {
   const lancamento = { parte: 'lancamentos' } as const;
@@ -16,6 +16,20 @@ test('a falha diz o que aconteceu com o que se tentou', () => {
   expect(textoDaFalha('lerDeNovo', 'recusado', aviso)).toBe('O servidor recusou. O aviso continua na caixa.');
   expect(textoDaFalha('salvar', 'recusado', { parte: 'saldo' })).toBe('O servidor recusou. Nada foi salvo.');
   expect(textoDaFalha('salvar', 'sumiu', aviso)).toBe('Este aviso já saiu da caixa de entrada. Se foi lançado, está na lista.');
+});
+
+test('das categorias aceitas, só se diz o que falhou', () => {
+  const compra = { parte: 'compras' } as const;
+  expect(textoDasNaoAceitas(['feito'], compra)).toBeNull();
+  expect(textoDasNaoAceitas(['feito', 'sumiu', 'feito'], compra)).toBeNull();
+  expect(textoDasNaoAceitas(['sumiu'], compra)).toBe('Esta compra foi apagada em outro aparelho.');
+  expect(textoDasNaoAceitas(['semConexao'], compra)).toBe('Sem conexão. Nada foi salvo.');
+  expect(textoDasNaoAceitas(['recusado', 'recusado'], compra)).toBe('O servidor recusou. Nada foi salvo.');
+  const nemTudo = (n: number, total: number) =>
+    `Nem tudo foi salvo: ${n} de ${total} categorias sem confirmação do servidor. Tente de novo: nada se repete.`;
+  expect(textoDasNaoAceitas(['feito', 'recusado', 'feito'], compra)).toBe(nemTudo(1, 3));
+  expect(textoDasNaoAceitas(['semConexao', 'semResposta'], compra)).toBe(nemTudo(2, 2));
+  expect(textoDasNaoAceitas(['sumiu', 'semConexao', 'semConexao'], compra)).toBe(nemTudo(2, 3));
 });
 
 test('na transferência, a conta inválida fala das duas pontas', () => {

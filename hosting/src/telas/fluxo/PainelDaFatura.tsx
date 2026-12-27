@@ -4,12 +4,15 @@ import { type Dia, hojeNoAparelho } from '../../regras/dias.ts';
 import { centavosDe, paraEditar } from '../../regras/dinheiro.ts';
 import type { Fatura } from '../../regras/faturas.ts';
 import type { Casa, Compra, Lancamento } from '../../regras/modelos.ts';
+import type { Sugestao } from '../../regras/sugestaoDeCategoria.ts';
 import { iguais, validarLancamento } from '../../regras/validacao.ts';
 import { reais } from '../formatos.ts';
 import { CampoDeData, CampoDoValor, Escolha, STATUS } from './campos.tsx';
 import { dataValida } from './formulario.ts';
 import { textoDoErro } from './mensagens.ts';
 import { Painel } from './Painel.tsx';
+import { BotaoDaSugestao, FaixaDeSugestoes } from './Sugestoes.tsx';
+import { type SugestaoNaTela, sugestoesPara } from './sugestoes.ts';
 import { type Nomes, textoDaProjecao, textoDasDatas, textoDoItem, textoDoValor } from './textos.ts';
 import { useEnvio } from './useEnvio.ts';
 
@@ -17,10 +20,15 @@ type Props = {
   fatura: Fatura;
   casa: Casa;
   nomes: Nomes;
+  sugestao: Sugestao;
+  /** Os ids das compras que esperam o servidor com a categoria aceita. */
+  gravando: ReadonlySet<string>;
   hoje: Dia;
   gravacao: Gravacao;
   avisar: (erro: string) => void;
   aoAbrirCompra: (compra: Compra) => void;
+  /** Grava em cada compra a categoria sugerida para ela. O painel continua aberto. */
+  aoAceitar: (sugestoes: SugestaoNaTela[]) => void;
   /** A fatura voltou às compras, e o valor do banco que ela tinha foi apagado. */
   aoVoltar: (gravada: Item) => void;
   aoFechar: () => void;
@@ -33,7 +41,9 @@ type Props = {
  * na soma das compras, e trocá-lo pelo do banco grava a fatura, que daí em diante fica com ele. Os campos seguem
  * a fatura enquanto o casal não mexe neles: a compra editada por cima muda o valor à vista.
  */
-export function PainelDaFatura({ fatura, casa, nomes, hoje, gravacao, avisar, aoAbrirCompra, aoVoltar, aoFechar, children }: Props) {
+export function PainelDaFatura(props: Props) {
+  const { fatura, casa, nomes, sugestao, gravando, hoje, gravacao, avisar } = props;
+  const { aoAbrirCompra, aoAceitar, aoVoltar, aoFechar, children } = props;
   const { lancamento: atual, gravada } = fatura;
   // O que o casal mudou, ou null para seguir a fatura.
   const [valorEditado, setValor] = useState<string | null>(null);
@@ -48,6 +58,9 @@ export function PainelDaFatura({ fatura, casa, nomes, hoje, gravacao, avisar, ao
   const data = dataEditada ?? (status === 'realizado' && hoje < atual.data ? hoje : atual.data);
   const vale = centavos !== null && centavos > 0 && dataValida(data);
   const projecao = textoDaProjecao(fatura);
+  // O crédito é de uma compra que está noutra fatura, e a sugestão aparece lá.
+  const doCiclo = fatura.itens.filter((i) => i.situacao !== 'credito').map((i): Item => ({ parte: 'compras', valor: i.compra }));
+  const sugestoes = sugestoesPara(doCiclo, sugestao, nomes);
 
   const salvar = () => {
     if (!vale) return;
@@ -92,17 +105,30 @@ export function PainelDaFatura({ fatura, casa, nomes, hoje, gravacao, avisar, ao
       </fieldset>
       <h3>Compras</h3>
       {fatura.itens.length === 0 && <p>Nenhuma compra lançada nesta fatura.</p>}
+      <FaixaDeSugestoes sugestoes={sugestoes} gravando={gravando} disabled={enviando !== null} aoAceitar={aoAceitar} />
       <ul className="compras">
         {fatura.itens.map((item) => {
+          const daCompra = item.situacao === 'credito' ? undefined : sugestoes.get(item.compra.id);
           const { nome, detalhe } = textoDoItem(item, nomes);
           const Risco = item.situacao === 'riscado' ? 's' : 'span';
           return (
-            <li key={`${item.compra.id}-${item.situacao}-${item.parcela}`} onClick={() => enviando === null && aoAbrirCompra(item.compra)}>
+            <li
+              key={`${item.compra.id}-${item.situacao}-${item.parcela}`}
+              // O segundo clique de um duplo no botão que some ao gravar não abre a compra.
+              onClick={(e) => e.detail < 2 && enviando === null && aoAbrirCompra(item.compra)}
+            >
               <div>
                 <button type="button" className="abrir" aria-haspopup="dialog">
                   <Risco>{nome}</Risco>
                 </button>
                 <small>{detalhe}</small>
+                {daCompra && (
+                  <BotaoDaSugestao
+                    nome={daCompra.nome}
+                    disabled={enviando !== null || gravando.has(item.compra.id)}
+                    aoAceitar={() => aoAceitar([daCompra])}
+                  />
+                )}
               </div>
               <Risco className="numero">{reais(item.valorCentavos)}</Risco>
             </li>

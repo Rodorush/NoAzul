@@ -4,6 +4,7 @@ import type { Conferencia } from '../../regras/conferencia.ts';
 import type { ItemDaFatura } from '../../regras/faturas.ts';
 import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
 import type { MenorSaldo } from '../../regras/menorSaldo.ts';
+import type { LugarConhecido } from '../../regras/lugaresConhecidos.ts';
 import type { Casa, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
 import { MOTIVOS } from '../../regras/pendente.ts';
 import {
@@ -15,9 +16,11 @@ import {
   textoDaProjecao,
   textoDasDatas,
   textoDasParcelas,
+  textoDasSugestoes,
   textoDoEsperado,
   textoDoEstorno,
   textoDoItem,
+  textoDoLugar,
   textoDoMenorSaldo,
   textoDoMotivo,
   textoDosPendentes,
@@ -195,6 +198,28 @@ describe('a fatura', () => {
       nome: 'Estorno: Loja',
       detalhe: '08/12/2026',
     });
+  });
+});
+
+describe('o lugar já usado', () => {
+  const texto = (lugar: Partial<LugarConhecido>) =>
+    textoDoLugar({ nome: 'x', natureza: null, conta: null, para: null, cartao: null, categoria: null, ...lugar }, nomes);
+
+  test('diz o tipo, a conta ou o cartão e a categoria', () => {
+    expect(texto({ natureza: 'despesa', conta: 'c2', categoria: 'u' })).toBe('Despesa · Carteira · Transporte › Uber');
+    expect(texto({ natureza: 'receita', conta: 'c1' })).toBe('Receita · Corrente');
+    expect(texto({ cartao: 'azul', categoria: 't' })).toBe('Cartão · Azul · Transporte');
+    expect(texto({ natureza: 'transferencia', conta: 'c1', para: 'r' })).toBe('Transferência · Corrente → Reserva');
+  });
+
+  test('o que ele não preenche não aparece', () => {
+    expect(texto({ natureza: 'despesa' })).toBe('Despesa');
+    expect(texto({ categoria: 't' })).toBe('Cartão · Transporte');
+    expect(texto({ natureza: 'transferencia' })).toBe('Transferência');
+  });
+
+  test('a contagem das sugestões tem singular', () => {
+    expect([1, 2].map(textoDasSugestoes)).toEqual(['1 categoria sugerida', '2 categorias sugeridas']);
   });
 });
 

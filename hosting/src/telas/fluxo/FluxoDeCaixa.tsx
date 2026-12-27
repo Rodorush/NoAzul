@@ -6,9 +6,11 @@ import { useHoje } from '../../casa/useHoje.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
 import { type Dia, hojeNoAparelho, maisMeses, mesDe } from '../../regras/dias.ts';
 import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
+import { lugaresConhecidos } from '../../regras/lugaresConhecidos.ts';
 import type { Casa, Conta, Lancamento } from '../../regras/modelos.ts';
 import { descricaoSugerida, diaDoAviso, idDoLancamento, type Pendente } from '../../regras/pendente.ts';
 import { realizado } from '../../regras/realizar.ts';
+import { sugestaoDe } from '../../regras/sugestaoDeCategoria.ts';
 import { validarLancamento } from '../../regras/validacao.ts';
 import { mesPorExtenso } from '../formatos.ts';
 import { AvisosDeSaldo } from './AvisosDeSaldo.tsx';
@@ -17,10 +19,12 @@ import { Contas } from './Contas.tsx';
 import { Formulario } from './Formulario.tsx';
 import { type Campos, camposNovos, diaDoNovo } from './formulario.ts';
 import { ListaDoMes } from './ListaDoMes.tsx';
-import { type Acao, type Alvo, textoDaFalha, textoDoErro } from './mensagens.ts';
+import { type Acao, type Alvo, textoDaFalha, textoDasNaoAceitas, textoDoErro } from './mensagens.ts';
 import { PainelDaCaixa } from './PainelDaCaixa.tsx';
 import { PainelDaConferencia } from './PainelDaConferencia.tsx';
 import { PainelDaFatura } from './PainelDaFatura.tsx';
+import { FaixaDeSugestoes } from './Sugestoes.tsx';
+import { type SugestaoNaTela, sugestoesPara } from './sugestoes.ts';
 import { type LinhaNaTela, linhaNaTela, nomesDe, textoDosPendentes } from './textos.ts';
 import { usePaineis } from './usePaineis.ts';
 
@@ -66,7 +70,7 @@ function FluxoDaCasa({ casa, pendentes, gravacao }: PropsDaCasa) {
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const { pilha, abrir, fechar } = usePaineis<PainelAberto>();
   const avisos = useAvisos(gravacao);
-  // O que tem um pedido a caminho do servidor, fora dos formulários: o ✓ da lista e os botões da caixa de entrada.
+  // O que tem um pedido a caminho do servidor, fora dos formulários: o ✓, a categoria aceita e os botões da caixa de entrada.
   const [gravando, setGravando] = useState<ReadonlySet<string>>(new Set());
 
   const { faturas, movimento, conferencia, menores } = useMemo(() => casaNoDia(casa, hoje), [casa, hoje]);
@@ -78,6 +82,12 @@ function FluxoDaCasa({ casa, pendentes, gravacao }: PropsDaCasa) {
     const porId = new Map(faturas.map((f) => [f.id, f]));
     return fluxo.linhas.map((linha) => linhaNaTela(linha, porId, nomes, hoje));
   }, [fluxo, faturas, nomes, hoje]);
+  const sugestao = useMemo(() => sugestaoDe(casa), [casa]);
+  const lugares = useMemo(() => lugaresConhecidos(casa, hoje, sugestao), [casa, hoje, sugestao]);
+  const sugestoes = useMemo(() => {
+    const itens = fluxo.linhas.map((linha): Item => ({ parte: 'lancamentos', valor: linha.lancamento }));
+    return sugestoesPara(itens, sugestao, nomes);
+  }, [fluxo, sugestao, nomes]);
 
   // A fatura que some com a tela aberta, como a da última compra apagada, fecha o painel e o que há por cima.
   const semFatura = pilha.findIndex((p) => p.tipo === 'fatura' && !faturas.some((f) => f.id === p.id));
@@ -102,12 +112,18 @@ function FluxoDaCasa({ casa, pendentes, gravacao }: PropsDaCasa) {
     abrir({ tipo: 'formulario', id: gravacao.novoId(), abertoCom });
   };
 
-  /** Pede ao servidor o que [fazer] manda. Enquanto ele não responde, outro pedido do mesmo [id] não sai. */
-  const pedir = async (id: string, acao: Acao, alvo: Alvo, fazer: () => Promise<Resultado>, aoFeito?: () => void) => {
-    if (gravando.has(id)) return;
+  /** Faz o que [fazer] manda. Até o servidor responder, os botões do [id] ficam travados. */
+  const ocupar = async (id: string, fazer: () => Promise<Resultado>) => {
     setGravando((ids) => new Set([...ids, id]));
     const resultado = await fazer();
     setGravando((ids) => new Set([...ids].filter((outro) => outro !== id)));
+    return resultado;
+  };
+
+  /** Pede ao servidor o que [fazer] manda. Enquanto ele não responde, outro pedido do mesmo [id] não sai. */
+  const pedir = async (id: string, acao: Acao, alvo: Alvo, fazer: () => Promise<Resultado>, aoFeito?: () => void) => {
+    if (gravando.has(id)) return;
+    const resultado = await ocupar(id, fazer);
     if (resultado === 'feito') aoFeito?.();
     else avisos.avisar(textoDaFalha(acao, resultado, alvo));
   };
@@ -122,6 +138,17 @@ function FluxoDaCasa({ casa, pendentes, gravacao }: PropsDaCasa) {
     const item: Item = { parte: 'lancamentos', valor };
     // A fatura que ainda é a soma das compras não tem documento.
     pedir(id, 'salvar', item, () => gravacao.salvar(item, valor.cartao !== null));
+  };
+
+  /** Grava as categorias aceitas, cada uma por si: a que falha não segura as outras. */
+  const aceitar = async (aceitas: readonly SugestaoNaTela[]) => {
+    const livres = aceitas.filter(({ item }) => !gravando.has(item.valor.id));
+    if (livres.length === 0) return;
+    const resultados = await Promise.all(
+      livres.map(({ item, categoria }) => ocupar(item.valor.id, () => gravacao.categorizar(item, categoria))),
+    );
+    const falha = textoDasNaoAceitas(resultados, livres[0].item);
+    if (falha !== null) avisos.avisar(falha);
   };
 
   const lancarAviso = (aviso: Pendente) => {
@@ -168,9 +195,18 @@ function FluxoDaCasa({ casa, pendentes, gravacao }: PropsDaCasa) {
           Adicionar
         </button>
       </div>
-      <ListaDoMes fluxo={fluxo} linhas={linhas} gravando={gravando} aoAbrir={abrirLinha} aoRealizar={realizar} />
+      <FaixaDeSugestoes sugestoes={sugestoes} gravando={gravando} aoAceitar={aceitar} />
+      <ListaDoMes
+        fluxo={fluxo}
+        linhas={linhas}
+        sugestoes={sugestoes}
+        gravando={gravando}
+        aoAbrir={abrirLinha}
+        aoRealizar={realizar}
+        aoAceitar={(aceita) => aceitar([aceita])}
+      />
       {pilha.map((painel, i) => {
-        const comuns = { casa, hoje, gravacao, avisar: avisos.avisar, aoFechar: () => fechar(i) };
+        const comuns = { casa, nomes, hoje, gravacao, avisar: avisos.avisar, aoFechar: () => fechar(i) };
         if (painel.tipo === 'formulario') {
           const { id, abertoCom, aviso } = painel;
           return (
@@ -179,6 +215,8 @@ function FluxoDaCasa({ casa, pendentes, gravacao }: PropsDaCasa) {
               {...comuns}
               id={id}
               abertoCom={abertoCom}
+              sugestao={sugestao}
+              lugares={lugares}
               aviso={aviso}
               avisoNaCaixa={pendentes.some((p) => p.id === aviso?.id)}
               aoApagar={(item) => avisos.apagou(item, item.parte === 'compras' ? 'Compra apagada.' : 'Lançamento apagado.')}
@@ -221,7 +259,9 @@ function FluxoDaCasa({ casa, pendentes, gravacao }: PropsDaCasa) {
               key={fatura.id}
               {...comuns}
               fatura={fatura}
-              nomes={nomes}
+              sugestao={sugestao}
+              gravando={gravando}
+              aoAceitar={aceitar}
               aoAbrirCompra={(valor) => abrir({ tipo: 'formulario', id: valor.id, abertoCom: { parte: 'compras', valor } })}
               aoVoltar={(gravada) => avisos.apagou(gravada, 'A fatura voltou à soma das compras.')}
             >

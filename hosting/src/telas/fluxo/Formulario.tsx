@@ -2,8 +2,10 @@ import { useState } from 'react';
 import type { Gravacao, Item } from '../../casa/gravacao.ts';
 import { type Dia, hojeNoAparelho } from '../../regras/dias.ts';
 import { centavosDe } from '../../regras/dinheiro.ts';
+import { camposDoLugar, comOLugar, type LugarConhecido, lugaresPara, SEM_LUGAR } from '../../regras/lugaresConhecidos.ts';
 import type { Casa } from '../../regras/modelos.ts';
 import type { Pendente } from '../../regras/pendente.ts';
+import { type Sugestao, sugerida } from '../../regras/sugestaoDeCategoria.ts';
 import { PARCELAS_MAX, validarCompra, validarLancamento } from '../../regras/validacao.ts';
 import { CampoDaDescricao, CampoDeData, CampoDeTexto, CampoDoValor, Escolha, Selecao, STATUS } from './campos.tsx';
 import {
@@ -20,11 +22,11 @@ import {
   podeSalvar,
   soCategoria,
   statusDe,
-  type Tipo,
 } from './formulario.ts';
 import { type Alvo, textoDoErro, textoDoErroDaCompra, textoSumiu } from './mensagens.ts';
 import { Painel } from './Painel.tsx';
-import { textoDasParcelas, textoDoEstorno } from './textos.ts';
+import { BotaoDaSugestao } from './Sugestoes.tsx';
+import { type Nomes, TEXTO_DO_TIPO, textoDasParcelas, textoDoEstorno, textoDoLugar } from './textos.ts';
 import { useEnvio } from './useEnvio.ts';
 
 type Props = {
@@ -37,6 +39,11 @@ type Props = {
   /** Se o [aviso] ainda está na caixa. */
   avisoNaCaixa?: boolean;
   casa: Casa;
+  nomes: Nomes;
+  /** A categoria de cada lugar. A da descrição aparece num botão, que só preenche o campo. */
+  sugestao: Sugestao;
+  /** Os lugares já usados, que completam a descrição do lançamento novo. */
+  lugares: readonly LugarConhecido[];
   hoje: Dia;
   gravacao: Gravacao;
   avisar: (erro: string) => void;
@@ -44,21 +51,25 @@ type Props = {
   aoFechar: () => void;
 };
 
-const DO_LANCAMENTO = { despesa: 'Despesa', receita: 'Receita', transferencia: 'Transferência' };
-const DO_NOVO = { ...DO_LANCAMENTO, cartao: 'Cartão' };
-const TODOS: Record<Tipo, string> = { ...DO_NOVO, fatura: 'Fatura' };
+const { fatura: _, ...DO_NOVO } = TEXTO_DO_TIPO;
+const { cartao: __, ...DO_LANCAMENTO } = DO_NOVO;
 
 /**
  * O formulário do lançamento e da compra no cartão, como o do app. No que veio da planilha e do push, só a
  * categoria muda, e na compra também o estorno. O lançamento não vira compra, nem a compra vira lançamento.
  *
- * Aberto por um aviso do banco, ele mostra o texto do aviso, para ler o valor, e salvar tira o aviso da caixa.
+ * Aberto por um aviso do banco, ele mostra o texto do aviso, para ler o valor, e salvar tira o aviso da caixa. Ele
+ * não sugere nada: a descrição começa com o título do aviso, e não com o nome do lugar.
  */
 export function Formulario(props: Props) {
-  const { id, abertoCom, aviso, avisoNaCaixa = false, casa, hoje, gravacao, avisar, aoApagar, aoFechar } = props;
+  const { id, abertoCom, aviso, avisoNaCaixa = false, casa, nomes, sugestao, lugares, hoje, gravacao, avisar, aoApagar, aoFechar } = props;
   const aoAbrir = 'parte' in abertoCom ? abertoCom : null;
   const novo = aoAbrir === null;
   const [campos, setCampos] = useState<Campos>(() => ('parte' in abertoCom ? camposDe(abertoCom) : abertoCom));
+  // A descrição em que a lista de lugares foi usada ou dispensada: ela só volta quando o texto muda.
+  const [completada, setCompletada] = useState<string | null>(null);
+  // O que o último lugar tocado preencheu: o toque em outro limpa só isto, e não o que o casal escolheu.
+  const [doLugar, setDoLugar] = useState(SEM_LUGAR);
   const { enviando, erro, incerto, recusar, enviar } = useEnvio(avisar, aoFechar);
 
   const mudar = (mudanca: Partial<Campos>) => setCampos((c) => ({ ...c, ...mudanca }));
@@ -77,8 +88,20 @@ export function Formulario(props: Props) {
   const pontas = aoAbrir ? camposDe(aoAbrir) : null;
   // Só o importado chega sem conta: o caixa todo, como na planilha.
   const semPonta = importado ? 'Sem conta' : 'Escolha a conta';
+  const categoriaSugerida = aviso ? null : sugeridaNos(campos, deLancamento?.recorrencia ?? null, hoje, sugestao);
+  const nomeDaSugerida = nomes.categoria(categoriaSugerida);
+  // Sem saber se a primeira tentativa gravou, o lugar poderia trocar o lançamento por uma compra e deixar os dois.
+  const semLugares = incerto || enviando !== null || campos.descricao === completada;
+  const achados = semLugares ? [] : lugaresPara(lugares, campos.descricao);
   // O que o Salvar gravaria.
   const itemEm = (dia: Dia) => itemDe(campos, id, novo ? null : original, casa.contas, dia);
+
+  const escolherLugar = (lugar: LugarConhecido) => {
+    const contaInicial = 'parte' in abertoCom ? '' : abertoCom.conta;
+    mudar({ descricao: lugar.nome, tipo: lugar.natureza ?? 'cartao', ...comOLugar(campos, lugar, doLugar, contaInicial) });
+    setDoLugar(camposDoLugar(lugar));
+    setCompletada(lugar.nome);
+  };
 
   const salvar = () => {
     if (sumiu || !podeSalvar(campos, novo ? null : original)) return;
@@ -113,7 +136,7 @@ export function Formulario(props: Props) {
         <Escolha
           rotulo="Tipo"
           valor={campos.tipo}
-          opcoes={novo ? DO_NOVO : fixo || naCompra ? { [campos.tipo]: TODOS[campos.tipo] } : DO_LANCAMENTO}
+          opcoes={novo ? DO_NOVO : fixo || naCompra ? { [campos.tipo]: TEXTO_DO_TIPO[campos.tipo] } : DO_LANCAMENTO}
           // Sem saber se a primeira tentativa gravou, trocar de lançamento para compra poderia deixar os dois.
           disabled={fixo || incerto}
           aoMudar={(tipo) => mudar(comTipo(campos, tipo))}
@@ -126,7 +149,14 @@ export function Formulario(props: Props) {
           aoMudar={(valor) => mudar({ valor })}
         />
         <CampoDeData valor={campos.data} disabled={fixo} aoMudar={(data) => mudar({ data })} />
-        <CampoDaDescricao valor={campos.descricao} disabled={fixo} aoMudar={(descricao) => mudar({ descricao })} />
+        <CampoDaDescricao
+          valor={campos.descricao}
+          disabled={fixo}
+          lugares={novo && !aviso ? achados.map((lugar) => ({ nome: lugar.nome, detalhe: textoDoLugar(lugar, nomes) })) : undefined}
+          aoEscolher={(posicao) => escolherLugar(achados[posicao])}
+          aoDispensar={() => setCompletada(campos.descricao)}
+          aoMudar={(descricao) => mudar({ descricao })}
+        />
         {naCompra ? (
           <CamposDaCompra
             campos={campos}
@@ -186,6 +216,12 @@ export function Formulario(props: Props) {
             opcoes={opcoesDeCategoria(casa.categorias, aoAbrir?.valor.categoria ?? null)}
             vazio="Sem categoria"
             opcional
+            sugestao={
+              categoriaSugerida !== null &&
+              nomeDaSugerida !== null && (
+                <BotaoDaSugestao nome={nomeDaSugerida} aoAceitar={() => mudar({ categoria: categoriaSugerida })} />
+              )
+            }
             aoMudar={(categoria) => mudar({ categoria })}
           />
         )}
@@ -269,6 +305,15 @@ function CamposDaCompra({ campos, casa, hoje, fixo, gravada, atual, item, mudar 
       )}
     </>
   );
+}
+
+/** A categoria sugerida para o lançamento ou a compra como está nos [campos], ou `null` se já há uma escolhida. */
+function sugeridaNos(campos: Campos, recorrencia: string | null, hoje: Dia, sugestao: Sugestao): string | null {
+  const { tipo, descricao } = campos;
+  const categoria = campos.categoria || null;
+  if (tipo === 'cartao') return sugerida(sugestao, { parte: 'compras', valor: { descricao, categoria } });
+  const valor = { descricao, categoria, natureza: tipo, recorrencia, status: statusDe(campos, hoje) };
+  return sugerida(sugestao, { parte: 'lancamentos', valor });
 }
 
 function achar(casa: Casa, parte: Item['parte'], id: string): Item | null {

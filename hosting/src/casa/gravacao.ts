@@ -45,6 +45,8 @@ export type Gravacao = {
    * @param novo o item pode não existir ainda. Sem isso, o que foi apagado em outro aparelho não volta.
    */
   salvar: (item: Item, novo: boolean) => Promise<Resultado>;
+  /** Grava só a [categoria] do [item]. O que já ganhou uma, como em outro aparelho, fica como está. */
+  categorizar: (item: Item, categoria: string) => Promise<Resultado>;
   /** Apaga o [item]. O que já não existe conta como apagado. */
   apagar: (item: Item) => Promise<Resultado>;
   /** Recria o [item] apagado, com o mesmo id. O que já voltou por outro aparelho fica como está. */
@@ -108,6 +110,12 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
         if (origem === 'manual') t.set(gravado.ref, documentoDe(item));
         else if (item.parte === 'lancamentos') t.update(gravado.ref, { categoria: categoria ?? deleteField() });
         else t.update(gravado.ref, { categoria: categoria ?? deleteField(), estornadaEm: item.valor.estornadaEm ?? deleteField() });
+        return 'feito';
+      }),
+    categorizar: (item, categoria) =>
+      transacao(refDe(item), (t, gravado) => {
+        if (!gravado.exists()) return 'sumiu';
+        if (gravado.get('categoria') === undefined) t.update(gravado.ref, { categoria });
         return 'feito';
       }),
     apagar: (item) =>

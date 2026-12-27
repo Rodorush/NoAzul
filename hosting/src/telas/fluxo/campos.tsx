@@ -1,4 +1,4 @@
-import { type InputHTMLAttributes, type ReactNode, useId } from 'react';
+import { type InputHTMLAttributes, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { DESCRICAO_MAX } from '../../regras/validacao.ts';
 import { DATA_MAX, DATA_MIN, dataValida, type Opcao } from './formulario.ts';
 
@@ -14,9 +14,14 @@ type PropsDoTexto = {
   foco?: boolean;
   /** Um botão ao lado do campo. */
   botao?: ReactNode;
+  /** O que o próprio campo recebe a mais. */
+  doCampo?: InputHTMLAttributes<HTMLInputElement>;
+  /** O que fica embaixo do campo e da dica dele. */
+  children?: ReactNode;
 } & Pick<InputHTMLAttributes<HTMLInputElement>, 'type' | 'inputMode' | 'disabled' | 'autoCapitalize' | 'min' | 'max'>;
 
-export function CampoDeTexto({ rotulo, valor, aoMudar, invalido = false, dica, foco = false, botao, ...resto }: PropsDoTexto) {
+export function CampoDeTexto(props: PropsDoTexto) {
+  const { rotulo, valor, aoMudar, invalido = false, dica, foco = false, botao, doCampo, children, ...resto } = props;
   const id = useId();
   return (
     <div className="campo">
@@ -24,6 +29,7 @@ export function CampoDeTexto({ rotulo, valor, aoMudar, invalido = false, dica, f
       <div className="entrada">
         <input
           {...resto}
+          {...doCampo}
           id={id}
           value={valor}
           autoComplete="off"
@@ -39,6 +45,7 @@ export function CampoDeTexto({ rotulo, valor, aoMudar, invalido = false, dica, f
           {dica}
         </small>
       )}
+      {children}
     </div>
   );
 }
@@ -65,11 +72,81 @@ export function CampoDeData({ rotulo = 'Data', dica, ...resto }: Omit<PropsDoTex
   );
 }
 
-export function CampoDaDescricao(props: Pick<PropsDoTexto, 'valor' | 'aoMudar' | 'disabled'>) {
+type PropsDaDescricao = Pick<PropsDoTexto, 'valor' | 'aoMudar' | 'disabled'> & {
+  /** Os lugares que completam o texto, cada um com o que ele preenche. Sem eles, o campo é só de texto. */
+  lugares?: readonly { nome: string; detalhe: string }[];
+  /** O lugar escolhido, pela posição na lista. */
+  aoEscolher?: (posicao: number) => void;
+  /** O Esc com a lista à vista. */
+  aoDispensar?: () => void;
+};
+
+/**
+ * A descrição, com os lugares já usados que a completam logo abaixo. O foco fica no campo: as setas passam pelos
+ * lugares, o Enter escolhe o marcado, e o Esc dispensa a lista sem fechar o painel.
+ */
+export function CampoDaDescricao({ lugares, aoEscolher, aoDispensar, ...props }: PropsDaDescricao) {
+  const idDaLista = useId();
+  const lista = useRef<HTMLUListElement>(null);
+  // O lugar marcado pelas setas vale só para o texto em que elas foram usadas.
+  const [marcado, setMarcado] = useState({ texto: '', posicao: -1 });
+  const quantos = lugares?.length ?? 0;
+  const posicao = marcado.texto === props.valor && marcado.posicao < quantos ? marcado.posicao : -1;
+
+  useEffect(() => {
+    if (quantos > 0) lista.current?.parentElement?.scrollIntoView({ block: 'nearest' });
+  }, [quantos]);
+
+  const aoTeclar = (e: KeyboardEvent) => {
+    if (quantos === 0 || e.nativeEvent.isComposing) return;
+    if (e.key === 'ArrowDown') setMarcado({ texto: props.valor, posicao: (posicao + 1) % quantos });
+    else if (e.key === 'ArrowUp') setMarcado({ texto: props.valor, posicao: posicao <= 0 ? quantos - 1 : posicao - 1 });
+    else if (e.key === 'Enter' && posicao >= 0) aoEscolher?.(posicao);
+    else if (e.key === 'Escape') aoDispensar?.();
+    else return;
+    e.preventDefault();
+  };
+
   const tamanho = props.valor.trim().length;
   const longa = tamanho > DESCRICAO_MAX;
-  const dica = longa ? `A descrição tem até ${DESCRICAO_MAX} caracteres.` : `${tamanho}/${DESCRICAO_MAX}`;
-  return <CampoDeTexto rotulo="Descrição" autoCapitalize="sentences" invalido={longa} dica={dica} {...props} />;
+  const combinado: InputHTMLAttributes<HTMLInputElement> = {
+    role: 'combobox',
+    'aria-autocomplete': 'list',
+    'aria-expanded': quantos > 0,
+    'aria-controls': idDaLista,
+    'aria-activedescendant': posicao >= 0 ? `${idDaLista}-${posicao}` : undefined,
+    onKeyDown: aoTeclar,
+  };
+  return (
+    <CampoDeTexto
+      rotulo="Descrição"
+      autoCapitalize="sentences"
+      invalido={longa}
+      dica={longa ? `A descrição tem até ${DESCRICAO_MAX} caracteres.` : `${tamanho}/${DESCRICAO_MAX}`}
+      doCampo={lugares && combinado}
+      {...props}
+    >
+      {lugares && quantos > 0 && (
+        <ul ref={lista} id={idDaLista} role="listbox" aria-label="Lugares já usados" className="lugares">
+          {lugares.map(({ nome, detalhe }, i) => (
+            <li
+              // Só a posição distingue dois lugares iguais no texto, como em duas contas de mesmo nome.
+              key={i}
+              id={`${idDaLista}-${i}`}
+              role="option"
+              aria-selected={i === posicao}
+              // O clique não tira o foco do campo.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => aoEscolher?.(i)}
+            >
+              {nome}
+              <small>{detalhe}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+    </CampoDeTexto>
+  );
 }
 
 type PropsDaSelecao = {
@@ -81,14 +158,17 @@ type PropsDaSelecao = {
   /** Se ficar sem nenhuma vale, como em "Sem conta". Senão, o vazio só pede a escolha. */
   opcional?: boolean;
   disabled?: boolean;
+  /** O que aparece entre o rótulo e a lista, como a categoria sugerida. */
+  sugestao?: ReactNode;
   aoMudar: (id: string) => void;
 };
 
-export function Selecao({ rotulo, valor, opcoes, vazio, opcional = false, disabled, aoMudar }: PropsDaSelecao) {
+export function Selecao({ rotulo, valor, opcoes, vazio, opcional = false, disabled, sugestao, aoMudar }: PropsDaSelecao) {
   const id = useId();
   return (
     <div className="campo">
       <label htmlFor={id}>{rotulo}</label>
+      {sugestao}
       <select id={id} value={valor} disabled={disabled} onChange={(e) => aoMudar(e.target.value)}>
         {(opcional || valor === '') && (
           <option value="" disabled={!opcional}>

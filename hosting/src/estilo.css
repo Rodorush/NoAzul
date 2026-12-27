@@ -269,6 +269,42 @@ small {
   margin-left: auto;
 }
 
+/* Quantas categorias sugeridas há, com o botão que aceita todas. */
+.faixa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  color: var(--azul);
+}
+
+.faixa button {
+  flex-shrink: 0;
+}
+
+.sugestao {
+  min-height: 36px;
+  margin: 4px 0;
+  padding: 4px 12px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* Na coluna, o texto do botão fica na altura do texto da linha. */
+.media > .sugestao {
+  margin: -6px 0;
+}
+
+/* No toque, o botão é maior. */
+@media (pointer: coarse) {
+  .sugestao {
+    min-height: 48px;
+  }
+}
+
 .quadro {
   overflow: hidden;
   border: 1px solid var(--borda);
@@ -630,6 +666,40 @@ input[aria-invalid='true'] {
 }
 
 :is(.projecao, .diferenca) {
+  display: block;
+}
+
+/* Os lugares já usados, embaixo da descrição. A margem os tira de baixo dos botões do painel. */
+.campo:has(.lugares) {
+  scroll-margin: 16px 0 96px;
+}
+
+.lugares {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--cartao);
+  list-style: none;
+  overflow: hidden;
+}
+
+.lugares li {
+  min-height: 48px;
+  padding: 6px 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.lugares li + li {
+  border-top: 1px solid var(--borda);
+}
+
+.lugares li:is(:hover, [aria-selected='true']) {
+  background: color-mix(in srgb, var(--azul) 16%, var(--cartao));
+}
+
+.lugares small {
   display: block;
 }
 

@@ -132,6 +132,19 @@ describe('salvar', () => {
   });
 });
 
+test('categorizar grava só a categoria, e não troca a que já houver', async () => {
+  documentos.set(M1, DOC);
+  documentos.set(K1, { intocado: true });
+  expect(await gravacao.categorizar(lancamento({ descricao: 'velha' }), 'casa')).toBe('feito');
+  expect(await gravacao.categorizar(compra({ categoria: null }), 'casa')).toBe('feito');
+  expect([...documentos]).toEqual([[M1, { ...DOC, categoria: 'casa' }], [K1, { intocado: true, categoria: 'casa' }]]);
+  expect(await gravacao.categorizar(lancamento(), 'lazer')).toBe('feito');
+  expect(documentos.get(M1)).toEqual({ ...DOC, categoria: 'casa' });
+  documentos.clear();
+  expect(await gravacao.categorizar(lancamento(), 'casa')).toBe('sumiu');
+  expect(documentos.size).toBe(0);
+});
+
 test('apagar tira o documento, e o que já não existe conta como apagado', async () => {
   documentos.set(M1, DOC);
   expect(await gravacao.apagar(lancamento())).toBe('feito');
