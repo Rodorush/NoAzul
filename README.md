@@ -35,7 +35,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento. Por enquanto, o app Android faz login com Google e coleta as notificações dos apps de banco, e uma Cloud Function as lança: a compra no crédito vai para a fatura do cartão, e o débito e o Pix, para a conta. O app também lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. A versão web, em construção, mostra o fluxo de caixa do mês e lança, edita e apaga à mão. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento. Por enquanto, o app Android faz login com Google e coleta as notificações dos apps de banco, e uma Cloud Function as lança: a compra no crédito vai para a fatura do cartão, e o débito e o Pix, para a conta. O app também lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. A versão web, em construção, mostra o fluxo de caixa do mês, lança, edita e apaga à mão e resolve a caixa de entrada. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -101,6 +101,11 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Lançar:** abre o formulário do lançamento com o dia do aviso, o título como descrição e o texto no topo, para ler o valor. Vale receita, despesa, transferência ou compra no cartão, como no lançamento à mão. O lançamento e a saída do aviso da caixa sobem juntos. O lançamento fica manual e se edita e se apaga como os outros.
 - **Descartar:** para o aviso que não move dinheiro ou que já está lançado, com Desfazer. O descartado se apaga em 30 dias.
 - **Ler de novo:** no aviso sem a conta ou o cartão, depois de cadastrar o que faltava, no estorno sem a compra, depois de lançá-la no fluxo de caixa, e no que falhou na leitura. A Cloud Function lê o aviso de novo e o lança, com a marca "push", ou marca a compra como estornada.
+- **No navegador:** a mesma caixa, com a mesma faixa e as mesmas três ações, num painel ao lado ou, na tela estreita, na tela toda. Lançado um aviso, a tela volta à caixa, para o próximo.
+  - Cada ação espera a resposta do servidor. Se ela falha, a tela diz por quê, e o aviso continua na caixa.
+  - Ler de novo e o Desfazer do descarte tiram o aviso da tela até a Cloud Function o ler. O do Desfazer volta em instantes, e o lido de novo, se ainda faltar algo. A página diz isso.
+  - O aviso resolvido em outro aparelho com o formulário aberto não é lançado outra vez.
+  - O que falta cadastrar se cadastra no app.
 
 ### Tela inicial
 - Mostra o que falta liberar para o coletor funcionar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
@@ -245,7 +250,7 @@ Firestore: households/{hid}/captures
 Cloud Function interpretarCaptura (parser por banco)
   • propaganda, aviso sem dinheiro e repetição: não lançam
   • Carteira do Google: duplicada do aviso do banco de mesmo valor
-  • não entendido, sem a conta ou o cartão, estorno sem a compra, ou Carteira sem par: caixa de entrada no app, que lança à mão
+  • não entendido, sem a conta ou o cartão, estorno sem a compra, ou Carteira sem par: caixa de entrada, que lança à mão
   • compra no crédito ──► households/{hid}/purchases, e o estorno marca a compra que já está lá
         │  débito, Pix, TED e cashback
         ▼
@@ -533,12 +538,12 @@ São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do ca
 
 **O status da captura:** `lancada`, `ignorada` (com o `motivo`: `propaganda`, `informativo` ou `teste`), `duplicada` (com o `duplicadaDe`: a captura repetida, o aviso do banco, na da Carteira do Google, ou o do outro banco, no Pix da casa), `semCadastro` (com o `motivo`: `semCartao`, `cartaoAmbiguo`, `semConta`, `contaAmbigua`, `contaForaDoFluxo`, `contraContaAmbigua`, `semContaDinheiro`, `semCompra` ou `falhaNaLeitura`) e `naoEntendida`. A Function grava também o `processadaEm`. A cada leitura, a captura fica só com os campos do resultado novo: a reprocessada perde o motivo, a origem da duplicata, o lançamento e o `expiraEm` do resultado anterior.
 
-**A captura que o casal resolve.** A `naoEntendida` e a `semCadastro` esperam na [Caixa de entrada](#caixa-de-entrada), e o app as muda só assim:
-- a lançada à mão fica `lancada`, com o `lancamento` em `transactions/cap-{id}` ou `purchases/cap-{id}`, de `origem: 'manual'`, gravado no mesmo lote. O id é o mesmo que a Function daria, e a leitura nova não lança outro;
+**A captura que o casal resolve.** A `naoEntendida` e a `semCadastro` esperam na [Caixa de entrada](#caixa-de-entrada), e o app e a página as mudam só assim:
+- a lançada à mão fica `lancada`, com o `lancamento` em `transactions/cap-{id}` ou `purchases/cap-{id}`, de `origem: 'manual'`, gravado junto. O id é o mesmo que a Function daria, e a leitura nova não lança outro;
 - a descartada fica `ignorada`, com o motivo `descartada` e o `expiraEm`;
 - a `semCadastro` lida de novo, e a descartada no Desfazer, voltam a `nova`, sem o motivo e sem o `expiraEm`.
 
-**TTL.** A captura `ignorada`, a descartada pelo app inclusive, e a `duplicada` levam o `expiraEm`, 30 dias depois do aviso, e o Firestore a apaga pela política de TTL do `firestore.indexes.json`. As outras ficam.
+**TTL.** A captura `ignorada`, a descartada pelo casal inclusive, e a `duplicada` levam o `expiraEm`, 30 dias depois do aviso, e o Firestore a apaga pela política de TTL do `firestore.indexes.json`. As outras ficam.
 
 **Log:** só o id da captura e o resultado, sem texto nem valor.
 
@@ -560,7 +565,7 @@ O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar o
 
 ### Casos do app e da página
 
-O saldo projetado, o fluxo do mês, o menor saldo, o saldo esperado no banco, as faturas, a projeção delas, os dias úteis e o lançamento à mão, do valor digitado ao documento gravado, existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
+O saldo projetado, o fluxo do mês, o menor saldo, o saldo esperado no banco, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, e o que a caixa de entrada tira do aviso existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
 
 Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso traz o `nome`, os dados que faltam ou trocam os da `casa` e o `esperado`:
 
@@ -578,6 +583,8 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `validarLancamento` e `validarCompra`: em cada pergunta, `com` tem os campos trocados, `gravado`, o que já existia, e `erro`, o que impede de salvar.
   - `realizar`: o que o ✓ grava, com o id do lançamento.
   - `documento`: os campos exatos que vão para o Firestore.
+  - `avisos`: cada aviso da caixa de entrada como chegou, com o `dia`, a `descricao`, o `lancamento` que ele vira e o `expiraEm` do descartado.
+  - `statusPendentes`, `motivos` e `bancos`: as listas inteiras, iguais nos dois lados.
 
 O saldo, o fluxo e o menor saldo já contam com as faturas que nascem das compras do caso. Pasta sem casos e campo desconhecido reprovam. O valor esperado se calcula à parte, nunca se copia do que o código respondeu.
 
@@ -687,7 +694,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
 - O realizado sem conta que a conferência de todas já descontou, por ser do dia dela, deixa o total errado pelo valor dele se depois ganhar uma conta e ela for conferida sozinha. O saldo da conta fica certo, e a conferência seguinte de todas acerta o total. A conferência de uma conta não o lista, mas ele pode voltar à lista quando os sem conta daquele dia mudam depois da de todas, como um que ganha a conta ou outro que entra: o app compara só a soma deles.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
-- Conferir o saldo, a caixa de entrada, os cadastros, as recorrências, a categoria sugerida e os lugares já usados são só no app. O previsto das recorrências nasce com o fluxo de caixa aberto no app, e não na página.
+- Conferir o saldo, os cadastros, as recorrências, a categoria sugerida e os lugares já usados são só no app. O previsto das recorrências nasce com o fluxo de caixa aberto no app, e não na página.
 - A página web precisa de internet: sem cópia dos dados no navegador, ela não abre a casa nem grava sem rede. Se a conexão cai com ela aberta, os números ficam, com o aviso de que são de antes.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.
