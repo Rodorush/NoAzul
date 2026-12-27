@@ -1,0 +1,209 @@
+import type { Conferencia } from '../../regras/conferencia.ts';
+import type { Dia } from '../../regras/dias.ts';
+import { aberta, type Fatura, type ItemDaFatura } from '../../regras/faturas.ts';
+import type { Coluna, LinhaDoFluxo } from '../../regras/fluxoDoMes.ts';
+import { avisoNoVermelho, type MenorSaldo } from '../../regras/menorSaldo.ts';
+import type { Casa, Categoria } from '../../regras/modelos.ts';
+import { diaEMes, diaMesEAno, reais } from '../formatos.ts';
+
+/* Os textos do fluxo de caixa, com as palavras do app (`strings.xml`). */
+
+const DESCONHECIDO = '(não encontrado)';
+
+const TEXTO_DA_COLUNA: Record<Coluna, string> = {
+  aReceber: 'a receber',
+  recebido: 'recebido',
+  aPagar: 'a pagar',
+  pago: 'pago',
+};
+
+/** O nome das contas e das categorias pelo id. */
+export type Nomes = { conta: (id: string | null) => string; categoria: (id: string | null) => string | null };
+
+export function nomesDe({ contas, categorias }: Pick<Casa, 'contas' | 'categorias'>): Nomes {
+  const porConta = new Map(contas.map((c) => [c.id, c.nome]));
+  const porCategoria = nomesDasCategorias(categorias);
+  return {
+    conta: (id) => (id === null ? 'Sem conta' : (porConta.get(id) ?? DESCONHECIDO)),
+    categoria: (id) => (id === null ? null : (porCategoria.get(id) ?? null)),
+  };
+}
+
+/** A subcategoria vem com a categoria: "Transporte › Uber". */
+function nomesDasCategorias(categorias: readonly Categoria[]): Map<string, string> {
+  const porId = new Map(categorias.map((c) => [c.id, c.nome]));
+  return new Map(categorias.map((c) => [c.id, c.mae === null ? c.nome : `${porId.get(c.mae) ?? DESCONHECIDO} › ${c.nome}`]));
+}
+
+/**
+ * Uma linha do fluxo de caixa como a tela a mostra.
+ *
+ * @property marcas o que não tem coluna própria na tela larga: o fechamento da fatura, a projeção e a origem.
+ * @property detalhe tudo numa linha só, como no app, para a tela estreita.
+ */
+export type LinhaNaTela = {
+  id: string;
+  dia: string;
+  descricao: string;
+  situacao: string;
+  marcas: string[];
+  categoria: string | null;
+  conta: string | null;
+  detalhe: string;
+  valor: number;
+  saldo: number | null;
+  previsto: boolean;
+  ehFatura: boolean;
+};
+
+/** @param faturas as faturas dos cartões, pelo id. */
+export function linhaNaTela(linha: LinhaDoFluxo, faturas: ReadonlyMap<string, Fatura>, nomes: Nomes, hoje: Dia): LinhaNaTela {
+  const l = linha.lancamento;
+  const previsto = l.status === 'previsto';
+  const fatura = l.cartao === null ? undefined : faturas.get(l.id);
+  const marcas = [
+    fatura && previsto && textoFechamento(fatura, hoje),
+    fatura?.projecao && textoProjetada(fatura),
+    l.origem === 'import' && 'planilha',
+    l.origem === 'captura' && 'push',
+    l.recorrencia !== null && 'recorrente',
+  ].filter((marca) => typeof marca === 'string');
+
+  const dia = diaEMes(l.data);
+  const situacao = TEXTO_DA_COLUNA[linha.coluna];
+  const categoria = nomes.categoria(l.categoria);
+  const conta = textoDaConta(l, nomes);
+  return {
+    id: l.id,
+    dia,
+    descricao: l.descricao,
+    situacao,
+    marcas,
+    categoria,
+    conta,
+    detalhe: [dia, situacao, ...marcas, categoria, conta].filter((parte) => parte !== null).join(' · '),
+    valor: linha.valor,
+    saldo: linha.saldo,
+    previsto,
+    ehFatura: fatura !== undefined,
+  };
+}
+
+/** A conta do lançamento ou, na transferência, de onde e para onde o dinheiro vai. A conta `null` é o caixa todo. */
+function textoDaConta({ natureza, conta, contraConta, valorCentavos }: LinhaDoFluxo['lancamento'], nomes: Nomes): string | null {
+  if (natureza !== 'transferencia') return conta === null ? null : nomes.conta(conta);
+  const [de, para] = valorCentavos < 0 ? [conta, contraConta] : [contraConta, conta];
+  return `${nomes.conta(de)} → ${nomes.conta(para)}`;
+}
+
+/** "fecha em 15/12" enquanto a fatura recebe compras, e "fechada em 15/12" depois. */
+export function textoFechamento(fatura: Fatura, hoje: Dia): string {
+  return `${aberta(fatura, hoje) ? 'fecha' : 'fechada'} em ${diaEMes(fatura.fechamento)}`;
+}
+
+/** O que da fatura projetada já foi gasto: o resto do valor da linha é estimativa. */
+function textoProjetada(fatura: Fatura): string {
+  if (fatura.itens.length === 0) return 'projetada, ainda sem compras';
+  return `projetada, com ${semSinal(fatura.derivada.valorCentavos)} em compras`;
+}
+
+/** A conta, a data em que a fatura fecha e a em que ela vence. */
+export function textoDasDatas(fatura: Fatura, nomes: Nomes, hoje: Dia): string {
+  return [
+    textoFechamento(fatura, hoje),
+    `vence em ${diaMesEAno(fatura.vencimento)}`,
+    `debitada em ${nomes.conta(fatura.lancamento.conta)}`,
+  ].join(' · ');
+}
+
+/** O que a fatura já tem de compras e de onde o valor dela vem. */
+export function textoDoValor(fatura: Fatura): string {
+  if (fatura.gravada === null) return 'A soma das compras.';
+  const soma = semSinal(fatura.somaCentavos);
+  return `Valor gravado: a compra nova e o estorno deste ciclo não mudam mais a fatura. As compras somam ${soma}.`;
+}
+
+/** Quanto a fatura deve somar no fechamento, ou `null` se ela não tem projeção. */
+export function textoDaProjecao({ projecao }: Fatura): string | null {
+  if (projecao === null) return null;
+  const { valorCentavos, porDiaCentavos, dias, cicloInteiro } = projecao;
+  const nosDias = cicloInteiro
+    ? dias === 1 ? 'no dia do ciclo' : `nos ${dias} dias do ciclo`
+    : dias === 1 ? 'no dia que falta' : `nos ${dias} dias que faltam`;
+  return `Projetada em ${semSinal(valorCentavos)} até fechar: ${semSinal(porDiaCentavos)} por dia ${nosDias}.`;
+}
+
+/** Uma compra na fatura: o nome, com a parcela, e o detalhe, com o estorno. O crédito tem a sua própria linha. */
+export function textoDoItem({ compra, parcela, situacao, data }: ItemDaFatura, nomes: Nomes): { nome: string; detalhe: string } {
+  if (situacao === 'credito') return { nome: `Estorno: ${compra.descricao}`, detalhe: diaMesEAno(data) };
+  const detalhe = [
+    diaMesEAno(data),
+    compra.origem === 'captura' && 'push',
+    // Também na que a fatura fechada cobrou: o crédito dela está em outra fatura.
+    compra.estornadaEm !== null && `estornada em ${diaMesEAno(compra.estornadaEm)}`,
+    nomes.categoria(compra.categoria),
+  ].filter((parte) => typeof parte === 'string');
+  return {
+    nome: compra.parcelas > 1 ? `${compra.descricao} ${parcela}/${compra.parcelas}` : compra.descricao,
+    detalhe: detalhe.join(' · '),
+  };
+}
+
+/** De quando é o saldo do banco à vista, no total ou na [conta]. */
+export function textoDaConferencia(conferencia: Conferencia, conta: string | null): string {
+  const dia = conta === null ? conferencia.conferidaEm : conferencia.contas.find((c) => c.conta.id === conta)?.conferidaEm;
+  if (dia === null || dia === undefined) {
+    return conta === null ? 'Nenhum saldo conferido' : 'Esta conta ainda não foi conferida.';
+  }
+  const qual = conta === null && conferencia.emDiasDiferentes ? 'Conferência mais antiga:' : 'Conferido em';
+  return `No banco hoje, pelo app. ${qual} ${diaEMes(dia)}.`;
+}
+
+/** As contas que ainda não têm conferência, ou `null` se todas têm ou se nenhum saldo foi conferido. */
+export function textoSemConferencia({ conferidaEm, contasSemConferencia: n }: Conferencia): string | null {
+  if (conferidaEm === null || n === 0) return null;
+  return n === 1 ? '1 conta sem conferência' : `${n} contas sem conferência`;
+}
+
+/** O menor saldo da conta escolhida, mesmo positivo. */
+export function textoDoMenorSaldo({ menor }: MenorSaldo, ate: Dia, hoje: Dia): string {
+  return `Menor saldo até ${diaEMes(ate)}: ${reais(menor.saldoCentavos)} ${textoDoDia(menor.data, hoje)}`;
+}
+
+export function textoNenhumaNoVermelho(ate: Dia, { contasSemConferencia }: Conferencia): string {
+  const qual = contasSemConferencia > 0 ? 'Nenhuma conta conferida' : 'Nenhuma conta';
+  return `${qual} fica no vermelho até ${diaEMes(ate)}`;
+}
+
+/**
+ * A conta que fica no vermelho: quando entra, se ainda piora depois, e o menor saldo com o dia.
+ *
+ * @param noBanco o que se espera no banco hoje nela, ou `null` se não se sabe.
+ */
+export function textoNoVermelho(m: MenorSaldo, hoje: Dia, noBanco: number | null): string {
+  const nome = m.conta?.nome ?? 'O total das contas';
+  const valor = reais(m.menor.saldoCentavos);
+  const dia = textoDoDia(m.menor.data, hoje);
+  switch (avisoNoVermelho(m, hoje, noBanco)) {
+    case 'jaEsta':
+      return `${nome} já está em ${reais(noBanco ?? m.menor.saldoCentavos)}`;
+    case 'jaEstaEPiora':
+      return `${nome} já está no vermelho e chega a ${valor} ${dia}`;
+    case 'ficaHoje':
+      return `${nome} fica em ${valor} hoje, com o que falta pagar`;
+    case 'fica':
+      return `${nome} fica em ${valor} ${dia}`;
+    case 'entraEPiora':
+      return `${nome} entra no vermelho ${textoDoDia(m.primeiroNegativo ?? hoje, hoje)} e chega a ${valor} ${dia}`;
+  }
+}
+
+/** "hoje", ou "em 11/01". */
+function textoDoDia(dia: Dia, hoje: Dia): string {
+  return dia === hoje ? 'hoje' : `em ${diaEMes(dia)}`;
+}
+
+/** O valor de uma despesa sem o "-", onde o texto já diz que é gasto. */
+export function semSinal(centavos: number): string {
+  return reais(0 - centavos);
+}

@@ -9,6 +9,8 @@
   --texto-fraco: light-dark(#43474e, #c4c6cf);
   --borda: light-dark(#c4c6cf, #43474e);
   --erro: light-dark(#ba1a1a, #ffb4ab);
+  /* O amarelo da célula prevista da planilha. */
+  --previsto: light-dark(#fff0b3, #4d3f00);
   font-family: system-ui, sans-serif;
   line-height: 1.5;
 }
@@ -25,6 +27,7 @@ body {
 
 h1,
 h2,
+h3,
 p {
   margin: 0;
 }
@@ -35,6 +38,10 @@ h1 {
 
 h2 {
   font-size: 1.125rem;
+}
+
+h3 {
+  font-size: 1rem;
 }
 
 button {
@@ -88,7 +95,7 @@ button.discreto {
 
 main {
   width: 100%;
-  max-width: 720px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 24px 16px;
 }
@@ -128,21 +135,318 @@ section {
   color: var(--erro);
 }
 
-.lista {
-  width: 100%;
+.fraco,
+small {
+  color: var(--texto-fraco);
+  font-size: 0.875rem;
+}
+
+.negativo {
+  color: var(--erro);
+}
+
+.numero {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.semConexao:not(:empty) {
+  margin-bottom: 16px;
+  padding: 8px 16px;
+  border: 1px solid var(--erro);
+  border-radius: 12px;
+  color: var(--erro);
+}
+
+/* O fluxo de caixa. Os botões dele são linhas e cartões, e não o botão cheio da página. */
+.fluxo {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  gap: 12px;
+}
+
+.fluxo :where(button:not(.discreto)) {
+  min-height: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  text-align: left;
+}
+
+.contas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fluxo .conta {
+  display: grid;
+  align-content: center;
+  min-height: 56px;
+  padding: 6px 16px;
+  border-color: var(--borda);
+  background: var(--cartao);
+}
+
+.conta strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fluxo .conta[aria-pressed='true'] {
+  border-color: var(--azul);
+  box-shadow: inset 0 0 0 1px var(--azul);
+}
+
+.avisos {
+  display: grid;
+  gap: 8px;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--borda);
-  border-radius: 12px;
-  background: var(--cartao);
   list-style: none;
 }
 
-.lista li {
-  padding: 14px 16px;
+.fluxo .aviso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 16px;
+  border-color: var(--borda);
+}
+
+.fluxo .aviso.negativo {
+  border-color: currentcolor;
+  color: var(--erro);
+}
+
+.mes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.mes h2 {
+  min-width: 12em;
+  text-align: center;
+}
+
+.fluxo .seta {
+  width: 48px;
+  height: 48px;
+  font-size: 1.75rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.quadro {
+  overflow: hidden;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  background: var(--cartao);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 10px 12px;
+  overflow-wrap: break-word;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: var(--texto-fraco);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+tbody tr {
+  border-top: 1px solid var(--borda);
+}
+
+.previsto {
+  background: var(--previsto);
+}
+
+.descricao {
   overflow-wrap: anywhere;
 }
 
-.lista li + li {
+.descricao small {
+  display: block;
+}
+
+.curta {
+  white-space: nowrap;
+}
+
+.fluxo .abrir {
+  border-radius: 4px;
+  color: var(--azul);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+tr:has(.abrir) {
+  cursor: pointer;
+}
+
+.vazio {
+  padding: 16px;
   border-top: 1px solid var(--borda);
+  color: var(--texto-fraco);
+}
+
+/* Com menos que isto, os saldos de milhões não caberiam nas sete colunas. */
+@media (width >= 1000px) {
+  .estreita {
+    display: none !important;
+  }
+
+  .descricao {
+    width: 40%;
+    min-width: 14em;
+  }
+
+  .media {
+    min-width: 7em;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Cada linha como a do app: a descrição e o detalhe à esquerda, o valor e o saldo à direita. */
+@media (width < 1000px) {
+  main {
+    padding: 12px 16px;
+  }
+
+  .larga,
+  thead {
+    display: none !important;
+  }
+
+  table,
+  tbody {
+    display: block;
+  }
+
+  tbody tr {
+    display: grid;
+    grid-template: auto 1fr / minmax(0, 1fr) auto;
+    column-gap: 12px;
+    padding: 10px 12px;
+  }
+
+  tbody tr:first-child {
+    border-top: 0;
+  }
+
+  td {
+    padding: 0;
+  }
+
+  .descricao {
+    grid-row: 1 / span 2;
+  }
+
+  .saldo {
+    font-size: 0.875rem;
+  }
+
+  .contas {
+    flex-wrap: nowrap;
+    margin: 0 -16px;
+    padding: 0 16px 4px;
+    overflow-x: auto;
+  }
+
+  .conta {
+    flex-shrink: 0;
+    max-width: 70vw;
+  }
+
+  .conta span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.painel {
+  width: min(520px, 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: var(--fundo);
+  color: var(--texto);
+}
+
+.painel::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.conteudo {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.conteudo header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.conteudo h2 {
+  overflow-wrap: anywhere;
+}
+
+.total {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.compras {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compras li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--borda);
+}
+
+.compras li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.compras small {
+  display: block;
+}
+
+@media (width < 600px) {
+  .painel {
+    width: 100vw;
+  }
 }

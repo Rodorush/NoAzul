@@ -1,0 +1,106 @@
+import { ehDia } from '../regras/dias.ts';
+import type { Ancora, Cartao, Categoria, Compra, Conta, Lancamento } from '../regras/modelos.ts';
+
+/*
+ * Os documentos da casa como o Firestore os guarda, lidos com a tolerância do app: o documento em que falta um
+ * campo obrigatório, ou que tem um valor não reconhecido, vira `null` e fica fora da conta.
+ */
+
+/** Os campos de um documento, que as regras do Firestore conferem na gravação, mas o import e os scripts não. */
+export type Campos = Record<string, unknown>;
+
+export function contaDe(id: string, d: Campos): Conta | null {
+  const nome = texto(d.nome);
+  const tipo = umDe(d.tipo, ['caixa', 'investimento']);
+  if (nome === null || tipo === null || texto(d.titular) === null) return null;
+  // A conta gravada antes da marca segue o tipo, como a conta nova.
+  const fluxoDeCaixa = typeof d.fluxoDeCaixa === 'boolean' ? d.fluxoDeCaixa : tipo === 'caixa';
+  return { id, nome, tipo, arquivada: d.arquivada === true, fluxoDeCaixa };
+}
+
+export function cartaoDe(id: string, d: Campos): Cartao | null {
+  const nome = texto(d.nome);
+  const contaDebito = texto(d.contaDebito);
+  const diaFechamento = inteiro(d.diaFechamento);
+  const diaVencimento = inteiro(d.diaVencimento);
+  if (nome === null || texto(d.titular) === null) return null;
+  if (contaDebito === null || diaFechamento === null || diaVencimento === null) return null;
+  return { id, nome, contaDebito, diaFechamento, diaVencimento, arquivada: d.arquivada === true };
+}
+
+export function categoriaDe(id: string, d: Campos): Categoria | null {
+  const nome = texto(d.nome);
+  return nome === null ? null : { id, nome, mae: texto(d.mae), arquivada: d.arquivada === true };
+}
+
+export function lancamentoDe(id: string, d: Campos): Lancamento | null {
+  const data = dia(d.data);
+  const descricao = texto(d.descricao);
+  const valorCentavos = inteiro(d.valorCentavos);
+  const status = umDe(d.status, ['previsto', 'realizado']);
+  const natureza = umDe(d.natureza, ['receita', 'despesa', 'fatura', 'transferencia']);
+  const origem = umDe(d.origem, ['manual', 'import', 'captura']);
+  if (data === null || descricao === null || valorCentavos === null) return null;
+  if (status === null || natureza === null || origem === null) return null;
+  return {
+    id,
+    data,
+    descricao,
+    valorCentavos,
+    status,
+    natureza,
+    origem,
+    conta: texto(d.conta),
+    categoria: texto(d.categoria),
+    contraConta: texto(d.contraConta),
+    recorrencia: texto(d.recorrencia),
+    cartao: texto(d.cartao),
+    captura: texto(d.captura),
+  };
+}
+
+export function compraDe(id: string, d: Campos): Compra | null {
+  const cartao = texto(d.cartao);
+  const data = dia(d.data);
+  const descricao = texto(d.descricao);
+  const valorCentavos = inteiro(d.valorCentavos);
+  const parcelas = inteiro(d.parcelas);
+  const origem = umDe(d.origem, ['manual', 'import', 'captura']);
+  if (cartao === null || data === null || descricao === null) return null;
+  if (valorCentavos === null || parcelas === null || origem === null) return null;
+  return {
+    id,
+    cartao,
+    data,
+    descricao,
+    valorCentavos,
+    parcelas,
+    categoria: texto(d.categoria),
+    origem,
+    captura: texto(d.captura),
+    estornadaEm: dia(d.estornadaEm),
+  };
+}
+
+/** A âncora sem conta é a do caixa todo. O id do documento só junta a conta e a data. */
+export function ancoraDe(_id: string, d: Campos): Ancora | null {
+  const data = dia(d.data);
+  const valorCentavos = inteiro(d.valorCentavos);
+  return data === null || valorCentavos === null ? null : { conta: texto(d.conta), data, valorCentavos };
+}
+
+function texto(valor: unknown): string | null {
+  return typeof valor === 'string' ? valor : null;
+}
+
+function inteiro(valor: unknown): number | null {
+  return typeof valor === 'number' && Number.isSafeInteger(valor) ? valor : null;
+}
+
+function dia(valor: unknown): string | null {
+  return typeof valor === 'string' && ehDia(valor) ? valor : null;
+}
+
+function umDe<const T extends string>(valor: unknown, aceitos: readonly T[]): T | null {
+  return aceitos.find((aceito) => aceito === valor) ?? null;
+}

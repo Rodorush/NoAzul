@@ -2,7 +2,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Firebase, ligarFirebase } from '../firebase.ts';
 import { registrarFalha } from '../registro.ts';
-import { casaDe } from './casa.ts';
+import { casaDe, refazerConexao } from './casa.ts';
 import { entrarComGoogle, falhaDoLogin, sair } from './login.ts';
 import { FalhaDeRede } from './rede.ts';
 import { SESSAO_INICIAL, type Sessao, type Tela, telaDe } from './situacao.ts';
@@ -24,8 +24,8 @@ export type Acoes = {
   entrar: () => void;
   sair: () => void;
   tentarDeNovo: () => void;
-  /** A leitura da casa parou. Só o usuário tenta de novo: sozinha, a página repetiria sem fim. */
-  falharNaCasa: () => void;
+  /** A leitura da casa parou, pelo [erro]. Só o usuário tenta de novo: sozinha, a página repetiria sem fim. */
+  falharNaCasa: (erro: unknown) => void;
 };
 
 /** A tela da vez, o Firebase depois de ligado e o que os botões fazem. */
@@ -86,9 +86,10 @@ export function useSessao(): { tela: Tela; firebase: Firebase | null; acoes: Aco
   }, [firebase, uid, tentativa, mudar]);
 
   const tentarDeNovo = useCallback(() => {
+    if (firebase) refazerConexao(firebase.db);
     setSessao((s) => ({ ...s, firebase: s.firebase === 'pronto' ? 'pronto' : 'esperando', casa: 'esperando' }));
     setTentativa((n) => n + 1);
-  }, []);
+  }, [firebase]);
 
   // O Firebase leva segundos para notar a janela fechada, e o botão segue valendo nesse meio-tempo: a nova
   // tentativa cancela a anterior, que não muda mais a tela.
@@ -105,7 +106,7 @@ export function useSessao(): { tela: Tela; firebase: Firebase | null; acoes: Aco
     });
   }, [firebase, mudar]);
 
-  const falharNaCasa = useCallback(() => mudar({ casa: 'erro' }), [mudar]);
+  const falharNaCasa = useCallback((erro: unknown) => mudar({ casa: etapaDaFalha(erro) }), [mudar]);
 
   const encerrar = useCallback(() => {
     if (firebase) sair(firebase.auth).catch((e: unknown) => registrarFalha('sair', e));

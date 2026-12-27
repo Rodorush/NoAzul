@@ -1,14 +1,5 @@
-import {
-  collection,
-  type Firestore,
-  getDocsFromServer,
-  limit,
-  onSnapshot,
-  query,
-  type Unsubscribe,
-  where,
-} from 'firebase/firestore';
-import { codigoDoErro } from '../registro.ts';
+import { collection, disableNetwork, enableNetwork, type Firestore, getDocsFromServer, limit, query, where } from 'firebase/firestore';
+import { codigoDoErro, registrarFalha } from '../registro.ts';
 import { comPrazo, FalhaDeRede } from './rede.ts';
 
 const PRAZO_MS = 10_000;
@@ -31,33 +22,10 @@ export async function casaDe(db: Firestore, uid: string): Promise<string | null>
   }
 }
 
-/** O que a tela mostra de uma conta da casa. */
-export type Conta = { id: string; nome: string };
-
-/** Ordem dos nomes na tela, sem diferença de caixa. É a do app. */
-const ordem = new Intl.Collator('pt-BR', { sensitivity: 'accent' });
-
 /**
- * Observa as contas ativas da casa, em ordem de nome.
- *
- * @param aoMudar recebe `null` enquanto o servidor não respondeu: uma lista vazia do cache não é resposta.
+ * Troca a conexão com o Firestore por uma nova. A que trava sem cair, como na troca do Wi-Fi pelo 4G, seria
+ * usada de novo pela próxima leitura. As duas chamadas entram na fila do Firestore, antes dessa leitura.
  */
-export function observarContas(
-  db: Firestore,
-  hid: string,
-  aoMudar: (contas: Conta[] | null) => void,
-  aoFalhar: (erro: unknown) => void,
-): Unsubscribe {
-  return onSnapshot(
-    collection(db, 'households', hid, 'accounts'),
-    { includeMetadataChanges: true },
-    (lidas) => {
-      if (lidas.empty && lidas.metadata.fromCache) return aoMudar(null);
-      const contas = lidas.docs
-        .filter((d) => typeof d.get('nome') === 'string' && d.get('arquivada') !== true)
-        .map((d) => ({ id: d.id, nome: d.get('nome') as string }));
-      aoMudar(contas.sort((a, b) => ordem.compare(a.nome, b.nome)));
-    },
-    aoFalhar,
-  );
+export function refazerConexao(db: Firestore): void {
+  Promise.all([disableNetwork(db), enableNetwork(db)]).catch((e: unknown) => registrarFalha('refazerConexao', e));
 }

@@ -1,6 +1,6 @@
 import { useSessao } from './sessao/useSessao.ts';
-import { Casa } from './telas/Casa.tsx';
 import { Falha } from './telas/Falha.tsx';
+import { FluxoDeCaixa } from './telas/fluxo/FluxoDeCaixa.tsx';
 import { Login } from './telas/Login.tsx';
 import { Moldura } from './telas/Moldura.tsx';
 import { SemCasa } from './telas/SemCasa.tsx';
@@ -32,7 +32,7 @@ export function App() {
     case 'casa':
       return (
         <Moldura usuario={tela.usuario} aoSair={acoes.sair}>
-          {firebase && <Casa key={tela.hid} db={firebase.db} hid={tela.hid} aoFalhar={acoes.falharNaCasa} />}
+          {firebase && <FluxoDeCaixa key={tela.hid} db={firebase.db} hid={tela.hid} aoFalhar={acoes.falharNaCasa} />}
         </Moldura>
       );
   }

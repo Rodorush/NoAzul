@@ -7,7 +7,7 @@ const FIRESTORE = 'http://127.0.0.1:8080';
 const PROJETO = 'demo-noazul';
 const DOCUMENTOS = `projects/${PROJETO}/databases/(default)/documents`;
 
-type Valor = string | boolean | string[];
+type Valor = string | number | boolean | string[];
 
 async function chamar(metodo: string, url: string, corpo?: unknown): Promise<unknown> {
   const resposta = await fetch(url, {
@@ -41,6 +41,8 @@ export async function criarContaGoogle(nome: string): Promise<string> {
 const paraFirestore = (valor: Valor): object => {
   if (typeof valor === 'string') return { stringValue: valor };
   if (typeof valor === 'boolean') return { booleanValue: valor };
+  // Os centavos e os dias, sempre inteiros, como o app grava.
+  if (typeof valor === 'number') return { integerValue: String(valor) };
   return { arrayValue: { values: valor.map(paraFirestore) } };
 };
 
@@ -48,6 +50,11 @@ const paraFirestore = (valor: Valor): object => {
 export async function gravar(caminho: string, dados: Record<string, Valor>): Promise<void> {
   const fields = Object.fromEntries(Object.entries(dados).map(([campo, valor]) => [campo, paraFirestore(valor)]));
   await chamar('PATCH', `${FIRESTORE}/v1/${DOCUMENTOS}/${caminho}`, { fields });
+}
+
+/** Apaga o documento em [caminho]. */
+export async function apagar(caminho: string): Promise<void> {
+  await chamar('DELETE', `${FIRESTORE}/v1/${DOCUMENTOS}/${caminho}`);
 }
 
 /** Troca as regras do emulador pelas de [texto]. Sem ele, voltam as do repositório. */

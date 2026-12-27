@@ -1,0 +1,92 @@
+import { collection, type Firestore, onSnapshot, type Unsubscribe } from 'firebase/firestore';
+import type { Casa } from '../regras/modelos.ts';
+import { FalhaDeRede } from '../sessao/rede.ts';
+import { ancoraDe, type Campos, cartaoDe, categoriaDe, compraDe, contaDe, lancamentoDe } from './leitura.ts';
+
+const PRAZO_MS = 10_000;
+
+/** Ordem dos nomes na tela, sem diferença de caixa. É a das listas de cadastro do app. */
+const ordem = new Intl.Collator('pt-BR', { sensitivity: 'accent' });
+
+/** @property aoVivo `false` com a conexão perdida: a casa é a de antes de ela cair. */
+export type CasaLida = { casa: Casa; aoVivo: boolean };
+
+/** Cada parte da casa com a coleção dela em `households/{hid}`. */
+const COLECOES = {
+  contas: 'accounts',
+  cartoes: 'cards',
+  categorias: 'categories',
+  lancamentos: 'transactions',
+  compras: 'purchases',
+  ancoras: 'anchors',
+} as const satisfies Record<keyof Casa, string>;
+
+type Parte = keyof typeof COLECOES;
+type Documento = { id: string; campos: Campos };
+
+/**
+ * Observa a casa inteira, uma escuta por coleção. A conta de um mês precisa do previsto de qualquer data e das
+ * compras parceladas antigas, e com tudo na memória a troca de mês é imediata.
+ *
+ * Nada chega antes de o servidor responder por todas as coleções: um saldo com uma parte da casa estaria
+ * errado. Depois disso, a queda da conexão mantém a casa, com `aoVivo` em `false`.
+ *
+ * @param aoFalhar chamado uma vez só, e a escuta para: o servidor recusou a leitura ou, com [FalhaDeRede], não
+ * respondeu no prazo.
+ */
+export function observarCasa(
+  db: Firestore,
+  hid: string,
+  aoMudar: (lida: CasaLida) => void,
+  aoFalhar: (erro: unknown) => void,
+): Unsubscribe {
+  const partes = new Map<Parte, { documentos: Documento[]; aoVivo: boolean }>();
+  const nomes = Object.keys(COLECOES) as Parte[];
+  let parado = false;
+
+  const parar = () => {
+    parado = true;
+    clearTimeout(prazo);
+    for (const escuta of escutas) escuta();
+  };
+  const falhar = (erro: unknown) => {
+    if (parado) return;
+    parar();
+    aoFalhar(erro);
+  };
+
+  const prazo = setTimeout(() => falhar(new FalhaDeRede()), PRAZO_MS);
+  const escutas = nomes.map((parte) =>
+    onSnapshot(
+      collection(db, 'households', hid, COLECOES[parte]),
+      { includeMetadataChanges: true },
+      (lidos) => {
+        if (parado) return;
+        const aoVivo = !lidos.metadata.fromCache;
+        // A lista vazia ou incompleta da memória não é resposta do servidor.
+        if (!aoVivo && !partes.has(parte)) return;
+        partes.set(parte, { documentos: lidos.docs.map((d) => ({ id: d.id, campos: d.data() })), aoVivo });
+        if (partes.size < nomes.length) return;
+        clearTimeout(prazo);
+        const documentos = (p: Parte) => partes.get(p)?.documentos ?? [];
+        aoMudar({ casa: montarCasa(documentos), aoVivo: [...partes.values()].every((p) => p.aoVivo) });
+      },
+      falhar,
+    ),
+  );
+  return parar;
+}
+
+/** A casa a partir dos documentos de cada coleção, na ordem do id. As contas vêm em ordem de nome. */
+export function montarCasa(documentos: (parte: Parte) => readonly Documento[]): Casa {
+  const ler = <T>(parte: Parte, de: (id: string, campos: Campos) => T | null): T[] =>
+    documentos(parte).flatMap(({ id, campos }) => de(id, campos) ?? []);
+  return {
+    contas: ler('contas', contaDe).sort((a, b) => ordem.compare(a.nome, b.nome)),
+    cartoes: ler('cartoes', cartaoDe),
+    categorias: ler('categorias', categoriaDe),
+    lancamentos: ler('lancamentos', lancamentoDe),
+    compras: ler('compras', compraDe),
+    ancoras: ler('ancoras', ancoraDe),
+  };
+}
