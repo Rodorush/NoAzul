@@ -63,7 +63,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Fazer os cartões do C3 que faltam, nesta ordem: alerta do menor saldo e autocompletar no lançamento manual. O da projeção da fatura aberta (https://trello.com/c/PNHmyTOA) está em `Em teste`, à espera do OK do usuário.
+1. Fazer os cartões do C3 que faltam, nesta ordem: alerta do menor saldo e autocompletar no lançamento manual.
    - O plano do alerta precisa decidir o que fazer com a fatura que ainda não abriu: sem ela, o mês seguinte aparece com mais saldo do que vai ter.
 2. Abrir o C5.
 3. Com o MVP pronto, começar o uso diário por uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
