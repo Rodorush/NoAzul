@@ -137,6 +137,8 @@ class MenorSaldoTest {
         assertEquals(AvisoNoVermelho.JA_ESTA, aviso(-2_000))
         assertEquals(AvisoNoVermelho.JA_ESTA_E_PIORA, aviso(-2_000, depois))
         assertEquals(AvisoNoVermelho.JA_ESTA_E_PIORA, aviso(-2_000, atrasado))
+        // O que falta receber hoje melhora o saldo sem tirá-lo do vermelho: ele não piora.
+        assertEquals(AvisoNoVermelho.JA_ESTA, aviso(-2_000, previsto(hoje, 500)))
         // Há R$ 100,00 no banco, e o atrasado de R$ 120,00 ainda não saiu.
         assertEquals(AvisoNoVermelho.FICA_HOJE, aviso(10_000, atrasado))
         assertEquals(AvisoNoVermelho.ENTRA_E_PIORA, aviso(10_000, atrasado, depois))

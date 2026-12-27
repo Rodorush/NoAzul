@@ -23,7 +23,7 @@ data class MenorSaldo(val conta: Conta?, val menor: SaldoDoDia, val primeiroNega
      */
     fun aviso(hoje: LocalDate, noBanco: Long?): AvisoNoVermelho = when {
         noBanco != null && noBanco < 0 && primeiroNegativo == hoje ->
-            if (menor.data == hoje && menor.saldoCentavos == noBanco) AvisoNoVermelho.JA_ESTA else AvisoNoVermelho.JA_ESTA_E_PIORA
+            if (menor.saldoCentavos < noBanco) AvisoNoVermelho.JA_ESTA_E_PIORA else AvisoNoVermelho.JA_ESTA
         menor.data == hoje -> AvisoNoVermelho.FICA_HOJE
         primeiroNegativo == null || primeiroNegativo == menor.data -> AvisoNoVermelho.FICA
         else -> AvisoNoVermelho.ENTRA_E_PIORA
@@ -32,7 +32,7 @@ data class MenorSaldo(val conta: Conta?, val menor: SaldoDoDia, val primeiroNega
 
 /** As formas do aviso da conta que fica no vermelho ([MenorSaldo.aviso]). */
 enum class AvisoNoVermelho {
-    /** O banco já mostra o menor saldo do período. */
+    /** O banco já mostra saldo negativo, e ele não piora: o pior é o do banco. */
     JA_ESTA,
 
     /** O banco já mostra saldo negativo, e ele ainda piora. */

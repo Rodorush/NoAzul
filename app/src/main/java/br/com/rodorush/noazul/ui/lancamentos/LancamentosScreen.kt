@@ -534,7 +534,7 @@ private fun textoNoVermelho(m: MenorSaldo, hoje: LocalDate, noBanco: Long?): Str
     val valor = Dinheiro.formatar(m.menor.saldoCentavos)
     val dia = textoDoDia(m.menor.data, hoje)
     return when (m.aviso(hoje, noBanco)) {
-        AvisoNoVermelho.JA_ESTA -> stringResource(R.string.menor_saldo_ja_esta, nome, valor)
+        AvisoNoVermelho.JA_ESTA -> stringResource(R.string.menor_saldo_ja_esta, nome, Dinheiro.formatar(noBanco ?: m.menor.saldoCentavos))
         AvisoNoVermelho.JA_ESTA_E_PIORA -> stringResource(R.string.menor_saldo_ja_no_vermelho, nome, valor, dia)
         AvisoNoVermelho.FICA_HOJE -> stringResource(R.string.menor_saldo_fica_hoje, nome, valor)
         AvisoNoVermelho.FICA -> stringResource(R.string.menor_saldo_fica, nome, valor, dia)
