@@ -1,0 +1,419 @@
+{
+  "sobre": "O que impede um lançamento de ser salvo. Cada pergunta troca em \"lancamento\" os campos de \"com\". \"gravado\" troca nele os do que já está no servidor, e sem \"gravado\" o lançamento é novo. Sem \"erro\", ele pode ser salvo.",
+  "casa": {
+    "hoje": "2026-12-17",
+    "contas": [
+      { "id": "corrente", "tipo": "caixa" },
+      { "id": "antiga", "tipo": "caixa", "arquivada": true },
+      { "id": "caixinha", "tipo": "investimento", "fluxoDeCaixa": true },
+      { "id": "reserva", "tipo": "investimento" },
+      { "id": "paralela", "tipo": "caixa", "fluxoDeCaixa": false }
+    ],
+    "cartoes": [
+      { "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28 },
+      { "id": "velho", "nome": "Velho", "contaDebito": "corrente", "diaFechamento": 5, "diaVencimento": 12, "arquivada": true }
+    ],
+    "categorias": [{ "id": "transporte" }, { "id": "uber", "mae": "transporte" }, { "id": "velha", "arquivada": true }]
+  },
+  "casos": [
+    {
+      "nome": "receita e despesa valem com ou sem conta e categoria",
+      "lancamento": {
+        "id": "m1",
+        "data": "2026-12-20",
+        "descricao": "Mercado",
+        "valorCentavos": -12345,
+        "status": "previsto",
+        "natureza": "despesa"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": {} },
+          { "com": { "natureza": "receita", "valorCentavos": 500000 } },
+          { "com": { "conta": "corrente", "categoria": "uber" } },
+          { "com": { "categoria": "transporte" } }
+        ]
+      }
+    },
+    {
+      "nome": "a conta e a categoria arquivadas continuam valendo",
+      "lancamento": {
+        "id": "m1",
+        "data": "2026-12-20",
+        "descricao": "Mercado",
+        "valorCentavos": -12345,
+        "status": "previsto",
+        "natureza": "despesa"
+      },
+      "esperado": { "validarLancamento": [{ "com": { "conta": "antiga", "categoria": "velha" } }] }
+    },
+    {
+      "nome": "a descrição tem de 1 a 200 caracteres",
+      "lancamento": {
+        "id": "m1",
+        "data": "2026-12-20",
+        "descricao": "Mercado",
+        "valorCentavos": -12345,
+        "status": "previsto",
+        "natureza": "despesa"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": { "descricao": "" }, "erro": "descricaoVazia" },
+          { "com": { "descricao": "  " }, "erro": "descricaoVazia" },
+          {
+            "com": {
+              "descricao": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            },
+            "erro": "descricaoLonga"
+          },
+          {
+            "com": {
+              "descricao": "çççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççç"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o valor é diferente de zero e tem o sinal da natureza",
+      "lancamento": {
+        "id": "m1",
+        "data": "2026-12-20",
+        "descricao": "Mercado",
+        "valorCentavos": -12345,
+        "status": "previsto",
+        "natureza": "despesa"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": { "valorCentavos": 0 }, "erro": "valorInvalido" },
+          { "com": { "valorCentavos": 100 }, "erro": "valorInvalido" },
+          { "com": { "natureza": "receita", "valorCentavos": -100 }, "erro": "valorInvalido" },
+          { "com": { "natureza": "receita", "valorCentavos": 0 }, "erro": "valorInvalido" }
+        ]
+      }
+    },
+    {
+      "nome": "a conta é do fluxo de caixa, de qualquer tipo, e a categoria existe",
+      "lancamento": {
+        "id": "m1",
+        "data": "2026-12-20",
+        "descricao": "Mercado",
+        "valorCentavos": -12345,
+        "status": "previsto",
+        "natureza": "despesa"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": { "conta": "caixinha" } },
+          { "com": { "conta": "reserva" }, "erro": "contaInvalida" },
+          { "com": { "conta": "paralela" }, "erro": "contaInvalida" },
+          { "com": { "conta": "sumiu" }, "erro": "contaInvalida" },
+          { "com": { "categoria": "sumiu" }, "erro": "categoriaInvalida" }
+        ]
+      }
+    },
+    {
+      "nome": "a conta que saiu do fluxo vale no que já estava nela, e nada passa para ela",
+      "lancamento": {
+        "id": "m1",
+        "data": "2026-12-20",
+        "descricao": "Mercado",
+        "valorCentavos": -12345,
+        "status": "previsto",
+        "natureza": "despesa"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": { "conta": "paralela", "descricao": "Feira" }, "gravado": { "conta": "paralela" } },
+          { "com": { "conta": "paralela" }, "gravado": { "conta": "corrente" }, "erro": "contaInvalida" },
+          { "com": { "conta": "paralela" }, "gravado": {}, "erro": "contaInvalida" }
+        ]
+      }
+    },
+    {
+      "nome": "o realizado vai até hoje, e o previsto futuro vale",
+      "lancamento": {
+        "id": "m1",
+        "data": "2026-12-20",
+        "descricao": "Mercado",
+        "valorCentavos": -12345,
+        "status": "previsto",
+        "natureza": "despesa"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": { "status": "realizado" }, "erro": "realizadoFuturo" },
+          { "com": { "status": "realizado", "data": "2026-12-18" }, "erro": "realizadoFuturo" },
+          { "com": { "status": "realizado", "data": "2026-12-17" } },
+          { "com": { "status": "realizado", "data": "2026-11-17" } },
+          { "com": { "data": "2026-11-17" } }
+        ]
+      }
+    },
+    {
+      "nome": "à mão, só receita, despesa e transferência, e a contraConta só na transferência",
+      "lancamento": {
+        "id": "m1",
+        "data": "2026-12-20",
+        "descricao": "Mercado",
+        "valorCentavos": -12345,
+        "status": "previsto",
+        "natureza": "despesa"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": { "natureza": "fatura" }, "erro": "naturezaInvalida" },
+          { "com": { "contraConta": "reserva" }, "erro": "naturezaInvalida" },
+          { "com": { "cartao": "azul" }, "erro": "naturezaInvalida" },
+          { "com": { "origem": "import" }, "erro": "naturezaInvalida" },
+          { "com": { "origem": "captura", "captura": "x1" }, "erro": "naturezaInvalida" }
+        ]
+      }
+    },
+    {
+      "nome": "o vínculo com a recorrência não se põe, não se troca e não se tira",
+      "lancamento": {
+        "id": "aluguel-2026-12",
+        "data": "2026-12-20",
+        "descricao": "Mercado",
+        "valorCentavos": -12345,
+        "status": "previsto",
+        "natureza": "despesa",
+        "recorrencia": "aluguel"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": { "status": "realizado", "data": "2026-12-17" }, "gravado": {} },
+          { "com": { "valorCentavos": -1 }, "gravado": {} },
+          { "com": { "recorrencia": null }, "gravado": {}, "erro": "recorrenciaImutavel" },
+          { "com": { "recorrencia": "outra" }, "gravado": {}, "erro": "recorrenciaImutavel" },
+          { "com": {}, "gravado": { "recorrencia": null }, "erro": "recorrenciaImutavel" },
+          { "com": {}, "erro": "recorrenciaImutavel" }
+        ]
+      }
+    },
+    {
+      "nome": "a transferência vale entre uma conta do fluxo e outra conta da casa",
+      "lancamento": {
+        "id": "m1",
+        "data": "2026-12-20",
+        "descricao": "Aporte",
+        "valorCentavos": -30000,
+        "status": "previsto",
+        "natureza": "transferencia",
+        "conta": "corrente",
+        "contraConta": "reserva"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": {} },
+          { "com": { "valorCentavos": 10000 } },
+          { "com": { "contraConta": "caixinha" } },
+          { "com": { "contraConta": "paralela" } },
+          { "com": { "contraConta": "antiga" } },
+          { "com": { "conta": "caixinha", "contraConta": "corrente" } },
+          { "com": { "valorCentavos": 0 }, "erro": "valorInvalido" }
+        ]
+      }
+    },
+    {
+      "nome": "a conta da transferência é do fluxo, ou a que ela já tinha",
+      "lancamento": {
+        "id": "m1",
+        "data": "2026-12-20",
+        "descricao": "Aporte",
+        "valorCentavos": -30000,
+        "status": "previsto",
+        "natureza": "transferencia",
+        "conta": "corrente",
+        "contraConta": "reserva"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": { "conta": null }, "erro": "contaInvalida" },
+          { "com": { "conta": "paralela" }, "erro": "contaInvalida" },
+          { "com": { "conta": "reserva", "contraConta": "corrente" }, "erro": "contaInvalida" },
+          { "com": { "conta": "paralela", "descricao": "Reserva" }, "gravado": { "conta": "paralela" } }
+        ]
+      }
+    },
+    {
+      "nome": "a contraConta da transferência é outra conta que existe",
+      "lancamento": {
+        "id": "m1",
+        "data": "2026-12-20",
+        "descricao": "Aporte",
+        "valorCentavos": -30000,
+        "status": "previsto",
+        "natureza": "transferencia",
+        "conta": "corrente",
+        "contraConta": "reserva"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": { "contraConta": null }, "erro": "contraContaInvalida" },
+          { "com": { "contraConta": "corrente" }, "erro": "contraContaInvalida" },
+          { "com": { "contraConta": "sumiu" }, "erro": "contraContaInvalida" }
+        ]
+      }
+    },
+    {
+      "nome": "a fatura vale no id do mês e na conta de débito do cartão, mesmo arquivado",
+      "lancamento": {
+        "id": "fatura-azul-2026-12",
+        "data": "2026-12-28",
+        "descricao": "Fatura Azul",
+        "valorCentavos": -12345,
+        "status": "previsto",
+        "natureza": "fatura",
+        "conta": "corrente",
+        "cartao": "azul"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": {} },
+          { "com": { "valorCentavos": -99999 }, "gravado": {} },
+          { "com": { "status": "realizado", "data": "2026-12-17" } },
+          { "com": { "id": "fatura-velho-2027-01", "cartao": "velho" } }
+        ]
+      }
+    },
+    {
+      "nome": "a fatura não bate com o cartão",
+      "lancamento": {
+        "id": "fatura-azul-2026-12",
+        "data": "2026-12-28",
+        "descricao": "Fatura Azul",
+        "valorCentavos": -12345,
+        "status": "previsto",
+        "natureza": "fatura",
+        "conta": "corrente",
+        "cartao": "azul"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": { "id": "fatura-sumiu-2026-12", "cartao": "sumiu" }, "erro": "cartaoInvalido" },
+          { "com": { "id": "f1" }, "erro": "cartaoInvalido" },
+          { "com": { "id": "fatura-azul-2026-13" }, "erro": "cartaoInvalido" },
+          { "com": { "id": "fatura-azul-2026-1" }, "erro": "cartaoInvalido" },
+          { "com": { "id": "fatura-velho-2026-12" }, "erro": "cartaoInvalido" },
+          { "com": { "id": "fatura-azul-2026-12-x" }, "erro": "cartaoInvalido" },
+          { "com": { "conta": "caixinha" }, "erro": "cartaoInvalido" },
+          { "com": { "conta": null }, "erro": "cartaoInvalido" }
+        ]
+      }
+    },
+    {
+      "nome": "a fatura gravada numa conta que deixou de ser a de débito continua nela",
+      "lancamento": {
+        "id": "fatura-azul-2026-12",
+        "data": "2026-12-28",
+        "descricao": "Fatura Azul",
+        "valorCentavos": -12345,
+        "status": "previsto",
+        "natureza": "fatura",
+        "conta": "corrente",
+        "cartao": "azul"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": { "conta": "caixinha", "valorCentavos": -1 }, "gravado": { "conta": "caixinha" } },
+          { "com": { "conta": "caixinha" }, "gravado": {}, "erro": "cartaoInvalido" }
+        ]
+      }
+    },
+    {
+      "nome": "a fatura tem valor negativo, cartão e nenhuma recorrência",
+      "lancamento": {
+        "id": "fatura-azul-2026-12",
+        "data": "2026-12-28",
+        "descricao": "Fatura Azul",
+        "valorCentavos": -12345,
+        "status": "previsto",
+        "natureza": "fatura",
+        "conta": "corrente",
+        "cartao": "azul"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": { "valorCentavos": 100 }, "erro": "valorInvalido" },
+          { "com": { "valorCentavos": 0 }, "erro": "valorInvalido" },
+          { "com": { "cartao": null }, "erro": "naturezaInvalida" },
+          { "com": { "recorrencia": "aluguel" }, "erro": "recorrenciaImutavel" }
+        ]
+      }
+    },
+    {
+      "nome": "no que veio da planilha, só a categoria muda",
+      "lancamento": {
+        "id": "imp-1",
+        "data": "2026-12-20",
+        "descricao": "Mercado",
+        "valorCentavos": -12345,
+        "status": "realizado",
+        "natureza": "despesa",
+        "origem": "import"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": { "categoria": "uber" }, "gravado": {} },
+          { "com": {}, "gravado": { "categoria": "uber" } },
+          { "com": { "valorCentavos": -1 }, "gravado": {}, "erro": "importadoImutavel" },
+          { "com": { "status": "previsto" }, "gravado": {}, "erro": "importadoImutavel" },
+          { "com": { "origem": "manual" }, "gravado": {}, "erro": "importadoImutavel" },
+          { "com": { "categoria": "sumiu" }, "gravado": {}, "erro": "categoriaInvalida" }
+        ]
+      }
+    },
+    {
+      "nome": "no que veio do push, só a categoria muda",
+      "lancamento": {
+        "id": "cap-x1",
+        "data": "2026-12-16",
+        "descricao": "Mercado",
+        "valorCentavos": -12345,
+        "status": "realizado",
+        "natureza": "despesa",
+        "origem": "captura",
+        "captura": "x1"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": { "categoria": "uber" }, "gravado": {} },
+          { "com": {}, "gravado": { "categoria": "uber" } },
+          { "com": { "valorCentavos": -1 }, "gravado": {}, "erro": "doPushImutavel" },
+          { "com": { "descricao": "Outra" }, "gravado": {}, "erro": "doPushImutavel" },
+          { "com": { "data": "2026-12-15" }, "gravado": {}, "erro": "doPushImutavel" },
+          { "com": { "origem": "manual" }, "gravado": {}, "erro": "doPushImutavel" },
+          { "com": { "categoria": "sumiu" }, "gravado": {}, "erro": "categoriaInvalida" }
+        ]
+      }
+    },
+    {
+      "nome": "com mais de um erro, aparece o primeiro na ordem do formulário",
+      "lancamento": {
+        "id": "m1",
+        "data": "2026-12-20",
+        "descricao": "Aporte",
+        "valorCentavos": -30000,
+        "status": "previsto",
+        "natureza": "transferencia",
+        "conta": "corrente",
+        "contraConta": "reserva"
+      },
+      "esperado": {
+        "validarLancamento": [
+          { "com": { "natureza": "despesa", "recorrencia": "x", "descricao": "" }, "erro": "naturezaInvalida" },
+          { "com": { "recorrencia": "x", "descricao": "" }, "erro": "recorrenciaImutavel" },
+          { "com": { "descricao": "", "valorCentavos": 0 }, "erro": "descricaoVazia" },
+          { "com": { "valorCentavos": 0, "status": "realizado" }, "erro": "valorInvalido" },
+          { "com": { "status": "realizado", "conta": null }, "erro": "realizadoFuturo" },
+          { "com": { "conta": "paralela", "contraConta": "paralela" }, "erro": "contaInvalida" },
+          { "com": { "contraConta": "corrente", "categoria": "sumiu" }, "erro": "contraContaInvalida" }
+        ]
+      }
+    }
+  ]
+}

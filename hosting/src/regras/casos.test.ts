@@ -4,11 +4,16 @@ import { casaNoDia, movimentoDe } from './casaNoDia.ts';
 import type { Conferencia } from './conferencia.ts';
 import type { Dia, Mes } from './dias.ts';
 import { feriados, proximoUtil } from './diasUteis.ts';
+import { centavosDe, paraEditar } from './dinheiro.ts';
+import { documentoDaCompra, documentoDoLancamento } from './documento.ts';
 import { aberta, type Fatura, faturasDe } from './faturas.ts';
 import { desde, fluxoDoMes } from './fluxoDoMes.ts';
 import { avisoNoVermelho, type MenorSaldo, type MenoresSaldos } from './menorSaldo.ts';
-import type { Ancora, Cartao, Casa, Compra, Conta, Lancamento } from './modelos.ts';
+import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento } from './modelos.ts';
+import { realizado } from './realizar.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
+import { deEPara, transferencia } from './transferencia.ts';
+import { validarCompra, validarLancamento } from './validacao.ts';
 
 /*
  * Os casos de `casos/`, na raiz do repositório: casas inventadas com o resultado esperado. O app lê os mesmos
@@ -19,7 +24,9 @@ import { type Movimento, projetar } from './saldoProjetado.ts';
 type Json = Record<string, unknown>;
 
 const PASTA = new URL('../../../casos/', import.meta.url);
-const DA_CASA = ['hoje', 'contas', 'cartoes', 'ancoras', 'compras', 'lancamentos', 'noBanco'];
+const DA_CASA = ['hoje', 'contas', 'cartoes', 'categorias', 'ancoras', 'compras', 'lancamentos', 'noBanco'];
+/** O lançamento e a compra das perguntas de validação e de gravação. */
+const DAS_PERGUNTAS = ['lancamento', 'compra'];
 
 /** O campo escrito errado reprova, em vez de sumir da conta. */
 function soComOsCampos(json: Json, campos: readonly string[]): void {
@@ -27,35 +34,36 @@ function soComOsCampos(json: Json, campos: readonly string[]): void {
   if (estranhos.length > 0) throw new Error(`campo desconhecido: ${estranhos}`);
 }
 
-/** Os itens da lista [campo] do caso, com os [padroes] no que falta. O campo sem padrão é obrigatório. */
-function lista<T extends Json>(caso: Json, campo: string, obrigatorios: string[], padroes: (item: Json) => Json): T[] {
-  return ((caso[campo] ?? []) as Json[]).map((item) => {
-    const base = padroes(item);
-    soComOsCampos(item, [...obrigatorios, ...Object.keys(base)]);
-    for (const nome of obrigatorios) if (item[nome] === undefined) throw new Error(`falta ${nome} em ${campo}`);
-    return { ...base, ...item } as T;
-  });
+/** O [item] do caso com os [padroes] no que falta. O campo sem padrão é obrigatório. */
+function lido<T extends Json>(item: Json, obrigatorios: string[], padroes: Json): T {
+  soComOsCampos(item, [...obrigatorios, ...Object.keys(padroes)]);
+  for (const nome of obrigatorios) if (item[nome] === undefined) throw new Error(`falta ${nome} em ${item.id}`);
+  return { ...padroes, ...item } as T;
 }
 
-function ler(caso: Json) {
-  const contas = lista<Conta>(caso, 'contas', ['id', 'tipo'], (c) => ({
-    nome: c.id,
-    arquivada: false,
-    fluxoDeCaixa: c.tipo === 'caixa',
-  }));
-  const cartoes = lista<Cartao>(caso, 'cartoes', ['id', 'nome', 'contaDebito', 'diaFechamento', 'diaVencimento'], () => ({
-    arquivada: false,
-  }));
-  const ancoras = lista<Ancora>(caso, 'ancoras', ['data', 'valorCentavos'], () => ({ conta: null }));
-  const compras = lista<Compra>(caso, 'compras', ['id', 'cartao', 'data', 'valorCentavos'], (c) => ({
+const lista = (caso: Json, campo: string) => (caso[campo] ?? []) as Json[];
+
+const contaDe = (c: Json) =>
+  lido<Conta>(c, ['id', 'tipo'], { nome: c.id, arquivada: false, fluxoDeCaixa: c.tipo === 'caixa' });
+
+const cartaoDe = (c: Json) => lido<Cartao>(c, ['id', 'nome', 'contaDebito', 'diaFechamento', 'diaVencimento'], { arquivada: false });
+
+const categoriaDe = (c: Json) => lido<Categoria>(c, ['id'], { nome: c.id, mae: null, arquivada: false });
+
+const ancoraDe = (a: Json) => lido<Ancora>(a, ['data', 'valorCentavos'], { conta: null });
+
+const compraDe = (c: Json) =>
+  lido<Compra>(c, ['id', 'cartao', 'data', 'valorCentavos'], {
     descricao: c.id,
     parcelas: 1,
     categoria: null,
     origem: 'manual',
     captura: null,
     estornadaEm: null,
-  }));
-  const lancamentos = lista<Lancamento>(caso, 'lancamentos', ['id', 'data', 'valorCentavos', 'status'], (l) => ({
+  });
+
+const lancamentoDe = (l: Json) =>
+  lido<Lancamento>(l, ['id', 'data', 'valorCentavos', 'status'], {
     descricao: l.id,
     natureza: (l.valorCentavos as number) > 0 ? 'receita' : 'despesa',
     origem: 'manual',
@@ -65,8 +73,17 @@ function ler(caso: Json) {
     recorrencia: null,
     cartao: null,
     captura: null,
-  }));
-  const casa: Casa = { contas, cartoes, categorias: [], lancamentos, compras, ancoras };
+  });
+
+function ler(caso: Json) {
+  const casa: Casa = {
+    contas: lista(caso, 'contas').map(contaDe),
+    cartoes: lista(caso, 'cartoes').map(cartaoDe),
+    categorias: lista(caso, 'categorias').map(categoriaDe),
+    lancamentos: lista(caso, 'lancamentos').map(lancamentoDe),
+    compras: lista(caso, 'compras').map(compraDe),
+    ancoras: lista(caso, 'ancoras').map(ancoraDe),
+  };
   return { hoje: caso.hoje as Dia | undefined, casa };
 }
 
@@ -91,10 +108,52 @@ function resultado(caso: Json, esperado: Json): Json {
     fluxo: (perguntas: { mes: Mes; conta?: string }[]) => perguntas.map((p) => fluxo(movimento, p.mes, p.conta ?? null)),
     menores: () => menores(comHoje().menores, comHoje().hoje, (caso.noBanco ?? {}) as Record<string, number>),
     conferencia: () => conferencia(comHoje().conferencia),
+    valorDigitado: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, centavosDe(texto)])),
+    valorParaEditar: (valores: Json) => Object.fromEntries(Object.keys(valores).map((v) => [v, paraEditar(Number(v))])),
+    transferencia: (perguntas: PerguntaDeTransferencia[]) =>
+      perguntas.map(({ grava: _, ...p }) => {
+        const g = transferencia(p.de, p.para, p.valor, casa.contas, p.gravada === undefined ? null : daGravada(p.gravada));
+        return { ...p, grava: [g.conta, g.contraConta, g.valorCentavos] };
+      }),
+    deEPara: (perguntas: { gravada: Partes }[]) => perguntas.map(({ gravada }) => ({ gravada, ...deEPara(daGravada(gravada)) })),
+    validarLancamento: (perguntas: PerguntaDeValidacao[]) =>
+      perguntas.map((p) => {
+        const com = (trocas: Json) => lancamentoDe({ ...(caso.lancamento as Json), ...trocas });
+        return validada(p, validarLancamento(com(p.com), casa, p.gravado ? com(p.gravado) : null, comHoje().hoje));
+      }),
+    validarCompra: (perguntas: PerguntaDeValidacao[]) =>
+      perguntas.map((p) => {
+        const com = (trocas: Json) => compraDe({ ...(caso.compra as Json), ...trocas });
+        return validada(p, validarCompra(com(p.com), casa, p.gravado ? com(p.gravado) : null));
+      }),
+    realizar: (perguntas: { id: string }[]) =>
+      perguntas.map(({ id }) => {
+        const naLista = movimento.lancamentos.find((l) => l.id === id);
+        if (naLista === undefined) throw new Error(`falta ${id} na lista`);
+        return { id, grava: documentoDoLancamento(realizado(naLista, comHoje().faturas, comHoje().hoje)) };
+      }),
+    documento: (perguntas: { lancamento?: Json; compra?: Json }[]) =>
+      perguntas.map(({ lancamento, compra }) =>
+        compra === undefined
+          ? { lancamento, campos: documentoDoLancamento(lancamentoDe({ ...(caso.lancamento as Json), ...lancamento })) }
+          : { compra, campos: documentoDaCompra(compraDe({ ...(caso.compra as Json), ...compra })) },
+      ),
   };
   soComOsCampos(esperado, Object.keys(partes));
   return Object.fromEntries(Object.entries(esperado).map(([parte, pedido]) => [parte, partes[parte](pedido as never)]));
 }
+
+type Partes = [conta: string | null, contraConta: string, valorCentavos: number];
+type PerguntaDeTransferencia = { de: string; para: string; valor: number; gravada?: Partes; grava: unknown };
+type PerguntaDeValidacao = { com: Json; gravado?: Json; erro?: string };
+
+const daGravada = ([conta, contraConta, valorCentavos]: Partes) => ({ conta, contraConta, valorCentavos });
+
+const validada = ({ com, gravado }: PerguntaDeValidacao, erro: string | null) => ({
+  com,
+  ...(gravado !== undefined && { gravado }),
+  ...(erro !== null && { erro }),
+});
 
 function fatura(f: Fatura) {
   const l = f.lancamento;
@@ -197,7 +256,7 @@ describe.each(arquivos)('%s', (arquivo) => {
 
   // O que o caso não traz vem da casa do arquivo. O arquivo sem nenhum caso reprova, pelo próprio Vitest.
   test.each((raiz.casos as Json[]).map((caso) => ({ nome: caso.nome, caso: { ...casa, ...caso } as Json })))('$nome', ({ caso }) => {
-    soComOsCampos(caso, [...DA_CASA, 'nome', 'esperado']);
+    soComOsCampos(caso, [...DA_CASA, ...DAS_PERGUNTAS, 'nome', 'esperado']);
     const esperado = caso.esperado as Json;
     expect(Object.keys(esperado)).not.toHaveLength(0);
     expect(resultado(caso, esperado)).toStrictEqual(esperado);

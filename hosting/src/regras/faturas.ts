@@ -162,7 +162,7 @@ export function montarFatura(
  * ainda não tinha fechado no dia do estorno fica riscada. A da fatura já fechada continua cobrada, e a soma
  * delas volta num crédito só, na fatura aberta nesse dia.
  */
-function itensDe(compra: Compra, cartao: Cartao): ItemNoMes[] {
+export function itensDe(compra: Compra, cartao: Cartao): ItemNoMes[] {
   const parcelas = parcelasDe(compra, cartao);
   const dia = compra.estornadaEm;
   if (dia === null) return parcelas;
@@ -193,8 +193,8 @@ function parcelasDe(compra: Compra, cartao: Cartao): ItemNoMes[] {
   }));
 }
 
-/** O mês da fatura gravada [l], tirado do id, ou `null` se ele não é o de uma fatura. */
-function mesDaGravada(l: Lancamento): Mes | null {
+/** O mês da fatura gravada [l], tirado do id, ou `null` se ele não é o de uma fatura do cartão dela. */
+export function mesDaGravada(l: Lancamento): Mes | null {
   if (l.cartao === null || l.natureza !== 'fatura') return null;
   const mes = l.id.slice(idDaFatura(l.cartao, '').length);
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(mes) && l.id === idDaFatura(l.cartao, mes) ? mes : null;
