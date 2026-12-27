@@ -2,7 +2,7 @@ import { collection, type Firestore, onSnapshot, query, type Unsubscribe, where 
 import type { Casa } from '../regras/modelos.ts';
 import { type Pendente, STATUS_PENDENTES } from '../regras/pendente.ts';
 import { FalhaDeRede } from '../sessao/rede.ts';
-import { ancoraDe, type Campos, cartaoDe, categoriaDe, compraDe, contaDe, lancamentoDe, pendenteDe } from './leitura.ts';
+import { ancoraDe, type Campos, cartaoDe, categoriaDe, compraDe, contaDe, lancamentoDe, pendenteDe, pessoaDe } from './leitura.ts';
 
 const PRAZO_MS = 10_000;
 
@@ -17,6 +17,7 @@ export type CasaLida = { casa: Casa; pendentes: Pendente[]; aoVivo: boolean };
 
 /** Cada parte da casa com a coleção dela em `households/{hid}`. */
 export const COLECOES = {
+  pessoas: 'people',
   contas: 'accounts',
   cartoes: 'cards',
   categorias: 'categories',
@@ -98,6 +99,7 @@ export function montarCasa(documentos: (parte: keyof Casa) => readonly Documento
     documentos(parte).flatMap(({ id, campos }) => de(id, campos) ?? []);
   const porNome = <T extends { nome: string }>(cadastros: T[]) => cadastros.sort((a, b) => ordem.compare(a.nome, b.nome));
   return {
+    pessoas: porNome(ler('pessoas', pessoaDe)),
     contas: porNome(ler('contas', contaDe)),
     cartoes: porNome(ler('cartoes', cartaoDe)),
     categorias: porNome(ler('categorias', categoriaDe)),

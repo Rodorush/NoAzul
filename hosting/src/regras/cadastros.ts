@@ -1,0 +1,151 @@
+import type { Cartao, Casa, Categoria, Conta, Pessoa } from './modelos.ts';
+
+/*
+ * Os cadastros da casa: pessoas, contas, cartões e categorias. As mesmas regras de `firestore.rules`, para o erro
+ * aparecer no formulário, e duas que só a tela confere: a conta que debita um cartão ativo fica no fluxo de caixa,
+ * e o final não se repete no mesmo banco.
+ */
+
+/**
+ * Os bancos de uma conta ou de um cartão, com o id que o Firestore guarda. É por ele que a Cloud Function acha onde
+ * o aviso do banco cai: os ids são os de `functions/src/bancos.ts`.
+ */
+export const NOME_DO_BANCO = {
+  nubank: 'Nubank',
+  inter: 'Inter',
+  mercadopago: 'Mercado Pago',
+  bradesco: 'Bradesco',
+  bb: 'Banco do Brasil',
+  itau: 'Itaú',
+  xp: 'XP',
+  caixa: 'Caixa',
+  picpay: 'PicPay',
+  paypal: 'PayPal',
+} as const;
+
+export type Banco = keyof typeof NOME_DO_BANCO;
+
+export const BANCOS_DO_CADASTRO = Object.keys(NOME_DO_BANCO) as Banco[];
+
+/** Tamanho máximo do nome, em caracteres. */
+export const NOME_MAX = 60;
+
+/** Tamanho máximo do nome completo da pessoa, em caracteres. */
+export const NOME_COMPLETO_MAX = 100;
+
+export const DIA_MIN = 1;
+export const DIA_MAX = 31;
+
+/** Quantos finais um cartão tem no máximo. */
+export const FINAIS_MAX = 10;
+
+/** Um cadastro, com a parte da casa em que ele fica. */
+export type Cadastro =
+  | { parte: 'pessoas'; valor: Pessoa }
+  | { parte: 'contas'; valor: Conta }
+  | { parte: 'cartoes'; valor: Cartao }
+  | { parte: 'categorias'; valor: Categoria };
+
+export type Cadastros = Pick<Casa, Cadastro['parte']>;
+
+/**
+ * O que impede um cadastro de ser salvo.
+ *
+ * - `contaDebitaCartao`: a conta debita um cartão ativo e não pode sair do fluxo de caixa.
+ * - `finaisInvalidos`: um final sem 4 dígitos ou repetido, ou mais de [FINAIS_MAX] finais.
+ * - `finalRepetido`: o final já é de outro cartão ativo do mesmo banco, e o aviso não saberia em qual cair.
+ */
+export type ErroDoCadastro =
+  | 'nomeVazio'
+  | 'nomeLongo'
+  | 'nomeCompletoLongo'
+  | 'titularInvalido'
+  | 'contaDebitoInvalida'
+  | 'contaDebitaCartao'
+  | 'diaInvalido'
+  | 'finaisInvalidos'
+  | 'finalRepetido'
+  | 'maeInvalida'
+  | 'tipoImutavel'
+  | 'nivelImutavel';
+
+/**
+ * Primeiro erro do [cadastro] diante dos outros cadastros da casa, ou `null` se ele pode ser salvo. O cadastro cujo
+ * id já está em [base] é uma alteração do que está lá. O nome já chega sem espaço nas pontas.
+ */
+export function validarCadastro(cadastro: Cadastro, base: Cadastros): ErroDoCadastro | null {
+  const doNome = erroDoNome(cadastro.valor.nome);
+  if (doNome !== null) return doNome;
+  switch (cadastro.parte) {
+    case 'pessoas':
+      return (cadastro.valor.nomeCompleto?.length ?? 0) > NOME_COMPLETO_MAX ? 'nomeCompletoLongo' : null;
+    case 'contas':
+      return erroDaConta(cadastro.valor, base);
+    case 'cartoes':
+      return erroDoCartao(cadastro.valor, base);
+    case 'categorias':
+      return erroDaCategoria(cadastro.valor, base);
+  }
+}
+
+export function erroDoNome(nome: string): 'nomeVazio' | 'nomeLongo' | null {
+  if (nome.trim() === '') return 'nomeVazio';
+  return nome.length > NOME_MAX ? 'nomeLongo' : null;
+}
+
+export function diaDoCartaoValido(dia: number): boolean {
+  return Number.isInteger(dia) && dia >= DIA_MIN && dia <= DIA_MAX;
+}
+
+/**
+ * Os finais digitados, como "0001, 5678", na ordem e sem repetir, ou `null` quando algum não tem 4 dígitos. Vírgula,
+ * espaço e ponto e vírgula separam.
+ */
+export function finaisDigitados(texto: string): string[] | null {
+  const partes = [...new Set(texto.split(/[,; ]/).map((parte) => parte.trim()).filter((parte) => parte !== ''))];
+  return partes.every(ehFinal) ? partes : null;
+}
+
+/** Quantas contas e cartões ativos a [pessoa] tem como titular, e se ela já entrou no app. */
+export type ResumoDaPessoa = { contas: number; cartoes: number; entrouNoApp: boolean };
+
+export function resumoDaPessoa({ id, entrouNoApp }: Pessoa, { contas, cartoes }: Pick<Casa, 'contas' | 'cartoes'>): ResumoDaPessoa {
+  const dela = (c: Conta | Cartao) => c.titular === id && !c.arquivada;
+  return { contas: contas.filter(dela).length, cartoes: cartoes.filter(dela).length, entrouNoApp };
+}
+
+/** Se a fatura de um cartão pode ser debitada na [conta]: a corrente, no fluxo de caixa. */
+export function debitaFatura({ tipo, fluxoDeCaixa }: Conta): boolean {
+  return tipo === 'caixa' && fluxoDeCaixa;
+}
+
+function erroDaConta(conta: Conta, base: Cadastros): ErroDoCadastro | null {
+  const anterior = base.contas.find((c) => c.id === conta.id);
+  if (!titularExiste(conta.titular, base)) return 'titularInvalido';
+  if (anterior !== undefined && anterior.tipo !== conta.tipo) return 'tipoImutavel';
+  if (!conta.fluxoDeCaixa && base.cartoes.some((k) => !k.arquivada && k.contaDebito === conta.id)) return 'contaDebitaCartao';
+  return null;
+}
+
+function erroDoCartao(cartao: Cartao, base: Cadastros): ErroDoCadastro | null {
+  const { finais } = cartao;
+  if (!titularExiste(cartao.titular, base)) return 'titularInvalido';
+  if (!base.contas.some((c) => c.id === cartao.contaDebito && debitaFatura(c))) return 'contaDebitoInvalida';
+  if (!diaDoCartaoValido(cartao.diaFechamento) || !diaDoCartaoValido(cartao.diaVencimento)) return 'diaInvalido';
+  if (finais.length > FINAIS_MAX || !finais.every(ehFinal) || new Set(finais).size !== finais.length) return 'finaisInvalidos';
+  const repete = (outro: Cartao) =>
+    outro.id !== cartao.id && !outro.arquivada && outro.banco === cartao.banco && outro.finais.some((final) => finais.includes(final));
+  return !cartao.arquivada && base.cartoes.some(repete) ? 'finalRepetido' : null;
+}
+
+function erroDaCategoria(categoria: Categoria, base: Cadastros): ErroDoCadastro | null {
+  const anterior = base.categorias.find((c) => c.id === categoria.id);
+  if (anterior !== undefined && (anterior.mae === null) !== (categoria.mae === null)) return 'nivelImutavel';
+  if (categoria.mae === null) return null;
+  const mae = base.categorias.find((c) => c.id === categoria.mae);
+  return mae === undefined || mae.mae !== null ? 'maeInvalida' : null;
+}
+
+const ehFinal = (texto: string) => /^[0-9]{4}$/.test(texto);
+
+const titularExiste = (titular: string, base: Cadastros) => base.pessoas.some((p) => p.id === titular);

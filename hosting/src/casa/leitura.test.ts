@@ -1,6 +1,6 @@
 import { Timestamp } from 'firebase/firestore';
 import { describe, expect, test } from 'vitest';
-import { ancoraDe, type Campos, cartaoDe, categoriaDe, compraDe, contaDe, lancamentoDe, pendenteDe } from './leitura.ts';
+import { ancoraDe, type Campos, cartaoDe, categoriaDe, compraDe, contaDe, lancamentoDe, pendenteDe, pessoaDe } from './leitura.ts';
 
 const CONTA = { nome: 'Corrente', tipo: 'caixa', titular: 'p1', arquivada: false, fluxoDeCaixa: true };
 const CARTAO = { nome: 'Azul', titular: 'p1', contaDebito: 'c1', diaFechamento: 20, diaVencimento: 28, arquivada: false };
@@ -17,22 +17,23 @@ const ANCORA = { data: '2026-12-09', valorCentavos: 200000 };
 const AVISO = { pacote: 'com.itau', texto: 'Compra aprovada', postedAt: new Timestamp(1_797_000_000, 123_456_000), status: 'naoEntendida' };
 
 describe('o documento completo', () => {
-  test('a conta e o cartão deixam fora o que a página não usa', () => {
-    expect(contaDe('c1', { ...CONTA, banco: 'inter' })).toEqual({
-      id: 'c1',
-      nome: 'Corrente',
-      tipo: 'caixa',
-      arquivada: false,
-      fluxoDeCaixa: true,
+  test('da pessoa, o uid só diz que ela entrou no app', () => {
+    expect(pessoaDe('p1', { nome: 'Ana', nomeCompleto: 'Ana Exemplo', uid: 'x', arquivada: true })).toEqual({
+      id: 'p1',
+      nome: 'Ana',
+      nomeCompleto: 'Ana Exemplo',
+      entrouNoApp: true,
+      arquivada: true,
     });
-    expect(cartaoDe('k1', { ...CARTAO, finais: '0001' })).toEqual({
-      id: 'k1',
-      nome: 'Azul',
-      contaDebito: 'c1',
-      diaFechamento: 20,
-      diaVencimento: 28,
-      arquivada: false,
-    });
+    const vazios = { nomeCompleto: null, entrouNoApp: false, arquivada: false };
+    expect(pessoaDe('p2', { nome: 'Bia' })).toEqual({ id: 'p2', nome: 'Bia', ...vazios });
+  });
+
+  test('o banco que a página não conhece vira null, e os finais saem do texto', () => {
+    expect(contaDe('c1', { ...CONTA, banco: 'inter' })).toEqual({ id: 'c1', ...CONTA, banco: 'inter' });
+    expect(contaDe('c1', { ...CONTA, banco: 'outro' })).toEqual({ id: 'c1', ...CONTA, banco: null });
+    expect(cartaoDe('k1', { ...CARTAO, banco: 'bb', finais: '0001,5678' })).toEqual({ id: 'k1', ...CARTAO, banco: 'bb', finais: ['0001', '5678'] });
+    expect(cartaoDe('k1', CARTAO)).toEqual({ id: 'k1', ...CARTAO, banco: null, finais: [] });
   });
 
   test('o que falta e não é obrigatório vira null', () => {
@@ -57,6 +58,7 @@ describe('o documento que não serve fica de fora', () => {
   const sem = (d: Campos, campo: string) => Object.fromEntries(Object.entries(d).filter(([nome]) => nome !== campo));
 
   test.each([
+    ['pessoa', pessoaDe, { nome: 'Ana' }, ['nome']],
     ['conta', contaDe, CONTA, ['nome', 'tipo', 'titular']],
     ['cartão', cartaoDe, CARTAO, ['nome', 'titular', 'contaDebito', 'diaFechamento', 'diaVencimento']],
     ['categoria', categoriaDe, { nome: 'Transporte' }, ['nome']],

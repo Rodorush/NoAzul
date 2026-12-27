@@ -18,7 +18,16 @@ import {
 
 const HOJE = '2026-12-10';
 
-const conta = (id: string, resto: Partial<Conta> = {}): Conta => ({ id, nome: id, tipo: 'caixa', arquivada: false, fluxoDeCaixa: true, ...resto });
+const conta = (id: string, resto: Partial<Conta> = {}): Conta => ({
+  id,
+  nome: id,
+  tipo: 'caixa',
+  titular: 'p1',
+  banco: null,
+  arquivada: false,
+  fluxoDeCaixa: true,
+  ...resto,
+});
 const CONTAS = [
   conta('banco'),
   conta('carteira'),
@@ -161,7 +170,8 @@ describe('as opções', () => {
   });
 
   test('o cartão é ativo, ou o que a compra já tem', () => {
-    const cartao = (id: string, arquivada: boolean) => ({ id, nome: id, contaDebito: 'banco', diaFechamento: 20, diaVencimento: 28, arquivada });
+    const doBanco = { titular: 'p1', banco: null, finais: [], contaDebito: 'banco', diaFechamento: 20, diaVencimento: 28 };
+    const cartao = (id: string, arquivada: boolean) => ({ id, nome: id, ...doBanco, arquivada });
     const cartoes = [cartao('azul', false), cartao('velho', true)];
     expect(nomes(opcoesDeCartao(cartoes, null))).toEqual(['azul']);
     expect(nomes(opcoesDeCartao(cartoes, 'velho'))).toEqual(['azul', 'velho']);

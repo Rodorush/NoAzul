@@ -1,22 +1,46 @@
+import type { Banco } from './cadastros.ts';
 import type { Dia } from './dias.ts';
 
 /**
- * Conta da casa.
+ * Pessoa da casa, titular de contas e cartões. Ela existe antes de ter conta no app.
  *
+ * @property nomeCompleto o nome como os bancos escrevem nos avisos, ou `null` quando não foi dito. É por ele que a
+ * Cloud Function reconhece o Pix entre contas da casa.
+ * @property entrouNoApp se a pessoa já está ligada a uma conta de login, o que só o script de admin faz.
+ */
+export type Pessoa = { id: string; nome: string; nomeCompleto: string | null; entrouNoApp: boolean; arquivada: boolean };
+
+/**
+ * Conta da casa. O tipo não muda depois de criado.
+ *
+ * @property titular id da pessoa dona dela.
+ * @property banco `null` quando não foi dito. A conta corrente sem banco é a do dinheiro em espécie, e é nela que a
+ * Cloud Function põe o saque.
  * @property fluxoDeCaixa se o saldo dela entra no fluxo de caixa. Não depende do tipo.
  */
 export type Conta = {
   id: string;
   nome: string;
   tipo: 'caixa' | 'investimento';
+  titular: string;
+  banco: Banco | null;
   arquivada: boolean;
   fluxoDeCaixa: boolean;
 };
 
-/** Cartão de crédito. A fatura fecha e vence nos dias dele, de 1 a 31, e é debitada na [contaDebito]. */
+/**
+ * Cartão de crédito. A fatura fecha e vence nos dias dele, de 1 a 31, e é debitada na [contaDebito].
+ *
+ * @property titular id da pessoa dona dele.
+ * @property banco o emissor, ou `null` quando não foi dito.
+ * @property finais os 4 últimos dígitos de cada cartão da mesma fatura, como o físico e o virtual.
+ */
 export type Cartao = {
   id: string;
   nome: string;
+  titular: string;
+  banco: Banco | null;
+  finais: readonly string[];
   contaDebito: string;
   diaFechamento: number;
   diaVencimento: number;
@@ -76,11 +100,12 @@ export type Compra = {
  */
 export type Ancora = { conta: string | null; data: Dia; valorCentavos: number };
 
-/** Categoria da casa. A subcategoria tem o id da categoria em [mae]. */
+/** Categoria da casa, em dois níveis. A subcategoria tem o id da categoria em [mae], e o nível não muda depois de criado. */
 export type Categoria = { id: string; nome: string; mae: string | null; arquivada: boolean };
 
 /** O que a página lê da casa, de qualquer data, com os cadastros arquivados. */
 export type Casa = {
+  pessoas: readonly Pessoa[];
   contas: readonly Conta[];
   cartoes: readonly Cartao[];
   categorias: readonly Categoria[];

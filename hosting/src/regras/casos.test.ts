@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { BANCOS_DO_CADASTRO, type Cadastro, finaisDigitados, NOME_DO_BANCO, resumoDaPessoa, validarCadastro } from './cadastros.ts';
 import { casaNoDia, movimentoDe } from './casaNoDia.ts';
 import { type Conferencia, diferenca, diferencaTotal, novaAncora, novasAncoras } from './conferencia.ts';
 import type { Dia, Mes } from './dias.ts';
@@ -10,7 +11,7 @@ import { aberta, type Fatura, faturasDe } from './faturas.ts';
 import { desde, fluxoDoMes } from './fluxoDoMes.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
 import { avisoNoVermelho, type MenorSaldo, type MenoresSaldos } from './menorSaldo.ts';
-import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento } from './modelos.ts';
+import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa } from './modelos.ts';
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
 import { realizado } from './realizar.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
@@ -27,9 +28,9 @@ import { validarCompra, validarLancamento } from './validacao.ts';
 type Json = Record<string, unknown>;
 
 const PASTA = new URL('../../../casos/', import.meta.url);
-const DA_CASA = ['hoje', 'contas', 'cartoes', 'categorias', 'ancoras', 'compras', 'lancamentos', 'noBanco'];
-/** O lançamento e a compra das perguntas de validação e de gravação. */
-const DAS_PERGUNTAS = ['lancamento', 'compra'];
+const DA_CASA = ['hoje', 'pessoas', 'contas', 'cartoes', 'categorias', 'ancoras', 'compras', 'lancamentos', 'noBanco'];
+/** O lançamento, a compra e o cadastro das perguntas de validação e de gravação. */
+const DAS_PERGUNTAS = ['lancamento', 'compra', 'pessoa', 'conta', 'cartao', 'categoria'];
 
 /** O campo escrito errado reprova, em vez de sumir da conta. */
 function soComOsCampos(json: Json, campos: readonly string[]): void {
@@ -46,10 +47,18 @@ function lido<T extends Json>(item: Json, obrigatorios: string[], padroes: Json)
 
 const lista = (caso: Json, campo: string) => (caso[campo] ?? []) as Json[];
 
-const contaDe = (c: Json) =>
-  lido<Conta>(c, ['id', 'tipo'], { nome: c.id, arquivada: false, fluxoDeCaixa: c.tipo === 'caixa' });
+const pessoaDe = (p: Json) => lido<Pessoa>(p, ['id', 'nome'], { nomeCompleto: null, entrouNoApp: false, arquivada: false });
 
-const cartaoDe = (c: Json) => lido<Cartao>(c, ['id', 'nome', 'contaDebito', 'diaFechamento', 'diaVencimento'], { arquivada: false });
+const contaDe = (c: Json) =>
+  lido<Conta>(c, ['id', 'tipo'], { nome: c.id, titular: 'p1', banco: null, arquivada: false, fluxoDeCaixa: c.tipo === 'caixa' });
+
+const cartaoDe = (c: Json) =>
+  lido<Cartao>(c, ['id', 'nome', 'contaDebito', 'diaFechamento', 'diaVencimento'], {
+    titular: 'p1',
+    banco: null,
+    finais: [],
+    arquivada: false,
+  });
 
 const categoriaDe = (c: Json) => lido<Categoria>(c, ['id'], { nome: c.id, mae: null, arquivada: false });
 
@@ -80,6 +89,7 @@ const lancamentoDe = (l: Json) =>
 
 function ler(caso: Json) {
   const casa: Casa = {
+    pessoas: lista(caso, 'pessoas').map(pessoaDe),
     contas: lista(caso, 'contas').map(contaDe),
     cartoes: lista(caso, 'cartoes').map(cartaoDe),
     categorias: lista(caso, 'categorias').map(categoriaDe),
@@ -101,6 +111,9 @@ function resultado(caso: Json, esperado: Json): Json {
     if (noDia === null) throw new Error('falta o hoje');
     return noDia;
   };
+
+  const validarNaCasa = (cadastroDe: (com: Json) => Cadastro) => (perguntas: PerguntaDeValidacao[]) =>
+    perguntas.map((p) => validada(p, validarCadastro(cadastroDe(p.com), casa)));
 
   const partes: Record<string, (pedido: never) => unknown> = {
     feriados: (anos: Json) => Object.fromEntries(Object.keys(anos).map((ano) => [ano, feriados(Number(ano))])),
@@ -161,6 +174,14 @@ function resultado(caso: Json, esperado: Json): Json {
       return Object.fromEntries(Object.keys(textos).map((texto) => [texto, lugaresPara(lugares, texto).map(semNulos)]));
     },
     tocar: (perguntas: PerguntaDeToque[]) => perguntas.map(tocar),
+    validarPessoa: validarNaCasa((com) => ({ parte: 'pessoas', valor: pessoaDe({ ...(caso.pessoa as Json), ...com }) })),
+    validarConta: validarNaCasa((com) => ({ parte: 'contas', valor: contaDe({ ...(caso.conta as Json), ...com }) })),
+    validarCartao: validarNaCasa((com) => ({ parte: 'cartoes', valor: cartaoDe({ ...(caso.cartao as Json), ...com }) })),
+    validarCategoria: validarNaCasa((com) => ({ parte: 'categorias', valor: categoriaDe({ ...(caso.categoria as Json), ...com }) })),
+    finaisDigitados: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, finaisDigitados(texto)])),
+    resumos: (ids: Json) =>
+      Object.fromEntries(Object.keys(ids).map((id) => [id, resumoDaPessoa(casa.pessoas.find((p) => p.id === id)!, casa)])),
+    bancosDoCadastro: () => BANCOS_DO_CADASTRO.map((banco) => [banco, NOME_DO_BANCO[banco]]),
   };
   soComOsCampos(esperado, Object.keys(partes));
   return Object.fromEntries(Object.entries(esperado).map(([parte, pedido]) => [parte, partes[parte](pedido as never)]));

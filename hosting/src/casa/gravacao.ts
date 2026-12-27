@@ -9,7 +9,16 @@ import {
   Timestamp,
   type Transaction,
 } from 'firebase/firestore';
-import { type Documento, documentoDaAncora, documentoDaCompra, documentoDoLancamento, idDaAncora } from '../regras/documento.ts';
+import type { Cadastro } from '../regras/cadastros.ts';
+import {
+  camposDoCadastro,
+  type Documento,
+  documentoDaAncora,
+  documentoDaCompra,
+  documentoDoLancamento,
+  idDaAncora,
+  semVazios,
+} from '../regras/documento.ts';
 import type { Ancora, Compra, Lancamento } from '../regras/modelos.ts';
 import { expiraEm, STATUS_PENDENTES } from '../regras/pendente.ts';
 import { codigoDoErro, registrarFalha } from '../registro.ts';
@@ -64,6 +73,15 @@ export type Gravacao = {
   lerAvisoDeNovo: (id: string) => Promise<Resultado>;
   /** Grava as [ancoras] de uma conferência, todas ou nenhuma. A da mesma conta no mesmo dia é trocada. */
   conferir: (ancoras: readonly Ancora[]) => Promise<Resultado>;
+  /**
+   * Grava o que o formulário do [cadastro] tem. O arquivamento e a ligação da pessoa com o login ficam como estão no
+   * servidor.
+   *
+   * @param novo o cadastro pode não existir ainda. Sem isso, o que não existe não é criado.
+   */
+  cadastrar: (cadastro: Cadastro, novo: boolean) => Promise<Resultado>;
+  /** Grava só o arquivamento do [cadastro], que é o que ele traz: arquivar e restaurar. */
+  arquivar: (cadastro: Cadastro) => Promise<Resultado>;
 };
 
 /**
@@ -73,7 +91,7 @@ export type Gravacao = {
  */
 export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
   const colecao = (parte: keyof typeof COLECOES) => collection(db, 'households', hid, COLECOES[parte]);
-  const refDe = ({ parte, valor }: Item) => doc(colecao(parte), valor.id);
+  const refDe = ({ parte, valor }: Item | Cadastro) => doc(colecao(parte), valor.id);
   const refDoAviso = (id: string) => doc(colecao('pendentes'), id);
 
   /** Lê o documento de [ref] e, numa transação só, faz o que [escrever] pede com o que está nele. */
@@ -171,6 +189,23 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
         return 'feito';
       });
     },
+    cadastrar: (cadastro, novo) =>
+      transacao(refDe(cadastro), (t, gravado) => {
+        const campos = camposDoCadastro(cadastro);
+        if (gravado.exists()) t.update(gravado.ref, { ...semNulos(campos), arquivada: gravado.get('arquivada') === true });
+        else if (novo) t.set(gravado.ref, { ...semVazios(campos), arquivada: false });
+        else return 'sumiu';
+        return 'feito';
+      }),
+    arquivar: (cadastro) =>
+      transacao(refDe(cadastro), (t, gravado) => {
+        if (!gravado.exists()) return 'sumiu';
+        const { parte, valor } = cadastro;
+        // A conta gravada antes da marca do fluxo de caixa a ganha agora, como a tela a mostra: a regra a exige.
+        const semMarca = parte === 'contas' && gravado.get('fluxoDeCaixa') === undefined;
+        t.update(gravado.ref, { arquivada: valor.arquivada, ...(semMarca && { fluxoDeCaixa: valor.fluxoDeCaixa }) });
+        return 'feito';
+      }),
   };
 }
 
@@ -218,6 +253,11 @@ async function lerAgora<T>(ler: () => Promise<T>): Promise<T> {
     if (!navigator.onLine || codigoDoErro(e) === 'auth/network-request-failed') throw new FalhaDeRede(e);
     throw e;
   }
+}
+
+/** Os [campos] de uma alteração, em que o `null` tira o campo do documento. */
+function semNulos(campos: ReturnType<typeof camposDoCadastro>) {
+  return Object.fromEntries(Object.entries(campos).map(([campo, valor]) => [campo, valor ?? deleteField()]));
 }
 
 function documentoDe(item: Item): Documento {

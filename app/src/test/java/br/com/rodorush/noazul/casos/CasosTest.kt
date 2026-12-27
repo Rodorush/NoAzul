@@ -1,10 +1,14 @@
 package br.com.rodorush.noazul.casos
 
+import br.com.rodorush.noazul.cadastro.Banco
+import br.com.rodorush.noazul.cadastro.Cadastro
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.Pessoa
 import br.com.rodorush.noazul.cadastro.TipoConta
+import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
 import br.com.rodorush.noazul.caixadeentrada.MotivoSemCadastro
 import br.com.rodorush.noazul.caixadeentrada.Pendente
 import br.com.rodorush.noazul.caixadeentrada.StatusPendente
@@ -38,6 +42,7 @@ import br.com.rodorush.noazul.sugestao.LugaresConhecidos
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import br.com.rodorush.noazul.sugestao.lugarDe
 import br.com.rodorush.noazul.sugestao.nomeDoLugar
+import br.com.rodorush.noazul.ui.cadastros.resumoDa
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -115,48 +120,101 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             for (texto in campos(esperado as JSONObject)) put(texto, JSONArray(lugaresConhecidos.para(texto).map(::lugar)))
         }
         "tocar" -> JSONArray(objetos(esperado as JSONArray).map(::tocar))
+        "validarPessoa" -> JSONArray(objetos(esperado as JSONArray).map { validarCadastro(it, pessoa(com("pessoa", it.getJSONObject("com")))) })
+        "validarConta" -> JSONArray(objetos(esperado as JSONArray).map { validarCadastro(it, conta(com("conta", it.getJSONObject("com")))) })
+        "validarCartao" -> JSONArray(objetos(esperado as JSONArray).map { validarCadastro(it, cartao(com("cartao", it.getJSONObject("com")))) })
+        "validarCategoria" -> JSONArray(objetos(esperado as JSONArray).map { validarCadastro(it, categoria(com("categoria", it.getJSONObject("com")))) })
+        "finaisDigitados" -> JSONObject().apply {
+            for (texto in campos(esperado as JSONObject)) put(texto, ValidacaoCadastro.finais(texto)?.let { JSONArray(it) } ?: JSONObject.NULL)
+        }
+        "resumos" -> JSONObject().apply { for (id in campos(esperado as JSONObject)) put(id, resumo(id)) }
+        "bancosDoCadastro" -> JSONArray(Banco.entries.map { JSONArray(listOf(it.valor, it.nome)) })
         else -> error("o caso espera \"$parte\", que o teste não conhece")
     }
 
     private val hoje = caso.dia("hoje")
 
-    private val contas = lista("contas", "id", "tipo", "fluxoDeCaixa", "arquivada") {
-        val tipo = requireNotNull(TipoConta.de(it.getString("tipo")))
-        Conta(
-            id = it.getString("id"),
-            nome = it.getString("id"),
-            tipo = tipo,
-            titular = "p1",
-            arquivada = it.optBoolean("arquivada"),
-            fluxoDeCaixa = it.optBoolean("fluxoDeCaixa", tipo == TipoConta.CAIXA),
-        )
-    }
+    private val pessoas = objetos(caso.optJSONArray("pessoas") ?: JSONArray()).map(::pessoa)
 
-    private val cartoes = lista("cartoes", "id", "nome", "contaDebito", "diaFechamento", "diaVencimento", "arquivada") {
-        Cartao(
-            id = it.getString("id"),
-            nome = it.getString("nome"),
-            titular = "p1",
-            contaDebito = it.getString("contaDebito"),
-            diaFechamento = it.getInt("diaFechamento"),
-            diaVencimento = it.getInt("diaVencimento"),
-            arquivada = it.optBoolean("arquivada"),
-        )
-    }
+    private val contas = objetos(caso.optJSONArray("contas") ?: JSONArray()).map(::conta)
+
+    private val cartoes = objetos(caso.optJSONArray("cartoes") ?: JSONArray()).map(::cartao)
 
     private val ancoras = lista("ancoras", "conta", "data", "valorCentavos") {
         Ancora(it.textoOuNull("conta"), LocalDate.parse(it.getString("data")), it.getLong("valorCentavos"))
     }
 
-    private val categorias = lista("categorias", "id", "mae", "arquivada") {
-        Categoria(id = it.getString("id"), nome = it.getString("id"), mae = it.textoOuNull("mae"), arquivada = it.optBoolean("arquivada"))
-    }
+    private val categorias = objetos(caso.optJSONArray("categorias") ?: JSONArray()).map(::categoria)
 
     private val compras = objetos(caso.optJSONArray("compras") ?: JSONArray()).map(::compra)
 
     private val lancamentos = objetos(caso.optJSONArray("lancamentos") ?: JSONArray()).map(::lancamento)
 
-    private val cadastros = Cadastros(contas = contas, cartoes = cartoes, categorias = categorias)
+    private val cadastros = Cadastros(pessoas, contas, cartoes, categorias)
+
+    private fun pessoa(json: JSONObject): Pessoa {
+        soComOsCampos(json, setOf("id", "nome", "nomeCompleto", "entrouNoApp", "arquivada"))
+        return Pessoa(
+            id = json.getString("id"),
+            nome = json.getString("nome"),
+            uid = if (json.optBoolean("entrouNoApp")) "uid" else null,
+            arquivada = json.optBoolean("arquivada"),
+            nomeCompleto = json.textoOuNull("nomeCompleto"),
+        )
+    }
+
+    private fun conta(json: JSONObject): Conta {
+        soComOsCampos(json, setOf("id", "nome", "tipo", "titular", "banco", "fluxoDeCaixa", "arquivada"))
+        val tipo = requireNotNull(TipoConta.de(json.getString("tipo")))
+        return Conta(
+            id = json.getString("id"),
+            nome = json.optString("nome", json.getString("id")),
+            tipo = tipo,
+            titular = json.optString("titular", "p1"),
+            arquivada = json.optBoolean("arquivada"),
+            fluxoDeCaixa = json.optBoolean("fluxoDeCaixa", tipo == TipoConta.CAIXA),
+            banco = json.banco(),
+        )
+    }
+
+    private fun cartao(json: JSONObject): Cartao {
+        soComOsCampos(
+            json,
+            setOf("id", "nome", "titular", "contaDebito", "diaFechamento", "diaVencimento", "banco", "finais", "arquivada"),
+        )
+        val finais = json.optJSONArray("finais") ?: JSONArray()
+        return Cartao(
+            id = json.getString("id"),
+            nome = json.getString("nome"),
+            titular = json.optString("titular", "p1"),
+            contaDebito = json.getString("contaDebito"),
+            diaFechamento = json.getInt("diaFechamento"),
+            diaVencimento = json.getInt("diaVencimento"),
+            arquivada = json.optBoolean("arquivada"),
+            banco = json.banco(),
+            finais = (0 until finais.length()).map(finais::getString),
+        )
+    }
+
+    private fun categoria(json: JSONObject): Categoria {
+        soComOsCampos(json, setOf("id", "nome", "mae", "arquivada"))
+        return Categoria(
+            id = json.getString("id"),
+            nome = json.optString("nome", json.getString("id")),
+            mae = json.textoOuNull("mae"),
+            arquivada = json.optBoolean("arquivada"),
+        )
+    }
+
+    private fun JSONObject.banco(): Banco? = textoOuNull("banco")?.let { requireNotNull(Banco.de(it)) }
+
+    private fun validarCadastro(pergunta: JSONObject, cadastro: Cadastro) =
+        copia(pergunta, "com").put("erro", ValidacaoCadastro.validar(cadastro, cadastros)?.let(::nomeDe))
+
+    private fun resumo(id: String): JSONObject {
+        val r = resumoDa(pessoas.single { it.id == id }, cadastros)
+        return JSONObject().put("contas", r.contas).put("cartoes", r.cartoes).put("entrouNoApp", r.entrouNoApp)
+    }
 
     private fun compra(json: JSONObject): Compra {
         soComOsCampos(json, CAMPOS_DA_COMPRA)
@@ -468,10 +526,11 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         }
 
     companion object {
-        private val DA_CASA = setOf("hoje", "contas", "cartoes", "categorias", "ancoras", "compras", "lancamentos", "noBanco")
+        private val DA_CASA = setOf("hoje", "pessoas", "contas", "cartoes", "categorias", "ancoras", "compras", "lancamentos", "noBanco")
 
-        // O lançamento e a compra das perguntas de validação e de gravação.
-        private val CAMPOS_DO_CASO = DA_CASA + setOf("nome", "esperado", "lancamento", "compra")
+        // O lançamento, a compra e o cadastro das perguntas de validação e de gravação.
+        private val CAMPOS_DO_CASO = DA_CASA +
+            setOf("nome", "esperado", "lancamento", "compra", "pessoa", "conta", "cartao", "categoria")
         private val CAMPOS_DO_LANCAMENTO = setOf(
             "id", "data", "descricao", "valorCentavos", "status", "natureza", "origem",
             "conta", "categoria", "contraConta", "recorrencia", "cartao", "captura",

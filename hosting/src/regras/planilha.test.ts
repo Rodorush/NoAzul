@@ -25,7 +25,15 @@ type Aba = {
 
 const ARQUIVO = new URL('../../../dados-reais/planilha.json', import.meta.url);
 
-const conta = (id: string, tipo: Conta['tipo']): Conta => ({ id, nome: id, tipo, arquivada: false, fluxoDeCaixa: tipo === 'caixa' });
+const conta = (id: string, tipo: Conta['tipo']): Conta => ({
+  id,
+  nome: id,
+  tipo,
+  titular: 'p1',
+  banco: null,
+  arquivada: false,
+  fluxoDeCaixa: tipo === 'caixa',
+});
 const CONTAS = [conta('investimento', 'investimento'), conta('outra-caixa', 'caixa')];
 
 /** O lançamento com o status que a planilha mostra, sem a troca do mês fechado. */

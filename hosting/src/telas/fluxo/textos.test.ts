@@ -5,7 +5,7 @@ import type { ItemDaFatura } from '../../regras/faturas.ts';
 import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
 import type { MenorSaldo } from '../../regras/menorSaldo.ts';
 import type { LugarConhecido } from '../../regras/lugaresConhecidos.ts';
-import type { Casa, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
+import type { Cartao, Casa, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
 import { MOTIVOS } from '../../regras/pendente.ts';
 import {
   linhaNaTela,
@@ -39,6 +39,8 @@ const conta = (id: string, nome: string, tipo: Conta['tipo'] = 'caixa'): Conta =
   id,
   nome,
   tipo,
+  titular: 'p1',
+  banco: null,
   arquivada: false,
   fluxoDeCaixa: tipo === 'caixa',
 });
@@ -74,9 +76,22 @@ const compra = (id: string, data: string, valorCentavos: number, resto: Partial<
   ...resto,
 });
 
+const azul: Cartao = {
+  id: 'azul',
+  nome: 'Azul',
+  titular: 'p1',
+  banco: null,
+  finais: [],
+  contaDebito: 'c1',
+  diaFechamento: 20,
+  diaVencimento: 28,
+  arquivada: false,
+};
+
 const casa = (resto: Partial<Casa> = {}): Casa => ({
+  pessoas: [],
   contas: [conta('c1', 'Corrente'), conta('c2', 'Carteira'), conta('r', 'Reserva', 'investimento')],
-  cartoes: [{ id: 'azul', nome: 'Azul', contaDebito: 'c1', diaFechamento: 20, diaVencimento: 28, arquivada: false }],
+  cartoes: [azul],
   categorias: [
     { id: 't', nome: 'Transporte', mae: null, arquivada: false },
     { id: 'u', nome: 'Uber', mae: 't', arquivada: false },
@@ -317,7 +332,7 @@ test('o ✓ aparece no previsto lançado à mão que tem o que pagar', () => {
   expect(comOV(casa({ lancamentos }))).toEqual(['previsto']);
   // Fechada em 20/11, a pagar em 30/11; a de dezembro ainda é estimativa.
   const compras = [compra('a', '2026-11-10', -10000)];
-  const cartoes = [{ id: 'azul', nome: 'Azul', contaDebito: 'c1', diaFechamento: 5, diaVencimento: 12, arquivada: false }];
+  const cartoes = [{ ...azul, diaFechamento: 5, diaVencimento: 12 }];
   expect(comOV(casa({ compras, cartoes }))).toEqual(['fatura-azul-2026-12']);
   expect(comOV(casa({ compras: [compra('a', '2026-11-10', -10000, { estornadaEm: '2026-11-11' })], cartoes }))).toEqual([]);
   expect(comOV(casa({ compras }))).toEqual([]);

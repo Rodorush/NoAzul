@@ -1,6 +1,7 @@
 import { Timestamp } from 'firebase/firestore';
+import { BANCOS_DO_CADASTRO } from '../regras/cadastros.ts';
 import { ehDia } from '../regras/dias.ts';
-import type { Ancora, Cartao, Categoria, Compra, Conta, Lancamento } from '../regras/modelos.ts';
+import type { Ancora, Cartao, Categoria, Compra, Conta, Lancamento, Pessoa } from '../regras/modelos.ts';
 import { MOTIVOS, type Pendente, STATUS_PENDENTES } from '../regras/pendente.ts';
 
 /*
@@ -11,23 +12,42 @@ import { MOTIVOS, type Pendente, STATUS_PENDENTES } from '../regras/pendente.ts'
 /** Os campos de um documento, que as regras do Firestore conferem na gravação, mas o import e os scripts não. */
 export type Campos = Record<string, unknown>;
 
+export function pessoaDe(id: string, d: Campos): Pessoa | null {
+  const nome = texto(d.nome);
+  if (nome === null) return null;
+  return { id, nome, nomeCompleto: texto(d.nomeCompleto), entrouNoApp: texto(d.uid) !== null, arquivada: d.arquivada === true };
+}
+
 export function contaDe(id: string, d: Campos): Conta | null {
   const nome = texto(d.nome);
+  const titular = texto(d.titular);
   const tipo = umDe(d.tipo, ['caixa', 'investimento']);
-  if (nome === null || tipo === null || texto(d.titular) === null) return null;
+  if (nome === null || tipo === null || titular === null) return null;
   // A conta gravada antes da marca segue o tipo, como a conta nova.
   const fluxoDeCaixa = typeof d.fluxoDeCaixa === 'boolean' ? d.fluxoDeCaixa : tipo === 'caixa';
-  return { id, nome, tipo, arquivada: d.arquivada === true, fluxoDeCaixa };
+  return { id, nome, tipo, titular, banco: umDe(d.banco, BANCOS_DO_CADASTRO), arquivada: d.arquivada === true, fluxoDeCaixa };
 }
 
 export function cartaoDe(id: string, d: Campos): Cartao | null {
   const nome = texto(d.nome);
+  const titular = texto(d.titular);
   const contaDebito = texto(d.contaDebito);
   const diaFechamento = inteiro(d.diaFechamento);
   const diaVencimento = inteiro(d.diaVencimento);
-  if (nome === null || texto(d.titular) === null) return null;
+  if (nome === null || titular === null) return null;
   if (contaDebito === null || diaFechamento === null || diaVencimento === null) return null;
-  return { id, nome, contaDebito, diaFechamento, diaVencimento, arquivada: d.arquivada === true };
+  return {
+    id,
+    nome,
+    titular,
+    banco: umDe(d.banco, BANCOS_DO_CADASTRO),
+    // Um texto só, como "0001,5678": a regra do Firestore não percorre lista.
+    finais: (texto(d.finais) ?? '').split(',').filter((final) => final !== ''),
+    contaDebito,
+    diaFechamento,
+    diaVencimento,
+    arquivada: d.arquivada === true,
+  };
 }
 
 export function categoriaDe(id: string, d: Campos): Categoria | null {

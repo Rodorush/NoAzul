@@ -1,5 +1,6 @@
 import { type Firestore, Timestamp } from 'firebase/firestore';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { Cadastro } from '../regras/cadastros.ts';
 import type { Ancora, Compra, Lancamento } from '../regras/modelos.ts';
 import { gravacaoDaCasa, type Item } from './gravacao.ts';
 
@@ -349,4 +350,64 @@ test('a recusa do servidor é recusa, e o console diz só o código', async () =
 
 test('o id do item novo vem do Firestore', () => {
   expect(gravacao.novoId()).toBe('sorteado');
+});
+
+describe('os cadastros', () => {
+  const P1 = 'households/casa1/people/p1';
+  const C1 = 'households/casa1/accounts/c1';
+  const AZUL = 'households/casa1/cards/azul';
+  const UBER = 'households/casa1/categories/u';
+  const pessoa: Cadastro = { parte: 'pessoas', valor: { id: 'p1', nome: 'Ana', nomeCompleto: null, entrouNoApp: false, arquivada: false } };
+  const conta: Cadastro = {
+    parte: 'contas',
+    valor: { id: 'c1', nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: 'inter', arquivada: false, fluxoDeCaixa: true },
+  };
+  const dias = { contaDebito: 'c1', diaFechamento: 20, diaVencimento: 28 };
+  const cartao = (finais: string[]): Cadastro => ({
+    parte: 'cartoes',
+    valor: { id: 'azul', nome: 'Azul', titular: 'p1', banco: null, finais, ...dias, arquivada: false },
+  });
+  const uber = (mae: string | null): Cadastro => ({ parte: 'categorias', valor: { id: 'u', nome: 'Uber', mae, arquivada: false } });
+
+  test('o novo vai ativo, sem os campos vazios, e salvar de novo deixa um só', async () => {
+    for (const novo of [pessoa, conta, cartao(['0001', '5678']), uber('t')]) {
+      expect(await gravacao.cadastrar(novo, true)).toBe('feito');
+    }
+    expect([...documentos]).toEqual([
+      [P1, { nome: 'Ana', arquivada: false }],
+      [C1, { nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: 'inter', fluxoDeCaixa: true, arquivada: false }],
+      [AZUL, { nome: 'Azul', titular: 'p1', ...dias, finais: '0001,5678', arquivada: false }],
+      [UBER, { nome: 'Uber', mae: 't', arquivada: false }],
+    ]);
+    expect(await gravacao.cadastrar(conta, true)).toBe('feito');
+    expect(documentos.size).toBe(4);
+  });
+
+  test('o editado mantém o uid e o arquivamento do servidor, e o campo esvaziado sai', async () => {
+    documentos.set(P1, { nome: 'Velha', nomeCompleto: 'Ana Exemplo', uid: 'x', arquivada: true });
+    documentos.set(AZUL, { nome: 'Azul', finais: '0001', banco: 'bb', arquivada: false });
+    expect(await gravacao.cadastrar(pessoa, false)).toBe('feito');
+    expect(documentos.get(P1)).toEqual({ nome: 'Ana', nomeCompleto: 'APAGAR', uid: 'x', arquivada: true });
+    expect(await gravacao.cadastrar(cartao([]), false)).toBe('feito');
+    expect(documentos.get(AZUL)).toEqual({ nome: 'Azul', titular: 'p1', ...dias, finais: 'APAGAR', banco: 'APAGAR', arquivada: false });
+  });
+
+  test('arquivar troca só o arquivamento, e põe a marca do fluxo na conta que não a tem', async () => {
+    const arquivada = { ...conta, valor: { ...conta.valor, arquivada: true } } as Cadastro;
+    documentos.set(C1, { nome: 'Outro nome', fluxoDeCaixa: false, arquivada: false });
+    expect(await gravacao.arquivar(arquivada)).toBe('feito');
+    expect(documentos.get(C1)).toEqual({ nome: 'Outro nome', fluxoDeCaixa: false, arquivada: true });
+    documentos.set(C1, { nome: 'Antes da marca', arquivada: false });
+    expect(await gravacao.arquivar(arquivada)).toBe('feito');
+    expect(documentos.get(C1)).toEqual({ nome: 'Antes da marca', fluxoDeCaixa: true, arquivada: true });
+    documentos.set(UBER, { nome: 'Uber', mae: 't', arquivada: true });
+    expect(await gravacao.arquivar(uber('t'))).toBe('feito');
+    expect(documentos.get(UBER)).toEqual({ nome: 'Uber', mae: 't', arquivada: false });
+  });
+
+  test('o que não existe não é criado', async () => {
+    expect(await gravacao.cadastrar(pessoa, false)).toBe('sumiu');
+    expect(await gravacao.arquivar(pessoa)).toBe('sumiu');
+    expect(documentos.size).toBe(0);
+  });
 });
