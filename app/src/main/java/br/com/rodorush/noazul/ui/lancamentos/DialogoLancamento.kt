@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.sugestao.CamposDoLugar
 import br.com.rodorush.noazul.sugestao.LugaresConhecidos
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
@@ -118,6 +120,8 @@ internal fun DialogoLancamento(
     var estornadaEm by rememberSaveable { mutableStateOf(compraOriginal?.estornadaEm?.toString()) }
     // A descrição que veio do toque num lugar: a lista só volta quando ela muda.
     var completada by rememberSaveable { mutableStateOf<String?>(null) }
+    // O que esse lugar preencheu: o toque em outro limpa só isto, e não o que o casal escolheu.
+    var doLugar by rememberSaveable(stateSaver = SalvaCamposDoLugar) { mutableStateOf(CamposDoLugar()) }
     var erro by remember { mutableStateOf<ErroLancamento?>(null) }
     var erroCompra by remember { mutableStateOf<ErroCompra?>(null) }
 
@@ -192,17 +196,17 @@ internal fun DialogoLancamento(
                     cadastros = cadastros,
                     rolagem = rolagem,
                     onEscolher = { lugar ->
-                        // O que a linha não mostra volta ao que o formulário abriu, para não sobrar o do lugar anterior.
                         descricao = lugar.nome
                         completada = lugar.nome
                         naCompra = lugar.natureza == null
                         lugar.natureza?.let { natureza = it }
-                        val daTransferencia = lugar.natureza == Natureza.TRANSFERENCIA
-                        conta = lugar.conta?.takeUnless { daTransferencia } ?: contaInicial.orEmpty()
-                        de = if (daTransferencia) lugar.conta ?: contaInicial.orEmpty() else ""
-                        para = lugar.para.orEmpty()
-                        cartao = lugar.cartao.orEmpty()
-                        categoria = lugar.categoria.orEmpty()
+                        val campos = CamposDoLugar(conta, de, para, cartao, categoria).com(lugar, doLugar, contaInicial.orEmpty())
+                        doLugar = CamposDoLugar.de(lugar)
+                        conta = campos.conta
+                        de = campos.de
+                        para = campos.para
+                        cartao = campos.cartao
+                        categoria = campos.categoria
                         foco.clearFocus()
                     },
                 ) { descricao = it }
@@ -365,6 +369,12 @@ internal fun DialogoLancamento(
         },
     )
 }
+
+/** Guarda os [CamposDoLugar] quando a tela gira. */
+private val SalvaCamposDoLugar = listSaver<CamposDoLugar, String>(
+    save = { listOf(it.conta, it.de, it.para, it.cartao, it.categoria) },
+    restore = { (conta, de, para, cartao, categoria) -> CamposDoLugar(conta, de, para, cartao, categoria) },
+)
 
 @Composable
 internal fun mensagem(erro: ErroLancamento): String = when (erro) {
