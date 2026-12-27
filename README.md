@@ -148,8 +148,8 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Parcelas:** a compra parcelada põe uma parcela em cada fatura seguida, com o resto dos centavos na primeira. A parcelada que já corria antes do app entra com as parcelas que faltam e a data de hoje.
 - **A linha da fatura:** "Fatura" e o nome do cartão, no vencimento, na conta de débito do cartão, prevista, com "fecha em" ou "fechada em". O valor é a soma das parcelas do ciclo e muda sozinho com a compra nova. O ✓ marca a fatura como paga, como os outros previstos.
 - **A fatura aberta é projetada:** a que recebe as compras de hoje entra no saldo com a soma das compras mais a média por dia do cartão nos dias que faltam, de amanhã até a véspera do fechamento. A linha diz "projetada" e quanto já foi gasto.
-  - A média é a das compras à vista do cartão nos últimos 60 dias, ou desde a primeira compra da casa, se ela for mais recente. A parcelada fica de fora, porque as parcelas dela já estão nas faturas, e a estornada também.
-  - Com menos de 14 dias de compras na casa, a fatura vale só a soma das compras.
+  - A média é a das compras à vista do cartão nos últimos 60 dias, ou desde a primeira que veio do push, se ela for mais recente. A lançada à mão com data de antes dessa não entra na média, para uma compra esquecida não a baixar. A parcelada fica de fora, porque as parcelas dela já estão nas faturas, e a estornada também.
+  - Com menos de 14 dias desde essa primeira compra, a fatura vale só a soma das compras.
   - A linha projetada não tem o ✓, porque a estimativa nunca é gravada. Para pagar antes de fechar, abrir a fatura, marcar Realizado e salvar: a data passa para hoje, e o valor é a soma das compras ou o do banco.
   - No dia do fechamento, a fatura volta à soma das compras, e a seguinte passa a ser a aberta.
 - **A fatura que ainda não abriu também é projetada**, se vence até o fim do mês seguinte: a média por dia vezes os dias do ciclo dela, mais as parcelas já lançadas nela.

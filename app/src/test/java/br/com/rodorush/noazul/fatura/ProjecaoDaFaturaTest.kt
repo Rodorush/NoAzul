@@ -2,6 +2,7 @@ package br.com.rodorush.noazul.fatura
 
 import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -111,6 +112,20 @@ class ProjecaoDaFaturaTest {
         val doNu = faturas(compra(dia(11, 21), -100, "xp"), compra(dia(12, 9), -20_000), cartoes = listOf(nu, xp)).first { it.cartao == nu }
 
         assertEquals(-1_000L, doNu.projecao!!.porDiaCentavos)
+    }
+
+    @Test
+    fun `a lancada a mao de antes da primeira do push nao puxa a media`() {
+        val doPush = compra(dia(11, 21), -20_000).copy(origem = Origem.CAPTURA)
+        val esquecida = compra(dia(10, 20), -50_000)
+        assertEquals(-1_000L, aberta(doPush, esquecida)!!.projecao!!.porDiaCentavos)
+
+        // A de depois conta como as outras.
+        assertEquals(-2_000L, aberta(doPush, esquecida, compra(dia(12, 1), -20_000))!!.projecao!!.porDiaCentavos)
+
+        // Ela também não completa os 14 dias.
+        val recente = compra(dia(12, 5), -6_000).copy(origem = Origem.CAPTURA)
+        assertTrue(faturas(recente, esquecida).none { it.projecao != null })
     }
 
     @Test

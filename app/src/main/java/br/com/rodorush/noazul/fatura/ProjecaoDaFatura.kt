@@ -1,6 +1,7 @@
 package br.com.rodorush.noazul.fatura
 
 import br.com.rodorush.noazul.cadastro.Cartao
+import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.recorrencia.Recorrencias
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -22,7 +23,7 @@ data class ProjecaoDaFatura(val valorCentavos: Long, val porDiaCentavos: Long, v
         /** A média olha estes dias para trás, com hoje: cerca de dois ciclos, para a compra grande pesar menos. */
         const val JANELA_DIAS = 60L
 
-        /** Com menos dias de compras que isso na casa, uma compra só mandaria na média, e nada é projetado. */
+        /** Com menos dias de histórico que isso na casa, uma compra só mandaria na média, e nada é projetado. */
         const val MINIMO_DIAS = 14L
 
         /**
@@ -30,16 +31,17 @@ data class ProjecaoDaFatura(val valorCentavos: Long, val porDiaCentavos: Long, v
          * que vencem até o fim do mês seguinte, que é até onde o previsto nasce. A que ainda não tem compra
          * entra na lista, se o cartão tem média. A gravada fica como está: vale o valor dela.
          *
-         * A média conta desde a primeira compra da casa, e não do cartão, porque o cartão parado também tem
-         * dias sem gasto. Ela deixa de fora a parcelada, que já põe as parcelas dela em cada fatura, e a
-         * estornada.
+         * A média conta desde a primeira compra que veio do push, em qualquer cartão da casa, porque o cartão
+         * parado também tem dias sem gasto. A lançada à mão de antes disso fica fora da média: sozinha, ela
+         * juntaria à conta dias em que o app não via as compras. Sem nenhuma do push, vale a primeira de todas.
+         * Também ficam de fora a parcelada, que já põe as parcelas dela em cada fatura, e a estornada.
          *
          * @param compras as compras da casa, de qualquer data.
          * @param cartoes os cartões da casa. O arquivado não é projetado.
          */
         fun projetar(faturas: List<Fatura>, compras: List<Compra>, cartoes: List<Cartao>, hoje: LocalDate): List<Fatura> {
             val aVista = compras.filter { it.parcelas <= 1 && !it.data.isAfter(hoje) }
-            val primeira = aVista.minOfOrNull { it.data } ?: return faturas
+            val primeira = aVista.filter { it.origem == Origem.CAPTURA }.ifEmpty { aVista }.minOfOrNull { it.data } ?: return faturas
             val inicio = maxOf(primeira, hoje.minusDays(JANELA_DIAS - 1))
             val historico = ChronoUnit.DAYS.between(inicio, hoje) + 1
             if (historico < MINIMO_DIAS) return faturas
