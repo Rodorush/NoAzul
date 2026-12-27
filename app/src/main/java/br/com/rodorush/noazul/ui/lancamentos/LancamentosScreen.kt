@@ -71,6 +71,7 @@ import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.fluxo.Ancora
+import br.com.rodorush.noazul.fluxo.AvisoNoVermelho
 import br.com.rodorush.noazul.fluxo.Coluna
 import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.fluxo.ContaNaConferencia
@@ -277,7 +278,7 @@ fun LancamentosScreen(
                         )
                         if (estado.pendentes > 0) FaixaCaixaDeEntrada(estado.pendentes, onCaixaDeEntrada)
                         estado.menores?.let {
-                            FaixaMenorSaldo(it, estado.fluxo.conta, hoje, estado.conferencia.contasSemConferencia, onAbrirNoDia)
+                            FaixaMenorSaldo(it, estado.fluxo.conta, hoje, estado.conferencia, onAbrirNoDia)
                         }
                         SeletorMes(estado.mes, onMesAnterior, onProximoMes)
                     }
@@ -481,7 +482,7 @@ private fun FaixaMenorSaldo(
     menores: MenoresSaldos,
     escolhida: String?,
     hoje: LocalDate,
-    contasSemConferencia: Int,
+    conferencia: Conferencia,
     onAbrir: (String?, LocalDate) -> Unit,
 ) {
     val ate = menores.ate.format(FORMATO_DIA)
@@ -495,13 +496,13 @@ private fun FaixaMenorSaldo(
     val noVermelho = menores.noVermelho
     if (noVermelho.isEmpty() && menores.contas.isNotEmpty()) {
         Text(
-            stringResource(if (contasSemConferencia > 0) R.string.menor_saldo_nenhuma_conferida else R.string.menor_saldo_nenhuma, ate),
+            stringResource(if (conferencia.contasSemConferencia > 0) R.string.menor_saldo_nenhuma_conferida else R.string.menor_saldo_nenhuma, ate),
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    noVermelho.forEach { LinhaMenorSaldo(textoNoVermelho(it, hoje), it, onAbrir) }
+    noVermelho.forEach { LinhaMenorSaldo(textoNoVermelho(it, hoje, conferencia.noBanco(it.conta?.id)), it, onAbrir) }
 }
 
 /** Uma linha da [FaixaMenorSaldo], em vermelho quando o saldo fica negativo. Tocar abre a conta no mês do [menor]. */
@@ -528,16 +529,17 @@ private fun LinhaMenorSaldo(texto: String, menor: MenorSaldo, onAbrir: (String?,
 
 /** A conta que fica no vermelho: quando entra, se ainda piora depois, e o menor saldo com o dia. */
 @Composable
-private fun textoNoVermelho(m: MenorSaldo, hoje: LocalDate): String {
+private fun textoNoVermelho(m: MenorSaldo, hoje: LocalDate, noBanco: Long?): String {
     val nome = m.conta?.nome ?: stringResource(R.string.menor_saldo_total)
     val valor = Dinheiro.formatar(m.menor.saldoCentavos)
     val dia = textoDoDia(m.menor.data, hoje)
-    val entra = m.primeiroNegativo
-    return when {
-        m.menor.data == hoje -> stringResource(R.string.menor_saldo_ja_esta, nome, valor)
-        entra == null || entra == m.menor.data -> stringResource(R.string.menor_saldo_fica, nome, valor, dia)
-        entra == hoje -> stringResource(R.string.menor_saldo_ja_no_vermelho, nome, valor, dia)
-        else -> stringResource(R.string.menor_saldo_entra_e_piora, nome, entra.format(FORMATO_DIA), valor, dia)
+    return when (m.aviso(hoje, noBanco)) {
+        AvisoNoVermelho.JA_ESTA -> stringResource(R.string.menor_saldo_ja_esta, nome, valor)
+        AvisoNoVermelho.JA_ESTA_E_PIORA -> stringResource(R.string.menor_saldo_ja_no_vermelho, nome, valor, dia)
+        AvisoNoVermelho.FICA_HOJE -> stringResource(R.string.menor_saldo_fica_hoje, nome, valor)
+        AvisoNoVermelho.FICA -> stringResource(R.string.menor_saldo_fica, nome, valor, dia)
+        AvisoNoVermelho.ENTRA_E_PIORA ->
+            stringResource(R.string.menor_saldo_entra_e_piora, nome, textoDoDia(m.primeiroNegativo ?: hoje, hoje), valor, dia)
     }
 }
 

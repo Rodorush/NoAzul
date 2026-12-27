@@ -67,6 +67,9 @@ data class Conferencia(
     /** As contas ativas do fluxo de caixa que ainda não têm conferência. */
     val contasSemConferencia: Int get() = contas.count { it.ancora == null }
 
+    /** O que o app espera no banco hoje na [conta], pelo id, ou o [total] com `null`. `null` também sem âncora. */
+    fun noBanco(conta: String?): Long? = if (conta == null) total else contas.firstOrNull { it.conta.id == conta }?.esperadoNoBanco
+
     /** Se as últimas conferências das contas são de dias diferentes. A conta sem conferência não conta. */
     val emDiasDiferentes: Boolean get() = contas.mapNotNull { it.conferidaEm }.distinct().size > 1
 

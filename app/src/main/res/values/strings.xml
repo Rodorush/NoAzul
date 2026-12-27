@@ -229,8 +229,9 @@
     <string name="menor_saldo_hoje">hoje</string>
     <string name="menor_saldo_no_dia">em %1$s</string>
     <string name="menor_saldo_ja_esta">%1$s já está em %2$s</string>
+    <string name="menor_saldo_fica_hoje">%1$s fica em %2$s hoje, com o que falta pagar</string>
     <string name="menor_saldo_fica">%1$s fica em %2$s %3$s</string>
-    <string name="menor_saldo_entra_e_piora">%1$s entra no vermelho em %2$s e chega a %3$s %4$s</string>
+    <string name="menor_saldo_entra_e_piora">%1$s entra no vermelho %2$s e chega a %3$s %4$s</string>
     <string name="menor_saldo_ja_no_vermelho">%1$s já está no vermelho e chega a %2$s %3$s</string>
     <string name="menor_saldo_total">O total das contas</string>
     <string name="menor_saldo_da_conta">Menor saldo até %1$s: %2$s %3$s</string>

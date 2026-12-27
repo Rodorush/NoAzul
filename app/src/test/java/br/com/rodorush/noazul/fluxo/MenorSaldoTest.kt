@@ -128,6 +128,23 @@ class MenorSaldoTest {
     }
 
     @Test
+    fun `so diz que a conta ja esta no vermelho quando o banco mostra isso`() {
+        fun aviso(noBanco: Long?, vararg previstos: Lancamento) =
+            menores(*previstos, ancoras = listOf(Ancora("nu", ontem, noBanco ?: 0))).noVermelho.single().aviso(hoje, noBanco)
+        val atrasado = previsto(ontem, -12_000)
+        val depois = previsto(dia(12, 20), -30_000)
+
+        assertEquals(AvisoNoVermelho.JA_ESTA, aviso(-2_000))
+        assertEquals(AvisoNoVermelho.JA_ESTA_E_PIORA, aviso(-2_000, depois))
+        assertEquals(AvisoNoVermelho.JA_ESTA_E_PIORA, aviso(-2_000, atrasado))
+        // Há R$ 100,00 no banco, e o atrasado de R$ 120,00 ainda não saiu.
+        assertEquals(AvisoNoVermelho.FICA_HOJE, aviso(10_000, atrasado))
+        assertEquals(AvisoNoVermelho.ENTRA_E_PIORA, aviso(10_000, atrasado, depois))
+        assertEquals(AvisoNoVermelho.FICA, aviso(10_000, depois))
+        assertEquals(AvisoNoVermelho.FICA_HOJE, aviso(null, atrasado))
+    }
+
+    @Test
     fun `sem nenhuma conferencia nao ha menor saldo`() {
         val m = menores(previsto(dia(12, 20), -1), ancoras = emptyList())
 
