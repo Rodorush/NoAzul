@@ -12,6 +12,21 @@ const MS_POR_DIA = 86_400_000;
 const emMs = (dia: Dia): number => Date.parse(`${dia}T00:00:00Z`);
 const doisDigitos = (n: number): string => String(n).padStart(2, '0');
 
+/** Se o [texto] é um dia que existe. "2026-02-30" não é. */
+export function ehDia(texto: string): boolean {
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(texto)) return false;
+  const ms = emMs(texto);
+  return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === texto;
+}
+
+/**
+ * O dia de hoje no relógio do aparelho, como no app. É o único dia que sai do fuso do navegador: os outros vêm
+ * do Firestore, em texto.
+ */
+export function hojeNoAparelho(agora: Date = new Date()): Dia {
+  return `${agora.getFullYear()}-${doisDigitos(agora.getMonth() + 1)}-${doisDigitos(agora.getDate())}`;
+}
+
 export function maisDias(dia: Dia, dias: number): Dia {
   return new Date(emMs(dia) + dias * MS_POR_DIA).toISOString().slice(0, 10);
 }

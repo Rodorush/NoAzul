@@ -1,12 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { casaNoDia, movimentoDe } from './casaNoDia.ts';
+import type { Conferencia } from './conferencia.ts';
 import type { Dia, Mes } from './dias.ts';
 import { feriados, proximoUtil } from './diasUteis.ts';
 import { aberta, type Fatura, faturasDe } from './faturas.ts';
 import { desde, fluxoDoMes } from './fluxoDoMes.ts';
-import { avisoNoVermelho, type MenorSaldo, menoresSaldos } from './menorSaldo.ts';
-import type { Ancora, Cartao, Compra, Conta, Lancamento } from './modelos.ts';
-import { projetarFaturas } from './projecaoDaFatura.ts';
+import { avisoNoVermelho, type MenorSaldo, type MenoresSaldos } from './menorSaldo.ts';
+import type { Ancora, Cartao, Casa, Compra, Conta, Lancamento } from './modelos.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
 
 /*
@@ -65,30 +66,31 @@ function ler(caso: Json) {
     cartao: null,
     captura: null,
   }));
-  return { hoje: caso.hoje as Dia | undefined, contas, cartoes, ancoras, compras, lancamentos };
+  const casa: Casa = { contas, cartoes, categorias: [], lancamentos, compras, ancoras };
+  return { hoje: caso.hoje as Dia | undefined, casa };
 }
 
 /** O que as regras dão em cada parte do [esperado]. As perguntas, como o mês do fluxo, vêm dele mesmo. */
 function resultado(caso: Json, esperado: Json): Json {
-  const { hoje, contas, cartoes, ancoras, compras, lancamentos } = ler(caso);
-  const semProjecao = faturasDe(compras, cartoes, lancamentos);
-  const faturas = hoje === undefined ? semProjecao : projetarFaturas(semProjecao, compras, cartoes, hoje);
-  // Os lançamentos com as faturas que ainda não foram gravadas, como a tela junta os dois.
-  const comFaturas = [...lancamentos, ...faturas.filter((f) => f.gravada === null).map((f) => f.noFluxo)];
-  const movimento: Movimento = { ancoras, lancamentos: comFaturas, contas };
-  const comHoje = (): Dia => {
-    if (hoje === undefined) throw new Error('falta o hoje');
-    return hoje;
+  const { hoje, casa } = ler(caso);
+  const semProjecao = faturasDe(casa.compras, casa.cartoes, casa.lancamentos);
+  // Com o dia, a mesma junção que a tela usa.
+  const noDia = hoje === undefined ? null : { hoje, ...casaNoDia(casa, hoje) };
+  const movimento = noDia?.movimento ?? movimentoDe(casa, semProjecao);
+  const comHoje = () => {
+    if (noDia === null) throw new Error('falta o hoje');
+    return noDia;
   };
 
   const partes: Record<string, (pedido: never) => unknown> = {
     feriados: (anos: Json) => Object.fromEntries(Object.keys(anos).map((ano) => [ano, feriados(Number(ano))])),
     proximoUtil: (dias: Json) => Object.fromEntries(Object.keys(dias).map((dia) => [dia, proximoUtil(dia)])),
     faturas: () => semProjecao.map(fatura),
-    projecao: () => faturas.map((f) => projetada(f, comHoje())),
+    projecao: () => comHoje().faturas.map((f) => projetada(f, comHoje().hoje)),
     saldo: (perguntas: PerguntaDeSaldo[]) => perguntas.map((p) => saldo(movimento, p)),
     fluxo: (perguntas: { mes: Mes; conta?: string }[]) => perguntas.map((p) => fluxo(movimento, p.mes, p.conta ?? null)),
-    menores: () => menores(movimento, comHoje(), (caso.noBanco ?? {}) as Record<string, number>),
+    menores: () => menores(comHoje().menores, comHoje().hoje, (caso.noBanco ?? {}) as Record<string, number>),
+    conferencia: () => conferencia(comHoje().conferencia),
   };
   soComOsCampos(esperado, Object.keys(partes));
   return Object.fromEntries(Object.entries(esperado).map(([parte, pedido]) => [parte, partes[parte](pedido as never)]));
@@ -154,8 +156,7 @@ function fluxo(movimento: Movimento, mes: Mes, conta: string | null) {
   };
 }
 
-function menores(movimento: Movimento, hoje: Dia, noBanco: Record<string, number>) {
-  const m = menoresSaldos(movimento, hoje);
+function menores(m: MenoresSaldos, hoje: Dia, noBanco: Record<string, number>) {
   const menor = ({ conta, menor, primeiroNegativo }: MenorSaldo) => ({
     ...(conta !== null && { conta: conta.id }),
     menor: [menor.data, menor.saldoCentavos],
@@ -169,6 +170,16 @@ function menores(movimento: Movimento, hoje: Dia, noBanco: Record<string, number
       const conta = v.conta?.id ?? null;
       return [conta, avisoNoVermelho(v, hoje, conta === null ? null : (noBanco[conta] ?? null))];
     }),
+  };
+}
+
+function conferencia(c: Conferencia) {
+  return {
+    contas: c.contas.map((conta) => [conta.conta.id, conta.esperadoNoBanco, conta.conferidaEm]),
+    ...(c.total !== null && { total: c.total }),
+    ...(c.conferidaEm !== null && { conferidaEm: c.conferidaEm }),
+    ...(c.emDiasDiferentes && { emDiasDiferentes: true }),
+    ...(c.contasSemConferencia > 0 && { semConferencia: c.contasSemConferencia }),
   };
 }
 

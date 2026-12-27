@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { diaNoMes, diasEntre, fimDeSemana, fimDoMes, horizonte, maisDias, maisMeses } from './dias.ts';
+import { diaNoMes, diasEntre, ehDia, fimDeSemana, fimDoMes, hojeNoAparelho, horizonte, maisDias, maisMeses } from './dias.ts';
 
 // A leste de Greenwich, o dia lido no fuso local já é outro em UTC. A oeste, o lido em UTC é outro no local.
 describe.each([
@@ -63,6 +63,18 @@ describe.each([
   test('o previsto nasce até o mês seguinte, mesmo no dia 31', () => {
     expect(horizonte('2027-01-31')).toBe('2027-02');
     expect(horizonte('2026-12-01')).toBe('2027-01');
+  });
+
+  test('hoje é o dia do relógio do aparelho, do primeiro ao último minuto dele', () => {
+    expect(hojeNoAparelho(new Date(2026, 11, 31, 0, 0))).toBe('2026-12-31');
+    expect(hojeNoAparelho(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31');
+    expect(hojeNoAparelho(new Date(2027, 0, 1, 0, 0))).toBe('2027-01-01');
+  });
+
+  test('só é dia o que está no calendário e no formato do Firestore', () => {
+    expect(['2026-12-01', '2028-02-29', '0999-01-31'].filter(ehDia)).toHaveLength(3);
+    expect(['2026-02-29', '2026-02-30', '2026-04-31', '2026-13-01', '2026-00-10', '2026-12-00', '2026-12-32'].filter(ehDia)).toEqual([]);
+    expect(['', '2026-12', '2026-12-1', '2026-12-01T00:00', ' 2026-12-01', '01/12/2026'].filter(ehDia)).toEqual([]);
   });
 
   test('o dia que não existe é erro, e não outro dia', () => {

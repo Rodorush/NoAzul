@@ -1,0 +1,262 @@
+{
+  "sobre": "O que o app espera no banco hoje em cada conta, como [conta, saldo, dia da conferência], e no total. \"conferidaEm\" é o dia da conferência mais antiga entre as últimas de cada conta.",
+  "casa": {
+    "hoje": "2026-12-17",
+    "contas": [
+      { "id": "corrente", "tipo": "caixa" },
+      { "id": "carteira", "tipo": "caixa" },
+      { "id": "reserva", "tipo": "investimento" }
+    ],
+    "ancoras": [
+      { "conta": "corrente", "data": "2026-12-14", "valorCentavos": 10000 },
+      { "conta": "carteira", "data": "2026-12-14", "valorCentavos": 1000 },
+      { "data": "2026-12-14", "valorCentavos": 0 }
+    ]
+  },
+  "casos": [
+    {
+      "nome": "cada conta espera a âncora dela mais os realizados dela depois da âncora, até hoje",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-14", "valorCentavos": 100000 },
+        { "conta": "carteira", "data": "2026-12-14", "valorCentavos": 5000 },
+        { "data": "2026-12-14", "valorCentavos": 0 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-14", "valorCentavos": -9999, "status": "realizado", "conta": "corrente" },
+        { "id": "b", "data": "2026-12-15", "valorCentavos": -2000, "status": "realizado", "conta": "corrente" },
+        { "id": "c", "data": "2026-12-17", "valorCentavos": 50000, "status": "realizado", "conta": "corrente" },
+        { "id": "d", "data": "2026-12-16", "valorCentavos": -1000, "status": "previsto", "conta": "carteira" },
+        { "id": "e", "data": "2026-12-16", "valorCentavos": -300, "status": "realizado", "conta": "carteira" }
+      ],
+      "esperado": {
+        "conferencia": {
+          "contas": [["corrente", 148000, "2026-12-15"], ["carteira", 4700, "2026-12-15"]],
+          "total": 152700,
+          "conferidaEm": "2026-12-15"
+        }
+      }
+    },
+    {
+      "nome": "o realizado com data de amanhã ainda não está no banco",
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-18", "valorCentavos": -700, "status": "realizado", "conta": "corrente" },
+        { "id": "b", "data": "2026-12-18", "valorCentavos": -90, "status": "realizado" }
+      ],
+      "esperado": {
+        "conferencia": {
+          "contas": [["corrente", 10000, "2026-12-15"], ["carteira", 1000, "2026-12-15"]],
+          "total": 11000,
+          "conferidaEm": "2026-12-15"
+        }
+      }
+    },
+    {
+      "nome": "entram as contas ativas do fluxo de caixa, pela marca e não pelo tipo",
+      "contas": [
+        { "id": "caixinha", "tipo": "investimento", "fluxoDeCaixa": true },
+        { "id": "paralela", "tipo": "caixa", "fluxoDeCaixa": false },
+        { "id": "antiga", "tipo": "caixa", "arquivada": true },
+        { "id": "corrente", "tipo": "caixa" }
+      ],
+      "ancoras": [],
+      "esperado": {
+        "conferencia": { "contas": [["caixinha", null, null], ["corrente", null, null]], "semConferencia": 2 }
+      }
+    },
+    {
+      "nome": "o realizado sem conta entra só no total",
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-14", "valorCentavos": -700, "status": "realizado" },
+        { "id": "b", "data": "2026-12-15", "valorCentavos": -400, "status": "realizado" },
+        { "id": "c", "data": "2026-12-17", "valorCentavos": -250, "status": "realizado" }
+      ],
+      "esperado": {
+        "conferencia": {
+          "contas": [["corrente", 10000, "2026-12-15"], ["carteira", 1000, "2026-12-15"]],
+          "total": 10350,
+          "conferidaEm": "2026-12-15"
+        }
+      }
+    },
+    {
+      "nome": "a âncora do caixa todo desconta o sem conta de hoje, que já estava no saldo informado",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-16", "valorCentavos": 9350 },
+        { "conta": "carteira", "data": "2026-12-16", "valorCentavos": 1000 },
+        { "data": "2026-12-16", "valorCentavos": 250 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-15", "valorCentavos": -400, "status": "realizado" },
+        { "id": "b", "data": "2026-12-17", "valorCentavos": -250, "status": "realizado" }
+      ],
+      "esperado": {
+        "conferencia": {
+          "contas": [["corrente", 9350, "2026-12-17"], ["carteira", 1000, "2026-12-17"]],
+          "total": 10350,
+          "conferidaEm": "2026-12-17"
+        }
+      }
+    },
+    {
+      "nome": "o que move a conta sem conferência segue a âncora do caixa todo, e ela fica sem saldo",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-14", "valorCentavos": 10000 },
+        { "data": "2026-12-14", "valorCentavos": 0 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-15", "valorCentavos": -200, "status": "realizado", "conta": "carteira" },
+        { "id": "b", "data": "2026-12-17", "valorCentavos": -50, "status": "realizado", "conta": "carteira" }
+      ],
+      "esperado": {
+        "conferencia": {
+          "contas": [["corrente", 10000, "2026-12-15"], ["carteira", null, null]],
+          "total": 9750,
+          "conferidaEm": "2026-12-15",
+          "semConferencia": 1
+        }
+      }
+    },
+    {
+      "nome": "sem âncora não há o que esperar",
+      "ancoras": [],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-17", "valorCentavos": -250, "status": "realizado", "conta": "corrente" },
+        { "id": "b", "data": "2026-12-17", "valorCentavos": 100, "status": "realizado" }
+      ],
+      "esperado": {
+        "conferencia": { "contas": [["corrente", null, null], ["carteira", null, null]], "semConferencia": 2 }
+      }
+    },
+    {
+      "nome": "só com a âncora do caixa todo, há o total e o dia dela, sem o saldo das contas",
+      "ancoras": [{ "data": "2026-12-10", "valorCentavos": 50000 }],
+      "lancamentos": [{ "id": "a", "data": "2026-12-12", "valorCentavos": -1000, "status": "realizado" }],
+      "esperado": {
+        "conferencia": {
+          "contas": [["corrente", null, null], ["carteira", null, null]],
+          "total": 49000,
+          "conferidaEm": "2026-12-11",
+          "semConferencia": 2
+        }
+      }
+    },
+    {
+      "nome": "o aporte sai da conta, o resgate entra, e a transferência entre contas do fluxo soma zero",
+      "lancamentos": [
+        { "id": "aporte", "data": "2026-12-15", "valorCentavos": -4000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" },
+        { "id": "resgate", "data": "2026-12-16", "valorCentavos": 1500, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" },
+        { "id": "pix", "data": "2026-12-16", "valorCentavos": -2000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "carteira" }
+      ],
+      "esperado": {
+        "conferencia": {
+          "contas": [["corrente", 5500, "2026-12-15"], ["carteira", 3000, "2026-12-15"]],
+          "total": 8500,
+          "conferidaEm": "2026-12-15"
+        }
+      }
+    },
+    {
+      "nome": "a conta fora do fluxo de caixa fica de fora, com a âncora e os lançamentos dela",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-14", "valorCentavos": 1000 },
+        { "conta": "carteira", "data": "2026-12-14", "valorCentavos": 0 },
+        { "conta": "reserva", "data": "2026-12-02", "valorCentavos": 70000 },
+        { "data": "2026-12-14", "valorCentavos": 0 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-15", "valorCentavos": 9000, "status": "realizado", "conta": "reserva" },
+        { "id": "b", "data": "2026-12-17", "valorCentavos": -300, "status": "realizado", "conta": "reserva" }
+      ],
+      "esperado": {
+        "conferencia": {
+          "contas": [["corrente", 1000, "2026-12-15"], ["carteira", 0, "2026-12-15"]],
+          "total": 1000,
+          "conferidaEm": "2026-12-15"
+        }
+      }
+    },
+    {
+      "nome": "com conferências em dias diferentes, vale a mais recente de cada conta, e o dia é o da mais antiga entre elas",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-16", "valorCentavos": 2000 },
+        { "conta": "corrente", "data": "2026-12-10", "valorCentavos": 500 },
+        { "conta": "carteira", "data": "2026-12-10", "valorCentavos": 300 },
+        { "data": "2026-12-10", "valorCentavos": 0 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-12", "valorCentavos": -100, "status": "realizado", "conta": "corrente" },
+        { "id": "b", "data": "2026-12-12", "valorCentavos": -100, "status": "realizado", "conta": "carteira" }
+      ],
+      "esperado": {
+        "conferencia": {
+          "contas": [["corrente", 2000, "2026-12-17"], ["carteira", 200, "2026-12-11"]],
+          "total": 2200,
+          "conferidaEm": "2026-12-11",
+          "emDiasDiferentes": true
+        }
+      }
+    },
+    {
+      "nome": "a conta sem conferência não puxa o dia, nem a âncora do caixa todo, quando há conta conferida",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-14", "valorCentavos": 0 },
+        { "data": "2026-12-10", "valorCentavos": 0 }
+      ],
+      "esperado": {
+        "conferencia": {
+          "contas": [["corrente", 0, "2026-12-15"], ["carteira", null, null]],
+          "total": 0,
+          "conferidaEm": "2026-12-15",
+          "semConferencia": 1
+        }
+      }
+    },
+    {
+      "nome": "a conta arquivada não aparece nem puxa o dia, mas o saldo dela segue no total",
+      "contas": [
+        { "id": "corrente", "tipo": "caixa" },
+        { "id": "antiga", "tipo": "caixa", "arquivada": true }
+      ],
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-14", "valorCentavos": 0 },
+        { "conta": "antiga", "data": "2026-12-01", "valorCentavos": 500 },
+        { "data": "2026-12-14", "valorCentavos": 0 }
+      ],
+      "esperado": {
+        "conferencia": { "contas": [["corrente", 0, "2026-12-15"]], "total": 500, "conferidaEm": "2026-12-15" }
+      }
+    },
+    {
+      "nome": "a transferência conta só na conta que ainda não a tem no saldo conferido",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-16", "valorCentavos": 8000 },
+        { "conta": "carteira", "data": "2026-12-10", "valorCentavos": 5000 },
+        { "data": "2026-12-10", "valorCentavos": 0 }
+      ],
+      "lancamentos": [
+        { "id": "pix", "data": "2026-12-14", "valorCentavos": -2000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "carteira" }
+      ],
+      "esperado": {
+        "conferencia": {
+          "contas": [["corrente", 8000, "2026-12-17"], ["carteira", 7000, "2026-12-11"]],
+          "total": 15000,
+          "conferidaEm": "2026-12-11",
+          "emDiasDiferentes": true
+        }
+      }
+    },
+    {
+      "nome": "o saldo no banco pode ser negativo",
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-17", "valorCentavos": -22000, "status": "realizado", "conta": "corrente" }
+      ],
+      "esperado": {
+        "conferencia": {
+          "contas": [["corrente", -12000, "2026-12-15"], ["carteira", 1000, "2026-12-15"]],
+          "total": -11000,
+          "conferidaEm": "2026-12-15"
+        }
+      }
+    }
+  ]
+}

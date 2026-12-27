@@ -8,6 +8,7 @@ import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.fatura.Faturas
 import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
 import br.com.rodorush.noazul.fluxo.Ancora
+import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.fluxo.MenoresSaldos
@@ -60,6 +61,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "saldo" -> JSONArray(objetos(esperado as JSONArray).map(::saldo))
         "fluxo" -> JSONArray(objetos(esperado as JSONArray).map(::fluxo))
         "menores" -> menores(requireNotNull(hoje) { "falta o hoje" })
+        "conferencia" -> conferencia(requireNotNull(hoje) { "falta o hoje" })
         else -> error("o caso espera \"$parte\", que o teste não conhece")
     }
 
@@ -206,6 +208,16 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
                     },
                 ),
             )
+    }
+
+    private fun conferencia(hoje: LocalDate): JSONObject {
+        val c = Conferencia.de(ancoras, comFaturas, contas, hoje)
+        return JSONObject()
+            .put("contas", JSONArray(c.contas.map { JSONArray(listOf(it.conta.id, it.esperadoNoBanco, it.conferidaEm?.toString())) }))
+            .put("total", c.total)
+            .put("conferidaEm", c.conferidaEm?.toString())
+            .put("emDiasDiferentes", c.emDiasDiferentes.takeIf { it })
+            .put("semConferencia", c.contasSemConferencia.takeIf { it > 0 })
     }
 
     private fun dia(s: SaldoDoDia) = JSONArray(listOf("${s.data}", s.saldoCentavos))

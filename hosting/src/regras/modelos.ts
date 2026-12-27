@@ -75,3 +75,16 @@ export type Compra = {
  * @property conta id da conta, ou `null` para o caixa como um todo.
  */
 export type Ancora = { conta: string | null; data: Dia; valorCentavos: number };
+
+/** Categoria da casa. A subcategoria tem o id da categoria em [mae]. */
+export type Categoria = { id: string; nome: string; mae: string | null; arquivada: boolean };
+
+/** O que a página lê da casa, de qualquer data, com os cadastros arquivados. */
+export type Casa = {
+  contas: readonly Conta[];
+  cartoes: readonly Cartao[];
+  categorias: readonly Categoria[];
+  lancamentos: readonly Lancamento[];
+  compras: readonly Compra[];
+  ancoras: readonly Ancora[];
+};

@@ -105,6 +105,11 @@
           ],
           "total": { "menor": ["2027-01-05", -115080], "negativoEm": "2027-01-05" },
           "noVermelho": [["corrente", "entraEPiora"]]
+        },
+        "conferencia": {
+          "contas": [["corrente", 192000, "2026-12-10"], ["carteira", 30000, "2026-12-10"]],
+          "total": 219500,
+          "conferidaEm": "2026-12-10"
         }
       }
     },
