@@ -41,7 +41,7 @@ Retrato de 27/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - No celular do usuário, um build do C3 está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago, Bradesco, XP e Carteira do Google.
   - No OnePlus 5 de teste (Android 10, sem app de banco), onde rodam os testes instrumentados, um build do C3 está logado na conta do usuário, com acesso e bateria liberados.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
-- **Página web:** em `hosting/`, na branch `feat/c5-web`, ainda sem publicação. Faz o login com Google pela janela, busca a casa e mostra as contas ativas, só com o nome.
+- **Página web:** em `hosting/`, no ar em https://no-azul-rodorush.web.app, na versão da branch `feat/c5-web`, com o app web "No Azul web" registrado no projeto. Faz o login com Google pela janela, busca a casa e mostra as contas ativas, só com o nome.
   - Os testes com navegador rodam no WSL, com o Chromium do Playwright, contra os emuladores de Auth, Firestore e Hosting.
   - O `firebase` da página é o 13, que tem a correção de segurança do `grpc-js`. Ele pede Node 24, o que não a afeta, porque roda no navegador.
 - **Leitor e import da planilha:** `scripts/planilha.mjs` lê a cópia da planilha do casal em `dados-reais/` e confere as 13 abas mensais, de 12/2025 a 12/2026, contra as somas e o saldo acumulado da própria planilha. Com `--casa`, mostra o que mudaria nos importados da casa; com `--gravar`, grava, sem duplicar no reimport. É a base da importação final, no C7.
@@ -74,7 +74,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Publicar a página pela primeira vez, no cartão do [esqueleto web com login](https://trello.com/c/AxBDSv3E): registrar o app web no projeto, publicar no Hosting e conferir o login no endereço de verdade.
+1. Planejar o segundo cartão do C5, as [regras do saldo em TypeScript](https://trello.com/c/DSxabwWq), com os casos divididos com o app.
 2. Com o MVP pronto, começar o uso diário por uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
 
 ## Em aberto
