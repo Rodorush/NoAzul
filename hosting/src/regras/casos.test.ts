@@ -10,6 +10,7 @@ import { aberta, type Fatura, faturasDe } from './faturas.ts';
 import { desde, fluxoDoMes } from './fluxoDoMes.ts';
 import { avisoNoVermelho, type MenorSaldo, type MenoresSaldos } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento } from './modelos.ts';
+import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
 import { realizado } from './realizar.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
 import { deEPara, transferencia } from './transferencia.ts';
@@ -138,6 +139,10 @@ function resultado(caso: Json, esperado: Json): Json {
           ? { lancamento, campos: documentoDoLancamento(lancamentoDe({ ...(caso.lancamento as Json), ...lancamento })) }
           : { compra, campos: documentoDaCompra(compraDe({ ...(caso.compra as Json), ...compra })) },
       ),
+    avisos: (perguntas: PerguntaDeAviso[]) => perguntas.map(aviso),
+    statusPendentes: () => [...STATUS_PENDENTES],
+    motivos: () => [...MOTIVOS],
+    bancos: () => ({ ...BANCOS }),
   };
   soComOsCampos(esperado, Object.keys(partes));
   return Object.fromEntries(Object.entries(esperado).map(([parte, pedido]) => [parte, partes[parte](pedido as never)]));
@@ -146,6 +151,7 @@ function resultado(caso: Json, esperado: Json): Json {
 type Partes = [conta: string | null, contraConta: string, valorCentavos: number];
 type PerguntaDeTransferencia = { de: string; para: string; valor: number; gravada?: Partes; grava: unknown };
 type PerguntaDeValidacao = { com: Json; gravado?: Json; erro?: string };
+type PerguntaDeAviso = { id: string; titulo?: string; texto: string; postedAt: string };
 
 const daGravada = ([conta, contraConta, valorCentavos]: Partes) => ({ conta, contraConta, valorCentavos });
 
@@ -154,6 +160,20 @@ const validada = ({ com, gravado }: PerguntaDeValidacao, erro: string | null) =>
   ...(gravado !== undefined && { gravado }),
   ...(erro !== null && { erro }),
 });
+
+function aviso({ id, titulo, texto, postedAt }: PerguntaDeAviso) {
+  const ms = Date.parse(postedAt);
+  return {
+    id,
+    ...(titulo !== undefined && { titulo }),
+    texto,
+    postedAt,
+    dia: diaDoAviso({ postedAt: ms }),
+    descricao: descricaoSugerida({ titulo: titulo ?? null, texto }),
+    lancamento: idDoLancamento({ id }),
+    expiraEm: new Date(expiraEm({ seconds: ms / 1000, nanoseconds: 0 }).seconds * 1000).toISOString().replace('.000Z', 'Z'),
+  };
+}
 
 function fatura(f: Fatura) {
   const l = f.lancamento;

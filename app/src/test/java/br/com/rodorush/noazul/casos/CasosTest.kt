@@ -5,6 +5,10 @@ import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.TipoConta
+import br.com.rodorush.noazul.caixadeentrada.MotivoSemCadastro
+import br.com.rodorush.noazul.caixadeentrada.Pendente
+import br.com.rodorush.noazul.caixadeentrada.StatusPendente
+import br.com.rodorush.noazul.captura.Allowlist
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.fatura.Faturas
@@ -29,6 +33,7 @@ import br.com.rodorush.noazul.lancamento.camposDoLancamento
 import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.DiasUteis
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import org.json.JSONArray
@@ -83,6 +88,10 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "validarCompra" -> JSONArray(objetos(esperado as JSONArray).map(::validarCompra))
         "realizar" -> JSONArray(objetos(esperado as JSONArray).map(::realizar))
         "documento" -> JSONArray(objetos(esperado as JSONArray).map(::documento))
+        "avisos" -> JSONArray(objetos(esperado as JSONArray).map(::aviso))
+        "statusPendentes" -> JSONArray(StatusPendente.entries.map { it.valor })
+        "motivos" -> JSONArray(MotivoSemCadastro.entries.map { it.valor })
+        "bancos" -> JSONObject(Allowlist.nomes)
         else -> error("o caso espera \"$parte\", que o teste não conhece")
     }
 
@@ -313,6 +322,22 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         val campos = pergunta.optJSONObject("compra")?.let { camposDaCompra(compra(com("compra", it))) }
             ?: camposDoLancamento(lancamento(com("lancamento", pergunta.getJSONObject("lancamento"))))
         return copia(pergunta, "lancamento", "compra").put("campos", JSONObject(campos))
+    }
+
+    private fun aviso(pergunta: JSONObject): JSONObject {
+        val p = Pendente(
+            id = pergunta.getString("id"),
+            pacote = "com.exemplo.banco",
+            titulo = pergunta.textoOuNull("titulo"),
+            texto = pergunta.getString("texto"),
+            postedAt = Instant.parse(pergunta.getString("postedAt")),
+            status = StatusPendente.NAO_ENTENDIDA,
+        )
+        return copia(pergunta, "id", "titulo", "texto", "postedAt")
+            .put("dia", "${p.dia}")
+            .put("descricao", p.descricaoSugerida)
+            .put("lancamento", p.idDoLancamento)
+            .put("expiraEm", "${p.expiraEm}")
     }
 
     /** O [campo] do caso com os valores de [trocas] no lugar dos dele. */
