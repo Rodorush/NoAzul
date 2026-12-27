@@ -61,7 +61,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 | Fluxo de caixa | Fatura do cartão | Conferência |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o saldo negativo em vermelho no aluguel e na fatura e de volta ao positivo no salário"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, uma compra estornada, riscada, e duas com a categoria sugerida num botão"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com uma conta que bate com o app e outra com diferença"> |
+| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o saldo negativo em vermelho no aluguel e na fatura projetada e de volta ao positivo no salário"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, uma compra estornada, riscada, e duas com a categoria sugerida num botão"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com uma conta que bate com o app e outra com diferença"> |
 | O saldo depois de cada lançamento, com o negativo em vermelho | As compras que formam a fatura, com parcela, estorno e a categoria sugerida | O saldo de cada conta no banco e a diferença |
 
 | Caixa de entrada | Recorrências | Cadastros |
@@ -138,13 +138,18 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Vencimento:** no dia do cartão, no mês do fechamento se o vencimento vem depois dele, e no mês seguinte se não. O dia 31 cai no último dia do mês mais curto. O vencimento fora de dia útil passa para o dia útil seguinte, pelo mesmo calendário das recorrências.
 - **Parcelas:** a compra parcelada põe uma parcela em cada fatura seguida, com o resto dos centavos na primeira. A parcelada que já corria antes do app entra com as parcelas que faltam e a data de hoje.
 - **A linha da fatura:** "Fatura" e o nome do cartão, no vencimento, na conta de débito do cartão, prevista, com "fecha em" ou "fechada em". O valor é a soma das parcelas do ciclo e muda sozinho com a compra nova. O ✓ marca a fatura como paga, como os outros previstos.
-- **Tocar na fatura** mostra o fechamento, o vencimento, a conta de débito e as compras, com a parcela e a categoria de cada uma. A compra sem categoria mostra a sugerida, como no [Fluxo de caixa](#fluxo-de-caixa). Tocar numa compra a abre para editar ou apagar, com Desfazer. A compra do push tem a marca "push", e nela mudam só a categoria e o estorno.
+- **A fatura aberta é projetada:** a que recebe as compras de hoje entra no saldo com a soma das compras mais a média por dia do cartão nos dias que faltam, de amanhã até a véspera do fechamento. A linha diz "projetada" e quanto já foi gasto.
+  - A média é a das compras à vista do cartão nos últimos 60 dias, ou desde a primeira compra da casa, se ela for mais recente. A parcelada fica de fora, porque as parcelas dela já estão nas faturas, e a estornada também.
+  - Com menos de 14 dias de compras na casa, a fatura vale só a soma das compras.
+  - A linha projetada não tem o ✓, porque a estimativa nunca é gravada. Para pagar antes de fechar, abrir a fatura, marcar Realizado e salvar: a data passa para hoje, e o valor é a soma das compras ou o do banco.
+  - No dia do fechamento, a fatura volta à soma das compras, e a projeção passa para a seguinte, mesmo ainda sem compra.
+- **Tocar na fatura** mostra o fechamento, o vencimento, a conta de débito, a soma das compras, a projeção com a média por dia e as compras, com a parcela e a categoria de cada uma. A compra sem categoria mostra a sugerida, como no [Fluxo de caixa](#fluxo-de-caixa). Tocar numa compra a abre para editar ou apagar, com Desfazer. A compra do push tem a marca "push", e nela mudam só a categoria e o estorno.
 - **Compra estornada:** a que o aviso do banco ou a chave "Estornada", no formulário da compra, marca com o dia do estorno.
   - Se a fatura dela ainda não tinha fechado nesse dia, a compra aparece riscada e sai da soma.
   - Se já tinha, o banco cobra a compra nessa fatura: ela continua lá, com o dia do estorno, e a fatura aberta no dia do estorno ganha a linha "Estorno" e o nome da loja, com o valor positivo.
   - Na parcelada, a regra vale para cada parcela, e o crédito junta as já cobradas.
   - A fatura que os estornos zeram fica no fluxo de caixa, sem o ✓.
-- **Valor do banco:** trocar o valor da fatura e salvar grava a fatura com ele. Daí em diante, a compra nova e o estorno do ciclo não mudam mais a fatura, e o formulário mostra quanto as compras somam. "Voltar às compras" apaga o valor gravado e oferece Desfazer.
+- **Valor do banco:** trocar o valor da fatura e salvar grava a fatura com ele. Daí em diante, a compra nova, o estorno do ciclo e a projeção não mudam mais a fatura, e o formulário mostra quanto as compras somam. "Voltar às compras" apaga o valor gravado e oferece Desfazer.
 - O cartão arquivado continua com as faturas das compras dele.
 
 ### Saldo conferido
@@ -261,6 +266,7 @@ O previsto das recorrências nasce pelo `recorrencia/Recorrencias.kt`, e a recor
 A fatura de cada cartão nasce pelo `fatura/Faturas.kt`, e a compra fica em `households/{hid}/purchases`:
 
 - **A fatura que é a soma das compras não é gravada.** O app a calcula das compras e dos cartões e a junta aos lançamentos antes do saldo projetado, como um previsto na conta de débito do cartão. A compra que a Cloud Function grava entra do mesmo jeito.
+- **A projeção da fatura aberta** sai do `fatura/ProjecaoDaFatura.kt` a cada leitura e muda só o valor que vai para o fluxo de caixa. O formulário e o que se grava continuam na soma das compras.
 - **A fatura gravada** fica em `transactions`, com o id `fatura-{cartão}-AAAA-MM`, do mês do vencimento, e o campo `cartao`. Ela nasce do ✓ ou do valor do banco e toma o lugar da soma das compras. O id fixo deixa uma fatura por cartão por mês, mesmo com os dois celulares gravando.
 - **O valor da compra** é a compra inteira, negativo como a despesa, e a parcela sai da divisão pelo número de parcelas.
 - **O estorno** é só o dia dele, no campo `estornadaEm` da compra, que mantém o valor. O app compara esse dia com o fechamento da fatura de cada parcela e decide se a risca ou se a devolve como crédito.
@@ -493,7 +499,7 @@ São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do ca
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, da conferência, dos dias úteis, da geração do previsto, das faturas, da categoria sugerida, das capturas pendentes, dos view models e da casa inventada da demonstração, em cada dia de um ano.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, da conferência, dos dias úteis, da geração do previsto, das faturas, da projeção da fatura aberta, da categoria sugerida, das capturas pendentes, dos view models e da casa inventada da demonstração, em cada dia de um ano.
 
 O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final, a última linha do fluxo do mês e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
 
@@ -542,7 +548,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 adb shell am start -n br.com.rodorush.noazul/.demonstracao.DemonstracaoActivity
 ```
 
-As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Os lançamentos, as compras e as conferências mudam só na memória, até a demonstração fechar. O resto é só de leitura: salvar e apagar não mudam nada.
+As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Os dois cartões fecham em dias diferentes, para sempre haver uma fatura projetada. Os lançamentos, as compras e as conferências mudam só na memória, até a demonstração fechar. O resto é só de leitura: salvar e apagar não mudam nada.
 
 ---
 
@@ -577,6 +583,8 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - A fatura de cada compra sai dos dias de fechamento e vencimento que o cartão tem agora. Mudar um deles leva as compras antigas para outras faturas, e uma fatura já paga pode ser descontada de novo. O formulário do cartão avisa antes de salvar.
 - O estorno de uma parte do valor não tem marca na compra: ele se corrige no valor da fatura.
 - O crédito de estorno que passa das compras da fatura não vai para a seguinte: a fatura fica em zero.
+- Só a fatura aberta é projetada. A que ainda não abriu tem no máximo as parcelas já lançadas, então, até o fechamento de um cartão, o mês da fatura seguinte dele aparece com mais saldo do que vai ter.
+- A projeção não conhece a parcelada de antes do app até ela ser lançada com as parcelas que faltam. A média segue o gasto recente: uma compra grande ou um mês atípico a puxam até sair dos 60 dias.
 - O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje. Lê também todos os lançamentos com categoria, para sugerir a de cada lugar.
 - O lugar que cada banco escreve de um jeito, fora os formatos já tratados, conta como lugares diferentes, e cada nome aprende a sua categoria.
 - A caixa de entrada não sugere categoria: o formulário dela abre com o título do aviso, e não com o nome do lugar. O que sai dela recebe a sugestão no fluxo de caixa.

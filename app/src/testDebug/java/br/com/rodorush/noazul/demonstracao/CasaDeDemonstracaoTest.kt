@@ -1,7 +1,6 @@
 package br.com.rodorush.noazul.demonstracao
 
 import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
-import br.com.rodorush.noazul.fatura.Faturas
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.lancamento.Lancamento
@@ -74,11 +73,17 @@ class CasaDeDemonstracaoTest {
         )
     }
 
-    /** Os lançamentos da casa com as faturas que ainda são a soma das compras, como no fluxo de caixa. */
+    @Test
+    fun `sempre ha uma fatura projetada, acima do que ja foi gasto`() = emCadaDia { hoje, casa ->
+        val projetadas = casa.faturas.filter { it.projecao != null }
+
+        assertTrue("$hoje", projetadas.isNotEmpty())
+        projetadas.forEach { assertTrue("$hoje ${it.id}", it.noFluxo.valorCentavos < it.derivada.valorCentavos) }
+    }
+
+    /** Os lançamentos da casa com as faturas que não foram gravadas, como no fluxo de caixa. */
     private fun todos(casa: CasaDeDemonstracao): List<Lancamento> =
-        casa.lancamentos + Faturas.de(casa.compras, casa.cadastros.cartoes, casa.lancamentos.filter { it.cartao != null })
-            .filter { it.gravada == null }
-            .map { it.derivada }
+        casa.lancamentos + casa.faturas.filter { it.gravada == null }.map { it.noFluxo }
 
     private fun emCadaDia(conferir: (LocalDate, CasaDeDemonstracao) -> Unit) =
         dias.forEach { conferir(it, CasaDeDemonstracao(it)) }

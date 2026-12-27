@@ -774,6 +774,61 @@ class LancamentosViewModelTest {
         assertTrue(repositorio.apagados.isEmpty())
     }
 
+    /** 20 dias de compras até hoje, 16/12: R$ 200,00, ou R$ 10,00 por dia. Faltam 3 dias, de 17 a 19/12. */
+    private val doCicloAberto = Compra("c0", "nu", LocalDate.of(2026, 11, 27), "Mercado", -20_000)
+
+    @Test
+    fun `a fatura aberta entra no saldo com a projecao, no total e na conta`() = runTest(despachante) {
+        comCompras(doCicloAberto)
+        observar()
+
+        val linha = pronto().fluxo.linhas.single()
+        assertEquals(-23_000L, linha.valor)
+        assertEquals(27_000L, linha.saldo)
+        assertEquals(27_000L, pronto().fluxo.saldoFinal)
+        assertEquals(-20_000L, faturaDeDezembro().derivada.valorCentavos)
+        // O que está no banco hoje não conta a estimativa.
+        assertEquals(50_000L, pronto().conferencia.total)
+
+        viewModel.escolherConta("corrente")
+        assertEquals(27_000L, pronto().fluxo.linhas.single().saldo)
+
+        // A compra de hoje entra inteira, e a média anda com ela: R$ 14,00 por dia.
+        compras.lista.value = listOf(doCicloAberto, Compra("c9", "nu", hoje, "Padaria", -8_000))
+        assertEquals(-28_000L - 3 * 1_400, pronto().fluxo.linhas.single().valor)
+        assertTrue(repositorio.salvos.isEmpty())
+    }
+
+    @Test
+    fun `a projecao nunca e gravada, nem pelo check nem sem mudanca`() = runTest(despachante) {
+        comCompras(doCicloAberto)
+        observar()
+        val projetada = pronto().fluxo.linhas.single().lancamento
+        val derivada = faturaDeDezembro().derivada
+
+        assertNull(viewModel.salvar(derivada))
+        assertTrue(repositorio.salvos.isEmpty())
+
+        assertNull(viewModel.realizar(projetada))
+        assertEquals(listOf("casa1" to derivada.copy(status = StatusLancamento.REALIZADO, data = hoje)), repositorio.salvos)
+    }
+
+    @Test
+    fun `o valor do banco desliga a projecao, e voltar as compras a religa`() = runTest(despachante) {
+        comCompras(doCicloAberto)
+        observar()
+        val doBanco = faturaDeDezembro().derivada.copy(valorCentavos = -21_500)
+
+        assertNull(viewModel.salvar(doBanco))
+        repositorio.lancamentos.value = listOf(doBanco)
+        assertNull(faturaDeDezembro().projecao)
+        assertEquals(-21_500L, pronto().fluxo.linhas.single().valor)
+
+        viewModel.voltarAsCompras(faturaDeDezembro())
+        repositorio.lancamentos.value = emptyList()
+        assertEquals(-23_000L, pronto().fluxo.linhas.single().valor)
+    }
+
     @Test
     fun `salvar a compra valida e grava, com a descricao sem espaco nas pontas`() = runTest(despachante) {
         comCompras(feira)

@@ -17,6 +17,7 @@ import br.com.rodorush.noazul.fatura.CompraRepository
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.fatura.Faturas
+import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.lancamento.ErroLancamento
@@ -60,7 +61,8 @@ sealed interface EstadoLancamentos {
      * @property fluxo o fluxo de caixa do [mes], no total ou na conta escolhida, com as faturas dos
      * cartões. A conta que saiu do fluxo de caixa ou foi arquivada volta ao total.
      * @property compras as compras no cartão da casa, de qualquer data.
-     * @property faturas as faturas dos cartões, de qualquer mês, que nascem das [compras].
+     * @property faturas as faturas dos cartões, de qualquer mês, que nascem das [compras], com a projeção na
+     * que está aberta hoje.
      * @property pendentes quantos avisos do push esperam na caixa de entrada. Fica em 0 se a leitura da
      * caixa falhar, e o fluxo de caixa continua.
      * @property sugestao a categoria que o histórico da casa sugere para cada lugar. Fica só com o que as
@@ -117,7 +119,8 @@ sealed interface AvisoLancamentos {
  *
  * Enquanto o fluxo de caixa está à vista, o previsto das recorrências nasce até o fim do mês seguinte
  * ([Recorrencias.aGerar]). A fatura de cada cartão nasce das compras dele ([Faturas]) e entra no fluxo
- * sem ser gravada, até o casal pagá-la ou corrigi-la com o valor do banco.
+ * sem ser gravada, até o casal pagá-la ou corrigi-la com o valor do banco. A que recebe compras hoje entra
+ * com o que deve somar no fechamento ([ProjecaoDaFatura]).
  *
  * @param hoje o dia de hoje, trocado nos testes.
  */
@@ -258,13 +261,16 @@ class LancamentosViewModel(
     /**
      * Marca o previsto como realizado. O de data futura foi pago adiantado e passa para hoje, porque
      * o realizado é o que já está no banco. O atrasado mantém a data: o caso comum é marcar depois o
-     * que foi pago no dia. Sem formulário aberto, o erro que impede a gravação chega também em
-     * [aviso].
+     * que foi pago no dia. A fatura projetada é paga pela soma das compras, porque a estimativa nunca é
+     * gravada. Sem formulário aberto, o erro que impede a gravação chega também em [aviso].
      */
-    fun realizar(lancamento: Lancamento): ErroLancamento? =
-        salvar(lancamento.copy(status = StatusLancamento.REALIZADO, data = minOf(lancamento.data, hoje())))?.also {
+    fun realizar(lancamento: Lancamento): ErroLancamento? {
+        val projetada = (estado.value as? EstadoLancamentos.Pronto)?.faturas?.firstOrNull { it.id == lancamento.id && it.projecao != null }
+        val aPagar = projetada?.derivada ?: lancamento
+        return salvar(aPagar.copy(status = StatusLancamento.REALIZADO, data = minOf(aPagar.data, hoje())))?.also {
             _aviso.value = AvisoLancamentos.NaoRealizado(it)
         }
+    }
 
     /**
      * Apaga o lançamento manual ou o do push e avisa com a opção de desfazer. O importado não se apaga
@@ -345,7 +351,8 @@ class LancamentosViewModel(
         val historico = repositorio.comCategoria(hid).catch { emit(emptyList()) }
         val doCartao = combine(cadastros.cartoes(hid), compras.todas(hid), repositorio.faturas(hid), historico, categoriasDaCasa) {
                 cartoes, lista, gravadas, comCategoria, categorias ->
-            DoCartao(cartoes, lista, Faturas.de(lista, cartoes, gravadas), SugestaoDeCategoria.de(comCategoria, lista, categorias))
+            val faturas = ProjecaoDaFatura.projetar(Faturas.de(lista, cartoes, gravadas), lista, cartoes, hoje())
+            DoCartao(cartoes, lista, faturas, SugestaoDeCategoria.de(comCategoria, lista, categorias))
         }
         val ancorasDaCasa = ancoras.todas(hid)
         // A conferência lê os lançamentos depois da âncora vigente mais antiga, e os de hoje mesmo
@@ -366,7 +373,7 @@ class LancamentosViewModel(
             uidDoPronto = uid
             val ativas = contas.filter { it.fluxoDeCaixa && !it.arquivada }.map { it.id }
             // A fatura ainda não gravada entra no fluxo como prevista. A gravada já está nas listas.
-            val derivadas = d.faturas.filter { it.gravada == null }.map { it.derivada }
+            val derivadas = d.faturas.filter { it.gravada == null }.map { it.noFluxo }
             // O mês primeiro: a versão dele de um lançamento é a que a lista mostra.
             val todos = (lista + l.posteriores + l.previstos + derivadas).distinctBy { it.id }
             EstadoLancamentos.Pronto(

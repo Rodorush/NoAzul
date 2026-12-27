@@ -752,6 +752,7 @@ private fun ListaLancamentos(
                 l.data.format(FORMATO_DIA),
                 textoColuna(linha.coluna),
                 fatura?.takeIf { ehPrevisto }?.let { textoFechamento(it, hoje) },
+                fatura?.takeIf { it.projecao != null }?.let { textoProjetada(it) },
                 planilha.takeIf { l.origem == Origem.IMPORT },
                 doPush.takeIf { l.origem == Origem.CAPTURA },
                 recorrente.takeIf { l.recorrencia != null },
@@ -780,8 +781,8 @@ private fun ListaLancamentos(
                                 Text(Dinheiro.formatar(it), style = MaterialTheme.typography.bodySmall, color = corDoSaldo(it))
                             }
                         }
-                        // A fatura que os estornos zeraram não tem o que pagar.
-                        if (ehPrevisto && l.origem == Origem.MANUAL && l.valorCentavos != 0L) {
+                        // A fatura que os estornos zeraram não tem o que pagar, e a projetada ainda é estimativa.
+                        if (ehPrevisto && l.origem == Origem.MANUAL && l.valorCentavos != 0L && fatura?.projecao == null) {
                             IconButton(onClick = { onRealizar(l) }) {
                                 Icon(painterResource(R.drawable.ic_realizar), stringResource(R.string.lancamentos_realizar))
                             }
@@ -805,6 +806,15 @@ internal fun textoFechamento(fatura: Fatura, hoje: LocalDate): String = stringRe
     if (fatura.aberta(hoje)) R.string.fluxo_fatura_fecha else R.string.fluxo_fatura_fechada,
     fatura.fechamento.format(FORMATO_DIA),
 )
+
+/** O que da fatura projetada já foi gasto: o resto do valor da linha é estimativa. */
+@Composable
+private fun textoProjetada(fatura: Fatura): String =
+    if (fatura.itens.isEmpty()) {
+        stringResource(R.string.fluxo_fatura_projetada_sem_compras)
+    } else {
+        stringResource(R.string.fluxo_fatura_projetada, Dinheiro.formatar(-fatura.derivada.valorCentavos))
+    }
 
 /**
  * A primeira linha da lista: o saldo do fim do mês anterior, de onde o saldo das linhas parte. Sem

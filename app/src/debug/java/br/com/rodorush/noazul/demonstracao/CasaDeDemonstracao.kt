@@ -12,6 +12,7 @@ import br.com.rodorush.noazul.caixadeentrada.Pendente
 import br.com.rodorush.noazul.caixadeentrada.StatusPendente
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.Faturas
+import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.SaldoProjetado
 import br.com.rodorush.noazul.lancamento.Lancamento
@@ -50,6 +51,8 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         ),
         cartoes = listOf(
             Cartao(CARTAO, "Itaú", ANA, ITAU, diaFechamento = 28, diaVencimento = 5, banco = Banco.ITAU, finais = listOf("1234", "5678")),
+            // Fecha longe do outro: em qualquer dia, a fatura de um dos dois tem projeção.
+            Cartao(CARTAO_PICPAY, "PicPay", BRUNO, PICPAY, diaFechamento = 15, diaVencimento = 22, banco = Banco.PICPAY, finais = listOf("9012")),
         ),
         categorias = listOf(
             Categoria("moradia", "Moradia"),
@@ -89,12 +92,19 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         compra("mercado-anterior", 32, "Supermercado Boa Compra", -438_20, "mercado"),
         compra("posto-anterior", 33, "MP *Posto Avenida", -165_00, "combustivel"),
         compra("geladeira", 35, "Geladeira", -3_600_00, "moradia", doPush = false).copy(parcelas = 10),
+        compra("aplicativo", 2, "Aplicativo de Corridas", -27_40, "transporte", cartao = CARTAO_PICPAY),
+        compra("restaurante", 7, "Restaurante da Vila", -96_00, "alimentacao", cartao = CARTAO_PICPAY),
+        compra("papelaria", 12, "Papelaria Central", -58_00, "educacao", cartao = CARTAO_PICPAY),
+        compra("restaurante-anterior", 25, "Restaurante da Vila", -88_00, "alimentacao", cartao = CARTAO_PICPAY),
     )
 
     /** A fatura que já venceu foi paga no dia. A que ainda vai vencer é só a soma das compras. */
     private val faturasPagas = Faturas.de(compras, cadastros.cartoes, gravadas = emptyList())
         .filter { it.vencimento.isBefore(hoje) }
         .map { it.derivada.copy(status = StatusLancamento.REALIZADO) }
+
+    /** As faturas como o fluxo de caixa as vê: pagas, a pagar e, na aberta, projetada até o fechamento. */
+    val faturas = ProjecaoDaFatura.projetar(Faturas.de(compras, cadastros.cartoes, faturasPagas), compras, cadastros.cartoes, hoje)
 
     val lancamentos: List<Lancamento> = doMesAnteriorAteHoje() + previstos() + entreContas() + doPush() + faturasPagas
 
@@ -105,7 +115,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
     val ancoras: List<Ancora> = run {
         val dia = hoje.minusDays(6)
         val fim = mes.atEndOfMonth()
-        val aPagar = Faturas.de(compras, cadastros.cartoes, faturasPagas).filter { it.gravada == null }.map { it.derivada }
+        val aPagar = faturas.filter { it.gravada == null }.map { it.noFluxo }
         SALDOS_NO_FIM_DO_MES.map { (conta, saldo) ->
             val zerada = Ancora(conta, dia, 0)
             val movido = checkNotNull(
@@ -155,10 +165,18 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         geradoAte = Recorrencias.horizonte(hoje),
     )
 
-    private fun compra(id: String, diasAtras: Long, loja: String, valorCentavos: Long, categoria: String?, doPush: Boolean = true) =
+    private fun compra(
+        id: String,
+        diasAtras: Long,
+        loja: String,
+        valorCentavos: Long,
+        categoria: String?,
+        doPush: Boolean = true,
+        cartao: String = CARTAO,
+    ) =
         Compra(
             id = id,
-            cartao = CARTAO,
+            cartao = cartao,
             data = hoje.minusDays(diasAtras),
             descricao = loja,
             valorCentavos = valorCentavos,
@@ -230,6 +248,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         private const val PICPAY = "picpay"
         private const val RESERVA = "reserva"
         private const val CARTAO = "cartao"
+        private const val CARTAO_PICPAY = "cartao-picpay"
 
         private val SALDOS_NO_FIM_DO_MES = mapOf(ITAU to 1_450_00L, PICPAY to 400_00L)
     }

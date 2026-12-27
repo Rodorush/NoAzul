@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -67,10 +68,14 @@ private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forL
 /**
  * A fatura de um cartão: quando fecha e vence, a conta de débito, o valor, a data, o status e as
  * compras do ciclo. O valor começa na soma das compras, e trocá-lo pelo do banco grava a fatura, que
- * daí em diante fica com esse valor. "Voltar às compras" apaga o valor gravado. A compra estornada
+ * daí em diante fica com esse valor. Enquanto ela recebe compras, o texto do valor diz também quanto ela
+ * deve somar no fechamento. "Voltar às compras" apaga o valor gravado. A compra estornada
  * aparece riscada, e o crédito do estorno de uma fatura já fechada, numa linha própria. Tocar numa compra
  * ou no crédito dela a abre por cima. A compra sem categoria mostra a que o app sugere, num botão que a
  * aceita.
+ *
+ * Marcar como realizada a fatura que ainda vai vencer passa a data para hoje, enquanto o casal não escolhe
+ * outra.
  *
  * O formulário segue a fatura enquanto o casal não mexe nele: a compra editada por cima muda o valor à
  * vista.
@@ -99,8 +104,10 @@ internal fun DialogoFatura(
     var erro by remember { mutableStateOf<ErroLancamento?>(null) }
 
     val valor = valorEditado ?: Dinheiro.paraEditar(atual.valorCentavos)
-    val dia = dataEditada?.let(LocalDate::parse) ?: atual.data
     val status = statusEscolhido ?: atual.status
+    // Paga antes do vencimento, ela sai hoje, como no ✓ da lista.
+    val dia = dataEditada?.let(LocalDate::parse)
+        ?: if (status == StatusLancamento.REALIZADO) minOf(atual.data, hoje) else atual.data
     val centavos = Dinheiro.centavosDe(valor)
     val valorInvalido = valor.isNotBlank() && centavos == null
     val nomeDaConta = cadastros.contas.firstOrNull { it.id == atual.conta }?.nome ?: stringResource(R.string.lancamentos_desconhecido)
@@ -126,14 +133,27 @@ internal fun DialogoFatura(
                     singleLine = true,
                     isError = valorInvalido,
                     supportingText = {
-                        Text(
-                            when {
-                                valorInvalido -> stringResource(R.string.lancamentos_valor_exemplo)
-                                fatura.gravada == null -> stringResource(R.string.faturas_valor_dica)
-                                // Sem sinal, como o campo Valor ao lado.
-                                else -> stringResource(R.string.faturas_valor_gravado, Dinheiro.formatar(-fatura.somaCentavos))
-                            },
-                        )
+                        Column {
+                            Text(
+                                when {
+                                    valorInvalido -> stringResource(R.string.lancamentos_valor_exemplo)
+                                    fatura.gravada == null -> stringResource(R.string.faturas_valor_dica)
+                                    // Sem sinal, como o campo Valor ao lado.
+                                    else -> stringResource(R.string.faturas_valor_gravado, Dinheiro.formatar(-fatura.somaCentavos))
+                                },
+                            )
+                            fatura.projecao?.let {
+                                Text(
+                                    pluralStringResource(
+                                        R.plurals.faturas_projetada,
+                                        it.dias,
+                                        Dinheiro.formatar(-it.valorCentavos),
+                                        Dinheiro.formatar(-it.porDiaCentavos),
+                                        it.dias,
+                                    ),
+                                )
+                            }
+                        }
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
