@@ -110,22 +110,29 @@ data class SugestaoDeCategoria(private val porLugar: Map<String, String> = empty
  *
  * O número da filial fica, porque é só de algarismos: duas filiais são lugares diferentes.
  */
-internal fun lugarDe(descricao: String): String {
-    val comparavel = Normalizer.normalize(descricao, Normalizer.Form.NFD)
-        .replace(ACENTOS, "")
-        .uppercase()
-        .trim()
-        .replace(ESPACOS, " ")
-    val semEnfeite = listOf(INTERMEDIARIO, PENDENTE, CODIGO).fold(comparavel) { nome, enfeite ->
+internal fun lugarDe(descricao: String): String = semEnfeite(comparavel(descricao))
+
+/** O nome do lugar para mostrar: a [descricao] sem o que os bancos põem em volta, como em [lugarDe], com os acentos e as maiúsculas dela. */
+internal fun nomeDoLugar(descricao: String): String = semEnfeite(descricao.trim().replace(ESPACOS, " "))
+
+/** O [texto] para comparar com outro: em maiúsculas, sem acento e com um espaço só entre as palavras. */
+internal fun comparavel(texto: String): String = Normalizer.normalize(texto, Normalizer.Form.NFD)
+    .replace(ACENTOS, "")
+    .uppercase()
+    .trim()
+    .replace(ESPACOS, " ")
+
+private fun semEnfeite(texto: String): String {
+    val nome = listOf(INTERMEDIARIO, PENDENTE, CODIGO).fold(texto) { nome, enfeite ->
         // O nome que é só o enfeite fica como veio.
         nome.replace(enfeite, "").ifEmpty { nome }
     }
-    val palavras = semEnfeite.split(" ")
-    return palavras.filterIndexed { i, palavra -> i == 0 || palavra != palavras[i - 1] }.joinToString(" ")
+    val palavras = nome.split(" ")
+    return palavras.filterIndexed { i, palavra -> i == 0 || comparavel(palavra) != comparavel(palavras[i - 1]) }.joinToString(" ")
 }
 
 private val ACENTOS = Regex("\\p{M}+")
 private val ESPACOS = Regex("\\s+")
-private val INTERMEDIARIO = Regex("^(DL|MP) ?\\* ?")
-private val PENDENTE = Regex(" ?\\* ?PENDING$")
-private val CODIGO = Regex(" (?=[A-Z]*[0-9])(?=[0-9]*[A-Z])[A-Z0-9]{5,6}$")
+private val INTERMEDIARIO = Regex("^(DL|MP) ?\\* ?", RegexOption.IGNORE_CASE)
+private val PENDENTE = Regex(" ?\\* ?PENDING$", RegexOption.IGNORE_CASE)
+private val CODIGO = Regex(" (?=[A-Z]*[0-9])(?=[0-9]*[A-Z])[A-Z0-9]{5,6}$", RegexOption.IGNORE_CASE)

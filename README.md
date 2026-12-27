@@ -119,6 +119,9 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - O realizado com data até a âncora aparece com o valor e não muda o saldo, porque já está no saldo conferido, como o realizado na planilha. Em "Todas", o mesmo vale para a transferência entre contas do fluxo e para o lançamento de conta fora do fluxo. A exceção é a transferência entre contas conferidas em dias diferentes: se só uma delas já a tem no saldo conferido, a linha muda o saldo pelo lado da outra, e o do fim do dia fica certo.
 - Cada mês parte das conferências de até o fim dele, como a aba da planilha parte da conferência dela. O mês que acabou antes da primeira conferência fica sem saldo.
 - **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta do fluxo de caixa e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto. O realizado é o que já está no banco, então não tem data futura. O tipo "Cartão" lança uma compra, que vai para a fatura do cartão ([Faturas do cartão](#faturas-do-cartão)).
+  - **Lugares já usados:** com 2 letras na descrição do lançamento novo, aparecem até 4 lugares do histórico, cada um com o tipo, a conta ou o cartão e a categoria. O mesmo lugar tem uma linha por forma de pagar. O toque preenche o que a linha mostra, De e Para na transferência inclusive, e nunca o valor. Quem grava é o Salvar (`sugestao/LugaresConhecidos.kt`).
+  - A busca acha também o meio da palavra, sem diferença de acento nem de maiúscula. Vêm antes os nomes que começam com o digitado e, entre eles, o usado há menos tempo.
+  - Contam as compras no cartão e os lançamentos com categoria, de qualquer data, e os sem categoria dos últimos 90 dias. A fatura e o que nasceu de recorrência ficam de fora.
 - **Transferência:** de uma conta para outra da casa, com De e Para no lugar da conta e da categoria. É um lançamento só, que mexe nas duas contas, e não é receita nem despesa.
   - As duas contas são diferentes, e pelo menos uma é do fluxo de caixa. A outra pode ser de qualquer tipo, e a conta fora do fluxo aparece com "(fora do fluxo)".
   - O Pix entre contas do fluxo sai de uma e entra na outra, e o total não muda. O aporte, para uma conta fora do fluxo, tira do total, e o resgate põe.
@@ -398,7 +401,7 @@ NoAzul/
 │   │   ├── fluxo/                Saldo projetado, menor saldo, fluxo do mês, conferência e âncoras
 │   │   ├── fatura/               Compras no cartão, faturas e a validação da compra
 │   │   ├── recorrencia/          Recorrências, dias úteis e a geração do previsto
-│   │   ├── sugestao/             A categoria sugerida para cada lugar
+│   │   ├── sugestao/             A categoria sugerida e os lugares que completam a descrição
 │   │   ├── di/                   Módulos do Koin
 │   │   └── ui/                   Telas em Compose
 │   ├── src/debug/                Demonstração: o app com uma casa inventada, só no build debug
@@ -506,7 +509,7 @@ São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do ca
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, do menor saldo de cada conta, da conferência, dos dias úteis, da geração do previsto, das faturas, da projeção delas, da categoria sugerida, das capturas pendentes, dos view models e da casa inventada da demonstração, em cada dia de um ano.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, do menor saldo de cada conta, da conferência, dos dias úteis, da geração do previsto, das faturas, da projeção delas, da categoria sugerida, dos lugares já usados, das capturas pendentes, dos view models e da casa inventada da demonstração, em cada dia de um ano.
 
 O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final, a última linha do fluxo do mês e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
 
@@ -592,9 +595,9 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O crédito de estorno que passa das compras da fatura não vai para a seguinte: a fatura fica em zero.
 - O aviso do menor saldo só conhece o que está no app: sem o salário e as contas do mês nas recorrências, ele conta só as saídas já lançadas e as faturas.
 - A projeção não conhece a parcelada de antes do app até ela ser lançada com as parcelas que faltam. A média segue o gasto recente: uma compra grande ou um mês atípico a puxam até sair dos 60 dias.
-- O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje. Lê também todos os lançamentos com categoria, para sugerir a de cada lugar.
+- O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje. Lê também todos os lançamentos com categoria, para sugerir a de cada lugar, e os dos últimos 90 dias, para completar a descrição.
 - O lugar que cada banco escreve de um jeito, fora os formatos já tratados, conta como lugares diferentes, e cada nome aprende a sua categoria.
-- A caixa de entrada não sugere categoria: o formulário dela abre com o título do aviso, e não com o nome do lugar. O que sai dela recebe a sugestão no fluxo de caixa.
+- A caixa de entrada não sugere categoria nem completa a descrição: o formulário dela abre com o título do aviso, e não com o nome do lugar. O que sai dela recebe a sugestão no fluxo de caixa.
 - O Pix entre contas da casa avisado por um banco só supõe que o dinheiro saiu da conta corrente que a outra pessoa tem no app. Se ele saiu de uma conta fora do app, o saldo dela fica errado: apagar a transferência e lançar a receita à mão. O Nubank não avisa o Pix enviado, e o Bradesco avisa os dois lados.
 - O Pix da casa cujos dois avisos chegam com mais de 5 min entre eles pode contar duas vezes, quando cada pessoa tem uma conta corrente só. Com mais de uma, o segundo aviso vai para a caixa de entrada.
 - A recorrência tem valor fixo, e só receita e despesa se repetem. O valor pela média e a detecção da recorrência no histórico ficam para depois de alguns meses de uso.

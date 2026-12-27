@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -19,9 +20,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.fatura.Compra
@@ -35,10 +38,11 @@ import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.sugestao.LugaresConhecidos
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.CampoData
-import br.com.rodorush.noazul.ui.comum.CampoDescricao
+import br.com.rodorush.noazul.ui.comum.DescricaoComLugares
 import br.com.rodorush.noazul.ui.comum.Opcoes
 import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.Seletor
@@ -68,6 +72,8 @@ import java.time.LocalDate
  * Function.
  * @param sugestao a categoria de cada lugar. Enquanto o campo está sem categoria, a do lugar da descrição
  * aparece num botão, que só preenche o campo: quem grava é o Salvar.
+ * @param lugares os lugares já usados, que completam a descrição do lançamento novo. O toque num deles
+ * preenche o que a linha dele mostra, e nunca o valor. Vazio, nada aparece.
  */
 @Composable
 internal fun DialogoLancamento(
@@ -85,6 +91,7 @@ internal fun DialogoLancamento(
     descricaoInicial: String = "",
     aviso: String? = null,
     sugestao: SugestaoDeCategoria = SugestaoDeCategoria(),
+    lugares: LugaresConhecidos = LugaresConhecidos(),
 ) {
     val importado = original?.origem == Origem.IMPORT
     val doPush = original?.origem == Origem.CAPTURA || compraOriginal?.origem == Origem.CAPTURA
@@ -109,6 +116,8 @@ internal fun DialogoLancamento(
     var cartao by rememberSaveable { mutableStateOf(compraOriginal?.cartao.orEmpty()) }
     var parcelas by rememberSaveable { mutableStateOf((compraOriginal?.parcelas ?: 1).toString()) }
     var estornadaEm by rememberSaveable { mutableStateOf(compraOriginal?.estornadaEm?.toString()) }
+    // A descrição que veio do toque num lugar: a lista só volta quando ela muda.
+    var completada by rememberSaveable { mutableStateOf<String?>(null) }
     var erro by remember { mutableStateOf<ErroLancamento?>(null) }
     var erroCompra by remember { mutableStateOf<ErroCompra?>(null) }
 
@@ -129,9 +138,15 @@ internal fun DialogoLancamento(
 
     AlertDialog(
         onDismissRequest = onFechar,
+        // O formulário fica acima do teclado, que senão cobre a lista de lugares.
+        modifier = Modifier.safeDrawingPadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text(original?.descricao ?: compraOriginal?.descricao ?: stringResource(R.string.lancamentos_novo)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // O do formulário: o de fora é o da tela de trás, e não fecharia o teclado.
+            val foco = LocalFocusManager.current
+            val rolagem = rememberScrollState()
+            Column(Modifier.verticalScroll(rolagem), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (importado) Rotulo(stringResource(R.string.lancamentos_importado))
                 if (doPush) {
                     Rotulo(stringResource(if (naCompra) R.string.compras_veio_do_push else R.string.lancamentos_veio_do_push))
@@ -170,7 +185,27 @@ internal fun DialogoLancamento(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 CampoData(dia, editavel) { data = it.toString() }
-                CampoDescricao(descricao, editavel) { descricao = it }
+                DescricaoComLugares(
+                    descricao,
+                    editavel,
+                    lugares = if (descricao == completada) emptyList() else lugares.para(descricao),
+                    cadastros = cadastros,
+                    rolagem = rolagem,
+                    onEscolher = { lugar ->
+                        // O que a linha não mostra volta ao que o formulário abriu, para não sobrar o do lugar anterior.
+                        descricao = lugar.nome
+                        completada = lugar.nome
+                        naCompra = lugar.natureza == null
+                        lugar.natureza?.let { natureza = it }
+                        val daTransferencia = lugar.natureza == Natureza.TRANSFERENCIA
+                        conta = lugar.conta?.takeUnless { daTransferencia } ?: contaInicial.orEmpty()
+                        de = if (daTransferencia) lugar.conta ?: contaInicial.orEmpty() else ""
+                        para = lugar.para.orEmpty()
+                        cartao = lugar.cartao.orEmpty()
+                        categoria = lugar.categoria.orEmpty()
+                        foco.clearFocus()
+                    },
+                ) { descricao = it }
                 if (naCompra) {
                     CamposDaCompra(cadastros, compraOriginal, cartao, parcelas, numeroDeParcelas, dia, editavel, { cartao = it }) { parcelas = it }
                     if (compraOriginal != null) {

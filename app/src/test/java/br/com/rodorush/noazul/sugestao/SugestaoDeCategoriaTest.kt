@@ -70,6 +70,15 @@ class SugestaoDeCategoriaTest {
     }
 
     @Test
+    fun `o nome do lugar sai limpo, com os acentos e as maiusculas dele`() {
+        assertEquals("Streaming", nomeDoLugar("DL*Streaming X4AB7"))
+        assertEquals("Caronas", nomeDoLugar(" Caronas CARONAS * PENDING"))
+        assertEquals("Açaí da Praça", nomeDoLugar("Mp *Açaí  da Praça"))
+        assertEquals("LOJA CENTRO15", nomeDoLugar("LOJA CENTRO15"))
+        assertEquals("DL*", nomeDoLugar("DL*"))
+    }
+
+    @Test
     fun `sugere a subcategoria em que o lugar sempre caiu`() {
         assertEquals("taxi", depoisDe("taxi"))
         assertEquals("taxi", depoisDe("taxi", "taxi", "taxi"))

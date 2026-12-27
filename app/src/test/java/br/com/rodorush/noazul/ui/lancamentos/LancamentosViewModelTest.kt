@@ -28,6 +28,7 @@ import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
+import br.com.rodorush.noazul.sugestao.LugarConhecido
 import br.com.rodorush.noazul.recorrencia.RegraDoDia
 import br.com.rodorush.noazul.recorrencia.FalhaAoSalvar
 import java.time.Instant
@@ -401,6 +402,9 @@ class LancamentosViewModelTest {
     private val corrente = Conta("corrente", "Corrente", TipoConta.CAIXA, "p1")
     private val carteira = Conta("carteira", "Carteira", TipoConta.CAIXA, "p1")
 
+    /** A leitura dos últimos 90 dias, de onde saem os lugares já usados. */
+    private val dosLugares = "casa1" to LocalDate.of(2026, 9, 17)
+
     @Test
     fun `a conferencia le os lancamentos depois da ancora vigente mais antiga e espera o saldo de cada conta`() =
         runTest(despachante) {
@@ -415,7 +419,7 @@ class LancamentosViewModelTest {
             repositorio.lancamentos.value = listOf(mercado, pago, antes)
             observar()
 
-            assertEquals(listOf("casa1" to LocalDate.of(2026, 12, 10)), repositorio.cortes)
+            assertEquals(listOf("casa1" to LocalDate.of(2026, 12, 10)), repositorio.cortes - dosLugares)
             val conferencia = pronto().conferencia
             assertEquals(
                 listOf("corrente" to 100_000L - 12_345, "carteira" to 2_000L),
@@ -428,7 +432,8 @@ class LancamentosViewModelTest {
     fun `sem ancora a conferencia le desde ontem, e as ancoras gravadas passam a valer`() = runTest(despachante) {
         cadastros.contas.value = listOf(corrente)
         observar()
-        assertEquals(listOf("casa1" to hoje.minusDays(1)), repositorio.cortes)
+        assertEquals(listOf("casa1" to hoje.minusDays(1)), repositorio.cortes - dosLugares)
+        assertEquals(1, repositorio.cortes.count { it == dosLugares })
         assertNull(pronto().conferencia.total)
         assertNull(pronto().conferencia.contas.single().esperadoNoBanco)
 
@@ -988,6 +993,38 @@ class LancamentosViewModelTest {
         assertEquals("taxi", pronto().sugestao.para(semCategoria))
     }
 
+    @Test
+    fun `os lugares vem das compras, do que tem categoria e dos ultimos 90 dias`() = runTest(despachante) {
+        cadastros.categorias.value = listOf(transporte, taxi)
+        comCompras(feira.copy(data = LocalDate.of(2026, 1, 5), descricao = "Loja da compra"))
+        val base = mercado.copy(status = StatusLancamento.REALIZADO, conta = "corrente")
+        repositorio.lancamentos.value = listOf(
+            base.copy(id = "a", data = LocalDate.of(2026, 9, 18), descricao = "Loja recente"),
+            base.copy(id = "b", data = LocalDate.of(2026, 9, 17), descricao = "Loja antiga"),
+            base.copy(id = "c", data = LocalDate.of(2026, 2, 1), descricao = "Loja com categoria", categoria = "taxi"),
+        )
+        observar()
+
+        val esperados = listOf(
+            LugarConhecido("Loja recente", Natureza.DESPESA, conta = "corrente"),
+            LugarConhecido("Loja com categoria", Natureza.DESPESA, conta = "corrente", categoria = "taxi"),
+            LugarConhecido("Loja da compra", natureza = null, cartao = "nu"),
+        )
+        assertEquals(esperados, pronto().lugares.para("loja"))
+    }
+
+    @Test
+    fun `a falha ao ler os ultimos 90 dias nao derruba o fluxo de caixa, e os outros lugares ficam`() = runTest(despachante) {
+        repositorio.falharDesde = dosLugares.second
+        comCompras(feira)
+        repositorio.lancamentos.value = listOf(mercado)
+        observar()
+
+        assertEquals(listOf("m1"), pronto().lancamentos.map { it.id })
+        assertEquals(1, pronto().lugares.para(feira.descricao).size)
+        assertTrue(pronto().lugares.para(mercado.descricao).isEmpty())
+    }
+
     private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {
         override val usuario = MutableStateFlow(inicial)
         override suspend fun entrarComGoogle(idToken: String) = Unit
@@ -1019,6 +1056,9 @@ class LancamentosViewModelTest {
         val apagados = mutableListOf<Pair<String, String>>()
         var falharLeitura = false
         var falharHistorico = false
+
+        /** O corte de [depoisDe] que falha, ou `null`. */
+        var falharDesde: LocalDate? = null
         var recusar = false
 
         override fun doMes(hid: String, mes: YearMonth): Flow<List<Lancamento>> = flow {
@@ -1029,6 +1069,7 @@ class LancamentosViewModelTest {
 
         override fun depoisDe(hid: String, data: LocalDate): Flow<List<Lancamento>> = flow {
             cortes += hid to data
+            if (data == falharDesde) throw IllegalStateException("leitura falhou")
             lancamentos.map { lista -> lista.filter { it.data.isAfter(data) } }.collect { emit(it) }
         }
 

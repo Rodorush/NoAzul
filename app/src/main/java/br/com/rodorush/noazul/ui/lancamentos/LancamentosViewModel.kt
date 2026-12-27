@@ -31,6 +31,7 @@ import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
 import br.com.rodorush.noazul.recorrencia.Recorrencias
+import br.com.rodorush.noazul.sugestao.LugaresConhecidos
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import java.time.LocalDate
 import java.time.YearMonth
@@ -69,6 +70,7 @@ sealed interface EstadoLancamentos {
      * @property sugestao a categoria que o histórico da casa sugere para cada lugar. Fica só com o que as
      * [compras] ensinam se a leitura dos lançamentos com categoria falhar, e o fluxo de caixa continua.
      * @property menores o menor saldo de cada conta, de hoje ao fim do mês seguinte, qualquer que seja o [mes].
+     * @property lugares os lugares que o casal já usou, para completar a descrição do lançamento novo.
      */
     data class Pronto(
         val hid: String,
@@ -82,6 +84,7 @@ sealed interface EstadoLancamentos {
         val pendentes: Int = 0,
         val sugestao: SugestaoDeCategoria = SugestaoDeCategoria(),
         val menores: MenoresSaldos? = null,
+        val lugares: LugaresConhecidos = LugaresConhecidos(),
     ) : EstadoLancamentos {
 
         /**
@@ -358,10 +361,16 @@ class LancamentosViewModel(
         val categoriasDaCasa = cadastros.categorias(hid)
         // O repositório registra a falha. Sem os lançamentos, a sugestão aprende só com as compras.
         val historico = repositorio.comCategoria(hid).catch { emit(emptyList()) }
-        val doCartao = combine(cadastros.cartoes(hid), compras.todas(hid), repositorio.faturas(hid), historico, categoriasDaCasa) {
+        val semLugares = combine(cadastros.cartoes(hid), compras.todas(hid), repositorio.faturas(hid), historico, categoriasDaCasa) {
                 cartoes, lista, gravadas, comCategoria, categorias ->
             val faturas = ProjecaoDaFatura.projetar(Faturas.de(lista, cartoes, gravadas), lista, cartoes, hoje())
-            DoCartao(cartoes, lista, faturas, SugestaoDeCategoria.de(comCategoria, lista, categorias))
+            DoCartao(cartoes, lista, faturas, comCategoria, SugestaoDeCategoria.de(comCategoria, lista, categorias))
+        }
+        // O lugar que ainda não tem categoria também completa a descrição. Sem esta leitura, valem os outros.
+        val recentes = repositorio.depoisDe(hid, hoje().minusDays(LugaresConhecidos.JANELA_DIAS)).catch { emit(emptyList()) }
+        val doCartao = combine(semLugares, recentes, contasDaCasa) { d, doPeriodo, contas ->
+            val lancados = (d.comCategoria + doPeriodo).distinctBy { it.id }
+            d.copy(lugares = LugaresConhecidos.de(lancados, d.compras, contas, d.cartoes, d.sugestao))
         }
         val ancorasDaCasa = ancoras.todas(hid)
         // A conferência lê os lançamentos depois da âncora vigente mais antiga, e os de hoje mesmo
@@ -397,6 +406,7 @@ class LancamentosViewModel(
                 pendentes = n,
                 sugestao = d.sugestao,
                 menores = MenoresSaldos.de(l.ancoras, todos, contas, hoje()),
+                lugares = d.lugares,
             )
         }.collect { send(it) }
     }.catch { emit(EstadoLancamentos.Erro) }
@@ -414,12 +424,17 @@ class LancamentosViewModel(
     /** Se [l] é a fatura de um cartão, que nasce das compras dele. */
     private fun ehFatura(l: Lancamento) = l.natureza == Natureza.FATURA && l.cartao != null
 
-    /** Os cartões da casa, as compras neles, as faturas que nascem delas e a sugestão, que aprende também com elas. */
+    /**
+     * Os cartões da casa, as compras neles, as faturas que nascem delas, os lançamentos com categoria, a
+     * sugestão, que aprende com as compras e com eles, e os lugares já usados.
+     */
     private data class DoCartao(
         val cartoes: List<Cartao>,
         val compras: List<Compra>,
         val faturas: List<Fatura>,
+        val comCategoria: List<Lancamento>,
         val sugestao: SugestaoDeCategoria,
+        val lugares: LugaresConhecidos = LugaresConhecidos(),
     )
 
     /** O que a conferência e o saldo do mês leem além do mês: as âncoras e os lançamentos que movem o saldo. */

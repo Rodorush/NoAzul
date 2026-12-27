@@ -1,21 +1,40 @@
 package br.com.rodorush.noazul.ui.comum
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.rodorush.noazul.R
+import br.com.rodorush.noazul.cadastro.Cadastros
+import br.com.rodorush.noazul.sugestao.LugarConhecido
 
 /** A partir de quantas sugestões à vista aparece a [FaixaSugestoes]: com uma só, basta o botão dela. */
 internal const val SUGESTOES_PARA_ACEITAR_TODAS = 2
@@ -43,5 +62,75 @@ internal fun FaixaSugestoes(quantas: Int, modifier: Modifier = Modifier, onAceit
             color = MaterialTheme.colorScheme.primary,
         )
         TextButton(onClick = onAceitarTodas) { Text(stringResource(R.string.sugestao_aceitar_todas)) }
+    }
+}
+
+/**
+ * O campo da descrição com os [lugares] já usados que a completam, logo abaixo. Quando a lista aparece, o
+ * formulário rola até os dois ficarem à vista. Se não cabem, com o teclado aberto, vale o campo e o começo
+ * da lista.
+ *
+ * @param rolagem a do formulário, que diz quanto cabe nele.
+ */
+@Composable
+internal fun DescricaoComLugares(
+    descricao: String,
+    enabled: Boolean,
+    lugares: List<LugarConhecido>,
+    cadastros: Cadastros,
+    rolagem: ScrollState,
+    onEscolher: (LugarConhecido) -> Unit,
+    onDescricao: (String) -> Unit,
+) {
+    val naTela = remember { BringIntoViewRequester() }
+    var altura by remember { mutableIntStateOf(0) }
+    LaunchedEffect(lugares.size, altura) {
+        if (lugares.isNotEmpty()) naTela.bringIntoView(Rect(0f, 0f, 1f, minOf(altura, rolagem.viewportSize).toFloat()))
+    }
+    Column(
+        Modifier.bringIntoViewRequester(naTela).onSizeChanged { altura = it.height },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        CampoDescricao(descricao, enabled, onDescricao)
+        if (lugares.isNotEmpty()) ListaDeLugares(lugares, cadastros, onEscolher)
+    }
+}
+
+/** Os [lugares], uma linha para cada: o nome e, embaixo, tudo o que o toque preenche. */
+@Composable
+private fun ListaDeLugares(lugares: List<LugarConhecido>, cadastros: Cadastros, onEscolher: (LugarConhecido) -> Unit) {
+    val contas = cadastros.contas.associate { it.id to it.nome }
+    val cartoes = cadastros.cartoes.associate { it.id to it.nome }
+    val categorias = nomesDasCategorias(cadastros.categorias)
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    ) {
+        Column {
+            lugares.forEach { lugar ->
+                val forma = if (lugar.para != null) {
+                    stringResource(R.string.lancamentos_de_para, contas[lugar.conta].orEmpty(), contas[lugar.para].orEmpty())
+                } else {
+                    contas[lugar.conta] ?: cartoes[lugar.cartao]
+                }
+                val tipo = lugar.natureza?.let { textoNatureza(it) } ?: stringResource(R.string.lancamentos_cartao)
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) { onEscolher(lugar) }
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(lugar.nome, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        listOfNotNull(tipo, forma, categorias[lugar.categoria]).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
     }
 }

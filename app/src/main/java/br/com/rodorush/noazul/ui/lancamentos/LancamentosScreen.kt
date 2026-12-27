@@ -343,6 +343,7 @@ fun LancamentosScreen(
                 pronto.fluxo.conta,
                 onSalvarCompra = onSalvarCompra,
                 sugestao = pronto.sugestao,
+                lugares = pronto.lugares,
             )
         } else {
             // O id que saiu da lista não mostra nada, para não virar um lançamento novo.

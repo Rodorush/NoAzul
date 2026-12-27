@@ -34,6 +34,7 @@ Retrato de 26/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - A projeção da fatura aberta e da que vence até o fim do mês seguinte (`fatura/ProjecaoDaFatura.kt`): a soma das compras mais a média por dia do cartão, dos últimos 60 dias, nos dias que ainda recebem compra. Ela entra no saldo projetado e nunca é gravada. A regra mora no app: a versão web precisa dela em TypeScript.
   - O aviso do menor saldo (`fluxo/MenorSaldo.kt`), no topo do fluxo de caixa: cada conta que fica negativa até o fim do mês seguinte, com o valor e o dia, ou o menor saldo da conta escolhida. A regra mora no app: a versão web precisa dela em TypeScript.
   - A categoria sugerida (`sugestao/`), num botão na linha do fluxo de caixa, na compra da fatura e no formulário. Ela sai dos 5 usos mais recentes do mesmo lugar, no nível mais fundo em que eles concordam, e só o toque do casal a grava. A regra mora no app: a versão web precisa dela em TypeScript.
+  - Os lugares já usados que completam a descrição do lançamento novo (`sugestao/LugaresConhecidos.kt`), uma linha por conta ou cartão. O toque preenche o que a linha mostra, e nunca o valor. A regra mora no app: a versão web precisa dela em TypeScript.
   - A caixa de entrada (`caixadeentrada/`, `ui/caixadeentrada/`), aberta pela faixa "N avisos para ver" do fluxo de caixa. Lista a captura `naoEntendida` e a `semCadastro`, que se lança à mão no formulário do lançamento, com o dia e o título do aviso, se descarta, com Desfazer, ou, a `semCadastro`, se lê de novo.
   - A conferência no topo do fluxo de caixa, de todas as contas ou só da escolhida, com o que o app espera em cada uma e a diferença. A de todas só salva com todos os campos preenchidos e grava a âncora de cada conta e a do caixa todo no fim de ontem, num lote só. A de uma conta grava só a âncora dela e lista os realizados sem conta, para receberem a conta antes de salvar.
   - A demonstração do build debug (`app/src/debug/`): o app com uma casa inventada, em memória, de onde saem as capturas de tela do README. Nela, lançar, categorizar e conferir funcionam até ela fechar, sem tocar na casa do casal.
@@ -64,7 +65,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Fazer o último cartão do C3, o de autocompletar no lançamento manual, e fechar o ciclo.
+1. Fechar o C3: o PR para a `main` e o `docs/sprints/ciclo-3.md`.
 2. Abrir o C5.
 3. Com o MVP pronto, começar o uso diário por uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
 
