@@ -28,6 +28,7 @@ import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
 import br.com.rodorush.noazul.recorrencia.Recorrencias
@@ -271,15 +272,12 @@ class LancamentosViewModel(
     }
 
     /**
-     * Marca o previsto como realizado. O de data futura foi pago adiantado e passa para hoje, porque
-     * o realizado é o que já está no banco. O atrasado mantém a data: o caso comum é marcar depois o
-     * que foi pago no dia. A fatura projetada é paga pela soma das compras, porque a estimativa nunca é
-     * gravada. Sem formulário aberto, o erro que impede a gravação chega também em [aviso].
+     * Marca o previsto como realizado, como [realizado] diz. Sem formulário aberto, o erro que impede a
+     * gravação chega também em [aviso].
      */
     fun realizar(lancamento: Lancamento): ErroLancamento? {
-        val projetada = (estado.value as? EstadoLancamentos.Pronto)?.faturas?.firstOrNull { it.id == lancamento.id && it.projecao != null }
-        val aPagar = projetada?.derivada ?: lancamento
-        return salvar(aPagar.copy(status = StatusLancamento.REALIZADO, data = minOf(aPagar.data, hoje())))?.also {
+        val faturas = (estado.value as? EstadoLancamentos.Pronto)?.faturas.orEmpty()
+        return salvar(realizado(lancamento, faturas, hoje()))?.also {
             _aviso.value = AvisoLancamentos.NaoRealizado(it)
         }
     }
