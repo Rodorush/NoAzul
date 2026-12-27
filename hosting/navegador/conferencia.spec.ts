@@ -162,7 +162,7 @@ test.describe('conferir todas', () => {
     await gravar(`${CASA}/accounts/carteira`, { ...carteira, arquivada: true });
     await entrar(page, 'Ana');
     await abrirConferencia(page);
-    await expect(painel(page)).toContainText('Nenhuma conta está no fluxo de caixa. Marque uma em Cadastros, no app.');
+    await expect(painel(page)).toContainText('Nenhuma conta está no fluxo de caixa. Marque uma em Cadastros.');
     await expect(botao(page, 'Salvar')).toBeDisabled();
   });
 });

@@ -178,8 +178,7 @@ function CampoDoSaldo({ conta, texto, foco, aoMudar }: PropsDoSaldo) {
 
 function instrucao(conta: Conta | null, quantas: number): string {
   if (conta !== null) return 'Digite o saldo da conta como o app do banco mostra agora. As outras contas ficam como estão.';
-  // Os cadastros ainda não têm tela aqui.
-  if (quantas === 0) return 'Nenhuma conta está no fluxo de caixa. Marque uma em Cadastros, no app.';
+  if (quantas === 0) return 'Nenhuma conta está no fluxo de caixa. Marque uma em Cadastros.';
   return 'Digite o saldo de cada conta como o app do banco mostra agora. Todas entram, e a conta zerada vai com 0.';
 }
 

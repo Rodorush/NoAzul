@@ -372,7 +372,7 @@ describe('a caixa de entrada', () => {
       ...MOTIVOS.map((motivo) => textoDoMotivo({ status: 'semCadastro', motivo })),
     ];
     expect(new Set(textos).size).toBe(MOTIVOS.length + 2);
-    // A página ainda não tem os cadastros.
-    for (const texto of textos.filter((t) => t.includes('Cadastros'))) expect(texto).toContain('em Cadastros, no app');
+    // Os cadastros que faltam se fazem aqui mesmo.
+    expect(textos.some((t) => t.includes('no app'))).toBe(false);
   });
 });

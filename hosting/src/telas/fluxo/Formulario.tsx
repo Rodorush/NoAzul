@@ -7,7 +7,7 @@ import type { Casa } from '../../regras/modelos.ts';
 import type { Pendente } from '../../regras/pendente.ts';
 import { type Sugestao, sugerida } from '../../regras/sugestaoDeCategoria.ts';
 import { PARCELAS_MAX, validarCompra, validarLancamento } from '../../regras/validacao.ts';
-import { CampoDaDescricao, CampoDeData, CampoDeTexto, CampoDoValor, Escolha, Selecao, STATUS } from '../comum/campos.tsx';
+import { CampoDaDescricao, CampoDeData, CampoDeTexto, CampoDoValor, Escolha, Marca, Selecao, STATUS } from '../comum/campos.tsx';
 import { dataValida } from '../comum/datas.ts';
 import { type Alvo, textoDoErro, textoDoErroDaCompra, textoSumiu } from '../comum/mensagens.ts';
 import { Painel } from '../comum/Painel.tsx';
@@ -288,17 +288,12 @@ function CamposDaCompra({ campos, casa, hoje, fixo, gravada, atual, item, mudar 
         aoMudar={(texto) => mudar({ parcelas: texto })}
       />
       {gravada && (
-        <div className="campo">
-          <label className="marca">
-            <input
-              type="checkbox"
-              checked={estornadaEm !== null}
-              onChange={(e) => mudar({ estornadaEm: e.target.checked ? (hoje > campos.data ? hoje : campos.data) : null })}
-            />
-            Estornada
-          </label>
-          <small>A loja devolveu a compra inteira.</small>
-        </div>
+        <Marca
+          rotulo="Estornada"
+          valor={estornadaEm !== null}
+          dica="A loja devolveu a compra inteira."
+          aoMudar={(estornada) => mudar({ estornadaEm: estornada ? (hoje > campos.data ? hoje : campos.data) : null })}
+        />
       )}
       {estornadaEm !== null && (
         <CampoDeData rotulo="Data do estorno" valor={estornadaEm} dica={doEstorno} aoMudar={(dia) => mudar({ estornadaEm: dia })} />

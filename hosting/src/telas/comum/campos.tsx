@@ -163,16 +163,23 @@ type PropsDaSelecao = {
   disabled?: boolean;
   /** O que aparece entre o rótulo e a lista, como a categoria sugerida. */
   sugestao?: ReactNode;
+  dica?: string;
   aoMudar: (id: string) => void;
 };
 
-export function Selecao({ rotulo, valor, opcoes, vazio, opcional = false, disabled, sugestao, aoMudar }: PropsDaSelecao) {
+export function Selecao({ rotulo, valor, opcoes, vazio, opcional = false, disabled, sugestao, dica, aoMudar }: PropsDaSelecao) {
   const id = useId();
   return (
     <div className="campo">
       <label htmlFor={id}>{rotulo}</label>
       {sugestao}
-      <select id={id} value={valor} disabled={disabled} onChange={(e) => aoMudar(e.target.value)}>
+      <select
+        id={id}
+        value={valor}
+        disabled={disabled}
+        aria-describedby={dica ? `${id}-dica` : undefined}
+        onChange={(e) => aoMudar(e.target.value)}
+      >
         {(opcional || valor === '') && (
           <option value="" disabled={!opcional}>
             {vazio}
@@ -186,6 +193,7 @@ export function Selecao({ rotulo, valor, opcoes, vazio, opcional = false, disabl
           </option>
         ))}
       </select>
+      {dica && <small id={`${id}-dica`}>{dica}</small>}
     </div>
   );
 }
@@ -211,6 +219,22 @@ export function Escolha<T extends string>({ rotulo, valor, opcoes, disabled, aoM
         </label>
       ))}
     </fieldset>
+  );
+}
+
+type PropsDaMarca = { rotulo: string; valor: boolean; dica: string; aoMudar: (valor: boolean) => void };
+
+/** Um sim ou não, com o que ele quer dizer embaixo. */
+export function Marca({ rotulo, valor, dica, aoMudar }: PropsDaMarca) {
+  const id = useId();
+  return (
+    <div className="campo">
+      <label className="marca">
+        <input type="checkbox" checked={valor} aria-describedby={id} onChange={(e) => aoMudar(e.target.checked)} />
+        {rotulo}
+      </label>
+      <small id={id}>{dica}</small>
+    </div>
   );
 }
 

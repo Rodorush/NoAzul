@@ -1,17 +1,28 @@
 import type { ReactNode } from 'react';
 import type { Usuario } from '../sessao/situacao.ts';
 
-type Props = { usuario?: Usuario | null; aoSair?: () => void; children: ReactNode };
+type Props = {
+  usuario?: Usuario | null;
+  aoSair?: () => void;
+  /** O menu das telas, com a casa aberta. */
+  menu?: ReactNode;
+  children: ReactNode;
+};
 
 /** O cabeçalho com o nome da página, quem está logado e o Sair, em volta da tela da vez. */
-export function Moldura({ usuario, aoSair, children }: Props) {
+export function Moldura({ usuario, aoSair, menu, children }: Props) {
   return (
     <>
       <header className="cabecalho">
         <h1>No Azul</h1>
+        {menu}
         {usuario && (
           <div className="sessao">
-            <span>{usuario.nome ? `Conectado como ${usuario.nome}` : 'Conectado'}</span>
+            {/* Na tela estreita, só o nome. */}
+            <span>
+              {usuario.nome && <span className="larga">Conectado como </span>}
+              {usuario.nome || 'Conectado'}
+            </span>
             <button type="button" className="discreto" onClick={aoSair}>
               Sair
             </button>

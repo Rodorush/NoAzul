@@ -1,7 +1,5 @@
-import type { Firestore } from 'firebase/firestore';
 import { useEffect, useMemo, useState } from 'react';
-import { type Gravacao, gravacaoDaCasa, type Item, type Resultado } from '../../casa/gravacao.ts';
-import { useCasa } from '../../casa/useCasa.ts';
+import type { Gravacao, Item, Resultado } from '../../casa/gravacao.ts';
 import { useHoje } from '../../casa/useHoje.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
 import { type Dia, hojeNoAparelho, maisMeses, mesDe } from '../../regras/dias.ts';
@@ -12,7 +10,7 @@ import { descricaoSugerida, diaDoAviso, idDoLancamento, type Pendente } from '..
 import { realizado } from '../../regras/realizar.ts';
 import { sugestaoDe } from '../../regras/sugestaoDeCategoria.ts';
 import { validarLancamento } from '../../regras/validacao.ts';
-import { BarraDeAviso, useAvisos } from '../comum/BarraDeAviso.tsx';
+import { type Avisos, BarraDeAviso } from '../comum/BarraDeAviso.tsx';
 import { type Acao, type Alvo, textoDaFalha, textoDasNaoAceitas, textoDoErro } from '../comum/mensagens.ts';
 import { usePaineis } from '../comum/usePaineis.ts';
 import { mesPorExtenso } from '../formatos.ts';
@@ -27,25 +25,9 @@ import { PainelDaFatura } from './PainelDaFatura.tsx';
 import { type SugestaoNaTela, sugestoesPara } from './sugestoes.ts';
 import { FaixaDeSugestoes } from './Sugestoes.tsx';
 import { type LinhaNaTela, linhaNaTela, nomesDe, textoDosPendentes } from './textos.ts';
+import type { Vista } from './useVista.ts';
 
 const DO_AVISO: Alvo = { parte: 'aviso' };
-
-type Props = { db: Firestore; hid: string; aoFalhar: (erro: unknown) => void };
-
-/** O fluxo de caixa da casa, ao vivo. */
-export function FluxoDeCaixa({ db, hid, aoFalhar }: Props) {
-  const lida = useCasa(db, hid, aoFalhar);
-  const gravacao = useMemo(() => gravacaoDaCasa(db, hid), [db, hid]);
-  if (lida === null) return <p role="status">Carregando…</p>;
-  return (
-    <>
-      <p role="status" className="semConexao">
-        {!lida.aoVivo && 'Sem conexão. Estes números são de antes de ela cair.'}
-      </p>
-      <FluxoDaCasa casa={lida.casa} pendentes={lida.pendentes} gravacao={gravacao} />
-    </>
-  );
-}
 
 /**
  * A fatura do id, a caixa de entrada, a conferência de uma conta ou de todas, ou o formulário de um lançamento ou
@@ -57,19 +39,13 @@ type PainelAberto =
   | { tipo: 'conferencia'; conta: Conta | null }
   | { tipo: 'formulario'; id: string; abertoCom: Item | Campos; aviso?: Pendente };
 
-type PropsDaCasa = { casa: Casa; pendentes: readonly Pendente[]; gravacao: Gravacao };
+type Props = { casa: Casa; pendentes: readonly Pendente[]; gravacao: Gravacao; avisos: Avisos; vista: Vista };
 
-/**
- * O fluxo de caixa de um mês, no total ou numa conta, com o saldo de hoje no banco e os avisos no topo. Começa
- * no mês de hoje e no total. O mês e a conta ficam só na memória: no endereço, eles iriam para o histórico do
- * navegador.
- */
-function FluxoDaCasa({ casa, pendentes, gravacao }: PropsDaCasa) {
+/** O fluxo de caixa de um mês, no total ou numa conta, com o saldo de hoje no banco e os avisos no topo. */
+export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props) {
   const hoje = useHoje();
-  const [mes, setMes] = useState(() => mesDe(hoje));
-  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const { mes, mudarMes, escolhida, escolher } = vista;
   const { pilha, abrir, fechar } = usePaineis<PainelAberto>();
-  const avisos = useAvisos(gravacao);
   // O que tem um pedido a caminho do servidor, fora dos formulários: o ✓, a categoria aceita e os botões da caixa de entrada.
   const [gravando, setGravando] = useState<ReadonlySet<string>>(new Set());
 
@@ -169,13 +145,13 @@ function FluxoDaCasa({ casa, pendentes, gravacao }: PropsDaCasa) {
     );
 
   const abrirNoDia = (id: string | null, dia: Dia) => {
-    setEscolhida(id);
-    setMes(mesDe(dia));
+    escolher(id);
+    mudarMes(mesDe(dia));
   };
 
   return (
-    <section className="fluxo" aria-label="Fluxo de caixa">
-      <Contas conferencia={conferencia} escolhida={conta} aoEscolher={setEscolhida} aoConferir={abrirConferencia} />
+    <section className="tela fluxo" aria-label="Fluxo de caixa">
+      <Contas conferencia={conferencia} escolhida={conta} aoEscolher={escolher} aoConferir={abrirConferencia} />
       {pendentes.length > 0 && (
         <button type="button" className="aviso daCaixa" aria-haspopup="dialog" onClick={() => abrir({ tipo: 'caixa' })}>
           <span>{textoDosPendentes(pendentes.length)}</span>
@@ -184,11 +160,11 @@ function FluxoDaCasa({ casa, pendentes, gravacao }: PropsDaCasa) {
       )}
       <AvisosDeSaldo menores={menores} conferencia={conferencia} escolhida={conta} hoje={hoje} aoAbrir={abrirNoDia} />
       <div className="mes">
-        <button type="button" className="seta" aria-label="Mês anterior" onClick={() => setMes(maisMeses(mes, -1))}>
+        <button type="button" className="seta" aria-label="Mês anterior" onClick={() => mudarMes(maisMeses(mes, -1))}>
           ‹
         </button>
         <h2 aria-live="polite">{mesPorExtenso(mes)}</h2>
-        <button type="button" className="seta" aria-label="Próximo mês" onClick={() => setMes(maisMeses(mes, 1))}>
+        <button type="button" className="seta" aria-label="Próximo mês" onClick={() => mudarMes(maisMeses(mes, 1))}>
           ›
         </button>
         <button type="button" className="adicionar" onClick={adicionar}>

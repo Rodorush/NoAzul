@@ -1,4 +1,5 @@
 import type { Item, Resultado } from '../../casa/gravacao.ts';
+import { DIA_MAX, DIA_MIN, type ErroDoCadastro, FINAIS_MAX, NOME_COMPLETO_MAX, NOME_MAX } from '../../regras/cadastros.ts';
 import { DESCRICAO_MAX, type ErroDaCompra, type ErroDoLancamento, PARCELAS_MAX } from '../../regras/validacao.ts';
 
 /* O que impede uma gravação e o que ela deixou, com as palavras do app (`strings.xml`) onde ele as tem. */
@@ -30,6 +31,21 @@ const DA_COMPRA: Record<ErroDaCompra, string> = {
   estornoAntesDaCompra: 'O estorno não pode ser de antes da compra.',
 };
 
+const DO_CADASTRO: Record<ErroDoCadastro, string> = {
+  nomeVazio: 'Dê um nome.',
+  nomeLongo: `O nome tem até ${NOME_MAX} caracteres.`,
+  nomeCompletoLongo: `O nome tem até ${NOME_COMPLETO_MAX} caracteres.`,
+  titularInvalido: 'Escolha o titular.',
+  contaDebitoInvalida: 'Escolha uma conta corrente do fluxo de caixa para o débito.',
+  contaDebitaCartao: 'Esta conta debita a fatura de um cartão ativo e não sai do fluxo de caixa.',
+  diaInvalido: `O dia vai de ${DIA_MIN} a ${DIA_MAX}.`,
+  finaisInvalidos: `O cartão tem até ${FINAIS_MAX} finais, de 4 dígitos cada.`,
+  finalRepetido: 'Um destes finais já é de outro cartão ativo do mesmo banco.',
+  maeInvalida: 'Escolha uma categoria de primeiro nível.',
+  tipoImutavel: 'O tipo da conta não muda depois de criada.',
+  nivelImutavel: 'A categoria não muda de nível depois de criada.',
+};
+
 export function textoDoErro(erro: ErroDoLancamento, natureza?: string): string {
   if (erro === 'contaInvalida' && natureza === 'transferencia') return 'Uma das duas contas tem de ser do fluxo de caixa.';
   return DO_LANCAMENTO[erro];
@@ -39,14 +55,18 @@ export function textoDoErroDaCompra(erro: ErroDaCompra): string {
   return DA_COMPRA[erro];
 }
 
+export function textoDoErroDoCadastro(erro: ErroDoCadastro): string {
+  return DO_CADASTRO[erro];
+}
+
 /**
  * O que se pede ao servidor. O `voltar` apaga o valor do banco de uma fatura, que volta à soma das compras. O
- * `descartar` e o `lerDeNovo` são do aviso na caixa de entrada.
+ * `descartar` e o `lerDeNovo` são do aviso na caixa de entrada, e o `arquivar` e o `restaurar`, do cadastro.
  */
-export type Acao = 'salvar' | 'apagar' | 'voltar' | 'desfazer' | 'descartar' | 'lerDeNovo';
+export type Acao = 'salvar' | 'apagar' | 'voltar' | 'desfazer' | 'descartar' | 'lerDeNovo' | 'arquivar' | 'restaurar';
 
-/** Em que se mexe: um lançamento, uma compra, um aviso da caixa de entrada ou o saldo conferido de uma conta. */
-export type Alvo = { parte: Item['parte'] | 'aviso' | 'saldo' };
+/** Em que se mexe: um lançamento, uma compra, um aviso da caixa de entrada, o saldo conferido de uma conta ou um cadastro. */
+export type Alvo = { parte: Item['parte'] | 'aviso' | 'saldo' | 'cadastro' };
 
 const NADA_MUDOU: Record<Acao, string> = {
   salvar: 'Nada foi salvo.',
@@ -55,6 +75,8 @@ const NADA_MUDOU: Record<Acao, string> = {
   desfazer: 'Nada foi desfeito.',
   descartar: 'O aviso continua na caixa.',
   lerDeNovo: 'O aviso continua na caixa.',
+  arquivar: 'O cadastro continua como estava.',
+  restaurar: 'O cadastro continua como estava.',
 };
 
 const SE_VALEU: Record<Acao, string> = {
@@ -64,6 +86,8 @@ const SE_VALEU: Record<Acao, string> = {
   desfazer: 'desfez',
   descartar: 'descartou',
   lerDeNovo: 'o aviso foi para leitura',
+  arquivar: 'arquivou',
+  restaurar: 'restaurou',
 };
 
 /** O que dizer quando a [acao] não terminou em `feito`. Repetir qualquer uma delas não duplica nada. */
@@ -97,6 +121,7 @@ const SUMIU: Record<Alvo['parte'], string> = {
   compras: 'Esta compra foi apagada em outro aparelho.',
   aviso: 'Este aviso já saiu da caixa de entrada. Se foi lançado, está na lista.',
   saldo: 'Esta conta saiu do fluxo de caixa em outro aparelho.',
+  cadastro: 'Este cadastro não existe mais.',
 };
 
 export function textoSumiu({ parte }: Alvo): string {

@@ -272,19 +272,18 @@ export function textoDosPendentes(quantos: number): string {
   return `${quantos} ${quantos === 1 ? 'aviso' : 'avisos'} para ver na caixa de entrada`;
 }
 
-// Os cadastros ainda não têm tela aqui.
 const TEXTO_DO_MOTIVO: Record<Motivo, string> = {
   semCartao:
-    'Nenhum cartão ativo deste banco tem o final do aviso. Ponha o banco e os finais no cartão, em Cadastros, no app, e use Ler de novo.',
-  cartaoAmbiguo: 'Mais de um cartão ativo deste banco serve para o aviso. Confira os finais em Cadastros, no app, ou lance à mão.',
-  semConta: 'O banco não tem conta corrente ativa. Ponha o banco na conta, em Cadastros, no app, e use Ler de novo.',
+    'Nenhum cartão ativo deste banco tem o final do aviso. Ponha o banco e os finais no cartão, em Cadastros, e use Ler de novo.',
+  cartaoAmbiguo: 'Mais de um cartão ativo deste banco serve para o aviso. Confira os finais em Cadastros, ou lance à mão.',
+  semConta: 'O banco não tem conta corrente ativa. Ponha o banco na conta, em Cadastros, e use Ler de novo.',
   contaAmbigua: 'O banco tem mais de uma conta corrente no fluxo de caixa. Lance à mão na conta certa.',
   contaForaDoFluxo:
-    'A conta corrente deste banco está fora do fluxo de caixa. Marque-a em Cadastros, no app, e use Ler de novo, ou lance à mão.',
+    'A conta corrente deste banco está fora do fluxo de caixa. Marque-a em Cadastros, e use Ler de novo, ou lance à mão.',
   contraContaAmbigua:
     'É um Pix entre contas da casa, e a outra pessoa tem mais de uma conta corrente. Lance como transferência, com a conta certa.',
   semContaDinheiro:
-    'É um saque, e ele vai para a conta do dinheiro em espécie, a conta corrente sem banco. Tenha uma só, como Dinheiro, em Cadastros, no app, e use Ler de novo, ou lance à mão.',
+    'É um saque, e ele vai para a conta do dinheiro em espécie, a conta corrente sem banco. Tenha uma só, como Dinheiro, em Cadastros, e use Ler de novo, ou lance à mão.',
   semCompra:
     'É um estorno, e nenhuma compra do cartão tem esta loja e este valor. Se ela está na fatura com outro nome, marque-a como estornada e descarte o aviso. Se ela falta, lance-a no fluxo de caixa e use Ler de novo.',
   falhaNaLeitura: 'O serviço falhou, e este aviso não chegou a ser lido. Use Ler de novo.',

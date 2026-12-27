@@ -86,6 +86,23 @@ button.discreto {
   color: var(--azul);
 }
 
+.menu {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.menu button {
+  padding: 0 16px;
+  background: none;
+  color: var(--texto-fraco);
+}
+
+.menu [aria-current] {
+  background: color-mix(in srgb, var(--azul) 16%, var(--fundo));
+  color: var(--azul);
+}
+
 .sessao {
   display: flex;
   align-items: center;
@@ -164,14 +181,14 @@ small {
   color: var(--erro);
 }
 
-/* O fluxo de caixa. Quase todo botão dele é uma linha ou um cartão, e não o botão cheio da página. */
-.fluxo {
+/* As telas da casa. Quase todo botão delas é uma linha ou um cartão, e não o botão cheio da página. */
+.tela {
   grid-template-columns: minmax(0, 1fr);
   justify-items: stretch;
   gap: 12px;
 }
 
-.fluxo :where(button:not(.discreto, .adicionar, [type='submit'])) {
+.tela :where(button:not(.discreto, .adicionar, [type='submit'])) {
   min-height: 0;
   padding: 0;
   border-radius: 12px;
@@ -215,6 +232,69 @@ small {
 
 .conferido button {
   flex-shrink: 0;
+}
+
+/* Os cadastros: as abas, com o Adicionar, e a lista. */
+.cadastros {
+  max-width: 800px;
+}
+
+.topo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tela .aba {
+  min-height: 48px;
+  padding: 0 16px;
+  border-color: var(--borda);
+  background: var(--cartao);
+  text-align: center;
+}
+
+.tela .aba[aria-pressed='true'] {
+  border-color: var(--azul);
+  box-shadow: inset 0 0 0 1px var(--azul);
+}
+
+.linhas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linhas li + li {
+  border-top: 1px solid var(--borda);
+}
+
+.tela .linhas button {
+  display: grid;
+  align-content: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 16px;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+
+.tela .linhas .sub button {
+  padding-left: 40px;
+}
+
+.linhas button:hover {
+  background: color-mix(in srgb, var(--azul) 8%, var(--cartao));
+}
+
+/* O contorno do foco, por dentro: o quadro corta o que passa dele. */
+.linhas button:focus-visible {
+  outline-offset: -3px;
 }
 
 .avisos {
@@ -406,6 +486,47 @@ tbody tr {
     padding: 12px 16px;
   }
 
+  .cabecalho {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 8px 16px;
+  }
+
+  .sessao {
+    justify-self: end;
+    max-width: 100%;
+  }
+
+  .sessao span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Embaixo do nome da página e do Sair, na largura toda. */
+  .menu {
+    order: 1;
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .menu button {
+    flex: 1;
+  }
+
+  /* As quatro abas numa linha só. Com a letra maior do celular, elas quebram. */
+  .abas {
+    flex: 1;
+    gap: 4px;
+  }
+
+  .tela .aba {
+    flex: auto;
+    padding: 0 6px;
+    font-size: 0.875rem;
+  }
+
+
   .larga,
   thead {
     display: none !important;
@@ -456,18 +577,18 @@ tbody tr {
   }
 
   /* Sempre à mão, por mais longa que seja a lista, sem tapar a última linha dela. */
-  .fluxo .adicionar {
+  .tela .adicionar {
     position: fixed;
     right: 16px;
     bottom: 16px;
     box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
   }
 
-  .fluxo:has(.barra > *) .adicionar {
+  .tela:has(.barra > *) .adicionar {
     bottom: 96px;
   }
 
-  .fluxo {
+  .tela {
     padding-bottom: 72px;
   }
 
@@ -650,7 +771,8 @@ input[aria-invalid='true'] {
 }
 
 .escolha label,
-.campo .marca {
+.campo .marca,
+.cadastros > .marca {
   display: inline-flex;
   align-items: center;
   gap: 8px;
