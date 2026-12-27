@@ -37,7 +37,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
 ## Convenções
 
 - **Dinheiro em centavos, `Long`**, com sinal. Nunca `Double` ou `Float` para valor. Na página web, `number` inteiro, e divisão só pela `dividir` (`hosting/src/regras/centavos.ts`), que corta a fração como o `Long`.
-- **Dia sem hora.** Na página web, o dia é o texto "AAAA-MM-DD" do Firestore, com a conta em `hosting/src/regras/dias.ts`. Nunca um `Date` no fuso do navegador.
+- **Dia sem hora.** Na página web, o dia é o texto "AAAA-MM-DD" do Firestore, com a conta em `hosting/src/regras/dias.ts`. Nunca um `Date` no fuso do navegador, com uma exceção: o "hoje" sai do relógio do aparelho, pela `hojeNoAparelho` do mesmo arquivo.
 - **Regra que existe no app e na página** (`hosting/src/regras/`) muda nos dois lados e em `casos/` na mesma mudança. O caso vem primeiro, numa casa inventada, com o resultado calculado à parte. Regra que nenhum caso exercita pode divergir sem aviso.
 - **Dado financeiro real nunca entra no repositório**: planilha, notificações capturadas, extratos, nomes e valores da família.
   - Fixtures de teste são sintéticas ou anonimizadas.

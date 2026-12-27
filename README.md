@@ -35,7 +35,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento. Por enquanto, o app Android faz login com Google e coleta as notificações dos apps de banco, e uma Cloud Function as lança: a compra no crédito vai para a fatura do cartão, e o débito e o Pix, para a conta. O app também lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. A versão web, em construção, faz o login e abre a casa. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento. Por enquanto, o app Android faz login com Google e coleta as notificações dos apps de banco, e uma Cloud Function as lança: a compra no crédito vai para a fatura do cartão, e o débito e o Pix, para a conta. O app também lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. A versão web, em construção, mostra o fluxo de caixa do mês, só para leitura. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -75,7 +75,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 ### Login
 - No app, login com Google pelo Credential Manager e pelo Firebase Authentication.
-- No navegador, a janela de login do Google. Quem é membro da casa vê as contas ativas dela, e quem não é vê que a conta não está em nenhuma casa. O login fica salvo até o Sair.
+- No navegador, a janela de login do Google. Quem é membro da casa vê o fluxo de caixa dela, e quem não é vê que a conta não está em nenhuma casa. O login fica salvo até o Sair.
 
 ### Coletor de notificações
 - Lê só as notificações dos apps de banco e da Carteira do Google listados em `captura/Allowlist.kt`. As dos outros apps são descartadas antes de o texto ser lido.
@@ -141,6 +141,10 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Lançamento da planilha:** vem do import ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)), com a marca "planilha". Ele espelha a planilha. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
 - O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas. A transferência é gravada na conta do lado do fluxo de caixa, com a outra em `contraConta`, e o valor leva o sinal dessa conta: o aporte é negativo, e o resgate, positivo (`lancamento/Transferencia.kt`).
 - Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
+- **No navegador:** a mesma tela, só para leitura, com os mesmos números: as contas com o saldo de hoje no banco, os avisos, o mês e a fatura. O que muda no celular aparece sem recarregar.
+  - Na tela larga, a lista é uma tabela, e a fatura abre num painel ao lado. Na estreita, a linha é como a do app, a fatura ocupa a tela, e o Voltar do aparelho a fecha.
+  - Nada aparece antes de o servidor responder por toda a casa, para não mostrar um saldo pela metade.
+  - Com a página aberta de um dia para o outro, o "hoje" vira sozinho.
 
 ### Faturas do cartão
 - **Compra no cartão:** o botão de adicionar tem o tipo "Cartão", com cartão, valor, data, descrição, parcelas e categoria opcional. A compra não vira linha do fluxo de caixa: a linha é a fatura do cartão.
@@ -443,8 +447,9 @@ NoAzul/
 │   ├── src/
 │   │   ├── firebase.ts           A configuração, o cache só em memória e os emuladores
 │   │   ├── sessao/               Login, busca da casa e a escolha da tela
-│   │   ├── regras/               Saldo, faturas e menor saldo, com os mesmos resultados do app
-│   │   ├── telas/                Uma tela por situação
+│   │   ├── casa/                 Leitura da casa ao vivo, uma escuta por coleção
+│   │   ├── regras/               Saldo, faturas, menor saldo e saldo no banco, com os mesmos resultados do app
+│   │   ├── telas/                Uma tela por situação, e o fluxo de caixa em `fluxo/`
 │   │   └── estilo.css            As cores do app, no claro e no escuro
 │   ├── navegador/                Testes com navegador, nos emuladores
 │   └── public/                   Ícone e robots.txt
@@ -551,7 +556,7 @@ O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar o
 
 ### Casos do app e da página
 
-O saldo projetado, o fluxo do mês, o menor saldo, as faturas, a projeção delas e os dias úteis existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
+O saldo projetado, o fluxo do mês, o menor saldo, o saldo esperado no banco, as faturas, a projeção delas e os dias úteis existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
 
 Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso traz o `nome`, os dados que faltam ou trocam os da `casa` e o `esperado`:
 
@@ -562,6 +567,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `faturas`: os itens em `[compra, parcela, valor, situação, data]` e o lançamento em `[data, descrição, valor, status, natureza, origem, conta, cartão]`.
   - `projecao`: as faturas no dia de hoje, com a média por dia e os dias que ela conta.
   - `menores`: o menor saldo de cada conta e o aviso das que ficam no vermelho.
+  - `conferencia`: o saldo esperado hoje no banco, com o dia da conferência, em `[conta, saldo, dia]` e no `total`.
   - `feriados` e `proximoUtil`.
 
 O saldo, o fluxo e o menor saldo já contam com as faturas que nascem das compras do caso. Pasta sem casos e campo desconhecido reprovam. O valor esperado se calcula à parte, nunca se copia do que o código respondeu.
@@ -639,7 +645,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - **Captura mínima.** O coletor lê só os pacotes da allowlist e guarda o pacote, o título, o texto, a hora e o uid de quem capturou.
 - **Página web.** O endereço é público, e a página não traz dado nenhum: tudo vem do Firestore, depois do login, pelas mesmas regras do app.
   - Qualquer conta Google consegue entrar, e isso cria um usuário no Authentication. Sem ser membro da casa, ela não lê nada.
-  - Nenhum dado da casa fica no navegador: o cache do Firestore é só em memória, e sair recarrega a página. O navegador guarda só a sessão do login.
+  - Nenhum dado da casa fica no navegador: o cache do Firestore é só em memória, e sair recarrega a página. O mês e a conta à vista não vão para o endereço nem para o histórico. O navegador guarda só a sessão do login.
   - O `Content-Security-Policy` aceita só o código da página e o do login do Google, e só o Firebase como destino. A página não abre dentro de outro site e pede para não ser indexada.
   - O console recebe só o lugar e o código do erro.
 - **Logs** pela [CustomLogs](https://github.com/Rodorush/CustomLogs), sem valor, texto de notificação ou e-mail. No build release, os erros vão para o Crashlytics. A Cloud Function registra só o id da captura e o resultado.
@@ -672,7 +678,8 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
 - O realizado sem conta que a conferência de todas já descontou, por ser do dia dela, deixa o total errado pelo valor dele se depois ganhar uma conta e ela for conferida sozinha. O saldo da conta fica certo, e a conferência seguinte de todas acerta o total. A conferência de uma conta não o lista, mas ele pode voltar à lista quando os sem conta daquele dia mudam depois da de todas, como um que ganha a conta ou outro que entra: o app compara só a soma deles.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
-- A página web precisa de internet: sem cópia dos dados no navegador, ela não abre a casa sem rede.
+- A página web só mostra: lançar, dar o ✓, conferir e cadastrar são só no app.
+- A página web precisa de internet: sem cópia dos dados no navegador, ela não abre a casa sem rede. Se a conexão cai com ela aberta, os números ficam, com o aviso de que são de antes.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.
 - A Carteira do Google não lança: o aviso dela sem o do banco, de até 30 min antes ou 60 s depois, vai para a caixa de entrada, onde se lança à mão, no crédito ou no débito. Lançado à mão antes de o aviso do banco chegar, ele não é absorvido, e a compra conta duas vezes até um dos dois ser apagado.

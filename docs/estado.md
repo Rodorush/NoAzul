@@ -41,8 +41,9 @@ Retrato de 27/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - No celular do usuário, um build do C3 está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago, Bradesco, XP e Carteira do Google.
   - No OnePlus 5 de teste (Android 10, sem app de banco), onde rodam os testes instrumentados, um build do C3 está logado na conta do usuário, com acesso e bateria liberados.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
-- **Página web:** em `hosting/`, no ar em https://no-azul-rodorush.web.app, na versão da branch `feat/c5-web`, com o app web "No Azul web" registrado no projeto. Faz o login com Google pela janela, busca a casa e mostra as contas ativas, só com o nome.
-  - As regras do saldo, do fluxo do mês, do menor saldo, das faturas e da projeção delas estão em `hosting/src/regras/`, ainda sem tela que as use. Os casos de `casos/`, lidos pelos testes do app e da página, mantêm os dois lados iguais. A conferência, a geração do previsto, a categoria sugerida e os lugares só existem no app.
+- **Página web:** em `hosting/`, no ar em https://no-azul-rodorush.web.app, na versão da branch `feat/c5-web`, com o app web "No Azul web" registrado no projeto. Faz o login com Google pela janela, busca a casa e mostra o fluxo de caixa do mês, só para leitura: as contas com o saldo de hoje no banco, os avisos do menor saldo, a lista e a fatura.
+  - A casa vem por uma escuta por coleção inteira (`hosting/src/casa/`), com tudo na memória.
+  - As regras do saldo, do fluxo do mês, do menor saldo, do saldo no banco, das faturas e da projeção delas estão em `hosting/src/regras/`. Os casos de `casos/`, lidos pelos testes do app e da página, mantêm os dois lados iguais. A gravação da conferência, a geração do previsto, a categoria sugerida e os lugares só existem no app.
   - Os testes com navegador rodam no WSL, com o Chromium do Playwright, contra os emuladores de Auth, Firestore e Hosting.
   - O `firebase` da página é o 13, que tem a correção de segurança do `grpc-js`. Ele pede Node 24, o que não a afeta, porque roda no navegador.
 - **Leitor e import da planilha:** `scripts/planilha.mjs` lê a cópia da planilha do casal em `dados-reais/` e confere as 13 abas mensais, de 12/2025 a 12/2026, contra as somas e o saldo acumulado da própria planilha. Com `--casa`, mostra o que mudaria nos importados da casa; com `--gravar`, grava, sem duplicar no reimport. É a base da importação final, no C7.
@@ -75,7 +76,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Planejar o terceiro cartão do C5, o [fluxo de caixa no web](https://trello.com/c/jE57IEhA), só de leitura. Ele leva também o saldo de hoje no banco de cada conta, que sai do `fluxo/Conferencia.kt`.
+1. Planejar o quarto cartão do C5, o [lançamento manual no web](https://trello.com/c/pi36Y8at), o primeiro em que a página grava na casa.
 2. Com o MVP pronto, começar o uso diário por uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
 
 ## Em aberto
