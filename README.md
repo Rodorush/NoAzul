@@ -105,7 +105,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - Cada ação espera a resposta do servidor. Se ela falha, a tela diz por quê, e o aviso continua na caixa.
   - Ler de novo e o Desfazer do descarte tiram o aviso da tela até a Cloud Function o ler. O do Desfazer volta em instantes, e o lido de novo, se ainda faltar algo. A página diz isso.
   - O aviso resolvido em outro aparelho com o formulário aberto não é lançado outra vez.
-  - O que falta cadastrar se cadastra no app.
+  - O que falta cadastrar se cadastra em [Cadastros](#cadastros), no menu do topo.
 
 ### Tela inicial
 - Mostra o que falta liberar para o coletor funcionar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
@@ -146,7 +146,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Lançamento da planilha:** vem do import ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)), com a marca "planilha". Ele espelha a planilha. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
 - O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas. A transferência é gravada na conta do lado do fluxo de caixa, com a outra em `contraConta`, e o valor leva o sinal dessa conta: o aporte é negativo, e o resgate, positivo (`lancamento/Transferencia.kt`).
 - Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
-- **No navegador:** a mesma tela, com os mesmos números: as contas com o saldo de hoje no banco, os avisos, o mês e a fatura. O que muda no celular aparece sem recarregar.
+- **No navegador:** a mesma tela, com os mesmos números, ao lado dos [Cadastros](#cadastros) no menu do topo: as contas com o saldo de hoje no banco, os avisos, o mês e a fatura. O que muda no celular aparece sem recarregar.
   - O botão Adicionar, o clique na linha, o ✓ e o Desfazer fazem o mesmo que no app, com as mesmas regras para o que veio do push e da planilha. O lançamento novo vem com a data de hoje ou, noutro mês, com o dia 1 dele.
   - Na tela larga, a lista é uma tabela, e o formulário e a fatura abrem num painel ao lado. Na estreita, a linha é como a do app, o painel ocupa a tela, e o Voltar do aparelho fecha um por vez.
   - O clique fora do painel não fecha o formulário, para não perder o que foi digitado. Fecham o Cancelar, o Esc e o Voltar.
@@ -210,7 +210,12 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Cartão** tem titular, dia de fechamento e de vencimento, e a conta corrente do fluxo de caixa onde a fatura é debitada.
 - **Banco e finais:** a conta e o cartão dizem o banco, opcional, e o cartão diz os finais, os 4 últimos dígitos de cada cartão da mesma fatura, como o físico e o virtual. São eles que ligam o aviso do banco à conta e ao cartão. O mesmo final não se repete em dois cartões ativos do mesmo banco. O banco do cartão novo vem do da conta de débito até ser escolhido.
 - **Categoria** tem dois níveis: a subcategoria fica sob uma categoria de primeiro nível e pode trocar de categoria, mas nenhuma muda de nível depois de criada.
-- Sem rede, o cadastro já aparece na lista e sobe quando a conexão volta. Se o servidor recusar, o item volta ao que era, e a tela avisa.
+- No app, sem rede, o cadastro já aparece na lista e sobe quando a conexão volta. Se o servidor recusar, o item volta ao que era, e a tela avisa.
+- **No navegador:** as mesmas quatro abas, com os mesmos campos e as mesmas recusas, na tela Cadastros do menu. O que se cadastra ali já vale no fluxo de caixa, sem recarregar.
+  - Voltar ao fluxo de caixa, pelo menu ou pelo Voltar do aparelho, mantém o mês e a conta escolhidos. O Voltar fecha antes o formulário aberto.
+  - Salvar, arquivar e restaurar esperam a resposta do servidor. Sem internet, nada muda, nem depois que ela volta, e a tela diz isso.
+  - Arquivar e restaurar gravam só isso: o que foi digitado no formulário não vai, e o que mudou em outro aparelho fica.
+  - Se a resposta não chega, o cadastro pode já existir: o tipo da conta e o nível da categoria travam, e salvar de novo não duplica.
 
 ### Casa do casal
 - Os dados do casal ficam numa "casa" no Firestore, e só os membros dela leem e escrevem. A casa nasce por script admin ([Criar a casa do casal](#3-criar-a-casa-do-casal)).
@@ -261,11 +266,11 @@ Cloud Function interpretarCaptura (parser por banco)
   • compra no crédito ──► households/{hid}/purchases, e o estorno marca a compra que já está lá
         │  débito, Pix, TED e cashback
         ▼
-Firestore: households/{hid}/transactions      ◄── lançamento à mão no app
+Firestore: households/{hid}/transactions      ◄── lançamento à mão, no app e na página
         │                                     ◄── import da planilha (scripts/planilha.mjs)
         │                                     ◄── previsto das recorrências (households/{hid}/recurrences)
         ▼
-Saldo projetado → fluxo de caixa no app       ◄── faturas, das compras em households/{hid}/purchases
+Saldo projetado → fluxo de caixa              ◄── faturas, das compras em households/{hid}/purchases
         ▲
 Firestore: households/{hid}/anchors           ◄── conferência conta a conta, no app e na página
 ```
@@ -346,7 +351,7 @@ node scripts/casa.mjs adicionar <hid> <uid>           # põe o segundo membro
 node scripts/casa.mjs ligar <hid> <pessoaId> <uid>    # liga a pessoa da casa ao uid dela
 ```
 
-O `ligar` vem depois de a pessoa ser cadastrada no app, e o id dela está em `households/{hid}/people`, no console do Firebase. O uid tem de ser membro da casa. Um uid se liga a uma pessoa só, e a pessoa ligada não troca de uid.
+O `ligar` vem depois de a pessoa ser cadastrada, no app ou na página, e o id dela está em `households/{hid}/people`, no console do Firebase. O uid tem de ser membro da casa. Um uid se liga a uma pessoa só, e a pessoa ligada não troca de uid.
 
 ### 4. Ler e importar a planilha
 
@@ -464,8 +469,8 @@ NoAzul/
 │   │   ├── firebase.ts           A configuração, o cache só em memória e os emuladores
 │   │   ├── sessao/               Login, busca da casa e a escolha da tela
 │   │   ├── casa/                 Leitura da casa ao vivo, uma escuta por coleção, e a gravação
-│   │   ├── regras/               Saldo, faturas, menor saldo, saldo no banco e lançamento, com os mesmos resultados do app
-│   │   ├── telas/                Uma tela por situação, e o fluxo de caixa em `fluxo/`
+│   │   ├── regras/               Saldo, faturas, menor saldo, saldo no banco, lançamento e cadastros, com os mesmos resultados do app
+│   │   ├── telas/                Uma tela por situação, com `fluxo/`, `cadastros/` e o que as duas usam em `comum/`
 │   │   └── estilo.css            As cores do app, no claro e no escuro
 │   ├── navegador/                Testes com navegador, nos emuladores
 │   └── public/                   Ícone e robots.txt
@@ -572,11 +577,11 @@ O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar o
 
 ### Casos do app e da página
 
-O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a categoria sugerida, os lugares já usados e o que a caixa de entrada tira do aviso existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
+O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a categoria sugerida, os lugares já usados, o que a caixa de entrada tira do aviso e as recusas dos cadastros existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
 
 Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso traz o `nome`, os dados que faltam ou trocam os da `casa` e o `esperado`:
 
-- **Dados:** `hoje`, `contas`, `cartoes`, `categorias`, `ancoras`, `compras`, `lancamentos` e `noBanco`, com os campos do Firestore, e `lancamento` e `compra`, o que se valida ou se grava no caso. O campo que falta fica no valor comum: a compra à vista, o lançamento à mão, a despesa ou a receita pelo sinal.
+- **Dados:** `hoje`, `pessoas`, `contas`, `cartoes`, `categorias`, `ancoras`, `compras`, `lancamentos` e `noBanco`, com os campos do Firestore, e `lancamento`, `compra`, `pessoa`, `conta`, `cartao` e `categoria`, o que se valida ou se grava no caso. O campo que falta fica no valor comum: a compra à vista, o lançamento à mão, a despesa ou a receita pelo sinal.
 - **Esperado:** uma ou mais destas partes, comparadas inteiras.
   - `saldo`: de `inicio` a `fim`, no total ou numa `conta`. `muda` tem o primeiro dia e os dias em que o saldo muda.
   - `fluxo`: o mês, com as linhas em `[lançamento, valor, saldo, coluna]`.
@@ -589,7 +594,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `feriados` e `proximoUtil`.
   - `valorDigitado`, o texto do campo em centavos, e `valorParaEditar`, o caminho de volta. `saldoDigitado` aceita o sinal, e `trocarSinal` é o botão "+/−".
   - `transferencia`, a conta, a contraConta e o valor gravados para um De e um Para, e `deEPara`, o caminho de volta.
-  - `validarLancamento` e `validarCompra`: em cada pergunta, `com` tem os campos trocados, `gravado`, o que já existia, e `erro`, o que impede de salvar.
+  - `validarLancamento`, `validarCompra`, `validarPessoa`, `validarConta`, `validarCartao` e `validarCategoria`: em cada pergunta, `com` tem os campos trocados, `gravado`, o que já existia, e `erro`, o que impede de salvar.
   - `realizar`: o que o ✓ grava, com o id do lançamento.
   - `documento`: os campos exatos que vão para o Firestore.
   - `nomeDoLugar`: para cada descrição, o nome que se compara e o que se mostra.
@@ -597,7 +602,9 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `lugares`: para cada texto digitado, as linhas que aparecem. Sem a `natureza`, a linha é a compra no cartão.
   - `tocar`: o que fica nos campos do formulário depois de tocar em cada um dos lugares de `toques`, um depois do outro.
   - `avisos`: cada aviso da caixa de entrada como chegou, com o `dia`, a `descricao`, o `lancamento` que ele vira e o `expiraEm` do descartado.
-  - `statusPendentes`, `motivos` e `bancos`: as listas inteiras, iguais nos dois lados.
+  - `finaisDigitados`: os finais que saem de cada texto digitado, ou nenhum quando ele não vale.
+  - `resumos`: quantas contas e cartões ativos cada pessoa tem, e se ela já entrou no app.
+  - `statusPendentes`, `motivos`, `bancos` e `bancosDoCadastro`: as listas inteiras, iguais nos dois lados.
 
 O saldo, o fluxo e o menor saldo já contam com as faturas que nascem das compras do caso. Pasta sem casos e campo desconhecido reprovam. O valor esperado se calcula à parte, nunca se copia do que o código respondeu.
 
@@ -703,11 +710,11 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O previsto das recorrências nasce só até o fim do mês seguinte, e só com o fluxo de caixa aberto e com rede: sem conexão, ele espera a próxima abertura. Salvar a recorrência também precisa de rede.
 - O dia útil não conhece feriado estadual nem municipal: o previsto que cai num deles se corrige à mão.
 - A conta arquivada que continua marcada com "Fluxo de caixa" sai da conferência, mas a última âncora dela fica no total. Ao encerrar uma conta, desmarcar a marca.
-- Que a conta que debita um cartão ativo fique no fluxo de caixa, só o app confere. A regra do Firestore não consulta os cartões.
+- Que a conta que debita um cartão ativo fique no fluxo de caixa, só o app e a página conferem. A regra do Firestore não consulta os cartões.
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
 - O realizado sem conta que a conferência de todas já descontou, por ser do dia dela, deixa o total errado pelo valor dele se depois ganhar uma conta e ela for conferida sozinha. O saldo da conta fica certo, e a conferência seguinte de todas acerta o total. A conferência de uma conta não o lista, mas ele pode voltar à lista quando os sem conta daquele dia mudam depois da de todas, como um que ganha a conta ou outro que entra: o app compara só a soma deles.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
-- Os cadastros e as recorrências são só no app. O previsto das recorrências nasce com o fluxo de caixa aberto no app, e não na página.
+- As recorrências são só no app. O previsto delas nasce com o fluxo de caixa aberto no app, e não na página.
 - A página web precisa de internet: sem cópia dos dados no navegador, ela não abre a casa nem grava sem rede. Se a conexão cai com ela aberta, os números ficam, com o aviso de que são de antes.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.
