@@ -443,10 +443,12 @@ NoAzul/
 │   ├── src/
 │   │   ├── firebase.ts           A configuração, o cache só em memória e os emuladores
 │   │   ├── sessao/               Login, busca da casa e a escolha da tela
+│   │   ├── regras/               Saldo, faturas e menor saldo, com os mesmos resultados do app
 │   │   ├── telas/                Uma tela por situação
 │   │   └── estilo.css            As cores do app, no claro e no escuro
 │   ├── navegador/                Testes com navegador, nos emuladores
 │   └── public/                   Ícone e robots.txt
+├── casos/                        Casas inventadas com o resultado esperado, para o app e a página
 ├── firestore-tests/              Testes das regras, no emulador
 ├── scripts/
 │   ├── casa.mjs                  Cria a casa, põe membros e liga a pessoa ao uid
@@ -545,7 +547,24 @@ O teste de aceitação do saldo projetado confere, em cada aba da planilha real,
 node scripts/planilha.mjs dados-reais/planilha.xlsx --json dados-reais/planilha.json
 ```
 
-O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar outra vez.
+O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar outra vez. O `npm test` do `hosting/` faz a mesma conferência com as regras da página.
+
+### Casos do app e da página
+
+O saldo projetado, o fluxo do mês, o menor saldo, as faturas, a projeção delas e os dias úteis existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
+
+Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso traz o `nome`, os dados que faltam ou trocam os da `casa` e o `esperado`:
+
+- **Dados:** `hoje`, `contas`, `cartoes`, `ancoras`, `compras`, `lancamentos` e `noBanco`, com os campos do Firestore. O campo que falta fica no valor comum: a compra à vista, o lançamento à mão, a despesa ou a receita pelo sinal.
+- **Esperado:** uma ou mais destas partes, comparadas inteiras.
+  - `saldo`: de `inicio` a `fim`, no total ou numa `conta`. `muda` tem o primeiro dia e os dias em que o saldo muda.
+  - `fluxo`: o mês, com as linhas em `[lançamento, valor, saldo, coluna]`.
+  - `faturas`: os itens em `[compra, parcela, valor, situação, data]` e o lançamento em `[data, descrição, valor, status, natureza, origem, conta, cartão]`.
+  - `projecao`: as faturas no dia de hoje, com a média por dia e os dias que ela conta.
+  - `menores`: o menor saldo de cada conta e o aviso das que ficam no vermelho.
+  - `feriados` e `proximoUtil`.
+
+O saldo, o fluxo e o menor saldo já contam com as faturas que nascem das compras do caso. Pasta sem casos e campo desconhecido reprovam. O valor esperado se calcula à parte, nunca se copia do que o código respondeu.
 
 ### Regras do Firestore
 
@@ -581,7 +600,7 @@ As fixtures seguem o formato dos avisos reais, com nome, valor e final inventado
 ```bash
 cd hosting
 npm ci
-npm test                                          # unitários
+npm test                                          # unitários e os casos divididos com o app
 npx playwright install chromium --only-shell      # uma vez, o navegador de teste
 npm run test:navegador                            # a página pronta, nos emuladores
 ```

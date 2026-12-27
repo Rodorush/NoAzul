@@ -31,8 +31,8 @@ Retrato de 27/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - A transferência no formulário do lançamento, com De e Para (`lancamento/Transferencia.kt`). É um lançamento só, gravado na conta do lado do fluxo de caixa. O Pix entre contas do fluxo não muda o total, o aporte tira dele e o resgate põe.
   - As faturas do cartão (`fatura/`). A compra entra pelo tipo "Cartão" do formulário, em `purchases`, com parcelas. A fatura de cada mês é a soma das parcelas do ciclo, calculada no app, no vencimento ou no dia útil seguinte, na conta de débito do cartão. Tocar nela mostra as compras e deixa gravar o valor do banco, que a compra nova do ciclo não muda mais, até "Voltar às compras". A compra estornada sai riscada da soma ou, com a fatura dela já fechada, volta como crédito na que está aberta. A chave "Estornada", no formulário da compra, marca e desmarca à mão.
   - O que vem do push: a compra, o lançamento e a transferência entre contas da casa que a Cloud Function grava aparecem com a marca "push", mudam só a categoria e, na compra, o estorno, e se apagam, com Desfazer.
-  - A projeção da fatura aberta e da que vence até o fim do mês seguinte (`fatura/ProjecaoDaFatura.kt`): a soma das compras mais a média por dia do cartão, dos últimos 60 dias ou desde a primeira compra do push, nos dias que ainda recebem compra. Ela entra no saldo projetado e nunca é gravada. A regra mora no app: a versão web precisa dela em TypeScript.
-  - O aviso do menor saldo (`fluxo/MenorSaldo.kt`), no topo do fluxo de caixa: cada conta que fica negativa até o fim do mês seguinte, com o valor e o dia, ou o menor saldo da conta escolhida. A regra mora no app: a versão web precisa dela em TypeScript.
+  - A projeção da fatura aberta e da que vence até o fim do mês seguinte (`fatura/ProjecaoDaFatura.kt`): a soma das compras mais a média por dia do cartão, dos últimos 60 dias ou desde a primeira compra do push, nos dias que ainda recebem compra. Ela entra no saldo projetado e nunca é gravada.
+  - O aviso do menor saldo (`fluxo/MenorSaldo.kt`), no topo do fluxo de caixa: cada conta que fica negativa até o fim do mês seguinte, com o valor e o dia, ou o menor saldo da conta escolhida.
   - A categoria sugerida (`sugestao/`), num botão na linha do fluxo de caixa, na compra da fatura e no formulário. Ela sai dos 5 usos mais recentes do mesmo lugar, no nível mais fundo em que eles concordam, e só o toque do casal a grava. A regra mora no app: a versão web precisa dela em TypeScript.
   - Os lugares já usados que completam a descrição do lançamento novo (`sugestao/LugaresConhecidos.kt`), uma linha por conta ou cartão. O toque preenche o que a linha mostra, e nunca o valor. A regra mora no app: a versão web precisa dela em TypeScript.
   - A caixa de entrada (`caixadeentrada/`, `ui/caixadeentrada/`), aberta pela faixa "N avisos para ver" do fluxo de caixa. Lista a captura `naoEntendida` e a `semCadastro`, que se lança à mão no formulário do lançamento, com o dia e o título do aviso, se descarta, com Desfazer, ou, a `semCadastro`, se lê de novo.
@@ -42,6 +42,7 @@ Retrato de 27/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - No OnePlus 5 de teste (Android 10, sem app de banco), onde rodam os testes instrumentados, um build do C3 está logado na conta do usuário, com acesso e bateria liberados.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
 - **Página web:** em `hosting/`, no ar em https://no-azul-rodorush.web.app, na versão da branch `feat/c5-web`, com o app web "No Azul web" registrado no projeto. Faz o login com Google pela janela, busca a casa e mostra as contas ativas, só com o nome.
+  - As regras do saldo, do fluxo do mês, do menor saldo, das faturas e da projeção delas estão em `hosting/src/regras/`, ainda sem tela que as use. Os casos de `casos/`, lidos pelos testes do app e da página, mantêm os dois lados iguais. A conferência, a geração do previsto, a categoria sugerida e os lugares só existem no app.
   - Os testes com navegador rodam no WSL, com o Chromium do Playwright, contra os emuladores de Auth, Firestore e Hosting.
   - O `firebase` da página é o 13, que tem a correção de segurança do `grpc-js`. Ele pede Node 24, o que não a afeta, porque roda no navegador.
 - **Leitor e import da planilha:** `scripts/planilha.mjs` lê a cópia da planilha do casal em `dados-reais/` e confere as 13 abas mensais, de 12/2025 a 12/2026, contra as somas e o saldo acumulado da própria planilha. Com `--casa`, mostra o que mudaria nos importados da casa; com `--gravar`, grava, sem duplicar no reimport. É a base da importação final, no C7.
@@ -74,7 +75,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Planejar o segundo cartão do C5, as [regras do saldo em TypeScript](https://trello.com/c/DSxabwWq), com os casos divididos com o app.
+1. Planejar o terceiro cartão do C5, o [fluxo de caixa no web](https://trello.com/c/jE57IEhA), só de leitura. Ele leva também o saldo de hoje no banco de cada conta, que sai do `fluxo/Conferencia.kt`.
 2. Com o MVP pronto, começar o uso diário por uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
 
 ## Em aberto
