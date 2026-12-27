@@ -35,7 +35,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento. Por enquanto, o app Android faz login com Google e coleta as notificações dos apps de banco, e uma Cloud Function as lança: a compra no crédito vai para a fatura do cartão, e o débito e o Pix, para a conta. O app também lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. A versão web, em construção, mostra o fluxo de caixa do mês, lança, edita e apaga à mão e resolve a caixa de entrada. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento. Por enquanto, o app Android faz login com Google e coleta as notificações dos apps de banco, e uma Cloud Function as lança: a compra no crédito vai para a fatura do cartão, e o débito e o Pix, para a conta. O app também lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. A versão web, em construção, mostra o fluxo de caixa do mês, lança, edita e apaga à mão, resolve a caixa de entrada e confere os saldos. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -184,6 +184,10 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - Embaixo do campo aparecem os realizados sem conta desde a última conferência de todas, menos os do dia dela que ela já descontou. O que é da conta conferida já está no saldo do banco e conta duas vezes no total até ganhar a conta. Tocar nele abre o formulário, e o saldo digitado fica.
   - A lista não trava o Salvar. O de até ontem se corrige ao ganhar a conta depois. O de hoje, só na conferência seguinte da conta, e por isso ele ganha a conta antes de salvar.
 - O realizado sem conta entra no total, fora dos campos. Quando ele explica a diferença de uma conta, o total bate, e basta dar a conta a ele.
+- **No navegador:** a mesma conferência, pelo botão Conferir, com as mesmas diferenças.
+  - O clique fora fecha o painel só enquanto nada foi digitado.
+  - Os saldos são gravados todos juntos, ou nenhum. Se a gravação falha, a tela diz por quê, e o que foi digitado continua lá.
+  - Se a conta que se confere sai do fluxo de caixa em outro aparelho, a tela diz isso e não salva.
 
 ### Recorrências
 - O salário, o aluguel e as contas de todo mês, com valor, descrição e, opcionais, conta do fluxo de caixa e categoria, como no lançamento. Só receita e despesa se repetem, com valor fixo.
@@ -260,7 +264,7 @@ Firestore: households/{hid}/transactions      ◄── lançamento à mão no a
         ▼
 Saldo projetado → fluxo de caixa no app       ◄── faturas, das compras em households/{hid}/purchases
         ▲
-Firestore: households/{hid}/anchors           ◄── conferência conta a conta no app
+Firestore: households/{hid}/anchors           ◄── conferência conta a conta, no app e na página
 ```
 
 O saldo projetado do dia D soma as âncoras de saldo das contas do fluxo de caixa, os realizados depois da âncora e os previstos até D. A âncora é o saldo conferido no fim do dia dela, e o realizado com data até esse dia já está nela. O motor desse cálculo está em `fluxo/SaldoProjetado.kt`, e o fluxo do mês linha a linha, em `fluxo/FluxoDoMes.kt`:
@@ -272,7 +276,7 @@ O saldo projetado do dia D soma as âncoras de saldo das contas do fluxo de caix
 - Numa conta só, vale a âncora dela e o que cada lançamento move nela, com a transferência que chega com o sinal trocado. A âncora do caixa todo e o lançamento sem conta ficam de fora, e a conta sem âncora própria não tem saldo só dela.
 - O fluxo do mês usa as âncoras de até o fim do mês, e a última linha de cada dia tem o saldo projetado do dia.
 
-A âncora nasce da conferência no app (`fluxo/Conferencia.kt`) e fica em `households/{hid}/anchors`, uma por conta por dia, com o id `conta-{id}-AAAA-MM-DD`, e a do caixa todo com o id `caixa-AAAA-MM-DD`:
+A âncora nasce da conferência, no app (`fluxo/Conferencia.kt`) ou na página (`hosting/src/regras/conferencia.ts`), e fica em `households/{hid}/anchors`, uma por conta por dia, com o id `conta-{id}-AAAA-MM-DD`, e a do caixa todo com o id `caixa-AAAA-MM-DD`:
 
 - **O que o app espera em cada conta** é a última âncora dela mais os realizados dela com data depois da âncora, até hoje. O previsto não entra, porque ainda não está no banco. O total é o saldo projetado de hoje sem os previstos.
 - **A conferência grava a âncora da conta no fim de ontem:** o saldo informado menos o que os realizados de hoje movem nela. Assim o realizado de hoje entra no saldo, lançado antes ou depois da conferência.
@@ -565,7 +569,7 @@ O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar o
 
 ### Casos do app e da página
 
-O saldo projetado, o fluxo do mês, o menor saldo, o saldo esperado no banco, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, e o que a caixa de entrada tira do aviso existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
+O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, e o que a caixa de entrada tira do aviso existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
 
 Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso traz o `nome`, os dados que faltam ou trocam os da `casa` e o `esperado`:
 
@@ -577,8 +581,10 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `projecao`: as faturas no dia de hoje, com a média por dia e os dias que ela conta.
   - `menores`: o menor saldo de cada conta e o aviso das que ficam no vermelho.
   - `conferencia`: o saldo esperado hoje no banco, com o dia da conferência, em `[conta, saldo, dia]` e no `total`.
+  - `aConferir`: a parte do total que não está em conta nenhuma, em `semConta`, e os `lancamentos` sem conta que a última conferência de todas não cobriu.
+  - `conferir`: para os `saldos` digitados, as `diferencas`, a `diferencaTotal` e as âncoras que se gravam, em `[conta, data, valor]`. Com `conta`, só a dela.
   - `feriados` e `proximoUtil`.
-  - `valorDigitado`, o texto do campo em centavos, e `valorParaEditar`, o caminho de volta.
+  - `valorDigitado`, o texto do campo em centavos, e `valorParaEditar`, o caminho de volta. `saldoDigitado` aceita o sinal, e `trocarSinal` é o botão "+/−".
   - `transferencia`, a conta, a contraConta e o valor gravados para um De e um Para, e `deEPara`, o caminho de volta.
   - `validarLancamento` e `validarCompra`: em cada pergunta, `com` tem os campos trocados, `gravado`, o que já existia, e `erro`, o que impede de salvar.
   - `realizar`: o que o ✓ grava, com o id do lançamento.
@@ -694,7 +700,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
 - O realizado sem conta que a conferência de todas já descontou, por ser do dia dela, deixa o total errado pelo valor dele se depois ganhar uma conta e ela for conferida sozinha. O saldo da conta fica certo, e a conferência seguinte de todas acerta o total. A conferência de uma conta não o lista, mas ele pode voltar à lista quando os sem conta daquele dia mudam depois da de todas, como um que ganha a conta ou outro que entra: o app compara só a soma deles.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
-- Conferir o saldo, os cadastros, as recorrências, a categoria sugerida e os lugares já usados são só no app. O previsto das recorrências nasce com o fluxo de caixa aberto no app, e não na página.
+- Os cadastros, as recorrências, a categoria sugerida e os lugares já usados são só no app. O previsto das recorrências nasce com o fluxo de caixa aberto no app, e não na página.
 - A página web precisa de internet: sem cópia dos dados no navegador, ela não abre a casa nem grava sem rede. Se a conexão cai com ela aberta, os números ficam, com o aviso de que são de antes.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.
