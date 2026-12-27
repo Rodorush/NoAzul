@@ -49,7 +49,8 @@ data class ContaNaConferencia(
  * @property semConta a parte do [total] que não está nos campos: o que segue a âncora do caixa todo,
  * como o realizado sem conta desde a última conferência de todas. Fica fora a conta arquivada com âncora.
  * @property realizadosSemConta os realizados sem conta, até hoje, que a última conferência de todas não
- * cobriu, em ordem de data. Antes da primeira, só os de hoje: o de até ontem não entra em saldo nenhum.
+ * cobriu, em ordem de data. Antes da primeira, só os de hoje: o de até ontem não entra em saldo nenhum. Os do
+ * dia dela ficam de fora quando somam o que ela descontou: com a conta, eles deixariam resto no [total].
  * @property conferidaEm o dia da conferência mais antiga entre as últimas de cada conta. Sem conta
  * conferida, o da âncora do caixa todo. `null` antes da primeira.
  */
@@ -129,6 +130,10 @@ data class Conferencia(
             val comAncora = ativas.map { it.id }.toSet() + vigentes.keys.filterNotNull()
             val doCaixaTodo = vigentes[null]?.data
             val maisAntiga = ativas.mapNotNull { vigentes[it.id]?.data }.minOrNull() ?: doCaixaTodo
+            // O dia da última conferência de todas, se os sem conta dele são os que ela já descontou.
+            val diaDescontado = vigentes[null]?.takeIf { it.valorCentavos != 0L }?.let { a ->
+                a.data.plusDays(1).takeIf { dia -> movido(null) { it == dia } == -a.valorCentavos }
+            }
             return Conferencia(
                 hoje = hoje,
                 contas = ativas.map { c ->
@@ -137,7 +142,7 @@ data class Conferencia(
                 total = total,
                 semConta = total?.let { t -> t - vigentes.keys.filterNotNull().sumOf { esperado(it) ?: 0 } } ?: 0,
                 realizadosSemConta = realizados
-                    .filter { it.conta == null && it.data.isAfter(doCaixaTodo ?: hoje.minusDays(1)) }
+                    .filter { it.conta == null && it.data.isAfter(doCaixaTodo ?: hoje.minusDays(1)) && it.data != diaDescontado }
                     .sortedBy { it.data },
                 conferidaEm = maisAntiga?.plusDays(1),
                 movidoHojeSemAncora = efeitos

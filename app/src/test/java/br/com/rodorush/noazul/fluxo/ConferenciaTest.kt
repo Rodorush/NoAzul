@@ -354,11 +354,22 @@ class ConferenciaTest {
         val c = conferencia(antes, lancamentos)
         assertEquals(listOf(-2L, -5L), c.realizadosSemConta.map { it.valorCentavos })
 
-        // A conferência de uma conta não os cobre, e a de todas, sim, menos o de hoje.
+        // A conferência de uma conta não os cobre, e a de todas, sim, com o de hoje, que ela desconta.
         val deUma = conferencia(antes + c.novaAncora("corrente", 0), lancamentos)
         assertEquals(listOf(-2L, -5L), deUma.realizadosSemConta.map { it.valorCentavos })
-        val deTodas = conferencia(antes + c.novasAncoras(mapOf("corrente" to 0L, "carteira" to 0L)), lancamentos)
-        assertEquals(listOf(-5L), deTodas.realizadosSemConta.map { it.valorCentavos })
+        val ancorasDeTodas = antes + c.novasAncoras(mapOf("corrente" to 0L, "carteira" to 0L))
+        assertTrue(conferencia(ancorasDeTodas, lancamentos).realizadosSemConta.isEmpty())
+
+        // Com outro do mesmo dia lançado depois dela, o app não sabe qual é qual, e os dois aparecem.
+        val comOutro = conferencia(ancorasDeTodas, lancamentos + lancamento(17, -8))
+        assertEquals(listOf(-5L, -8L), comOutro.realizadosSemConta.map { it.valorCentavos })
+    }
+
+    @Test
+    fun `o sem conta lancado depois da conferencia de todas, no dia dela, aparece`() {
+        val c = conferencia(conferidasEm(13, corrente = 10_000, carteira = 1_000), listOf(lancamento(14, -700)))
+
+        assertEquals(listOf(-700L), c.realizadosSemConta.map { it.valorCentavos })
     }
 
     @Test
@@ -394,10 +405,12 @@ class ConferenciaTest {
 
     @Test
     fun `o sem conta ja descontado na conferencia de todas deixa resto no total ate a proxima de todas`() {
-        // Limitação do README: a âncora do caixa todo guarda o oposto do lançamento do dia dela.
+        // Limitação do README: a âncora do caixa todo guarda o oposto do lançamento do dia dela. O diálogo não
+        // o lista, mas o casal ainda pode dar a conta a ele pelo fluxo de caixa.
         val antes = conferidasEm(13, corrente = 10_000, carteira = 1_000, caixa = 700)
         val semConta = conferencia(antes, listOf(lancamento(14, -700)))
         assertEquals(11_000L, semConta.total)
+        assertTrue(semConta.realizadosSemConta.isEmpty())
 
         val comConta = listOf(lancamento(14, -700, conta = "corrente"))
         val deUma = antes + conferencia(antes, comConta).novaAncora("corrente", 10_000)
