@@ -73,6 +73,8 @@ async function conferirOFluxo(page: Page, { anterior, linhas: esperadas }: Fluxo
 
 test('cada mês, no total e por conta, tem as linhas e os saldos esperados', async ({ page }) => {
   await entrar(page, 'Ana');
+  // A recarga com o login pela metade o interromperia.
+  await expect(contas(page)).toHaveCount(3);
   for (const fluxo of esperado.fluxo) {
     await page.reload();
     await contas(page).filter({ hasText: fluxo.conta ? NOMES[fluxo.conta] : 'Todas' }).click();
@@ -109,7 +111,7 @@ test('a fatura mostra as compras dela e se fecha pelo botão, pelo Esc, pelo fun
     `Loja a3 1/301/12/2026${reais(-3000)}`,
     `Loja a208/12/2026${reais(-5000)}`,
   ]);
-  await painel(page).getByRole('button', { name: 'Fechar' }).click();
+  await painel(page).getByRole('button', { name: 'Cancelar' }).click();
   await expect(painel(page)).toBeHidden();
 
   await abrir.focus();
@@ -240,7 +242,7 @@ for (const largura of [1280, 1000, 999, 360]) {
       // O quadro esconde o que passa dele, e a coluna cortada não apareceria na conta da página.
       expect(await page.locator('.quadro').evaluate((q) => q.scrollWidth <= q.clientWidth)).toBe(true);
       await foto('fluxo', true);
-      await page.getByRole('button', { name: 'Fatura Azul' }).click();
+      await page.getByRole('button', { name: 'Fatura Azul', exact: true }).click();
       await expect(painel(page).locator('s').first()).toHaveText(comprido);
       expect(await painel(page).evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
       await foto('fatura', false);

@@ -1,0 +1,19 @@
+import { expect, test } from 'vitest';
+import { textoDaFalha, textoDoErro } from './mensagens.ts';
+
+test('a falha diz o que aconteceu com o que se tentou', () => {
+  const lancamento = { parte: 'lancamentos' } as const;
+  expect(textoDaFalha('salvar', 'semConexao', lancamento)).toBe('Sem conexão. Nada foi salvo.');
+  expect(textoDaFalha('apagar', 'recusado', lancamento)).toBe('O servidor recusou. Nada foi apagado.');
+  expect(textoDaFalha('desfazer', 'semResposta', lancamento)).toBe(
+    'O servidor não respondeu, e não dá para saber se desfez. Tente de novo: nada se repete.',
+  );
+  expect(textoDaFalha('voltar', 'semConexao', lancamento)).toBe('Sem conexão. A fatura continua como estava.');
+  expect(textoDaFalha('salvar', 'sumiu', lancamento)).toBe('Este lançamento foi apagado em outro aparelho.');
+  expect(textoDaFalha('salvar', 'sumiu', { parte: 'compras' })).toBe('Esta compra foi apagada em outro aparelho.');
+});
+
+test('na transferência, a conta inválida fala das duas pontas', () => {
+  expect(textoDoErro('contaInvalida')).toBe('Escolha uma conta do fluxo de caixa.');
+  expect(textoDoErro('contaInvalida', 'transferencia')).toBe('Uma das duas contas tem de ser do fluxo de caixa.');
+});

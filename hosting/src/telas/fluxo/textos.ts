@@ -1,9 +1,10 @@
 import type { Conferencia } from '../../regras/conferencia.ts';
-import type { Dia } from '../../regras/dias.ts';
-import { aberta, type Fatura, type ItemDaFatura } from '../../regras/faturas.ts';
+import { type Dia, maisMeses } from '../../regras/dias.ts';
+import { aberta, type Fatura, type ItemDaFatura, itensDe, mesDaCompra, vencimento } from '../../regras/faturas.ts';
 import type { Coluna, LinhaDoFluxo } from '../../regras/fluxoDoMes.ts';
 import { avisoNoVermelho, type MenorSaldo } from '../../regras/menorSaldo.ts';
-import type { Casa, Categoria } from '../../regras/modelos.ts';
+import type { Cartao, Casa, Categoria, Compra } from '../../regras/modelos.ts';
+import { deEPara } from '../../regras/transferencia.ts';
 import { diaEMes, diaMesEAno, reais } from '../formatos.ts';
 
 /* Os textos do fluxo de caixa, com as palavras do app (`strings.xml`). */
@@ -30,7 +31,7 @@ export function nomesDe({ contas, categorias }: Pick<Casa, 'contas' | 'categoria
 }
 
 /** A subcategoria vem com a categoria: "Transporte › Uber". */
-function nomesDasCategorias(categorias: readonly Categoria[]): Map<string, string> {
+export function nomesDasCategorias(categorias: readonly Categoria[]): Map<string, string> {
   const porId = new Map(categorias.map((c) => [c.id, c.nome]));
   return new Map(categorias.map((c) => [c.id, c.mae === null ? c.nome : `${porId.get(c.mae) ?? DESCONHECIDO} › ${c.nome}`]));
 }
@@ -40,6 +41,8 @@ function nomesDasCategorias(categorias: readonly Categoria[]): Map<string, strin
  *
  * @property marcas o que não tem coluna própria na tela larga: o fechamento da fatura, a projeção e a origem.
  * @property detalhe tudo numa linha só, como no app, para a tela estreita.
+ * @property aRealizar se o ✓ aparece: o previsto lançado à mão. A fatura que os estornos zeraram não tem o que
+ * pagar, e a projetada ainda é estimativa.
  */
 export type LinhaNaTela = {
   id: string;
@@ -54,6 +57,7 @@ export type LinhaNaTela = {
   saldo: number | null;
   previsto: boolean;
   ehFatura: boolean;
+  aRealizar: boolean;
 };
 
 /** @param faturas as faturas dos cartões, pelo id. */
@@ -86,13 +90,14 @@ export function linhaNaTela(linha: LinhaDoFluxo, faturas: ReadonlyMap<string, Fa
     saldo: linha.saldo,
     previsto,
     ehFatura: fatura !== undefined,
+    aRealizar: previsto && l.origem === 'manual' && l.valorCentavos !== 0 && (fatura?.projecao ?? null) === null,
   };
 }
 
 /** A conta do lançamento ou, na transferência, de onde e para onde o dinheiro vai. A conta `null` é o caixa todo. */
 function textoDaConta({ natureza, conta, contraConta, valorCentavos }: LinhaDoFluxo['lancamento'], nomes: Nomes): string | null {
   if (natureza !== 'transferencia') return conta === null ? null : nomes.conta(conta);
-  const [de, para] = valorCentavos < 0 ? [conta, contraConta] : [contraConta, conta];
+  const { de, para } = deEPara({ conta, contraConta, valorCentavos });
   return `${nomes.conta(de)} → ${nomes.conta(para)}`;
 }
 
@@ -118,7 +123,7 @@ export function textoDasDatas(fatura: Fatura, nomes: Nomes, hoje: Dia): string {
 
 /** O que a fatura já tem de compras e de onde o valor dela vem. */
 export function textoDoValor(fatura: Fatura): string {
-  if (fatura.gravada === null) return 'A soma das compras.';
+  if (fatura.gravada === null) return 'A soma das compras. Troque pelo valor do banco quando ele for diferente.';
   const soma = semSinal(fatura.somaCentavos);
   return `Valor gravado: a compra nova e o estorno deste ciclo não mudam mais a fatura. As compras somam ${soma}.`;
 }
@@ -147,6 +152,23 @@ export function textoDoItem({ compra, parcela, situacao, data }: ItemDaFatura, n
     nome: compra.parcelas > 1 ? `${compra.descricao} ${parcela}/${compra.parcelas}` : compra.descricao,
     detalhe: detalhe.join(' · '),
   };
+}
+
+/** A fatura em que a compra do dia [data] cai, ou as da primeira e da última parcela. */
+export function textoDasParcelas(cartao: Cartao, data: Dia, parcelas: number): string {
+  const primeira = mesDaCompra(cartao, data);
+  const venceEm = (i: number) => diaMesEAno(vencimento(cartao, maisMeses(primeira, i)));
+  if (parcelas === 1) return `Entra na fatura que vence em ${venceEm(0)}.`;
+  return `Uma parcela em cada fatura, de ${venceEm(0)} a ${venceEm(parcelas - 1)}.`;
+}
+
+/** O que o estorno da [compra] faz nas faturas do [cartao], ou `null` se ele é de antes dela. */
+export function textoDoEstorno(compra: Compra, cartao: Cartao): string | null {
+  if (compra.estornadaEm === null || compra.estornadaEm < compra.data) return null;
+  const credito = itensDe(compra, cartao).find(({ item }) => item.situacao === 'credito');
+  if (credito === undefined) return 'A compra fica riscada e sai da soma da fatura.';
+  const venceEm = diaMesEAno(vencimento(cartao, credito.mes));
+  return `A fatura da compra já tinha fechado nesse dia: o crédito de ${reais(credito.item.valorCentavos)} entra na que vence em ${venceEm}.`;
 }
 
 /** De quando é o saldo do banco à vista, no total ou na [conta]. */

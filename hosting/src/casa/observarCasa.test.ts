@@ -1,6 +1,8 @@
 import type { Firestore } from 'firebase/firestore';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { Casa } from '../regras/modelos.ts';
 import { FalhaDeRede } from '../sessao/rede.ts';
+import type { Campos } from './leitura.ts';
 import { type CasaLida, montarCasa, observarCasa } from './observarCasa.ts';
 
 type Lidos = { docs: { id: string; data: () => object }[]; metadata: { fromCache: boolean } };
@@ -22,12 +24,19 @@ vi.mock('firebase/firestore', () => ({
 
 const conta = (id: string, nome: string) => ({ id, campos: { nome, tipo: 'caixa', titular: 'p1' } });
 
-test('as contas vêm em ordem de nome, sem diferença de caixa nem de acento, e o que não serve fica de fora', () => {
-  const casa = montarCasa((parte) =>
-    parte === 'contas' ? [conta('1', 'Zebra'), conta('2', 'água'), conta('3', 'Banco'), { id: '4', campos: {} }] : [],
-  );
-  expect(casa.contas.map((c) => c.nome)).toEqual(['água', 'Banco', 'Zebra']);
-  expect(casa).toMatchObject({ cartoes: [], categorias: [], lancamentos: [], compras: [], ancoras: [] });
+test('os cadastros vêm em ordem de nome, sem diferença de caixa nem de acento, e o que não serve fica de fora', () => {
+  const nomeados = (campos: object) =>
+    ['Zebra', 'água', 'Banco'].map((nome, i) => ({ id: String(i), campos: { nome, titular: 'p1', ...campos } }));
+  const documentos: Partial<Record<keyof Casa, { id: string; campos: Campos }[]>> = {
+    contas: [...nomeados({ tipo: 'caixa' }), { id: '4', campos: {} }],
+    cartoes: nomeados({ contaDebito: '1', diaFechamento: 20, diaVencimento: 28 }),
+    categorias: nomeados({}),
+  };
+  const casa = montarCasa((parte) => documentos[parte] ?? []);
+  for (const cadastros of [casa.contas, casa.cartoes, casa.categorias]) {
+    expect(cadastros.map((c) => c.nome)).toEqual(['água', 'Banco', 'Zebra']);
+  }
+  expect(casa).toMatchObject({ lancamentos: [], compras: [], ancoras: [] });
 });
 
 describe('observarCasa', () => {

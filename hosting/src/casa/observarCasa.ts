@@ -12,7 +12,7 @@ const ordem = new Intl.Collator('pt-BR', { sensitivity: 'accent' });
 export type CasaLida = { casa: Casa; aoVivo: boolean };
 
 /** Cada parte da casa com a coleção dela em `households/{hid}`. */
-const COLECOES = {
+export const COLECOES = {
   contas: 'accounts',
   cartoes: 'cards',
   categorias: 'categories',
@@ -77,14 +77,15 @@ export function observarCasa(
   return parar;
 }
 
-/** A casa a partir dos documentos de cada coleção, na ordem do id. As contas vêm em ordem de nome. */
+/** A casa a partir dos documentos de cada coleção, na ordem do id. Os cadastros vêm em ordem de nome. */
 export function montarCasa(documentos: (parte: Parte) => readonly Documento[]): Casa {
   const ler = <T>(parte: Parte, de: (id: string, campos: Campos) => T | null): T[] =>
     documentos(parte).flatMap(({ id, campos }) => de(id, campos) ?? []);
+  const porNome = <T extends { nome: string }>(cadastros: T[]) => cadastros.sort((a, b) => ordem.compare(a.nome, b.nome));
   return {
-    contas: ler('contas', contaDe).sort((a, b) => ordem.compare(a.nome, b.nome)),
-    cartoes: ler('cartoes', cartaoDe),
-    categorias: ler('categorias', categoriaDe),
+    contas: porNome(ler('contas', contaDe)),
+    cartoes: porNome(ler('cartoes', cartaoDe)),
+    categorias: porNome(ler('categorias', categoriaDe)),
     lancamentos: ler('lancamentos', lancamentoDe),
     compras: ler('compras', compraDe),
     ancoras: ler('ancoras', ancoraDe),

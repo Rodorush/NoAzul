@@ -3,14 +3,21 @@ import { mesPorExtenso, reais } from '../formatos.ts';
 import { corDoSaldo } from './Contas.tsx';
 import type { LinhaNaTela } from './textos.ts';
 
-type Props = { fluxo: FluxoDoMes; linhas: readonly LinhaNaTela[]; aoAbrirFatura: (id: string) => void };
+type Props = {
+  fluxo: FluxoDoMes;
+  linhas: readonly LinhaNaTela[];
+  /** Os ids que estão sendo marcados como realizados, à espera do servidor. */
+  marcando: ReadonlySet<string>;
+  aoAbrir: (linha: LinhaNaTela) => void;
+  aoRealizar: (id: string) => void;
+};
 
 /**
  * O saldo anterior e os lançamentos do mês, cada um com o saldo depois dele. Na tela larga é uma tabela. Na
  * estreita, cada linha é como a do app, com o detalhe embaixo da descrição. Os papéis vão escritos porque o
  * navegador tira os da tabela quando o estilo muda a forma dela.
  */
-export function ListaDoMes({ fluxo, linhas, aoAbrirFatura }: Props) {
+export function ListaDoMes({ fluxo, linhas, marcando, aoAbrir, aoRealizar }: Props) {
   return (
     <div className="quadro">
       <table role="table" aria-label={`Lançamentos de ${mesPorExtenso(fluxo.mes)}`}>
@@ -23,12 +30,19 @@ export function ListaDoMes({ fluxo, linhas, aoAbrirFatura }: Props) {
             <Titulo>Situação</Titulo>
             <Titulo numero>Valor</Titulo>
             <Titulo numero>Saldo</Titulo>
+            <th role="columnheader" scope="col" className="marcar" aria-label="Marcar" />
           </tr>
         </thead>
         <tbody role="rowgroup">
           <SaldoAnterior fluxo={fluxo} />
           {linhas.map((linha) => (
-            <Linha key={linha.id} linha={linha} aoAbrir={linha.ehFatura ? () => aoAbrirFatura(linha.id) : undefined} />
+            <Linha
+              key={linha.id}
+              linha={linha}
+              marcando={marcando.has(linha.id)}
+              aoAbrir={() => aoAbrir(linha)}
+              aoRealizar={() => aoRealizar(linha.id)}
+            />
           ))}
         </tbody>
       </table>
@@ -58,25 +72,24 @@ function SaldoAnterior({ fluxo: { saldoAnterior, conta } }: { fluxo: FluxoDoMes 
       <td role="cell" className="numero valor">
         {saldoAnterior !== null && <span className={corDoSaldo(saldoAnterior)}>{reais(saldoAnterior)}</span>}
       </td>
+      <td role="cell" className="larga" />
     </tr>
   );
 }
 
-/** @param aoAbrir abre a fatura da linha. O clique vale na linha toda, e o teclado chega pelo botão da descrição. */
-function Linha({ linha, aoAbrir }: { linha: LinhaNaTela; aoAbrir: (() => void) | undefined }) {
+type PropsDaLinha = { linha: LinhaNaTela; marcando: boolean; aoAbrir: () => void; aoRealizar: () => void };
+
+/** O clique que abre a linha vale nela toda, e o teclado chega pelo botão da descrição. */
+function Linha({ linha, marcando, aoAbrir, aoRealizar }: PropsDaLinha) {
   return (
     <tr role="row" className={linha.previsto ? 'previsto' : undefined} onClick={aoAbrir}>
       <td role="cell" className="larga curta">
         {linha.dia}
       </td>
       <td role="cell" className="descricao">
-        {aoAbrir ? (
-          <button type="button" className="abrir" aria-haspopup="dialog">
-            {linha.descricao}
-          </button>
-        ) : (
-          linha.descricao
-        )}
+        <button type="button" className="abrir" aria-haspopup="dialog">
+          {linha.descricao}
+        </button>
         {linha.marcas.length > 0 && <small className="larga">{linha.marcas.join(' · ')}</small>}
         <small className="estreita">{linha.detalhe}</small>
       </td>
@@ -94,6 +107,24 @@ function Linha({ linha, aoAbrir }: { linha: LinhaNaTela; aoAbrir: (() => void) |
       </td>
       <td role="cell" className="numero saldo">
         {linha.saldo !== null && <span className={corDoSaldo(linha.saldo)}>{reais(linha.saldo)}</span>}
+      </td>
+      {/* O segundo clique de um duplo no ✓, com ele já gravado, cairia aqui e abriria a linha. */}
+      <td role="cell" className="marcar" onClick={(e) => e.detail > 1 && e.stopPropagation()}>
+        {linha.aRealizar && (
+          <button
+            type="button"
+            className="realizar"
+            aria-label={`Marcar como realizado: ${linha.descricao}`}
+            title="Marcar como realizado"
+            disabled={marcando}
+            onClick={(e) => {
+              e.stopPropagation();
+              aoRealizar();
+            }}
+          >
+            {marcando ? '…' : '✓'}
+          </button>
+        )}
       </td>
     </tr>
   );

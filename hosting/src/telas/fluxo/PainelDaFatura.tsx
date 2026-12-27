@@ -1,74 +1,131 @@
-import { useId, useLayoutEffect, useRef } from 'react';
-import type { Dia } from '../../regras/dias.ts';
+import { type ReactNode, useState } from 'react';
+import type { Gravacao, Item } from '../../casa/gravacao.ts';
+import { type Dia, hojeNoAparelho } from '../../regras/dias.ts';
+import { centavosDe, paraEditar } from '../../regras/dinheiro.ts';
 import type { Fatura } from '../../regras/faturas.ts';
-import { diaMesEAno, reais } from '../formatos.ts';
-import { type Nomes, semSinal, textoDaProjecao, textoDasDatas, textoDoItem, textoDoValor } from './textos.ts';
+import type { Casa, Compra, Lancamento } from '../../regras/modelos.ts';
+import { iguais, validarLancamento } from '../../regras/validacao.ts';
+import { reais } from '../formatos.ts';
+import { CampoDeData, CampoDoValor, Escolha, STATUS } from './campos.tsx';
+import { dataValida } from './formulario.ts';
+import { textoDoErro } from './mensagens.ts';
+import { Painel } from './Painel.tsx';
+import { type Nomes, textoDaProjecao, textoDasDatas, textoDoItem, textoDoValor } from './textos.ts';
+import { useEnvio } from './useEnvio.ts';
 
-type Props = { fatura: Fatura; nomes: Nomes; hoje: Dia; aoFechar: () => void };
+type Props = {
+  fatura: Fatura;
+  casa: Casa;
+  nomes: Nomes;
+  hoje: Dia;
+  gravacao: Gravacao;
+  avisar: (erro: string) => void;
+  aoAbrirCompra: (compra: Compra) => void;
+  /** A fatura voltou às compras, e o valor do banco que ela tinha foi apagado. */
+  aoVoltar: (gravada: Item) => void;
+  aoFechar: () => void;
+  /** A barra de avisos, que por baixo do painel não seria vista. */
+  children: ReactNode;
+};
 
 /**
- * A fatura de um cartão com as compras do ciclo, só de leitura. Na tela larga, um painel à direita; na
- * estreita, a tela toda. A compra estornada aparece riscada, e o crédito do estorno, numa linha própria.
+ * A fatura de um cartão: o valor, a data, o status e as compras do ciclo, que se abrem por cima. O valor começa
+ * na soma das compras, e trocá-lo pelo do banco grava a fatura, que daí em diante fica com ele. Os campos seguem
+ * a fatura enquanto o casal não mexe neles: a compra editada por cima muda o valor à vista.
  */
-export function PainelDaFatura({ fatura, nomes, hoje, aoFechar }: Props) {
-  const titulo = useId();
-  const dialogo = useRef<HTMLDialogElement>(null);
-  const { lancamento } = fatura;
+export function PainelDaFatura({ fatura, casa, nomes, hoje, gravacao, avisar, aoAbrirCompra, aoVoltar, aoFechar, children }: Props) {
+  const { lancamento: atual, gravada } = fatura;
+  // O que o casal mudou, ou null para seguir a fatura.
+  const [valorEditado, setValor] = useState<string | null>(null);
+  const [dataEditada, setData] = useState<Dia | null>(null);
+  const [statusEscolhido, setStatus] = useState<Lancamento['status'] | null>(null);
+  const { enviando, erro, recusar, enviar } = useEnvio(avisar, aoFechar);
+
+  const valor = valorEditado ?? paraEditar(atual.valorCentavos);
+  const centavos = centavosDe(valor);
+  const status = statusEscolhido ?? atual.status;
+  // Paga antes do vencimento, ela sai hoje, como no ✓ da lista.
+  const data = dataEditada ?? (status === 'realizado' && hoje < atual.data ? hoje : atual.data);
+  const vale = centavos !== null && centavos > 0 && dataValida(data);
   const projecao = textoDaProjecao(fatura);
 
-  // O fechar antes de sair da página devolve o foco à linha que abriu a fatura.
-  useLayoutEffect(() => {
-    const aberto = dialogo.current;
-    aberto?.showModal();
-    return () => aberto?.close();
-  }, []);
+  const salvar = () => {
+    if (!vale) return;
+    const nova: Lancamento = { ...atual, valorCentavos: 0 - centavos, data, status };
+    // Sem mudança, a fatura continua a soma das compras, em vez de ficar gravada com ela.
+    if (iguais(nova, atual)) return aoFechar();
+    const impedimento = validarLancamento(nova, casa, gravada, hojeNoAparelho());
+    if (impedimento !== null) return recusar(textoDoErro(impedimento));
+    const item: Item = { parte: 'lancamentos', valor: nova };
+    enviar('salvar', item, () => gravacao.salvar(item, true));
+  };
+
+  const voltarAsCompras = () => {
+    if (gravada === null) return;
+    const item: Item = { parte: 'lancamentos', valor: gravada };
+    enviar('voltar', item, () => gravacao.apagar(item), () => aoVoltar(item));
+  };
 
   return (
-    <dialog
-      ref={dialogo}
-      className="painel"
-      aria-labelledby={titulo}
-      onClick={(e) => e.target === dialogo.current && aoFechar()}
-      onCancel={(e) => {
-        e.preventDefault();
-        aoFechar();
-      }}
-      onClose={() => !dialogo.current?.open && aoFechar()}
+    <Painel
+      titulo={fatura.derivada.descricao}
+      ocupado={enviando !== null}
+      foraFecha={valorEditado === null && dataEditada === null && statusEscolhido === null}
+      aoFechar={aoFechar}
+      aoEnviar={salvar}
     >
-      <div className="conteudo">
-        <header>
-          <h2 id={titulo}>{fatura.derivada.descricao}</h2>
-          <button type="button" className="discreto" onClick={aoFechar}>
-            Fechar
-          </button>
-        </header>
-        <p>{textoDasDatas(fatura, nomes, hoje)}</p>
-        <div>
-          <p className="total">
-            {semSinal(lancamento.valorCentavos)}
-            {lancamento.status === 'realizado' && <span className="fraco"> paga em {diaMesEAno(lancamento.data)}</span>}
-          </p>
-          <p className="fraco">{textoDoValor(fatura)}</p>
-          {projecao && <p className="fraco">{projecao}</p>}
-        </div>
-        <h3>Compras</h3>
-        {fatura.itens.length === 0 && <p>Nenhuma compra lançada nesta fatura.</p>}
-        <ul className="compras">
-          {fatura.itens.map((item) => {
-            const { nome, detalhe } = textoDoItem(item, nomes);
-            const Risco = item.situacao === 'riscado' ? 's' : 'span';
-            return (
-              <li key={`${item.compra.id}-${item.situacao}-${item.parcela}`}>
-                <div>
+      <p>{textoDasDatas(fatura, nomes, hoje)}</p>
+      <fieldset className="campos" disabled={enviando !== null}>
+        <CampoDoValor
+          valor={valor}
+          invalido={valor.trim() !== '' && centavos === null}
+          dica={
+            <>
+              {textoDoValor(fatura)}
+              {projecao && <span className="projecao">{projecao}</span>}
+            </>
+          }
+          aoMudar={setValor}
+        />
+        <CampoDeData valor={data} aoMudar={setData} />
+        <Escolha rotulo="Status" valor={status} opcoes={STATUS} aoMudar={setStatus} />
+      </fieldset>
+      <h3>Compras</h3>
+      {fatura.itens.length === 0 && <p>Nenhuma compra lançada nesta fatura.</p>}
+      <ul className="compras">
+        {fatura.itens.map((item) => {
+          const { nome, detalhe } = textoDoItem(item, nomes);
+          const Risco = item.situacao === 'riscado' ? 's' : 'span';
+          return (
+            <li key={`${item.compra.id}-${item.situacao}-${item.parcela}`} onClick={() => enviando === null && aoAbrirCompra(item.compra)}>
+              <div>
+                <button type="button" className="abrir" aria-haspopup="dialog">
                   <Risco>{nome}</Risco>
-                  <small>{detalhe}</small>
-                </div>
-                <Risco className="numero">{reais(item.valorCentavos)}</Risco>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </dialog>
+                </button>
+                <small>{detalhe}</small>
+              </div>
+              <Risco className="numero">{reais(item.valorCentavos)}</Risco>
+            </li>
+          );
+        })}
+      </ul>
+      <p role="alert" className="erro">
+        {erro}
+      </p>
+      <footer className="acoes">
+        {gravada !== null && (
+          <button type="button" className="discreto apagar" disabled={enviando !== null} onClick={voltarAsCompras}>
+            {enviando === 'voltar' ? 'Voltando…' : 'Voltar às compras'}
+          </button>
+        )}
+        <button type="button" className="discreto" disabled={enviando !== null} onClick={aoFechar}>
+          Cancelar
+        </button>
+        <button type="submit" disabled={enviando !== null || !vale}>
+          {enviando === 'salvar' ? 'Salvando…' : 'Salvar'}
+        </button>
+      </footer>
+      {children}
+    </Painel>
   );
 }

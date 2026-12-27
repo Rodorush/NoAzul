@@ -52,6 +52,23 @@ export async function gravar(caminho: string, dados: Record<string, Valor>): Pro
   await chamar('PATCH', `${FIRESTORE}/v1/${DOCUMENTOS}/${caminho}`, { fields });
 }
 
+type Fields = Record<string, { stringValue?: string; booleanValue?: boolean; integerValue?: string }>;
+
+/** Os documentos da coleção em [caminho], pelo id, com os campos como estão no servidor. */
+export async function lerColecao(caminho: string): Promise<Record<string, Record<string, Valor>>> {
+  const { documents = [] } = (await chamar('GET', `${FIRESTORE}/v1/${DOCUMENTOS}/${caminho}?pageSize=300`)) as {
+    documents?: { name: string; fields: Fields }[];
+  };
+  // O número que não é inteiro, que o app não grava, viria em outro campo e apareceria como indefinido.
+  const valor = (v: Fields[string]) => v.stringValue ?? v.booleanValue ?? Number(v.integerValue);
+  return Object.fromEntries(
+    documents.map(({ name, fields }) => [
+      name.slice(name.lastIndexOf('/') + 1),
+      Object.fromEntries(Object.entries(fields).map(([campo, v]) => [campo, valor(v)])),
+    ]),
+  );
+}
+
 /** Apaga o documento em [caminho]. */
 export async function apagar(caminho: string): Promise<void> {
   await chamar('DELETE', `${FIRESTORE}/v1/${DOCUMENTOS}/${caminho}`);

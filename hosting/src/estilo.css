@@ -56,9 +56,14 @@ button {
   cursor: pointer;
 }
 
-button:focus-visible {
+:focus-visible {
   outline: 3px solid var(--azul);
   outline-offset: 2px;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 button.discreto {
@@ -159,14 +164,14 @@ small {
   color: var(--erro);
 }
 
-/* O fluxo de caixa. Os botões dele são linhas e cartões, e não o botão cheio da página. */
+/* O fluxo de caixa. Quase todo botão dele é uma linha ou um cartão, e não o botão cheio da página. */
 .fluxo {
   grid-template-columns: minmax(0, 1fr);
   justify-items: stretch;
   gap: 12px;
 }
 
-.fluxo :where(button:not(.discreto)) {
+.fluxo :where(button:not(.discreto, .adicionar, [type='submit'])) {
   min-height: 0;
   padding: 0;
   border-radius: 12px;
@@ -245,6 +250,10 @@ small {
   text-align: center;
 }
 
+.adicionar {
+  margin-left: auto;
+}
+
 .quadro {
   overflow: hidden;
   border: 1px solid var(--borda);
@@ -259,7 +268,7 @@ table {
 
 th,
 td {
-  padding: 10px 12px;
+  padding: 10px 8px;
   overflow-wrap: break-word;
   text-align: left;
   vertical-align: top;
@@ -298,8 +307,23 @@ tbody tr {
   text-underline-offset: 3px;
 }
 
-tr:has(.abrir) {
+:is(tr, li):has(.abrir) {
   cursor: pointer;
+}
+
+.marcar {
+  width: 56px;
+  padding: 0 4px;
+  vertical-align: middle;
+}
+
+.fluxo .realizar {
+  width: 48px;
+  height: 48px;
+  color: var(--azul);
+  font-size: 1.25rem;
+  line-height: 1;
+  text-align: center;
 }
 
 .vazio {
@@ -308,7 +332,7 @@ tr:has(.abrir) {
   color: var(--texto-fraco);
 }
 
-/* Com menos que isto, os saldos de milhões não caberiam nas sete colunas. */
+/* Com menos que isto, os saldos de milhões não caberiam nas oito colunas. */
 @media (width >= 1000px) {
   .estreita {
     display: none !important;
@@ -343,8 +367,7 @@ tr:has(.abrir) {
 
   tbody tr {
     display: grid;
-    grid-template: auto 1fr / minmax(0, 1fr) auto;
-    column-gap: 12px;
+    grid-template: auto 1fr / minmax(0, 1fr) auto auto;
     padding: 10px 12px;
   }
 
@@ -360,8 +383,41 @@ tr:has(.abrir) {
     grid-row: 1 / span 2;
   }
 
+  .valor,
+  .saldo {
+    grid-column: 2;
+    padding-left: 12px;
+  }
+
   .saldo {
     font-size: 0.875rem;
+  }
+
+  .marcar {
+    grid-area: 1 / 3 / span 2;
+    align-self: center;
+    width: auto;
+    margin-right: -8px;
+  }
+
+  .acoes button {
+    padding: 0 16px;
+  }
+
+  /* Sempre à mão, por mais longa que seja a lista, sem tapar a última linha dela. */
+  .fluxo .adicionar {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+  }
+
+  .fluxo:has(.barra > *) .adicionar {
+    bottom: 96px;
+  }
+
+  .fluxo {
+    padding-bottom: 72px;
   }
 
   .contas {
@@ -405,20 +461,8 @@ tr:has(.abrir) {
   padding: 16px;
 }
 
-.conteudo header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
 .conteudo h2 {
   overflow-wrap: anywhere;
-}
-
-.total {
-  font-size: 1.5rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .compras {
@@ -449,4 +493,130 @@ tr:has(.abrir) {
   .painel {
     width: 100vw;
   }
+}
+
+/* Os campos dos formulários. */
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.campos {
+  display: grid;
+  gap: 16px;
+}
+
+.campo {
+  display: grid;
+  gap: 4px;
+}
+
+:is(.campo label, .escolha legend) {
+  padding: 0;
+  color: var(--texto-fraco);
+  font-size: 0.875rem;
+}
+
+/* Com menos de 16 px, o Safari do iPhone aumenta a página ao tocar no campo. */
+:is(input:not([type='radio'], [type='checkbox']), select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--cartao);
+  color: var(--texto);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+:is(input, select):disabled {
+  opacity: 0.7;
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--erro);
+}
+
+:is([type='radio'], [type='checkbox']) {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--azul);
+}
+
+.escolha label,
+.campo .marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-right: 16px;
+  color: var(--texto);
+  font-size: 1rem;
+}
+
+.projecao {
+  display: block;
+}
+
+/* Os botões do painel, sempre à vista no fim dele. */
+.acoes {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 -16px -16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--borda);
+  background: var(--fundo);
+}
+
+.acoes .apagar {
+  margin-right: auto;
+}
+
+.painel:focus-visible {
+  outline: 0;
+}
+
+/* O que foi apagado, com o Desfazer, e o que falhou fora dos painéis. */
+.barra {
+  position: fixed;
+  z-index: 1;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  pointer-events: none;
+}
+
+.barra > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  background: var(--cartao);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+  pointer-events: auto;
+}
+
+.barra .negativo {
+  border-color: currentcolor;
+}
+
+/* No painel, por cima dos botões dele, e não da página de trás. */
+.painel .barra {
+  bottom: 88px;
+  left: auto;
+  width: min(488px, 100vw - 32px);
 }

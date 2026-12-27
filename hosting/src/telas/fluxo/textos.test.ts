@@ -11,6 +11,8 @@ import {
   textoDaConferencia,
   textoDaProjecao,
   textoDasDatas,
+  textoDasParcelas,
+  textoDoEstorno,
   textoDoItem,
   textoDoMenorSaldo,
   textoDoValor,
@@ -147,7 +149,7 @@ describe('a fatura', () => {
 
   test('as datas, a conta, o valor e a projeção', () => {
     expect(textoDasDatas(dezembro, nomes, HOJE)).toBe('fecha em 20/12 · vence em 28/12/2026 · debitada em Corrente');
-    expect(textoDoValor(dezembro)).toBe('A soma das compras.');
+    expect(textoDoValor(dezembro)).toBe('A soma das compras. Troque pelo valor do banco quando ele for diferente.');
     expect(comum(textoDaProjecao(dezembro))).toBe('Projetada em R$ 234,37 até fechar: R$ 9,37 por dia nos 9 dias que faltam.');
     expect(comum(textoDaProjecao(janeiro))).toBe('Projetada em R$ 290,62 até fechar: R$ 9,37 por dia nos 31 dias do ciclo.');
   });
@@ -248,5 +250,44 @@ describe('o menor saldo', () => {
     expect(texto({ ...m(-5000, '2026-12-20', '2026-12-20'), conta: null }, 0)).toBe('O total das contas fica em -R$ 50,00 em 20/12');
     expect(comum(textoDoMenorSaldo(m(5000, HOJE, null), '2027-01-31', HOJE))).toBe('Menor saldo até 31/01: R$ 50,00 hoje');
     expect(comum(textoDoMenorSaldo(m(0, '2027-01-02', null), '2027-01-31', HOJE))).toBe('Menor saldo até 31/01: R$ 0,00 em 02/01');
+  });
+});
+
+test('o ✓ aparece no previsto lançado à mão que tem o que pagar', () => {
+  const comOV = (c: Casa) => linhas(c).filter((l) => l.aRealizar).map((l) => l.id);
+  const previsto = { status: 'previsto' } as const;
+  const lancamentos = [
+    lancamento('previsto', -100, previsto),
+    lancamento('realizado', -100),
+    lancamento('importado', -100, { ...previsto, origem: 'import' }),
+    lancamento('do push', -100, { ...previsto, origem: 'captura' }),
+  ];
+  expect(comOV(casa({ lancamentos }))).toEqual(['previsto']);
+  // Fechada em 20/11, a pagar em 30/11; a de dezembro ainda é estimativa.
+  const compras = [compra('a', '2026-11-10', -10000)];
+  const cartoes = [{ id: 'azul', nome: 'Azul', contaDebito: 'c1', diaFechamento: 5, diaVencimento: 12, arquivada: false }];
+  expect(comOV(casa({ compras, cartoes }))).toEqual(['fatura-azul-2026-12']);
+  expect(comOV(casa({ compras: [compra('a', '2026-11-10', -10000, { estornadaEm: '2026-11-11' })], cartoes }))).toEqual([]);
+  expect(comOV(casa({ compras }))).toEqual([]);
+});
+
+describe('no formulário da compra', () => {
+  const [azul] = casa().cartoes;
+
+  test('a dica diz em que fatura ela cai', () => {
+    expect(textoDasParcelas(azul, '2026-12-19', 1)).toBe('Entra na fatura que vence em 28/12/2026.');
+    expect(textoDasParcelas(azul, '2026-12-20', 1)).toBe('Entra na fatura que vence em 28/01/2027.');
+    // 28/02/2027 é domingo.
+    expect(textoDasParcelas(azul, '2026-12-19', 3)).toBe('Uma parcela em cada fatura, de 28/12/2026 a 01/03/2027.');
+  });
+
+  test('o estorno risca a compra, ou vira crédito quando a fatura já fechou', () => {
+    const estornada = (estornadaEm: string | null) => comum(textoDoEstorno(compra('a', '2026-12-10', -9000, { estornadaEm }), azul));
+    expect(estornada('2026-12-19')).toBe('A compra fica riscada e sai da soma da fatura.');
+    expect(estornada('2026-12-20')).toBe(
+      'A fatura da compra já tinha fechado nesse dia: o crédito de R$ 90,00 entra na que vence em 28/01/2027.',
+    );
+    expect(estornada('2026-12-09')).toBeNull();
+    expect(estornada(null)).toBeNull();
   });
 });

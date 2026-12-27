@@ -1,45 +1,58 @@
 import type { Firestore } from 'firebase/firestore';
 import { useEffect, useMemo, useState } from 'react';
+import { type Gravacao, gravacaoDaCasa, type Item } from '../../casa/gravacao.ts';
 import { useCasa } from '../../casa/useCasa.ts';
 import { useHoje } from '../../casa/useHoje.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
-import { type Dia, maisMeses, mesDe } from '../../regras/dias.ts';
+import { type Dia, hojeNoAparelho, maisMeses, mesDe } from '../../regras/dias.ts';
 import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
 import type { Casa } from '../../regras/modelos.ts';
+import { realizado } from '../../regras/realizar.ts';
+import { validarLancamento } from '../../regras/validacao.ts';
 import { mesPorExtenso } from '../formatos.ts';
 import { AvisosDeSaldo } from './AvisosDeSaldo.tsx';
+import { BarraDeAviso, useAvisos } from './BarraDeAviso.tsx';
 import { Contas } from './Contas.tsx';
+import { Formulario } from './Formulario.tsx';
+import { type Campos, camposNovos, diaDoNovo } from './formulario.ts';
 import { ListaDoMes } from './ListaDoMes.tsx';
+import { textoDaFalha, textoDoErro } from './mensagens.ts';
 import { PainelDaFatura } from './PainelDaFatura.tsx';
-import { linhaNaTela, nomesDe } from './textos.ts';
-import { useFaturaAberta } from './useFaturaAberta.ts';
+import { type LinhaNaTela, linhaNaTela, nomesDe } from './textos.ts';
+import { usePaineis } from './usePaineis.ts';
 
 type Props = { db: Firestore; hid: string; aoFalhar: (erro: unknown) => void };
 
-/** O fluxo de caixa da casa, só de leitura e ao vivo. */
+/** O fluxo de caixa da casa, ao vivo. */
 export function FluxoDeCaixa({ db, hid, aoFalhar }: Props) {
   const lida = useCasa(db, hid, aoFalhar);
+  const gravacao = useMemo(() => gravacaoDaCasa(db, hid), [db, hid]);
   if (lida === null) return <p role="status">Carregando…</p>;
   return (
     <>
       <p role="status" className="semConexao">
         {!lida.aoVivo && 'Sem conexão. Estes números são de antes de ela cair.'}
       </p>
-      <FluxoDaCasa casa={lida.casa} />
+      <FluxoDaCasa casa={lida.casa} gravacao={gravacao} />
     </>
   );
 }
+
+/** A fatura do id, ou o formulário de um lançamento ou de uma compra, novo ou como estava ao abrir. */
+type PainelAberto = { tipo: 'fatura'; id: string } | { tipo: 'formulario'; id: string; abertoCom: Item | Campos };
 
 /**
  * O fluxo de caixa de um mês, no total ou numa conta, com o saldo de hoje no banco e os avisos no topo. Começa
  * no mês de hoje e no total. O mês e a conta ficam só na memória: no endereço, eles iriam para o histórico do
  * navegador.
  */
-function FluxoDaCasa({ casa }: { casa: Casa }) {
+function FluxoDaCasa({ casa, gravacao }: { casa: Casa; gravacao: Gravacao }) {
   const hoje = useHoje();
   const [mes, setMes] = useState(() => mesDe(hoje));
   const [escolhida, setEscolhida] = useState<string | null>(null);
-  const { aberta, abrir, fechar } = useFaturaAberta();
+  const { pilha, abrir, fechar } = usePaineis<PainelAberto>();
+  const avisos = useAvisos(gravacao);
+  const [marcando, setMarcando] = useState<ReadonlySet<string>>(new Set());
 
   const { faturas, movimento, conferencia, menores } = useMemo(() => casaNoDia(casa, hoje), [casa, hoje]);
   // A conta que saiu do fluxo de caixa ou foi arquivada volta ao total.
@@ -51,12 +64,37 @@ function FluxoDaCasa({ casa }: { casa: Casa }) {
     return fluxo.linhas.map((linha) => linhaNaTela(linha, porId, nomes, hoje));
   }, [fluxo, faturas, nomes, hoje]);
 
-  // A fatura que some com a tela aberta, como a da última compra apagada no celular, fecha o painel.
-  const fatura = faturas.find((f) => f.id === aberta) ?? null;
-  const sumiu = aberta !== null && fatura === null;
+  // A fatura que some com a tela aberta, como a da última compra apagada, fecha o painel e o que há por cima.
+  const semFatura = pilha.findIndex((p) => p.tipo === 'fatura' && !faturas.some((f) => f.id === p.id));
   useEffect(() => {
-    if (sumiu) fechar();
-  }, [sumiu, fechar]);
+    if (semFatura >= 0) fechar(semFatura);
+  }, [semFatura, fechar]);
+
+  const abrirLinha = ({ id, ehFatura }: LinhaNaTela) => {
+    if (ehFatura) return abrir({ tipo: 'fatura', id });
+    const valor = casa.lancamentos.find((l) => l.id === id);
+    if (valor) abrir({ tipo: 'formulario', id, abertoCom: { parte: 'lancamentos', valor } });
+  };
+
+  const adicionar = () => {
+    const abertoCom = camposNovos({ data: diaDoNovo(mes, hoje), conta: conta ?? '' });
+    abrir({ tipo: 'formulario', id: gravacao.novoId(), abertoCom });
+  };
+
+  const realizar = async (id: string) => {
+    const previsto = movimento.lancamentos.find((l) => l.id === id);
+    if (previsto === undefined || marcando.has(id)) return;
+    const agora = hojeNoAparelho();
+    const valor = realizado(previsto, faturas, agora);
+    const erro = validarLancamento(valor, casa, casa.lancamentos.find((l) => l.id === id) ?? null, agora);
+    if (erro !== null) return avisos.avisar(textoDoErro(erro, valor.natureza));
+    const item: Item = { parte: 'lancamentos', valor };
+    setMarcando((ids) => new Set([...ids, id]));
+    // A fatura que ainda é a soma das compras não tem documento.
+    const resultado = await gravacao.salvar(item, valor.cartao !== null);
+    setMarcando((ids) => new Set([...ids].filter((outro) => outro !== id)));
+    if (resultado !== 'feito') avisos.avisar(textoDaFalha('salvar', resultado, item));
+  };
 
   const abrirNoDia = (id: string | null, dia: Dia) => {
     setEscolhida(id);
@@ -75,9 +113,42 @@ function FluxoDaCasa({ casa }: { casa: Casa }) {
         <button type="button" className="seta" aria-label="Próximo mês" onClick={() => setMes(maisMeses(mes, 1))}>
           ›
         </button>
+        <button type="button" className="adicionar" onClick={adicionar}>
+          Adicionar
+        </button>
       </div>
-      <ListaDoMes fluxo={fluxo} linhas={linhas} aoAbrirFatura={abrir} />
-      {fatura && <PainelDaFatura key={fatura.id} fatura={fatura} nomes={nomes} hoje={hoje} aoFechar={fechar} />}
+      <ListaDoMes fluxo={fluxo} linhas={linhas} marcando={marcando} aoAbrir={abrirLinha} aoRealizar={realizar} />
+      {pilha.map((painel, i) => {
+        const comuns = { casa, hoje, gravacao, avisar: avisos.avisar, aoFechar: () => fechar(i) };
+        if (painel.tipo === 'formulario') {
+          const { id, abertoCom } = painel;
+          return (
+            <Formulario
+              key={id}
+              {...comuns}
+              id={id}
+              abertoCom={abertoCom}
+              aoApagar={(item) => avisos.apagou(item, item.parte === 'compras' ? 'Compra apagada.' : 'Lançamento apagado.')}
+            />
+          );
+        }
+        const fatura = faturas.find((f) => f.id === painel.id);
+        return (
+          fatura && (
+            <PainelDaFatura
+              key={fatura.id}
+              {...comuns}
+              fatura={fatura}
+              nomes={nomes}
+              aoAbrirCompra={(valor) => abrir({ tipo: 'formulario', id: valor.id, abertoCom: { parte: 'compras', valor } })}
+              aoVoltar={(gravada) => avisos.apagou(gravada, 'A fatura voltou à soma das compras.')}
+            >
+              <BarraDeAviso avisos={avisos} />
+            </PainelDaFatura>
+          )
+        );
+      })}
+      {!pilha.some((p) => p.tipo === 'fatura') && <BarraDeAviso avisos={avisos} />}
     </section>
   );
 }
