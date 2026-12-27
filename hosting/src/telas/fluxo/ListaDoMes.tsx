@@ -98,8 +98,7 @@ function Linha({ linha, sugestao, gravando, aoAbrir, aoRealizar, aoAceitar }: Pr
   const daSugestao = (onde: string) =>
     sugestao && <BotaoDaSugestao nome={sugestao.nome} className={onde} disabled={gravando} aoAceitar={() => aoAceitar(sugestao)} />;
   return (
-    // O segundo clique de um duplo num botão que some ao gravar cairia na linha e a abriria.
-    <tr role="row" className={linha.previsto ? 'previsto' : undefined} onClick={(e) => e.detail < 2 && aoAbrir()}>
+    <tr role="row" className={linha.previsto ? 'previsto' : undefined} onClick={aoAbrir}>
       <td role="cell" className="larga curta">
         {linha.dia}
       </td>

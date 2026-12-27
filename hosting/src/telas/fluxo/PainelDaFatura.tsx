@@ -114,8 +114,7 @@ export function PainelDaFatura(props: Props) {
           return (
             <li
               key={`${item.compra.id}-${item.situacao}-${item.parcela}`}
-              // O segundo clique de um duplo no botão que some ao gravar não abre a compra.
-              onClick={(e) => e.detail < 2 && enviando === null && aoAbrirCompra(item.compra)}
+              onClick={() => enviando === null && aoAbrirCompra(item.compra)}
             >
               <div>
                 <button type="button" className="abrir" aria-haspopup="dialog">

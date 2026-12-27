@@ -1,7 +1,7 @@
 import { type BrowserContext, expect, type Page } from '@playwright/test';
 import { reais } from '../src/telas/formatos.ts';
 import { apagar, criarContaGoogle, gravar, lerColecao, SO_LEITURA, trocarRegras, type Valor } from './emuladores.ts';
-import { barra, botao, cabe, cabeNoPainel, entrar, linha, linhas, paineis, painel, preencher, prender, test } from './pagina.ts';
+import { barra, botao, cabe, cabeNoPainel, desfazer, entrar, linha, linhas, paineis, painel, passarOToqueDuplo, preencher, prender, test } from './pagina.ts';
 
 /*
  * A caixa de entrada, com o que ela grava conferido no servidor campo a campo, com as regras do
@@ -209,6 +209,7 @@ test.describe('lançar', () => {
     expect((await lancamentos())['cap-estorno']).toEqual({
       data: '2026-12-09', descricao: 'Loja te devolveu R$ 10,00', valorCentavos: -1000, status: 'realizado', natureza: 'transferencia', origem: 'manual', conta: 'corrente', contraConta: 'carteira',
     });
+    await passarOToqueDuplo(page);
     await botao(page, 'Fechar').click();
     await expect(paineis(page)).toHaveCount(0);
 
@@ -222,7 +223,7 @@ test.describe('lançar', () => {
     await botao(page, 'Apagar').click();
     await expect(barra(page)).toContainText('Lançamento apagado.');
     expect(Object.keys(await lancamentos()).sort()).toEqual(['cap-estorno', 'mercado']);
-    await barra(page).getByRole('button', { name: 'Desfazer' }).click();
+    await desfazer(page);
     await expect(barra(page)).toBeEmpty();
     expect((await lancamentos())['cap-semCartao']).toEqual({ ...despesa, valorCentavos: -1500 });
     // Apagar o lançamento não traz o aviso de volta, como no app.
@@ -271,7 +272,7 @@ test.describe('descartar e ler de novo', () => {
     expect((await avisos()).estorno).toEqual({
       ...estorno, status: 'ignorada', motivo: 'descartada', expiraEm: { instante: '2027-01-09T02:30:00.123456Z' },
     });
-    await barra(page).getByRole('button', { name: 'Desfazer' }).click();
+    await desfazer(page);
     await expect(barra(page)).toContainText(DESFEITO);
     await expect(barra(page).getByRole('button')).toHaveCount(0);
     expect((await avisos()).estorno).toEqual({ ...estorno, status: 'nova' });
@@ -288,7 +289,7 @@ test.describe('descartar e ler de novo', () => {
     await expect(barra(page)).toContainText('Aviso descartado.');
     await botao(page, 'Fechar').click();
     await expect(paineis(page)).toHaveCount(0);
-    await barra(page).getByRole('button', { name: 'Desfazer' }).click();
+    await desfazer(page);
     await expect(barra(page)).toContainText(DESFEITO);
     const { motivo: _, ...semMotivo } = semCartao;
     expect((await avisos()).semCartao).toEqual({ ...semMotivo, status: 'nova' });
@@ -305,6 +306,7 @@ test.describe('descartar e ler de novo', () => {
     // Ainda sem o cartão, ele volta.
     await gravarAviso('semCartao', semCartao);
     await expect(naCaixa(page, 'LOJA EXEMPLO')).toHaveCount(1);
+    await passarOToqueDuplo(page);
     await acao(page, 'Ler de novo', 'LOJA EXEMPLO').click();
     await expect(itens(page)).toHaveCount(1);
     await gravar(`${CASA}/purchases/cap-semCartao`, {

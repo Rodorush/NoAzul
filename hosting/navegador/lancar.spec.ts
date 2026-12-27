@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { mesPorExtenso, reais } from '../src/telas/formatos.ts';
 import { apagar, criarContaGoogle, gravar, lerColecao, SO_LEITURA, trocarRegras } from './emuladores.ts';
-import { barra, botao, cabe, cabeNoPainel, entrar, linha, linhas, paineis, painel, preencher, prender, test } from './pagina.ts';
+import { barra, botao, cabe, cabeNoPainel, desfazer, entrar, linha, linhas, paineis, painel, passarOToqueDuplo, preencher, prender, test } from './pagina.ts';
 
 /*
  * O que a página grava, conferido no servidor campo a campo, com as regras do `firestore.rules`. O dia é
@@ -195,7 +195,7 @@ test.describe('editar e apagar', () => {
     await expect(linha(page, 'Mercado')).toHaveCount(0);
     expect(Object.keys(await lancamentos())).toEqual(['luz']);
     await expect(barra(page)).toContainText('Lançamento apagado.');
-    await barra(page).getByRole('button', { name: 'Desfazer' }).click();
+    await desfazer(page);
     await expect(linha(page, 'Mercado')).toHaveCount(1);
     await expect(barra(page)).toBeEmpty();
     expect((await lancamentos()).mercado).toEqual(mercado);
@@ -205,10 +205,10 @@ test.describe('editar e apagar', () => {
     await entrar(page, 'Ana');
     await abrir(page, 'Mercado');
     await botao(page, 'Apagar').click();
-    const desfazer = barra(page).getByRole('button', { name: 'Desfazer' });
-    await desfazer.hover();
+    const oDesfazer = barra(page).getByRole('button', { name: 'Desfazer' });
+    await oDesfazer.hover();
     await page.waitForTimeout(11_000);
-    await expect(desfazer).toBeVisible();
+    await expect(oDesfazer).toBeVisible();
     await page.mouse.move(5, 5);
     await expect(barra(page)).toBeEmpty({ timeout: 12_000 });
   });
@@ -232,7 +232,7 @@ test.describe('editar e apagar', () => {
     await abrir(page, 'Pix recebido');
     await botao(page, 'Apagar').click();
     await expect(linha(page, 'Pix recebido')).toHaveCount(0);
-    await barra(page).getByRole('button', { name: 'Desfazer' }).click();
+    await desfazer(page);
     await expect(linha(page, 'Pix recebido')).toHaveCount(1);
     expect((await lancamentos())['cap-x1']).toEqual(pix);
   });
@@ -325,7 +325,7 @@ test.describe('a fatura', () => {
     await expect(barra(page)).toContainText('A fatura voltou à soma das compras.');
     await expect(linha(page, 'Fatura Azul')).toContainText('projetada');
     expect(Object.keys(await lancamentos())).toHaveLength(2);
-    await barra(page).getByRole('button', { name: 'Desfazer' }).click();
+    await desfazer(page);
     await expect(linha(page, 'Fatura Azul')).toContainText(reais(-9550));
     expect((await lancamentos())['fatura-azul-2026-12']).toEqual(gravada);
   });
@@ -367,7 +367,7 @@ test.describe('a fatura', () => {
     await expect(paineis(page)).toHaveCount(0);
     await expect(linha(page, 'Fatura Azul')).toHaveCount(0);
     expect(await compras()).toEqual({});
-    await barra(page).getByRole('button', { name: 'Desfazer' }).click();
+    await desfazer(page);
     await expect(linha(page, 'Fatura Azul')).toHaveCount(1);
     expect(await compras()).toEqual({ loja });
     expect(page.url()).toBe('http://127.0.0.1:5000/');
@@ -379,6 +379,7 @@ test.describe('a fatura', () => {
     await entrar(page, 'Ana');
     await abrir(page, 'Fatura Azul');
     await painel(page).getByRole('button', { name: 'Loja' }).click();
+    await passarOToqueDuplo(page);
     await painel(page).getByLabel('Estornada').check();
     await expect(painel(page).getByLabel('Data do estorno')).toHaveValue('2026-12-10');
     await expect(painel(page)).toContainText('A compra fica riscada e sai da soma da fatura.');
@@ -395,12 +396,14 @@ test.describe('a fatura', () => {
     await abrir(page, 'Fatura Azul');
     await painel(page).getByRole('button', { name: 'Farmácia' }).click();
     await expect(painel(page)).toContainText('aqui mudam só a categoria e o estorno');
+    await passarOToqueDuplo(page);
     await painel(page).getByLabel('Estornada').check();
     await expect(painel(page)).toContainText(/já tinha fechado nesse dia: o crédito de R\$\s90,00 entra na que vence em 28\/12\/2026/);
     await botao(page, 'Salvar').click();
     await expect(paineis(page)).toHaveCount(1);
     expect((await compras())['cap-x2']).toEqual({ ...doPush, estornadaEm: '2026-12-10' });
     await painel(page).getByRole('button', { name: 'Farmácia' }).click();
+    await passarOToqueDuplo(page);
     await painel(page).getByLabel('Estornada').uncheck();
     await botao(page, 'Salvar').click();
     await expect(paineis(page)).toHaveCount(1);
@@ -443,10 +446,10 @@ test.describe('quando a gravação falha', () => {
     await botao(page, 'Apagar').click();
     await expect(barra(page)).toContainText('Lançamento apagado.');
     await context.setOffline(true);
-    await barra(page).getByRole('button', { name: 'Desfazer' }).click();
+    await desfazer(page);
     await expect(barra(page)).toContainText('Sem conexão. Nada foi desfeito.');
     await context.setOffline(false);
-    await barra(page).getByRole('button', { name: 'Desfazer' }).click();
+    await desfazer(page);
     await expect(barra(page)).toBeEmpty();
     expect(await lancamentos()).toEqual(COMECO);
   });
@@ -484,15 +487,16 @@ test.describe('quando a gravação falha', () => {
 
     await abrir(page, 'Mercado');
     await botao(page, 'Apagar').click();
-    const desfazer = barra(page).getByRole('button', { name: 'Desfazer' });
-    await expect(desfazer).toBeVisible();
+    const oDesfazer = barra(page).getByRole('button', { name: 'Desfazer' });
+    await expect(oDesfazer).toBeVisible();
     const deNovo = await prender(context, /documents:batchGet/);
-    await desfazer.click();
+    await passarOToqueDuplo(page);
+    await oDesfazer.click();
     await expect(barra(page)).toContainText('Desfazendo…');
     await expect(barra(page)).toContainText('Sem conexão. Nada foi desfeito.', { timeout: 15_000 });
     await deNovo.soltar();
     expect(await lancamentos()).toEqual({ luz });
-    await desfazer.click();
+    await oDesfazer.click();
     await expect(barra(page)).toBeEmpty();
     expect(await lancamentos()).toEqual(COMECO);
   });
@@ -541,7 +545,7 @@ test.describe('quando a gravação falha', () => {
     await botao(page, 'Apagar').click();
     await expect(barra(page)).toContainText('Lançamento apagado.');
     await trocarRegras(SO_LEITURA);
-    await barra(page).getByRole('button', { name: 'Desfazer' }).click();
+    await desfazer(page);
     await expect(barra(page)).toContainText('O servidor recusou. Nada foi desfeito.');
     expect(await lancamentos()).toEqual({ luz });
   });

@@ -150,6 +150,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - O botão Adicionar, o clique na linha, o ✓ e o Desfazer fazem o mesmo que no app, com as mesmas regras para o que veio do push e da planilha. O lançamento novo vem com a data de hoje ou, noutro mês, com o dia 1 dele.
   - Na tela larga, a lista é uma tabela, e o formulário e a fatura abrem num painel ao lado. Na estreita, a linha é como a do app, o painel ocupa a tela, e o Voltar do aparelho fecha um por vez.
   - O clique fora do painel não fecha o formulário, para não perder o que foi digitado. Fecham o Cancelar, o Esc e o Voltar.
+  - O segundo toque de um toque duplo não vale se o primeiro mudou o que está debaixo do dedo, para não gravar o que ninguém escolheu.
   - Salvar espera a resposta do servidor, e o formulário só fecha com ela. Sem internet, nada é gravado, nem depois que ela volta: a tela diz isso, e o que foi digitado continua lá. Se a resposta não chega em 10 s, a tela diz que não dá para saber se salvou, e salvar de novo não duplica.
   - O que foi apagado em outro aparelho com o formulário aberto não volta ao salvar. Editado nos dois ao mesmo tempo, vale o último que salvar.
   - A categoria sugerida e os lugares já usados são os mesmos do app. Na lista de lugares, as setas escolhem, o Enter preenche, e o Esc fecha só a lista. Depois de uma gravação sem resposta, o formulário não oferece lugares.

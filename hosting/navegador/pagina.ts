@@ -62,6 +62,15 @@ export const paineis = (page: Page) => page.getByRole('dialog');
 export const botao = (page: Page, name: string) => painel(page).getByRole('button', { name, exact: true });
 export const barra = (page: Page) => page.locator('.barra');
 
+/** Espera o tempo em que a página toma o segundo clique no mesmo lugar por um toque duplo. */
+export const passarOToqueDuplo = (page: Page) => page.waitForTimeout(500);
+
+/** Clica no Desfazer da barra, que aparece no lugar do botão recém-clicado. */
+export async function desfazer(page: Page) {
+  await passarOToqueDuplo(page);
+  await barra(page).getByRole('button', { name: 'Desfazer' }).click();
+}
+
 /** Se o painel de cima cabe na largura dele, sem rolar para o lado. */
 export const cabeNoPainel = (page: Page) => painel(page).evaluate((d) => d.scrollWidth <= d.clientWidth);
 

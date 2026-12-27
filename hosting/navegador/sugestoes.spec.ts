@@ -1,6 +1,6 @@
-import { type BrowserContext, expect, type Page } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page } from '@playwright/test';
 import { criarContaGoogle, gravar, lerColecao, SO_LEITURA, trocarRegras, type Valor } from './emuladores.ts';
-import { barra, botao, cabe, cabeNoPainel, entrar, linhas, paineis, painel, preencher, prender, test } from './pagina.ts';
+import { barra, botao, cabe, cabeNoPainel, entrar, linhas, paineis, painel, passarOToqueDuplo, preencher, prender, test } from './pagina.ts';
 
 /*
  * A categoria sugerida e os lugares já usados, com o que a página grava conferido no servidor campo a campo, com
@@ -79,6 +79,11 @@ const aceitarTodas = (page: Page) => page.getByRole('button', { name: 'Aceitar t
 const daCompra = (page: Page, nome: string) =>
   painel(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: nome, exact: true }) });
 const campo = (page: Page, rotulo: string) => painel(page).getByLabel(rotulo, { exact: true });
+/** Clica no lugar da [posicao], que pode estar onde o anterior estava. */
+async function escolherLugar(page: Page, posicao: number) {
+  await passarOToqueDuplo(page);
+  await lugares(page).nth(posicao).click();
+}
 const lugares = (page: Page) => painel(page).getByRole('listbox', { name: 'Lugares já usados' }).getByRole('option');
 
 /** Conta os envios ao servidor desde agora. */
@@ -297,20 +302,20 @@ test.describe('os lugares já usados', () => {
     await expect(campo(page, 'Categoria')).toHaveValue('comida');
 
     await preencher(page, { Descrição: 'pad' });
-    await lugares(page).first().click();
+    await escolherLugar(page, 0);
     // Cartão é o tipo e é também o campo.
     await expect(painel(page).getByRole('radio', { name: 'Cartão' })).toBeChecked();
     await expect(painel(page).getByRole('combobox', { name: 'Cartão' })).toHaveValue('azul');
     await expect(campo(page, 'Categoria')).toHaveValue('comida');
 
     await preencher(page, { Descrição: 'aporte' });
-    await lugares(page).first().click();
+    await escolherLugar(page, 0);
     await expect(campo(page, 'Transferência')).toBeChecked();
     await expect(campo(page, 'De')).toHaveValue('corrente');
     await expect(campo(page, 'Para')).toHaveValue('reserva');
 
     await preencher(page, { Descrição: 'empresa' });
-    await lugares(page).first().click();
+    await escolherLugar(page, 0);
     await expect(campo(page, 'Receita')).toBeChecked();
     await expect(campo(page, 'Conta')).toHaveValue('corrente');
     await expect(campo(page, 'Categoria')).toHaveValue('');
@@ -511,6 +516,82 @@ test.describe('quando aceitar falha', () => {
     await trocarRegras();
     await sugerida(page, 'CARONAS X4AB7').click();
     await expect(sugeridas(page)).toHaveCount(0);
+  });
+});
+
+test.describe('no toque', () => {
+  test.use({ hasTouch: true, viewport: { width: 411, height: 740 } });
+
+  /** O meio do [alvo], sem rolar a tela. */
+  async function meio(alvo: Locator) {
+    const { x, y, width, height } = (await alvo.boundingBox())!;
+    return [x + width / 2, y + height / 2] as const;
+  }
+  /** O rótulo do botão que está debaixo do dedo. */
+  const embaixo = (page: Page, [x, y]: readonly [number, number]) =>
+    page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label') ?? null, [x, y] as const);
+
+  test('o segundo toque rápido não aceita a sugestão que subiu para o lugar da primeira', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await page.getByRole('group', { name: 'Contas' }).getByRole('button', { name: /Banco da Ana/ }).click();
+    await expect(sugeridas(page)).toHaveCount(2);
+    // Com uma só, a faixa some e a lista sobe. O teste põe a segunda sugestão no lugar da primeira.
+    const [de, para] = [sugerida(page, 'CARONAS X4AB7'), sugerida(page, 'Caronas')];
+    const lugar = await meio(de);
+    await page.touchscreen.tap(...lugar);
+    await expect(sugeridas(page)).toHaveCount(1);
+    const [, y] = await meio(para);
+    await page.evaluate((quanto) => window.scrollBy(0, quanto), y - lugar[1]);
+    expect(await embaixo(page, lugar)).toBe(`Aceitar a categoria sugerida: ${UBER}`);
+    await page.touchscreen.tap(...lugar);
+    await page.waitForTimeout(1_000);
+    expect(await lancamentos()).toEqual(comCategorias(LANCAMENTOS, { 'cap-x1': 'uber' }));
+    // Passado o toque duplo, o mesmo lugar volta a valer.
+    await page.touchscreen.tap(...lugar);
+    await expect(sugeridas(page)).toHaveCount(0);
+    expect(await lancamentos()).toEqual(comCategorias(LANCAMENTOS, { 'cap-x1': 'uber', carona: 'uber' }));
+  });
+
+  test('o segundo toque rápido não cai no painel que se abriu', async ({ page }) => {
+    await entrar(page, 'Ana');
+    const fatura = linhas(page).getByRole('button', { name: 'Fatura Azul', exact: true });
+    await fatura.scrollIntoViewIfNeeded();
+    const lugar = await meio(fatura);
+    await page.touchscreen.tap(...lugar);
+    await expect(paineis(page)).toHaveCount(1);
+    // Um botão do painel no lugar em que a linha estava.
+    const cancelar = botao(page, 'Cancelar');
+    await cancelar.evaluate((b, [x, y]) => Object.assign(b.style, { position: 'fixed', left: `${x - 20}px`, top: `${y - 20}px` }), lugar);
+    await page.touchscreen.tap(...lugar);
+    await page.waitForTimeout(600);
+    await expect(paineis(page)).toHaveCount(1);
+    await page.touchscreen.tap(...lugar);
+    await expect(paineis(page)).toHaveCount(0);
+  });
+
+  test('os toques rápidos no mesmo botão valem todos', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await expect(page.getByRole('heading', { level: 2, name: 'dezembro de 2026' })).toBeVisible();
+    const lugar = await meio(page.getByRole('button', { name: 'Mês anterior' }));
+    for (let i = 0; i < 3; i++) await page.touchscreen.tap(...lugar);
+    await expect(page.getByRole('heading', { level: 2, name: 'setembro de 2026' })).toBeVisible();
+  });
+
+  test('os toques rápidos no rótulo de uma caixa de marcar também', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await linhas(page).getByRole('button', { name: 'Fatura Azul', exact: true }).click();
+    await passarOToqueDuplo(page);
+    await painel(page).getByRole('button', { name: 'Livraria' }).click();
+    const rotulo = painel(page).getByText('Estornada', { exact: true });
+    await rotulo.scrollIntoViewIfNeeded();
+    await passarOToqueDuplo(page);
+    const { x, y, width, height } = (await rotulo.boundingBox())!;
+    // No texto, e não na caixa.
+    for (let i = 0; i < 2; i++) await page.touchscreen.tap(x + width - 8, y + height / 2);
+    await page.waitForTimeout(300);
+    await expect(campo(page, 'Estornada')).not.toBeChecked();
+    await page.touchscreen.tap(x + width - 8, y + height / 2);
+    await expect(campo(page, 'Estornada')).toBeChecked();
   });
 });
 

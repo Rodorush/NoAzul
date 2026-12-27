@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { reais } from '../src/telas/formatos.ts';
 import { apagar, criarContaGoogle, gravar, lerColecao, SO_LEITURA, trocarRegras, type Valor } from './emuladores.ts';
-import { barra, botao, cabe, cabeNoPainel, entrar, paineis, painel, preencher, prender, test } from './pagina.ts';
+import { botao, cabe, cabeNoPainel, desfazer, entrar, paineis, painel, preencher, prender, test } from './pagina.ts';
 
 /*
  * A conferência dos saldos, com as âncoras que ela grava lidas de volta do servidor, com as regras do
@@ -203,7 +203,7 @@ test.describe('conferir uma conta', () => {
     await painel(page).getByRole('button', { name: 'Feira' }).click();
     await botao(page, 'Apagar').click();
     await expect(itens).toHaveCount(0);
-    await barra(page).getByRole('button', { name: 'Desfazer' }).click();
+    await desfazer(page);
     await expect(itens).toHaveCount(1);
     await expect(campo(page, 'Banco da Ana')).toHaveValue('943');
 

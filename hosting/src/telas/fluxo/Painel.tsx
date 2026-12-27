@@ -32,8 +32,7 @@ export function Painel({ titulo, ocupado, foraFecha = false, aoFechar, aoEnviar,
       className="painel"
       tabIndex={-1}
       aria-labelledby={idDoTitulo}
-      // O segundo clique de um duplo na lista já cai fora do painel que o primeiro abriu.
-      onClick={(e) => e.target === dialogo.current && e.detail < 2 && foraFecha && !ocupado && aoFechar()}
+      onClick={(e) => e.target === dialogo.current && foraFecha && !ocupado && aoFechar()}
       onCancel={(e) => {
         e.preventDefault();
         if (!ocupado) aoFechar();
