@@ -32,6 +32,12 @@ import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.lancamento.camposDoLancamento
 import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.DiasUteis
+import br.com.rodorush.noazul.sugestao.CamposDoLugar
+import br.com.rodorush.noazul.sugestao.LugarConhecido
+import br.com.rodorush.noazul.sugestao.LugaresConhecidos
+import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
+import br.com.rodorush.noazul.sugestao.lugarDe
+import br.com.rodorush.noazul.sugestao.nomeDoLugar
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -100,6 +106,15 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "statusPendentes" -> JSONArray(StatusPendente.entries.map { it.valor })
         "motivos" -> JSONArray(MotivoSemCadastro.entries.map { it.valor })
         "bancos" -> JSONObject(Allowlist.nomes)
+        "nomeDoLugar" -> JSONObject().apply {
+            for (texto in campos(esperado as JSONObject)) put(texto, JSONArray(listOf(lugarDe(texto), nomeDoLugar(texto))))
+        }
+        "sugeridaPara" -> JSONArray(objetos(esperado as JSONArray).map(::sugeridaPara))
+        "sugeridas" -> JSONObject().apply { for (id in campos(esperado as JSONObject)) put(id, sugerida(id) ?: JSONObject.NULL) }
+        "lugares" -> JSONObject().apply {
+            for (texto in campos(esperado as JSONObject)) put(texto, JSONArray(lugaresConhecidos.para(texto).map(::lugar)))
+        }
+        "tocar" -> JSONArray(objetos(esperado as JSONArray).map(::tocar))
         else -> error("o caso espera \"$parte\", que o teste não conhece")
     }
 
@@ -367,6 +382,68 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             .put("descricao", p.descricaoSugerida)
             .put("lancamento", p.idDoLancamento)
             .put("expiraEm", "${p.expiraEm}")
+    }
+
+    private val sugestao get() = SugestaoDeCategoria.de(lancamentos, compras, categorias)
+
+    /** Sem a "natureza", a pergunta é pela compra no cartão. */
+    private fun sugeridaPara(pergunta: JSONObject): JSONObject {
+        val descricao = pergunta.getString("descricao")
+        val natureza = pergunta.textoOuNull("natureza")?.let { requireNotNull(Natureza.de(it)) }
+        val categoria = if (natureza == null) sugestao.paraCompra(descricao) else sugestao.paraLancamento(descricao, natureza)
+        return copia(pergunta, "descricao", "natureza").put("categoria", categoria ?: JSONObject.NULL)
+    }
+
+    private fun sugerida(id: String): String? {
+        lancamentos.firstOrNull { it.id == id }?.let { return sugestao.para(it) }
+        return sugestao.para(compras.first { it.id == id })
+    }
+
+    /** Os lugares do que a tela lê: os lançamentos com categoria, de qualquer data, e os outros, dos últimos dias. */
+    private val lugaresConhecidos: LugaresConhecidos
+        get() {
+            val desde = requireNotNull(hoje) { "falta o hoje" }.minusDays(LugaresConhecidos.JANELA_DIAS)
+            val lidos = lancamentos.filter { it.categoria != null || it.data.isAfter(desde) }
+            return LugaresConhecidos.de(lidos, compras, contas, cartoes, sugestao)
+        }
+
+    private fun lugar(l: LugarConhecido) = JSONObject()
+        .put("nome", l.nome)
+        .put("natureza", l.natureza?.valor)
+        .put("conta", l.conta)
+        .put("para", l.para)
+        .put("cartao", l.cartao)
+        .put("categoria", l.categoria)
+
+    private fun lugar(json: JSONObject): LugarConhecido {
+        soComOsCampos(json, setOf("nome", "natureza", "conta", "para", "cartao", "categoria"))
+        return LugarConhecido(
+            nome = json.getString("nome"),
+            natureza = json.textoOuNull("natureza")?.let { requireNotNull(Natureza.de(it)) },
+            conta = json.textoOuNull("conta"),
+            para = json.textoOuNull("para"),
+            cartao = json.textoOuNull("cartao"),
+            categoria = json.textoOuNull("categoria"),
+        )
+    }
+
+    private fun tocar(pergunta: JSONObject): JSONObject {
+        var campos = pergunta.getJSONObject("campos").let {
+            soComOsCampos(it, setOf("conta", "de", "para", "cartao", "categoria"))
+            CamposDoLugar(it.optString("conta"), it.optString("de"), it.optString("para"), it.optString("cartao"), it.optString("categoria"))
+        }
+        var anterior = pergunta.optJSONObject("anterior")?.let { CamposDoLugar.de(lugar(it)) } ?: CamposDoLugar()
+        for (toque in objetos(pergunta.getJSONArray("toques")).map(::lugar)) {
+            campos = campos.com(toque, anterior, pergunta.optString("contaInicial"))
+            anterior = CamposDoLugar.de(toque)
+        }
+        val ficam = JSONObject()
+            .put("conta", campos.conta.ifEmpty { null })
+            .put("de", campos.de.ifEmpty { null })
+            .put("para", campos.para.ifEmpty { null })
+            .put("cartao", campos.cartao.ifEmpty { null })
+            .put("categoria", campos.categoria.ifEmpty { null })
+        return copia(pergunta, "campos", "contaInicial", "anterior", "toques").put("ficam", ficam)
     }
 
     /** O [campo] do caso com os valores de [trocas] no lugar dos dele. */

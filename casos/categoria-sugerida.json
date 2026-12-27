@@ -1,0 +1,202 @@
+{
+  "sobre": "A categoria que o histórico da casa sugere para cada lugar. \"nomeDoLugar\" é, para cada descrição, o que se compara e o nome que se mostra, sem o que os bancos põem em volta. \"sugeridaPara\" pergunta por uma descrição, numa compra ou num lançamento com a \"natureza\". \"sugeridas\" pergunta pelos lançamentos e pelas compras do caso, pelo id.",
+  "casa": {
+    "categorias": [
+      { "id": "transporte" },
+      { "id": "taxi", "mae": "transporte" },
+      { "id": "pedagio", "mae": "transporte" },
+      { "id": "lazer" }
+    ]
+  },
+  "casos": [
+    {
+      "nome": "o acento, a maiúscula, o espaço e o que os bancos põem em volta não mudam o lugar",
+      "esperado": {
+        "nomeDoLugar": {
+          "  Padaria  São João ": ["PADARIA SAO JOAO", "Padaria São João"],
+          "PADARIA SAO JOAO": ["PADARIA SAO JOAO", "PADARIA SAO JOAO"],
+          "DL*Streaming X4AB7": ["STREAMING", "Streaming"],
+          "DL *Caronas": ["CARONAS", "Caronas"],
+          "Mp *Açaí  da Praça": ["ACAI DA PRACA", "Açaí da Praça"],
+          "dl*loja ab12c": ["LOJA", "loja"],
+          "Caronas CARONAS * PENDING": ["CARONAS", "Caronas"],
+          "Caronas*pending": ["CARONAS", "Caronas"],
+          "Loja X4AB7 * PENDING": ["LOJA", "Loja"],
+          "ETIQUETA Tag 3ABC1D": ["ETIQUETA TAG", "ETIQUETA Tag"],
+          "Açaí ACAI Centro": ["ACAI CENTRO", "Açaí Centro"]
+        }
+      }
+    },
+    {
+      "nome": "o que é do nome do lugar fica: o número da filial, a palavra comum e o enfeite sozinho",
+      "esperado": {
+        "nomeDoLugar": {
+          "AUTO POSTO 15": ["AUTO POSTO 15", "AUTO POSTO 15"],
+          "POSTO 12345": ["POSTO 12345", "POSTO 12345"],
+          "LOJA CENTRO": ["LOJA CENTRO", "LOJA CENTRO"],
+          "LOJA AB1C": ["LOJA AB1C", "LOJA AB1C"],
+          "LOJA CENTRO1": ["LOJA CENTRO1", "LOJA CENTRO1"],
+          "A1B2C": ["A1B2C", "A1B2C"],
+          "DL* X4AB7": ["X4AB7", "X4AB7"],
+          "DL*": ["DL*", "DL*"],
+          "* PENDING": ["* PENDING", "* PENDING"],
+          "DLocal Modas": ["DLOCAL MODAS", "DLocal Modas"],
+          "Bar do Bar": ["BAR DO BAR", "Bar do Bar"]
+        }
+      }
+    },
+    {
+      "nome": "a sugerida é a categoria mais funda em que o lugar sempre caiu",
+      "lancamentos": [
+        { "id": "a1", "descricao": "Ponto", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "a2", "descricao": "Ponto", "data": "2026-12-02", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "b1", "descricao": "Cinema", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "lazer" },
+        { "id": "c1", "descricao": "Rodovia", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "c2", "descricao": "Rodovia", "data": "2026-12-02", "valorCentavos": -1000, "status": "realizado", "categoria": "pedagio" },
+        { "id": "d1", "descricao": "Garagem", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "d2", "descricao": "Garagem", "data": "2026-12-02", "valorCentavos": -1000, "status": "realizado", "categoria": "transporte" },
+        { "id": "e1", "descricao": "Shopping", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "e2", "descricao": "Shopping", "data": "2026-12-02", "valorCentavos": -1000, "status": "realizado", "categoria": "lazer" }
+      ],
+      "esperado": {
+        "sugeridaPara": [
+          { "descricao": "ponto", "categoria": "taxi" },
+          { "descricao": "Cinema", "categoria": "lazer" },
+          { "descricao": "Rodovia", "categoria": "transporte" },
+          { "descricao": "Garagem", "categoria": "transporte" },
+          { "descricao": "Shopping", "categoria": null },
+          { "descricao": "Livraria", "categoria": null },
+          { "descricao": "", "categoria": null }
+        ]
+      }
+    },
+    {
+      "nome": "contam só os cinco usos mais recentes, em qualquer ordem de leitura",
+      "lancamentos": [
+        { "id": "a6", "descricao": "Ponto", "data": "2026-12-06", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "a1", "descricao": "Ponto", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "lazer" },
+        { "id": "a2", "descricao": "Ponto", "data": "2026-12-02", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "a3", "descricao": "Ponto", "data": "2026-12-03", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "a4", "descricao": "Ponto", "data": "2026-12-04", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "a5", "descricao": "Ponto", "data": "2026-12-05", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "b2", "descricao": "Garagem", "data": "2026-12-02", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "b3", "descricao": "Garagem", "data": "2026-12-03", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "b4", "descricao": "Garagem", "data": "2026-12-04", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "b5", "descricao": "Garagem", "data": "2026-12-05", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "b1", "descricao": "Garagem", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "lazer" }
+      ],
+      "esperado": {
+        "sugeridaPara": [{ "descricao": "Ponto", "categoria": "taxi" }, { "descricao": "Garagem", "categoria": null }]
+      }
+    },
+    {
+      "nome": "no mesmo dia, o id desempata: contam os cinco primeiros",
+      "lancamentos": [
+        { "id": "a6", "descricao": "Ponto", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "lazer" },
+        { "id": "a1", "descricao": "Ponto", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "a2", "descricao": "Ponto", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "a3", "descricao": "Ponto", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "a4", "descricao": "Ponto", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "a5", "descricao": "Ponto", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" }
+      ],
+      "esperado": { "sugeridaPara": [{ "descricao": "Ponto", "categoria": "taxi" }] }
+    },
+    {
+      "nome": "a subcategoria arquivada dá lugar à categoria dela, e a categoria arquivada não é sugerida",
+      "categorias": [
+        { "id": "transporte" },
+        { "id": "taxi", "mae": "transporte", "arquivada": true },
+        { "id": "lazer", "arquivada": true },
+        { "id": "casa", "arquivada": true },
+        { "id": "luz", "mae": "casa" },
+        { "id": "gas", "mae": "casa" },
+        { "id": "agua", "mae": "casa", "arquivada": true }
+      ],
+      "lancamentos": [
+        { "id": "a", "descricao": "Ponto", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "b", "descricao": "Cinema", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "lazer" },
+        { "id": "c1", "descricao": "Prefeitura", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "luz" },
+        { "id": "c2", "descricao": "Prefeitura", "data": "2026-12-02", "valorCentavos": -1000, "status": "realizado", "categoria": "gas" },
+        { "id": "d", "descricao": "Saneamento", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "agua" },
+        { "id": "e", "descricao": "Energia", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "luz" }
+      ],
+      "esperado": {
+        "sugeridaPara": [
+          { "descricao": "Ponto", "categoria": "transporte" },
+          { "descricao": "Cinema", "categoria": null },
+          { "descricao": "Prefeitura", "categoria": null },
+          { "descricao": "Saneamento", "categoria": null },
+          { "descricao": "Energia", "categoria": "luz" }
+        ]
+      }
+    },
+    {
+      "nome": "a categoria que a casa não tem não ensina nada",
+      "lancamentos": [
+        { "id": "a", "descricao": "Loja", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "sumiu" },
+        { "id": "b1", "descricao": "Ponto", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "b2", "descricao": "Ponto", "data": "2026-12-02", "valorCentavos": -1000, "status": "realizado", "categoria": "sumiu" }
+      ],
+      "esperado": {
+        "sugeridaPara": [{ "descricao": "Loja", "categoria": null }, { "descricao": "Ponto", "categoria": "taxi" }]
+      }
+    },
+    {
+      "nome": "a compra no cartão e a despesa na conta aprendem juntas, e o que já tem categoria não recebe outra",
+      "lancamentos": [
+        { "id": "padaria", "descricao": "Padaria", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "lazer" },
+        { "id": "carona", "descricao": "Caronas", "data": "2026-12-02", "valorCentavos": -1000, "status": "realizado" }
+      ],
+      "compras": [
+        { "id": "corrida", "cartao": "visa", "descricao": "DL *Caronas", "data": "2026-12-01", "valorCentavos": -1000, "categoria": "taxi" },
+        { "id": "paes", "cartao": "visa", "descricao": "PADARIA", "data": "2026-12-02", "valorCentavos": -1000 },
+        { "id": "livro", "cartao": "visa", "descricao": "Livraria", "data": "2026-12-02", "valorCentavos": -1000 }
+      ],
+      "esperado": { "sugeridas": { "carona": "taxi", "paes": "lazer", "livro": null, "padaria": null, "corrida": null } }
+    },
+    {
+      "nome": "o que entra e o que sai aprendem separados",
+      "lancamentos": [
+        { "id": "a", "descricao": "Fulano", "data": "2026-12-01", "valorCentavos": 1000, "status": "realizado", "categoria": "lazer" },
+        { "id": "entra", "descricao": "Fulano", "data": "2026-12-02", "valorCentavos": 1000, "status": "realizado" },
+        { "id": "sai", "descricao": "Fulano", "data": "2026-12-02", "valorCentavos": -1000, "status": "realizado" }
+      ],
+      "esperado": {
+        "sugeridas": { "entra": "lazer", "sai": null },
+        "sugeridaPara": [
+          { "descricao": "Fulano", "natureza": "receita", "categoria": "lazer" },
+          { "descricao": "Fulano", "natureza": "despesa", "categoria": null },
+          { "descricao": "Fulano", "categoria": null }
+        ]
+      }
+    },
+    {
+      "nome": "a transferência e a fatura nem ensinam nem recebem",
+      "lancamentos": [
+        { "id": "t1", "descricao": "Loja", "data": "2026-12-09", "valorCentavos": -1000, "status": "realizado", "natureza": "transferencia", "conta": "a", "contraConta": "b", "categoria": "lazer" },
+        { "id": "f1", "descricao": "Loja", "data": "2026-12-08", "valorCentavos": -1000, "status": "realizado", "natureza": "fatura", "categoria": "lazer" },
+        { "id": "d1", "descricao": "Loja", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "t2", "descricao": "Loja", "data": "2026-12-09", "valorCentavos": -1000, "status": "realizado", "natureza": "transferencia", "conta": "a", "contraConta": "b" },
+        { "id": "f2", "descricao": "Loja", "data": "2026-12-08", "valorCentavos": -1000, "status": "realizado", "natureza": "fatura" }
+      ],
+      "esperado": {
+        "sugeridas": { "t2": null, "f2": null },
+        "sugeridaPara": [
+          { "descricao": "Loja", "categoria": "taxi" },
+          { "descricao": "Loja", "natureza": "transferencia", "categoria": null },
+          { "descricao": "Loja", "natureza": "fatura", "categoria": null }
+        ]
+      }
+    },
+    {
+      "nome": "o previsto da recorrência não recebe, e o realizado dela e o previsto à mão recebem",
+      "lancamentos": [
+        { "id": "a", "descricao": "Loja", "data": "2026-12-01", "valorCentavos": -1000, "status": "realizado", "categoria": "taxi" },
+        { "id": "gerado", "descricao": "Loja", "data": "2026-12-20", "valorCentavos": -1000, "status": "previsto", "recorrencia": "r1" },
+        { "id": "pago", "descricao": "Loja", "data": "2026-12-02", "valorCentavos": -1000, "status": "realizado", "recorrencia": "r1" },
+        { "id": "previsto", "descricao": "Loja", "data": "2026-12-20", "valorCentavos": -1000, "status": "previsto" }
+      ],
+      "esperado": { "sugeridas": { "gerado": null, "pago": "taxi", "previsto": "taxi" } }
+    }
+  ]
+}

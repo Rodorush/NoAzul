@@ -8,11 +8,13 @@ import { centavosComSinalDe, centavosDe, paraEditar, trocarSinal } from './dinhe
 import { documentoDaCompra, documentoDoLancamento } from './documento.ts';
 import { aberta, type Fatura, faturasDe } from './faturas.ts';
 import { desde, fluxoDoMes } from './fluxoDoMes.ts';
+import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
 import { avisoNoVermelho, type MenorSaldo, type MenoresSaldos } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento } from './modelos.ts';
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
 import { realizado } from './realizar.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
+import { lugarDe, nomeDoLugar, sugerida, sugestaoDe } from './sugestaoDeCategoria.ts';
 import { deEPara, transferencia } from './transferencia.ts';
 import { validarCompra, validarLancamento } from './validacao.ts';
 
@@ -150,6 +152,15 @@ function resultado(caso: Json, esperado: Json): Json {
     statusPendentes: () => [...STATUS_PENDENTES],
     motivos: () => [...MOTIVOS],
     bancos: () => ({ ...BANCOS }),
+    nomeDoLugar: (textos: Json) =>
+      Object.fromEntries(Object.keys(textos).map((texto) => [texto, [lugarDe(texto), nomeDoLugar(texto)]])),
+    sugeridaPara: (perguntas: PerguntaDeSugestao[]) => perguntas.map((p) => sugeridaPara(casa, p)),
+    sugeridas: (ids: Json) => Object.fromEntries(Object.keys(ids).map((id) => [id, sugeridaPeloId(casa, id)])),
+    lugares: (textos: Json) => {
+      const lugares = lugaresConhecidos(casa, comHoje().hoje, sugestaoDe(casa));
+      return Object.fromEntries(Object.keys(textos).map((texto) => [texto, lugaresPara(lugares, texto).map(semNulos)]));
+    },
+    tocar: (perguntas: PerguntaDeToque[]) => perguntas.map(tocar),
   };
   soComOsCampos(esperado, Object.keys(partes));
   return Object.fromEntries(Object.entries(esperado).map(([parte, pedido]) => [parte, partes[parte](pedido as never)]));
@@ -159,6 +170,42 @@ type Partes = [conta: string | null, contraConta: string, valorCentavos: number]
 type PerguntaDeTransferencia = { de: string; para: string; valor: number; gravada?: Partes; grava: unknown };
 type PerguntaDeValidacao = { com: Json; gravado?: Json; erro?: string };
 type PerguntaDeAviso = { id: string; titulo?: string; texto: string; postedAt: string };
+
+type PerguntaDeSugestao = { descricao: string; natureza?: Lancamento['natureza'] };
+
+/** Sem a [natureza], a pergunta é pela compra no cartão. */
+function sugeridaPara(casa: Casa, { descricao, natureza }: PerguntaDeSugestao) {
+  const novo = { descricao, categoria: null, recorrencia: null, status: 'realizado' } as const;
+  const sugestao = sugestaoDe(casa);
+  return natureza === undefined
+    ? { descricao, categoria: sugerida(sugestao, { parte: 'compras', valor: novo }) }
+    : { descricao, natureza, categoria: sugerida(sugestao, { parte: 'lancamentos', valor: { ...novo, natureza } }) };
+}
+
+function sugeridaPeloId(casa: Casa, id: string): string | null {
+  const lancamento = casa.lancamentos.find((l) => l.id === id);
+  if (lancamento) return sugerida(sugestaoDe(casa), { parte: 'lancamentos', valor: lancamento });
+  const compra = casa.compras.find((c) => c.id === id);
+  if (compra === undefined) throw new Error(`falta ${id} no caso`);
+  return sugerida(sugestaoDe(casa), { parte: 'compras', valor: compra });
+}
+
+type PerguntaDeToque = { campos: Json; contaInicial?: string; anterior?: Json; toques: Json[]; ficam: unknown };
+
+const lugarDoCaso = (json: Json) =>
+  lido<LugarConhecido>(json, ['nome'], { natureza: null, conta: null, para: null, cartao: null, categoria: null });
+
+function tocar({ ficam: _, ...pergunta }: PerguntaDeToque) {
+  let campos = lido<CamposDoLugar>(pergunta.campos, [], SEM_LUGAR);
+  let anterior = pergunta.anterior === undefined ? SEM_LUGAR : camposDoLugar(lugarDoCaso(pergunta.anterior));
+  for (const toque of pergunta.toques.map(lugarDoCaso)) {
+    campos = comOLugar(campos, toque, anterior, pergunta.contaInicial ?? '');
+    anterior = camposDoLugar(toque);
+  }
+  return { ...pergunta, ficam: Object.fromEntries(Object.entries(campos).filter(([, valor]) => valor !== '')) };
+}
+
+const semNulos = (json: Json) => Object.fromEntries(Object.entries(json).filter(([, valor]) => valor !== null));
 
 const daGravada = ([conta, contraConta, valorCentavos]: Partes) => ({ conta, contraConta, valorCentavos });
 
