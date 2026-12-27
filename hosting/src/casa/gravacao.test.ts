@@ -1,6 +1,6 @@
 import { type Firestore, Timestamp } from 'firebase/firestore';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { Compra, Lancamento } from '../regras/modelos.ts';
+import type { Ancora, Compra, Lancamento } from '../regras/modelos.ts';
 import { gravacaoDaCasa, type Item } from './gravacao.ts';
 
 /** O servidor de mentira: os documentos, e o que a leitura e o envio de cada tentativa fazem. */
@@ -296,6 +296,35 @@ describe('sem a resposta do servidor', () => {
       if (falhas-- > 0) throw erro('unavailable');
     };
     expect(await gravacao.salvar(lancamento(), true)).toBe('feito');
+  });
+});
+
+describe('conferir', () => {
+  const ancoras: Ancora[] = [
+    { conta: 'c1', data: '2026-12-09', valorCentavos: 12345 },
+    { conta: 'c2', data: '2026-12-09', valorCentavos: -50 },
+    { conta: null, data: '2026-12-09', valorCentavos: 0 },
+  ];
+  const DOCS = [
+    ['households/casa1/anchors/conta-c1-2026-12-09', { conta: 'c1', data: '2026-12-09', valorCentavos: 12345 }],
+    ['households/casa1/anchors/conta-c2-2026-12-09', { conta: 'c2', data: '2026-12-09', valorCentavos: -50 }],
+    ['households/casa1/anchors/caixa-2026-12-09', { data: '2026-12-09', valorCentavos: 0 }],
+  ];
+
+  test('as âncoras vão juntas, uma por conta por dia, e conferir de novo troca a do mesmo dia', async () => {
+    expect(await gravacao.conferir([{ ...ancoras[0], valorCentavos: 1 }])).toBe('feito');
+    expect(await gravacao.conferir(ancoras)).toBe('feito');
+    expect(await gravacao.conferir(ancoras)).toBe('feito');
+    expect([...documentos]).toEqual(DOCS);
+  });
+
+  test('sem conexão ou com recusa, nenhuma vai', async () => {
+    servidor.ler = () => Promise.reject(erro('unavailable'));
+    expect(await gravacao.conferir(ancoras)).toBe('semConexao');
+    servidor.ler = async () => {};
+    servidor.enviar = () => Promise.reject(erro('permission-denied'));
+    expect(await gravacao.conferir(ancoras)).toBe('recusado');
+    expect([...documentos]).toEqual([]);
   });
 });
 

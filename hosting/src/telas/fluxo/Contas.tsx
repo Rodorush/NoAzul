@@ -3,10 +3,19 @@ import type { Conferencia } from '../../regras/conferencia.ts';
 import { reais } from '../formatos.ts';
 import { textoDaConferencia, textoSemConferencia } from './textos.ts';
 
-type Props = { conferencia: Conferencia; escolhida: string | null; aoEscolher: (conta: string | null) => void };
+type Props = {
+  conferencia: Conferencia;
+  escolhida: string | null;
+  aoEscolher: (conta: string | null) => void;
+  /** Confere a conta escolhida ou, no total, todas. */
+  aoConferir: () => void;
+};
 
-/** O saldo de hoje no banco, no total e em cada conta, e de quando ele é. O botão escolhe o que a lista mostra. */
-export function Contas({ conferencia, escolhida, aoEscolher }: Props) {
+/**
+ * O saldo de hoje no banco, no total e em cada conta, e de quando ele é, com o botão que o confere. O botão de
+ * cada conta escolhe o que a lista mostra.
+ */
+export function Contas({ conferencia, escolhida, aoEscolher, aoConferir }: Props) {
   const semConferencia = escolhida === null ? textoSemConferencia(conferencia) : null;
   return (
     <>
@@ -22,10 +31,15 @@ export function Contas({ conferencia, escolhida, aoEscolher }: Props) {
           />
         ))}
       </div>
-      <p className="fraco">
-        {textoDaConferencia(conferencia, escolhida)}
-        {semConferencia && <span className="negativo"> {semConferencia}.</span>}
-      </p>
+      <div className="conferido">
+        <p className="fraco">
+          {textoDaConferencia(conferencia, escolhida)}
+          {semConferencia && <span className="negativo"> {semConferencia}.</span>}
+        </p>
+        <button type="button" className="discreto" aria-haspopup="dialog" onClick={aoConferir}>
+          Conferir
+        </button>
+      </div>
     </>
   );
 }

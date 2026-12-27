@@ -1,4 +1,4 @@
-import type { Conferencia } from '../../regras/conferencia.ts';
+import type { Conferencia, ContaNaConferencia } from '../../regras/conferencia.ts';
 import { type Dia, maisMeses } from '../../regras/dias.ts';
 import { aberta, type Fatura, type ItemDaFatura, itensDe, mesDaCompra, vencimento } from '../../regras/faturas.ts';
 import type { Coluna, LinhaDoFluxo } from '../../regras/fluxoDoMes.ts';
@@ -186,6 +186,25 @@ export function textoDaConferencia(conferencia: Conferencia, conta: string | nul
 export function textoSemConferencia({ conferidaEm, contasSemConferencia: n }: Conferencia): string | null {
   if (conferidaEm === null || n === 0) return null;
   return n === 1 ? '1 conta sem conferência' : `${n} contas sem conferência`;
+}
+
+/** O que se espera no banco na conta que se confere. */
+export function textoDoEsperado({ esperadoNoBanco }: ContaNaConferencia): string {
+  if (esperadoNoBanco === null) return 'Primeira conferência: o saldo vira o ponto de partida.';
+  return `O app espera: ${reais(esperadoNoBanco)}`;
+}
+
+/** O saldo digitado menos o esperado, com o "+" na sobra. */
+export function textoDaDiferenca(diferenca: number): string {
+  return diferenca === 0 ? 'Bate com o app.' : `Diferença: ${comSinal(diferenca)}`;
+}
+
+export function textoDaDiferencaTotal(diferenca: number): string {
+  return diferenca === 0 ? 'O total bate com o app.' : `Diferença no total: ${comSinal(diferenca)}`;
+}
+
+function comSinal(centavos: number): string {
+  return `${centavos > 0 ? '+' : ''}${reais(centavos)}`;
 }
 
 /** O menor saldo da conta escolhida, mesmo positivo. */

@@ -12,23 +12,28 @@ type PropsDoTexto = {
   dica?: ReactNode;
   /** Recebe o foco quando o painel abre. */
   foco?: boolean;
+  /** Um botão ao lado do campo. */
+  botao?: ReactNode;
 } & Pick<InputHTMLAttributes<HTMLInputElement>, 'type' | 'inputMode' | 'disabled' | 'autoCapitalize' | 'min' | 'max'>;
 
-export function CampoDeTexto({ rotulo, valor, aoMudar, invalido = false, dica, foco = false, ...resto }: PropsDoTexto) {
+export function CampoDeTexto({ rotulo, valor, aoMudar, invalido = false, dica, foco = false, botao, ...resto }: PropsDoTexto) {
   const id = useId();
   return (
     <div className="campo">
       <label htmlFor={id}>{rotulo}</label>
-      <input
-        {...resto}
-        id={id}
-        value={valor}
-        autoComplete="off"
-        aria-invalid={invalido}
-        aria-describedby={dica ? `${id}-dica` : undefined}
-        data-foco={foco || undefined}
-        onChange={(e) => aoMudar(e.target.value)}
-      />
+      <div className="entrada">
+        <input
+          {...resto}
+          id={id}
+          value={valor}
+          autoComplete="off"
+          aria-invalid={invalido}
+          aria-describedby={dica ? `${id}-dica` : undefined}
+          data-foco={foco || undefined}
+          onChange={(e) => aoMudar(e.target.value)}
+        />
+        {botao}
+      </div>
       {dica && (
         <small id={`${id}-dica`} className={invalido ? 'negativo' : undefined}>
           {dica}

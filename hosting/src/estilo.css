@@ -206,6 +206,17 @@ small {
   box-shadow: inset 0 0 0 1px var(--azul);
 }
 
+/* De quando é o saldo à vista, com o botão que o confere. */
+.conferido {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.conferido button {
+  flex-shrink: 0;
+}
+
 .avisos {
   display: grid;
   gap: 8px;
@@ -613,8 +624,23 @@ input[aria-invalid='true'] {
   font-size: 1rem;
 }
 
-.projecao {
+/* O nome da conta é do casal, e pode ser uma palavra comprida. */
+:is(.conteudo h2, .campo label) {
+  overflow-wrap: anywhere;
+}
+
+:is(.projecao, .diferenca) {
   display: block;
+}
+
+.entrada {
+  display: flex;
+  gap: 8px;
+}
+
+.entrada button {
+  flex-shrink: 0;
+  padding: 0 16px;
 }
 
 /* Os botões do painel, sempre à vista no fim dele. */

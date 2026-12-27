@@ -10,9 +10,12 @@ import {
   linhaNaTela,
   nomesDe,
   textoDaConferencia,
+  textoDaDiferenca,
+  textoDaDiferencaTotal,
   textoDaProjecao,
   textoDasDatas,
   textoDasParcelas,
+  textoDoEsperado,
   textoDoEstorno,
   textoDoItem,
   textoDoMenorSaldo,
@@ -223,6 +226,17 @@ describe('a conferência', () => {
     ];
     expect(textoDaConferencia({ ...base, contas, emDiasDiferentes: true }, 'c1')).toBe('No banco hoje, pelo app. Conferido em 09/12.');
     expect(textoDaConferencia({ ...base, contas }, 'c2')).toBe('Esta conta ainda não foi conferida.');
+  });
+
+  test('o que se espera na conta, e a diferença com o sinal dela', () => {
+    const naConta = (esperadoNoBanco: number | null) => ({ conta: conta('c1', 'Corrente'), esperadoNoBanco, conferidaEm: null, movidoHoje: 0 });
+    expect(comum(textoDoEsperado(naConta(-1234)))).toBe('O app espera: -R$ 12,34');
+    expect(textoDoEsperado(naConta(null))).toBe('Primeira conferência: o saldo vira o ponto de partida.');
+    expect(textoDaDiferenca(0)).toBe('Bate com o app.');
+    expect(comum(textoDaDiferenca(500))).toBe('Diferença: +R$ 5,00');
+    expect(comum(textoDaDiferenca(-500))).toBe('Diferença: -R$ 5,00');
+    expect(textoDaDiferencaTotal(0)).toBe('O total bate com o app.');
+    expect(comum(textoDaDiferencaTotal(500))).toBe('Diferença no total: +R$ 5,00');
   });
 
   test('quantas contas faltam, só depois da primeira conferência', () => {

@@ -14,6 +14,7 @@ test('a falha diz o que aconteceu com o que se tentou', () => {
   const aviso = { parte: 'aviso' } as const;
   expect(textoDaFalha('descartar', 'semConexao', aviso)).toBe('Sem conexão. O aviso continua na caixa.');
   expect(textoDaFalha('lerDeNovo', 'recusado', aviso)).toBe('O servidor recusou. O aviso continua na caixa.');
+  expect(textoDaFalha('salvar', 'recusado', { parte: 'saldo' })).toBe('O servidor recusou. Nada foi salvo.');
   expect(textoDaFalha('salvar', 'sumiu', aviso)).toBe('Este aviso já saiu da caixa de entrada. Se foi lançado, está na lista.');
 });
 

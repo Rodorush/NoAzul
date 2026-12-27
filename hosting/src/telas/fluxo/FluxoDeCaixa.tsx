@@ -6,7 +6,7 @@ import { useHoje } from '../../casa/useHoje.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
 import { type Dia, hojeNoAparelho, maisMeses, mesDe } from '../../regras/dias.ts';
 import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
-import type { Casa } from '../../regras/modelos.ts';
+import type { Casa, Conta, Lancamento } from '../../regras/modelos.ts';
 import { descricaoSugerida, diaDoAviso, idDoLancamento, type Pendente } from '../../regras/pendente.ts';
 import { realizado } from '../../regras/realizar.ts';
 import { validarLancamento } from '../../regras/validacao.ts';
@@ -19,6 +19,7 @@ import { type Campos, camposNovos, diaDoNovo } from './formulario.ts';
 import { ListaDoMes } from './ListaDoMes.tsx';
 import { type Acao, type Alvo, textoDaFalha, textoDoErro } from './mensagens.ts';
 import { PainelDaCaixa } from './PainelDaCaixa.tsx';
+import { PainelDaConferencia } from './PainelDaConferencia.tsx';
 import { PainelDaFatura } from './PainelDaFatura.tsx';
 import { type LinhaNaTela, linhaNaTela, nomesDe, textoDosPendentes } from './textos.ts';
 import { usePaineis } from './usePaineis.ts';
@@ -43,12 +44,13 @@ export function FluxoDeCaixa({ db, hid, aoFalhar }: Props) {
 }
 
 /**
- * A fatura do id, a caixa de entrada, ou o formulário de um lançamento ou de uma compra, novo ou como estava ao
- * abrir. O `aviso` é o do banco que o novo resolve.
+ * A fatura do id, a caixa de entrada, a conferência de uma conta ou de todas, ou o formulário de um lançamento ou
+ * de uma compra, novo ou como estava ao abrir. O `aviso` é o do banco que o novo resolve.
  */
 type PainelAberto =
   | { tipo: 'fatura'; id: string }
   | { tipo: 'caixa' }
+  | { tipo: 'conferencia'; conta: Conta | null }
   | { tipo: 'formulario'; id: string; abertoCom: Item | Campos; aviso?: Pendente };
 
 type PropsDaCasa = { casa: Casa; pendentes: readonly Pendente[]; gravacao: Gravacao };
@@ -83,11 +85,17 @@ function FluxoDaCasa({ casa, pendentes, gravacao }: PropsDaCasa) {
     if (semFatura >= 0) fechar(semFatura);
   }, [semFatura, fechar]);
 
+  const abrirLancamento = (valor: Lancamento) =>
+    abrir({ tipo: 'formulario', id: valor.id, abertoCom: { parte: 'lancamentos', valor } });
+
   const abrirLinha = ({ id, ehFatura }: LinhaNaTela) => {
     if (ehFatura) return abrir({ tipo: 'fatura', id });
     const valor = casa.lancamentos.find((l) => l.id === id);
-    if (valor) abrir({ tipo: 'formulario', id, abertoCom: { parte: 'lancamentos', valor } });
+    if (valor) abrirLancamento(valor);
   };
+
+  const abrirConferencia = () =>
+    abrir({ tipo: 'conferencia', conta: conferencia.contas.find((c) => c.conta.id === conta)?.conta ?? null });
 
   const adicionar = () => {
     const abertoCom = camposNovos({ data: diaDoNovo(mes, hoje), conta: conta ?? '' });
@@ -140,7 +148,7 @@ function FluxoDaCasa({ casa, pendentes, gravacao }: PropsDaCasa) {
 
   return (
     <section className="fluxo" aria-label="Fluxo de caixa">
-      <Contas conferencia={conferencia} escolhida={conta} aoEscolher={setEscolhida} />
+      <Contas conferencia={conferencia} escolhida={conta} aoEscolher={setEscolhida} aoConferir={abrirConferencia} />
       {pendentes.length > 0 && (
         <button type="button" className="aviso daCaixa" aria-haspopup="dialog" onClick={() => abrir({ tipo: 'caixa' })}>
           <span>{textoDosPendentes(pendentes.length)}</span>
@@ -190,6 +198,20 @@ function FluxoDaCasa({ casa, pendentes, gravacao }: PropsDaCasa) {
             >
               <BarraDeAviso avisos={avisos} />
             </PainelDaCaixa>
+          );
+        }
+        if (painel.tipo === 'conferencia') {
+          return (
+            <PainelDaConferencia
+              key="conferencia"
+              {...comuns}
+              conta={painel.conta}
+              conferencia={conferencia}
+              movimento={movimento}
+              aoAbrir={abrirLancamento}
+            >
+              <BarraDeAviso avisos={avisos} />
+            </PainelDaConferencia>
           );
         }
         const fatura = faturas.find((f) => f.id === painel.id);

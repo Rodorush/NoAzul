@@ -9,8 +9,8 @@ import {
   Timestamp,
   type Transaction,
 } from 'firebase/firestore';
-import { type Documento, documentoDaCompra, documentoDoLancamento } from '../regras/documento.ts';
-import type { Compra, Lancamento } from '../regras/modelos.ts';
+import { type Documento, documentoDaAncora, documentoDaCompra, documentoDoLancamento, idDaAncora } from '../regras/documento.ts';
+import type { Ancora, Compra, Lancamento } from '../regras/modelos.ts';
 import { expiraEm, STATUS_PENDENTES } from '../regras/pendente.ts';
 import { codigoDoErro, registrarFalha } from '../registro.ts';
 import { comPrazo, FalhaDeRede } from '../sessao/rede.ts';
@@ -60,6 +60,8 @@ export type Gravacao = {
   devolverAviso: (id: string) => Promise<Resultado>;
   /** Manda a Cloud Function ler de novo o aviso [id], do status `semCadastro`. */
   lerAvisoDeNovo: (id: string) => Promise<Resultado>;
+  /** Grava as [ancoras] de uma conferência, todas ou nenhuma. A da mesma conta no mesmo dia é trocada. */
+  conferir: (ancoras: readonly Ancora[]) => Promise<Resultado>;
 };
 
 /**
@@ -153,6 +155,14 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
         if (status === 'semCadastro') t.update(aviso.ref, LER_DE_NOVO);
         return 'feito';
       }),
+    conferir: (ancoras) => {
+      const novas = ancoras.map((ancora) => ({ ref: doc(colecao('ancoras'), idDaAncora(ancora)), campos: documentoDaAncora(ancora) }));
+      // A leitura só prova que há conexão: o saldo novo vale por cima do que houver.
+      return transacao(novas[0].ref, (t) => {
+        for (const { ref, campos } of novas) t.set(ref, campos);
+        return 'feito';
+      });
+    },
   };
 }
 

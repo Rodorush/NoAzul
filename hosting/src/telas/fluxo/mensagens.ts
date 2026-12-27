@@ -45,8 +45,8 @@ export function textoDoErroDaCompra(erro: ErroDaCompra): string {
  */
 export type Acao = 'salvar' | 'apagar' | 'voltar' | 'desfazer' | 'descartar' | 'lerDeNovo';
 
-/** Em que se mexe: um lançamento, uma compra ou um aviso da caixa de entrada. */
-export type Alvo = { parte: Item['parte'] | 'aviso' };
+/** Em que se mexe: um lançamento, uma compra, um aviso da caixa de entrada ou o saldo conferido de uma conta. */
+export type Alvo = { parte: Item['parte'] | 'aviso' | 'saldo' };
 
 const NADA_MUDOU: Record<Acao, string> = {
   salvar: 'Nada foi salvo.',
@@ -84,6 +84,7 @@ const SUMIU: Record<Alvo['parte'], string> = {
   lancamentos: 'Este lançamento foi apagado em outro aparelho.',
   compras: 'Esta compra foi apagada em outro aparelho.',
   aviso: 'Este aviso já saiu da caixa de entrada. Se foi lançado, está na lista.',
+  saldo: 'Esta conta saiu do fluxo de caixa em outro aparelho.',
 };
 
 export function textoSumiu({ parte }: Alvo): string {
