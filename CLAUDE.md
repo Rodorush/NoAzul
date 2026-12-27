@@ -50,7 +50,10 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
   - O cliente não muda `memberIds`. Quem grava com credencial de admin não passa pelas regras: a Cloud Function, pelo Admin SDK, e os scripts `casa.mjs`, `planilha.mjs` e `capturas.mjs`, pela sessão da Firebase CLI.
 - **Não copiar código do financerto-app.** Ele é AGPL-3.0, e este projeto é Apache-2.0. Ler para tirar ideias pode.
 - **Web estático, sem renderização no servidor.** React + Vite no Firebase Hosting, sem Next.js. O web fica todo atrás de login e não precisa de SEO, e o backend são as Cloud Functions. Um servidor traria sessão com o Admin SDK e uma superfície de ataque a mais.
-- **Logs** pela `io.github.rodorush:customlogs`, nunca `android.util.Log` direto. Nada de valor, texto de notificação ou e-mail em log.
+  - Nenhum dado da casa é gravado no navegador: o cache do Firestore é só em memória. O que se grava espera a confirmação do servidor.
+  - "Não existe" só se diz com resposta do servidor. O cache vazio é falta de conexão.
+  - O build testado é o publicado: nada de build, chave ou configuração só do teste. Endereço novo que a página chame entra no `Content-Security-Policy` do `firebase.json`, com o teste no navegador.
+- **Logs** pela `io.github.rodorush:customlogs`, nunca `android.util.Log` direto. No web, só pelo `registrarFalha`, que põe no console o lugar e o código do erro. Nada de valor, texto de notificação ou e-mail em log.
 - **Commits em PT-BR**, em Conventional Commits (`feat(captura): ...`, `fix(fluxo): ...`), terminando em `Refs: https://trello.com/c/<id>`.
 - **KDoc em PT-BR** onde o comportamento não é óbvio pelo nome.
 - **Marcador [SUPOSIÇÃO]** em tudo que não foi verificado, junto de como verificar.

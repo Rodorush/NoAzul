@@ -35,7 +35,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento. Por enquanto, o app Android faz login com Google e coleta as notificações dos apps de banco, e uma Cloud Function as lança: a compra no crédito vai para a fatura do cartão, e o débito e o Pix, para a conta. O app também lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento. Por enquanto, o app Android faz login com Google e coleta as notificações dos apps de banco, e uma Cloud Function as lança: a compra no crédito vai para a fatura do cartão, e o débito e o Pix, para a conta. O app também lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. A versão web, em construção, faz o login e abre a casa. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -74,7 +74,8 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 ## Funcionalidades
 
 ### Login
-- Login com Google pelo Credential Manager e pelo Firebase Authentication.
+- No app, login com Google pelo Credential Manager e pelo Firebase Authentication.
+- No navegador, a janela de login do Google. Quem é membro da casa vê as contas ativas dela, e quem não é vê que a conta não está em nenhuma casa. O login fica salvo até o Sair.
 
 ### Coletor de notificações
 - Lê só as notificações dos apps de banco e da Carteira do Google listados em `captura/Allowlist.kt`. As dos outros apps são descartadas antes de o texto ser lido.
@@ -209,7 +210,7 @@ O que vem depois está no [Roteiro](#roteiro).
 |---|---|---|
 | App Android | `app/` | Kotlin, Jetpack Compose, Material 3, Koin, Firestore com cache offline, Firebase Auth |
 | Backend | `functions/` | Cloud Function de 2ª geração em TypeScript, no Node 22, com o Admin SDK |
-| Web | `hosting/` (planejado, C5) | React, Vite e TypeScript, estático no Firebase Hosting |
+| Web | `hosting/` | React, Vite e TypeScript, estático no Firebase Hosting, com Firebase Auth e Firestore |
 | Regras do Firestore | `firestore.rules`, `firestore-tests/` | Regras de segurança, testadas no emulador com `@firebase/rules-unit-testing` |
 | Scripts | `scripts/` | Node, sem dependências. Os que gravam na casa usam a sessão da Firebase CLI |
 
@@ -294,6 +295,7 @@ A fatura de cada cartão nasce pelo `fatura/Faturas.kt`, e a compra fica em `hou
   - Java 21 ou mais novo, que o emulador do Firestore exige.
 - **Para o leitor da planilha:** Node 22 ou mais novo, pelo `node --test` com glob.
 - **Para a Cloud Function:** Node 22, a Firebase CLI e o projeto no plano Blaze, que as Cloud Functions exigem.
+- **Para a página web:** Node 22.12 ou mais novo, a Firebase CLI e o Java 21 dos emuladores. O `npm ci` avisa que o `firebase` pede Node 24, o que só vale para quem o executa no Node: aqui ele roda no navegador.
 
 ---
 
@@ -314,7 +316,7 @@ Num clone em `/mnt/c` operado pelo WSL com o Android SDK do Windows, rode pelo W
 
 ### 3. Criar a casa do casal
 
-Sem a casa, o coletor descarta as notificações, e a tela inicial do app avisa. A casa nasce pelo script `scripts/casa.mjs`, depois que cada membro entra no app uma vez. O uid de cada um está em Authentication, no console do Firebase.
+Sem a casa, o coletor descarta as notificações, e a tela inicial do app avisa. A casa nasce pelo script `scripts/casa.mjs`, depois que cada membro entra uma vez no app ou na página web. O uid de cada um está em Authentication, no console do Firebase.
 
 O script precisa da Firebase CLI logada (`firebase login`) com uma conta dona do projeto. Ele grava com a sessão dela, por cima das regras, e não usa chave de conta de serviço. O projeto é o `default` do `.firebaserc`, ou o de `FIREBASE_PROJECT`. O script acha o firebase-tools pelo `firebase` do `PATH`, ou na pasta de `FIREBASE_TOOLS_DIR`.
 
@@ -384,6 +386,24 @@ node scripts/capturas.mjs exportar <hid> [--saida <json>]
 
 O `reprocessar` mostra quantas capturas voltariam a `nova`, e nada muda sem `--gravar`. A captura lançada fica fora do padrão: voltando a `nova`, ela recria o que o casal apagou. A Function não troca o que já lançou. Para a captura lançada que ela passou a ler de outro jeito, o `relancar` apaga o que veio do push e volta a captura a `nova`, num lote só. Ele recusa a que o casal lançou à mão ou apagou e a do estorno, e avisa quando o lançamento tem categoria ou estorno, que se perdem. O `exportar` grava as capturas em `dados-reais/capturas.json`, a entrada do teste dos parsers com o dado real.
 
+### 6. Rodar e publicar a página web
+
+```bash
+cd hosting && npm ci
+npm run build && npm run emuladores    # a página pronta em http://127.0.0.1:5000, com os emuladores
+npm run dev                            # em outro terminal: a página em http://localhost:5173, que se atualiza a cada mudança
+```
+
+- **A configuração do Firebase não fica no repositório.** A página a lê em `/__/firebase/init.json`, que o Hosting entrega. No emulador, ela é a de um projeto de mentira, `demo-noazul`, e a página se liga aos emuladores quando o projeto começa com `demo-`. O mesmo build serve ao teste e à publicação.
+- **Antes da primeira publicação**, registrar um app web no projeto: `firebase apps:create web "<nome>"`. O login Google precisa estar ativo em Authentication, com o endereço do Hosting entre os domínios autorizados.
+- **O endereço do login** está no `Content-Security-Policy` do `firebase.json`, em `frame-src`: num projeto próprio, trocar pelo `<projeto>.firebaseapp.com` dele.
+
+```bash
+firebase deploy --only hosting
+```
+
+O predeploy roda os testes unitários e o build, e para sem publicar se um deles falha. `firebase hosting:disable` tira a página do ar.
+
 ---
 
 ## Estrutura do repositório
@@ -419,6 +439,14 @@ NoAzul/
 │       ├── bancos.ts             Pacote, banco, canais de propaganda e parser
 │       ├── parsers/              Um parser por banco
 │       └── test/                 Testes, com o dado real e no emulador
+├── hosting/                      Página web
+│   ├── src/
+│   │   ├── firebase.ts           A configuração, o cache só em memória e os emuladores
+│   │   ├── sessao/               Login, busca da casa e a escolha da tela
+│   │   ├── telas/                Uma tela por situação
+│   │   └── estilo.css            As cores do app, no claro e no escuro
+│   ├── navegador/                Testes com navegador, nos emuladores
+│   └── public/                   Ícone e robots.txt
 ├── firestore-tests/              Testes das regras, no emulador
 ├── scripts/
 │   ├── casa.mjs                  Cria a casa, põe membros e liga a pessoa ao uid
@@ -434,7 +462,7 @@ NoAzul/
 │   └── libs.versions.toml        Catálogo central de versões
 ├── firestore.rules               Regras do Firestore
 ├── firestore.indexes.json        TTL das capturas ignoradas
-├── firebase.json                 Regras, índices, Function e emuladores
+├── firebase.json                 Regras, índices, Function, Hosting e emuladores
 ├── .firebaserc                   Projeto Firebase padrão
 ├── dados-reais/                  (não versionado) dado real para testes locais
 ├── local.properties              (não versionado)
@@ -548,6 +576,18 @@ npm run test:emulador    # a Function no emulador, com o Firestore do emulador
 
 As fixtures seguem o formato dos avisos reais, com nome, valor e final inventados. O teste com o dado real lê `dados-reais/capturas.json`, que o `scripts/capturas.mjs exportar` grava, e é pulado sem ele. Ele confere que todo aviso de dinheiro movido é reconhecido e imprime a contagem por resultado e o maior intervalo entre os dois bancos que avisam o mesmo Pix, sem texto nem valor. O teste no emulador sobe com o projeto `demo-noazul` e confere a compra, a transferência, a propaganda, a repetição em 5 s e em 30 s, a Carteira do Google, o Pix entre contas da casa, o estorno e o reprocessamento.
 
+### Página web
+
+```bash
+cd hosting
+npm ci
+npm test                                          # unitários
+npx playwright install chromium --only-shell      # uma vez, o navegador de teste
+npm run test:navegador                            # a página pronta, nos emuladores
+```
+
+Os testes com navegador abrem o build que vai ao ar, com os cabeçalhos do `firebase.json` e as regras do `firestore.rules`, sobre casas inventadas. Só os endereços dos emuladores são somados à política de segurança, e qualquer outra violação dela reprova o teste. As telas ficam em `hosting/test-results/`. Eles precisam de internet, porque a janela de login carrega uma biblioteca do Google.
+
 ### No aparelho
 
 No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'texto'` gera uma notificação que o coletor grava. O pacote dela, `com.android.shell`, entra na allowlist só no debug, e o canal gravado é `shell_cmd`. A Cloud Function a marca como `ignorada`, com o motivo `teste`.
@@ -578,6 +618,11 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
   - A Cloud Function grava pelo Admin SDK, com a conta de serviço do projeto: o resultado na captura e a compra ou o lançamento do push.
   - Os scripts usam a sessão de dono da Firebase CLI, sem chave de conta de serviço. O `casa.mjs` cria a casa, põe membros e liga a pessoa ao uid, o `planilha.mjs` grava o histórico da planilha, e o `capturas.mjs` volta capturas a `nova` e, no `relancar`, apaga o que veio delas.
 - **Captura mínima.** O coletor lê só os pacotes da allowlist e guarda o pacote, o título, o texto, a hora e o uid de quem capturou.
+- **Página web.** O endereço é público, e a página não traz dado nenhum: tudo vem do Firestore, depois do login, pelas mesmas regras do app.
+  - Qualquer conta Google consegue entrar, e isso cria um usuário no Authentication. Sem ser membro da casa, ela não lê nada.
+  - Nenhum dado da casa fica no navegador: o cache do Firestore é só em memória, e sair recarrega a página. O navegador guarda só a sessão do login.
+  - O `Content-Security-Policy` aceita só o código da página e o do login do Google, e só o Firebase como destino. A página não abre dentro de outro site e pede para não ser indexada.
+  - O console recebe só o lugar e o código do erro.
 - **Logs** pela [CustomLogs](https://github.com/Rodorush/CustomLogs), sem valor, texto de notificação ou e-mail. No build release, os erros vão para o Crashlytics. A Cloud Function registra só o id da captura e o resultado.
 - **Dado financeiro real** nunca entra no repositório: os testes usam fixtures sintéticas, e o que precisa de dado real lê de `dados-reais/`, que o git ignora.
 - **Configuração local** (`google-services.json`, `local.properties`) fica fora do versionamento.
@@ -608,6 +653,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
 - O realizado sem conta que a conferência de todas já descontou, por ser do dia dela, deixa o total errado pelo valor dele se depois ganhar uma conta e ela for conferida sozinha. O saldo da conta fica certo, e a conferência seguinte de todas acerta o total. A conferência de uma conta não o lista, mas ele pode voltar à lista quando os sem conta daquele dia mudam depois da de todas, como um que ganha a conta ou outro que entra: o app compara só a soma deles.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
+- A página web precisa de internet: sem cópia dos dados no navegador, ela não abre a casa sem rede.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.
 - A Carteira do Google não lança: o aviso dela sem o do banco, de até 30 min antes ou 60 s depois, vai para a caixa de entrada, onde se lança à mão, no crédito ou no débito. Lançado à mão antes de o aviso do banco chegar, ele não é absorvido, e a compra conta duas vezes até um dos dois ser apagado.
