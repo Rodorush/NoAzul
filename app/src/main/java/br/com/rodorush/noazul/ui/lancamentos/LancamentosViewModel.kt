@@ -20,6 +20,7 @@ import br.com.rodorush.noazul.fatura.Faturas
 import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
+import br.com.rodorush.noazul.fluxo.MenoresSaldos
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
@@ -62,11 +63,12 @@ sealed interface EstadoLancamentos {
      * cartões. A conta que saiu do fluxo de caixa ou foi arquivada volta ao total.
      * @property compras as compras no cartão da casa, de qualquer data.
      * @property faturas as faturas dos cartões, de qualquer mês, que nascem das [compras], com a projeção na
-     * que está aberta hoje.
+     * que está aberta hoje e nas próximas.
      * @property pendentes quantos avisos do push esperam na caixa de entrada. Fica em 0 se a leitura da
      * caixa falhar, e o fluxo de caixa continua.
      * @property sugestao a categoria que o histórico da casa sugere para cada lugar. Fica só com o que as
      * [compras] ensinam se a leitura dos lançamentos com categoria falhar, e o fluxo de caixa continua.
+     * @property menores o menor saldo de cada conta, de hoje ao fim do mês seguinte, qualquer que seja o [mes].
      */
     data class Pronto(
         val hid: String,
@@ -79,6 +81,7 @@ sealed interface EstadoLancamentos {
         val faturas: List<Fatura> = emptyList(),
         val pendentes: Int = 0,
         val sugestao: SugestaoDeCategoria = SugestaoDeCategoria(),
+        val menores: MenoresSaldos? = null,
     ) : EstadoLancamentos {
 
         /**
@@ -119,8 +122,8 @@ sealed interface AvisoLancamentos {
  *
  * Enquanto o fluxo de caixa está à vista, o previsto das recorrências nasce até o fim do mês seguinte
  * ([Recorrencias.aGerar]). A fatura de cada cartão nasce das compras dele ([Faturas]) e entra no fluxo
- * sem ser gravada, até o casal pagá-la ou corrigi-la com o valor do banco. A que recebe compras hoje entra
- * com o que deve somar no fechamento ([ProjecaoDaFatura]).
+ * sem ser gravada, até o casal pagá-la ou corrigi-la com o valor do banco. A que recebe compras hoje e a
+ * seguinte entram com o que devem somar no fechamento ([ProjecaoDaFatura]).
  *
  * @param hoje o dia de hoje, trocado nos testes.
  */
@@ -175,6 +178,12 @@ class LancamentosViewModel(
 
     /** Mostra o fluxo de caixa só da conta [id], ou o total, com `null`. */
     fun escolherConta(id: String?) {
+        contaEscolhida.value = id
+    }
+
+    /** Mostra o dia [dia] no fluxo de caixa da conta [id], ou no total, com `null`. */
+    fun abrirNoDia(id: String?, dia: LocalDate) {
+        mes.value = YearMonth.from(dia)
         contaEscolhida.value = id
     }
 
@@ -387,6 +396,7 @@ class LancamentosViewModel(
                 faturas = d.faturas,
                 pendentes = n,
                 sugestao = d.sugestao,
+                menores = MenoresSaldos.de(l.ancoras, todos, contas, hoje()),
             )
         }.collect { send(it) }
     }.catch { emit(EstadoLancamentos.Erro) }

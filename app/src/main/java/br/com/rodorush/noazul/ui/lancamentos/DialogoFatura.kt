@@ -145,7 +145,7 @@ internal fun DialogoFatura(
                             fatura.projecao?.let {
                                 Text(
                                     pluralStringResource(
-                                        R.plurals.faturas_projetada,
+                                        if (it.cicloInteiro) R.plurals.faturas_projetada_ciclo else R.plurals.faturas_projetada,
                                         it.dias,
                                         Dinheiro.formatar(-it.valorCentavos),
                                         Dinheiro.formatar(-it.porDiaCentavos),

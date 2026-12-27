@@ -1,19 +1,22 @@
 package br.com.rodorush.noazul.fatura
 
 import br.com.rodorush.noazul.cadastro.Cartao
+import br.com.rodorush.noazul.recorrencia.Recorrencias
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /**
- * Quanto a fatura aberta deve somar no fechamento: as compras já feitas mais a média por dia do cartão nos
- * dias que faltam. É só estimativa, e nunca é gravada.
+ * Quanto a fatura deve somar no fechamento: as compras já feitas mais a média por dia do cartão nos dias que
+ * ainda recebem compra. É só estimativa, e nunca é gravada.
  *
  * @property valorCentavos a fatura inteira no fechamento, negativa como a despesa. Fica em zero se o crédito
  * de estorno passa até do que ainda deve entrar.
  * @property porDiaCentavos a média por dia do cartão, negativa, sem as frações de centavo.
- * @property dias os dias que faltam, de amanhã até a véspera do fechamento.
+ * @property dias os dias que a média conta. Na fatura aberta, os que faltam, de amanhã até a véspera do
+ * fechamento.
+ * @property cicloInteiro se a fatura ainda não abriu, e os [dias] são os do ciclo todo dela.
  */
-data class ProjecaoDaFatura(val valorCentavos: Long, val porDiaCentavos: Long, val dias: Int) {
+data class ProjecaoDaFatura(val valorCentavos: Long, val porDiaCentavos: Long, val dias: Int, val cicloInteiro: Boolean = false) {
 
     companion object {
         /** A média olha estes dias para trás, com hoje: cerca de dois ciclos, para a compra grande pesar menos. */
@@ -23,8 +26,9 @@ data class ProjecaoDaFatura(val valorCentavos: Long, val porDiaCentavos: Long, v
         const val MINIMO_DIAS = 14L
 
         /**
-         * As [faturas] com a projeção na que recebe as compras de [hoje], uma por cartão ativo. A que ainda
-         * não tem compra entra na lista, se o cartão tem média. A gravada fica como está: vale o valor dela.
+         * As [faturas] com a projeção, em cada cartão ativo, na que recebe as compras de [hoje] e nas seguintes
+         * que vencem até o fim do mês seguinte, que é até onde o previsto nasce. A que ainda não tem compra
+         * entra na lista, se o cartão tem média. A gravada fica como está: vale o valor dela.
          *
          * A média conta desde a primeira compra da casa, e não do cartão, porque o cartão parado também tem
          * dias sem gasto. Ela deixa de fora a parcelada, que já põe as parcelas dela em cada fatura, e a
@@ -45,14 +49,21 @@ data class ProjecaoDaFatura(val valorCentavos: Long, val porDiaCentavos: Long, v
                 .groupBy { it.cartao }
                 .mapValues { (_, doCartao) -> doCartao.sumOf { it.valorCentavos } }
             val porId = faturas.associateBy { it.id }
-            val projetadas = cartoes.filter { !it.arquivada }.mapNotNull { cartao ->
-                val gasto = gastos[cartao.id] ?: return@mapNotNull null
-                val mes = Faturas.mesDaCompra(cartao, hoje)
-                val fatura = porId[Faturas.idDe(cartao.id, mes)] ?: Faturas.fatura(cartao, mes)
-                val dias = ChronoUnit.DAYS.between(hoje, fatura.fechamento) - 1
-                if (fatura.gravada != null || dias <= 0) return@mapNotNull null
-                val valor = minOf(fatura.somaCentavos + gasto * dias / historico, 0)
-                fatura.copy(projecao = ProjecaoDaFatura(valor, gasto / historico, dias.toInt()))
+            val ate = Recorrencias.horizonte(hoje).atEndOfMonth()
+            val projetadas = cartoes.filter { !it.arquivada }.flatMap { cartao ->
+                val gasto = gastos[cartao.id] ?: return@flatMap emptyList()
+                val aberta = Faturas.mesDaCompra(cartao, hoje)
+                generateSequence(aberta) { it.plusMonths(1) }
+                    .takeWhile { it == aberta || !Faturas.vencimento(cartao, it).isAfter(ate) }
+                    .mapNotNull { mes ->
+                        val fatura = porId[Faturas.idDe(cartao.id, mes)] ?: Faturas.fatura(cartao, mes)
+                        val inicioDaMedia = if (mes == aberta) hoje.plusDays(1) else Faturas.fechamento(cartao, mes.minusMonths(1))
+                        val dias = ChronoUnit.DAYS.between(inicioDaMedia, fatura.fechamento)
+                        if (fatura.gravada != null || dias <= 0) return@mapNotNull null
+                        val valor = minOf(fatura.somaCentavos + gasto * dias / historico, 0)
+                        fatura.copy(projecao = ProjecaoDaFatura(valor, gasto / historico, dias.toInt(), cicloInteiro = mes != aberta))
+                    }
+                    .toList()
             }
             return (porId + projetadas.associateBy { it.id }).values.sortedWith(Faturas.ORDEM)
         }

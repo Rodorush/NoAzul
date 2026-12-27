@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -46,9 +47,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -72,6 +75,8 @@ import br.com.rodorush.noazul.fluxo.Coluna
 import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.fluxo.ContaNaConferencia
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
+import br.com.rodorush.noazul.fluxo.MenorSaldo
+import br.com.rodorush.noazul.fluxo.MenoresSaldos
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
@@ -95,6 +100,9 @@ import org.koin.compose.viewmodel.koinViewModel
 
 private val BRASIL: Locale = Locale.forLanguageTag("pt-BR")
 private val FORMATO_MES = DateTimeFormatter.ofPattern("LLLL 'de' yyyy", BRASIL)
+
+/** Abaixo desta altura, a de um celular deitado, o topo do fluxo de caixa rola com a lista. */
+private const val ALTURA_DO_TOPO_FIXO_DP = 480
 internal val FORMATO_DIA: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM", BRASIL)
 
 /** A tela de lançamentos ligada ao [LancamentosViewModel]. */
@@ -117,6 +125,7 @@ fun LancamentosRota(
         onMesAnterior = viewModel::mesAnterior,
         onProximoMes = viewModel::proximoMes,
         onEscolherConta = viewModel::escolherConta,
+        onAbrirNoDia = viewModel::abrirNoDia,
         onSalvar = viewModel::salvar,
         onRealizar = { viewModel.realizar(it) },
         onConferir = { viewModel.conferir(it) },
@@ -155,6 +164,7 @@ fun LancamentosRota(
  * sinal.
  * @param onConferirConta grava só a âncora da conta do id, para o saldo dela no banco, em centavos, com
  * sinal.
+ * @param onAbrirNoDia mostra a conta do id, ou o total, com `null`, no mês do dia.
  * @param onSalvarCompra grava a compra e devolve o erro que impediu a gravação, ou `null`.
  * @param onAceitarSugestoes grava em cada lançamento a categoria que o app sugere para ele.
  * @param onAceitarSugestoesDasCompras grava em cada compra a categoria que o app sugere para ela.
@@ -172,6 +182,7 @@ fun LancamentosScreen(
     onMesAnterior: () -> Unit,
     onProximoMes: () -> Unit,
     onEscolherConta: (String?) -> Unit,
+    onAbrirNoDia: (String?, LocalDate) -> Unit,
     onSalvar: (Lancamento) -> ErroLancamento?,
     onRealizar: (Lancamento) -> Unit,
     onConferir: (Map<String, Long>) -> Unit,
@@ -257,17 +268,26 @@ fun LancamentosScreen(
                 EstadoLancamentos.SemCasa -> Mensagem(stringResource(R.string.lancamentos_sem_casa), onTentarDeNovo)
                 EstadoLancamentos.Erro -> Mensagem(stringResource(R.string.lancamentos_erro), onTentarDeNovo)
                 is EstadoLancamentos.Pronto -> {
-                    FaixaContas(estado.conferencia, estado.fluxo.conta, onEscolherConta)
-                    FaixaConferencia(
-                        estado.conferencia,
-                        estado.fluxo.conta,
-                        onConferir = { conferindo = estado.fluxo.conta.orEmpty() },
-                    )
-                    if (estado.pendentes > 0) FaixaCaixaDeEntrada(estado.pendentes, onCaixaDeEntrada)
-                    SeletorMes(estado.mes, onMesAnterior, onProximoMes)
+                    val topo: @Composable () -> Unit = {
+                        FaixaContas(estado.conferencia, estado.fluxo.conta, onEscolherConta)
+                        FaixaConferencia(
+                            estado.conferencia,
+                            estado.fluxo.conta,
+                            onConferir = { conferindo = estado.fluxo.conta.orEmpty() },
+                        )
+                        if (estado.pendentes > 0) FaixaCaixaDeEntrada(estado.pendentes, onCaixaDeEntrada)
+                        estado.menores?.let {
+                            FaixaMenorSaldo(it, estado.fluxo.conta, hoje, estado.conferencia.contasSemConferencia, onAbrirNoDia)
+                        }
+                        SeletorMes(estado.mes, onMesAnterior, onProximoMes)
+                    }
+                    // Com o celular deitado, o topo fixo não deixaria lugar para a lista: ele rola junto com ela.
+                    val telaBaixa = LocalConfiguration.current.screenHeightDp < ALTURA_DO_TOPO_FIXO_DP
+                    if (!telaBaixa) topo()
                     ListaLancamentos(
                         estado,
                         hoje,
+                        topo = topo.takeIf { telaBaixa },
                         onEditar = { editando = it },
                         onFatura = { faturaAberta = it },
                         onRealizar = onRealizar,
@@ -447,6 +467,83 @@ private fun FaixaConferencia(conferencia: Conferencia, escolhida: String?, onCon
         TextButton(onClick = onConferir) { Text(stringResource(R.string.conferencia_conferir)) }
     }
 }
+
+/**
+ * O menor saldo até o fim do mês seguinte, onde o casal lê antes de percorrer a lista. No total, uma linha
+ * por conta que fica no vermelho, ou uma só, que diz que nenhuma fica. Com a conta [escolhida], o menor saldo
+ * dela, mesmo positivo. A conta sem conferência não tem linha: a faixa da conferência já diz que falta.
+ *
+ * @param onAbrir abre a conta, ou o total, com `null`, no mês do dia do menor saldo.
+ */
+@Composable
+private fun FaixaMenorSaldo(
+    menores: MenoresSaldos,
+    escolhida: String?,
+    hoje: LocalDate,
+    contasSemConferencia: Int,
+    onAbrir: (String?, LocalDate) -> Unit,
+) {
+    val ate = menores.ate.format(FORMATO_DIA)
+    if (escolhida != null) {
+        menores.contas.firstOrNull { it.conta?.id == escolhida }?.let {
+            val valor = Dinheiro.formatar(it.menor.saldoCentavos)
+            LinhaMenorSaldo(stringResource(R.string.menor_saldo_da_conta, ate, valor, textoDoDia(it.menor.data, hoje)), it, onAbrir)
+        }
+        return
+    }
+    val noVermelho = menores.noVermelho
+    if (noVermelho.isEmpty() && menores.contas.isNotEmpty()) {
+        Text(
+            stringResource(if (contasSemConferencia > 0) R.string.menor_saldo_nenhuma_conferida else R.string.menor_saldo_nenhuma, ate),
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    noVermelho.forEach { LinhaMenorSaldo(textoNoVermelho(it, hoje), it, onAbrir) }
+}
+
+/** Uma linha da [FaixaMenorSaldo], em vermelho quando o saldo fica negativo. Tocar abre a conta no mês do [menor]. */
+@Composable
+private fun LinhaMenorSaldo(texto: String, menor: MenorSaldo, onAbrir: (String?, LocalDate) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button) { onAbrir(menor.conta?.id, menor.menor.data) }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            texto,
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (menor.primeiroNegativo != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        // Só o sinal de que a linha se toca: o texto dela já diz a conta e o dia.
+        Icon(painterResource(R.drawable.ic_proximo), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A conta que fica no vermelho: quando entra, se ainda piora depois, e o menor saldo com o dia. */
+@Composable
+private fun textoNoVermelho(m: MenorSaldo, hoje: LocalDate): String {
+    val nome = m.conta?.nome ?: stringResource(R.string.menor_saldo_total)
+    val valor = Dinheiro.formatar(m.menor.saldoCentavos)
+    val dia = textoDoDia(m.menor.data, hoje)
+    val entra = m.primeiroNegativo
+    return when {
+        m.menor.data == hoje -> stringResource(R.string.menor_saldo_ja_esta, nome, valor)
+        entra == null || entra == m.menor.data -> stringResource(R.string.menor_saldo_fica, nome, valor, dia)
+        entra == hoje -> stringResource(R.string.menor_saldo_ja_no_vermelho, nome, valor, dia)
+        else -> stringResource(R.string.menor_saldo_entra_e_piora, nome, entra.format(FORMATO_DIA), valor, dia)
+    }
+}
+
+/** "hoje", ou "em 11/01". */
+@Composable
+private fun textoDoDia(dia: LocalDate, hoje: LocalDate): String =
+    if (dia == hoje) stringResource(R.string.menor_saldo_hoje) else stringResource(R.string.menor_saldo_no_dia, dia.format(FORMATO_DIA))
 
 /** Quantos avisos do push esperam na caixa de entrada, com o botão que leva a ela. */
 @Composable
@@ -700,11 +797,14 @@ private fun SeletorMes(mes: YearMonth, onMesAnterior: () -> Unit, onProximoMes: 
 /**
  * O fluxo de caixa do mês: o saldo anterior e cada lançamento com a coluna da planilha em que cai
  * e o saldo depois dele.
+ *
+ * @param topo o que rola junto, antes da lista, ou `null` quando fica fixo acima dela.
  */
 @Composable
 private fun ListaLancamentos(
     pronto: EstadoLancamentos.Pronto,
     hoje: LocalDate,
+    topo: (@Composable () -> Unit)?,
     onEditar: (String) -> Unit,
     onFatura: (String) -> Unit,
     onRealizar: (Lancamento) -> Unit,
@@ -728,6 +828,7 @@ private fun ListaLancamentos(
     val rolagem = rememberSaveable(pronto.mes, saver = LazyListState.Saver) { LazyListState() }
     // A margem de baixo deixa o último item livre do botão de adicionar.
     LazyColumn(Modifier.fillMaxSize(), rolagem, contentPadding = PaddingValues(bottom = 88.dp)) {
+        topo?.let { item { Column { it() } } }
         if (comSugestao.size >= SUGESTOES_PARA_ACEITAR_TODAS) {
             item {
                 FaixaSugestoes(comSugestao.size, Modifier.padding(start = 16.dp, end = 8.dp)) { onAceitarSugestoes(comSugestao) }
@@ -887,6 +988,7 @@ private fun LancamentosScreenPreview() {
             onMesAnterior = {},
             onProximoMes = {},
             onEscolherConta = {},
+            onAbrirNoDia = { _, _ -> },
             onSalvar = { null },
             onRealizar = {},
             onConferir = {},

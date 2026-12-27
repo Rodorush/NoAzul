@@ -18,6 +18,8 @@ import br.com.rodorush.noazul.fatura.CompraRepository
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.AncoraRepository
+import br.com.rodorush.noazul.fluxo.MenorSaldo
+import br.com.rodorush.noazul.fluxo.SaldoDoDia
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
@@ -827,6 +829,34 @@ class LancamentosViewModelTest {
         viewModel.voltarAsCompras(faturaDeDezembro())
         repositorio.lancamentos.value = emptyList()
         assertEquals(-23_000L, pronto().fluxo.linhas.single().valor)
+    }
+
+    @Test
+    fun `o menor saldo de cada conta conta a fatura projetada e nao muda com o mes`() = runTest(despachante) {
+        comCompras(doCicloAberto)
+        repositorio.lancamentos.value = listOf(
+            mercado.copy(id = "aluguel", data = LocalDate.of(2027, 1, 5), valorCentavos = -30_000, conta = "corrente"),
+        )
+        observar()
+
+        // R$ 500,00 menos a fatura de 28/12, de R$ 230,00, e o aluguel. Depois vem a de janeiro, R$ 10,00 por 31 dias.
+        val menores = pronto().menores!!
+        assertEquals(LocalDate.of(2027, 1, 31), menores.ate)
+        val esperado = MenorSaldo(corrente, SaldoDoDia(LocalDate.of(2027, 1, 28), 50_000L - 23_000 - 30_000 - 31_000), LocalDate.of(2027, 1, 5))
+        assertEquals(listOf(esperado), menores.noVermelho)
+
+        viewModel.mesAnterior()
+        assertEquals(menores, pronto().menores)
+        viewModel.escolherConta("corrente")
+        assertEquals(menores, pronto().menores)
+
+        viewModel.abrirNoDia("corrente", esperado.menor.data)
+        assertEquals(YearMonth.of(2027, 1), pronto().mes)
+        assertEquals("corrente", pronto().fluxo.conta)
+        assertEquals(esperado.menor.saldoCentavos, pronto().fluxo.saldoFinal)
+        viewModel.abrirNoDia(null, hoje)
+        assertEquals(YearMonth.of(2026, 12), pronto().mes)
+        assertNull(pronto().fluxo.conta)
     }
 
     @Test

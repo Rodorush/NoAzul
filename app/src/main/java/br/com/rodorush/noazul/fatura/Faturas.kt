@@ -47,7 +47,7 @@ data class ItemDaFatura(
  * @property itens as parcelas das compras do ciclo e os créditos de estorno, em ordem de data.
  * @property gravada a fatura que o casal pagou ou corrigiu com o valor do banco, ou `null` enquanto ela
  * é a soma das compras.
- * @property projecao quanto ela deve somar no fechamento, só na que recebe compras hoje
+ * @property projecao quanto ela deve somar no fechamento, só na que recebe compras hoje e nas próximas
  * ([ProjecaoDaFatura.projetar]), ou `null` quando vale o que ela já tem.
  */
 data class Fatura(

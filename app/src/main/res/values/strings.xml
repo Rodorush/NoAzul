@@ -209,6 +209,11 @@
         <item quantity="one">Projetada em %1$s até fechar: %2$s por dia no dia que falta.</item>
         <item quantity="other">Projetada em %1$s até fechar: %2$s por dia nos %3$d dias que faltam.</item>
     </plurals>
+    <!-- A fatura que ainda não abriu: a média conta o ciclo todo dela. -->
+    <plurals name="faturas_projetada_ciclo">
+        <item quantity="one">Projetada em %1$s até fechar: %2$s por dia no dia do ciclo.</item>
+        <item quantity="other">Projetada em %1$s até fechar: %2$s por dia nos %3$d dias do ciclo.</item>
+    </plurals>
     <string name="faturas_valor_gravado">Valor gravado: a compra nova e o estorno deste ciclo não mudam mais a fatura. As compras somam %1$s.</string>
     <string name="faturas_compras">Compras</string>
     <string name="faturas_sem_compras">Nenhuma compra lançada nesta fatura.</string>
@@ -219,6 +224,18 @@
     <string name="faturas_estorno">Estorno: %1$s</string>
     <string name="faturas_voltar_as_compras">Voltar às compras</string>
     <string name="faturas_voltou_as_compras">A fatura voltou à soma das compras.</string>
+
+    <!-- O dia do menor saldo é "hoje" ou "em 11/01", e entra no fim das frases abaixo. -->
+    <string name="menor_saldo_hoje">hoje</string>
+    <string name="menor_saldo_no_dia">em %1$s</string>
+    <string name="menor_saldo_ja_esta">%1$s já está em %2$s</string>
+    <string name="menor_saldo_fica">%1$s fica em %2$s %3$s</string>
+    <string name="menor_saldo_entra_e_piora">%1$s entra no vermelho em %2$s e chega a %3$s %4$s</string>
+    <string name="menor_saldo_ja_no_vermelho">%1$s já está no vermelho e chega a %2$s %3$s</string>
+    <string name="menor_saldo_total">O total das contas</string>
+    <string name="menor_saldo_da_conta">Menor saldo até %1$s: %2$s %3$s</string>
+    <string name="menor_saldo_nenhuma">Nenhuma conta fica no vermelho até %1$s</string>
+    <string name="menor_saldo_nenhuma_conferida">Nenhuma conta conferida fica no vermelho até %1$s</string>
 
     <string name="conferencia_nenhuma">Nenhum saldo conferido</string>
     <string name="conferencia_nenhuma_na_conta">Esta conta ainda não foi conferida.</string>
