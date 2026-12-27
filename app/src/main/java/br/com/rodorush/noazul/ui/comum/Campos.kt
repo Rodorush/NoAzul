@@ -29,6 +29,7 @@ import br.com.rodorush.noazul.R
  * Escolha de um item por id, num menu que abre sob o botão.
  *
  * @param enabled `false` mostra o escolhido sem deixar trocar.
+ * @param sugestao o que aparece entre o rótulo e o botão, como a categoria sugerida.
  */
 @Composable
 internal fun Seletor(
@@ -36,11 +37,13 @@ internal fun Seletor(
     opcoes: List<Pair<String, String>>,
     escolhido: String?,
     enabled: Boolean = true,
+    sugestao: @Composable () -> Unit = {},
     onEscolher: (String) -> Unit,
 ) {
     var aberto by remember { mutableStateOf(false) }
     Column {
         Rotulo(rotulo)
+        sugestao()
         Box {
             OutlinedButton(onClick = { aberto = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                 Text(opcoes.firstOrNull { it.first == escolhido }?.second ?: stringResource(R.string.comum_escolher))

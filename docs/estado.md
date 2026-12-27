@@ -13,7 +13,7 @@ Retrato de 26/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`, na versão do repositório. O Artifact Registry da região apaga as imagens com mais de 1 dia.
   - A casa do casal existe, por enquanto só com o uid do usuário. O segundo membro entra pelo `scripts/casa.mjs adicionar`.
   - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. No fluxo de caixa estão as 5 contas correntes, com a Dinheiro, e 1 das 4 caixinhas, que o casal marcou no app (medido em 26/12/2026). A pessoa do usuário está ligada ao uid dele, e a do segundo membro espera ele entrar no app.
-  - A casa não tem recorrência nem lançamento à mão. Os 45 lançamentos e as 51 compras no cartão vieram do push. 8 dos lançamentos são transferências entre contas da casa, uma delas o saque, e 1 das compras está estornada (medido em 26/12/2026).
+  - A casa não tem recorrência nem lançamento à mão. Os 46 lançamentos e as 52 compras no cartão vieram do push. 8 dos lançamentos são transferências entre contas da casa, uma delas o saque, e 1 das compras está estornada. Só 2 compras têm categoria, e há 4 categorias cadastradas (medido em 26/12/2026).
   - As 4 contas correntes de banco (Bradesco, Inter, Mercado Pago e Nubank) e os 3 cartões (Inter, Mercado Pago e Nubank) têm o banco, e os cartões do Inter e do Nubank, os finais.
   - A casa tem 210 capturas reais, de 13/12 a 26/12: 97 lançadas, 82 ignoradas, 31 duplicadas e nenhuma na caixa de entrada (medido em 26/12/2026). Das duplicadas, 30 são da Carteira do Google: 28 apontam cada uma um aviso de banco diferente, e 2 repetem outra captura da Carteira. A outra é o aviso do segundo banco sobre um Pix entre contas da casa.
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
@@ -31,9 +31,10 @@ Retrato de 26/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - A transferência no formulário do lançamento, com De e Para (`lancamento/Transferencia.kt`). É um lançamento só, gravado na conta do lado do fluxo de caixa. O Pix entre contas do fluxo não muda o total, o aporte tira dele e o resgate põe.
   - As faturas do cartão (`fatura/`). A compra entra pelo tipo "Cartão" do formulário, em `purchases`, com parcelas. A fatura de cada mês é a soma das parcelas do ciclo, calculada no app, no vencimento ou no dia útil seguinte, na conta de débito do cartão. Tocar nela mostra as compras e deixa gravar o valor do banco, que a compra nova do ciclo não muda mais, até "Voltar às compras". A compra estornada sai riscada da soma ou, com a fatura dela já fechada, volta como crédito na que está aberta. A chave "Estornada", no formulário da compra, marca e desmarca à mão.
   - O que vem do push: a compra, o lançamento e a transferência entre contas da casa que a Cloud Function grava aparecem com a marca "push", mudam só a categoria e, na compra, o estorno, e se apagam, com Desfazer.
+  - A categoria sugerida (`sugestao/`), num botão na linha do fluxo de caixa, na compra da fatura e no formulário. Ela sai dos 5 usos mais recentes do mesmo lugar, no nível mais fundo em que eles concordam, e só o toque do casal a grava. A regra mora no app: a versão web precisa dela em TypeScript.
   - A caixa de entrada (`caixadeentrada/`, `ui/caixadeentrada/`), aberta pela faixa "N avisos para ver" do fluxo de caixa. Lista a captura `naoEntendida` e a `semCadastro`, que se lança à mão no formulário do lançamento, com o dia e o título do aviso, se descarta, com Desfazer, ou, a `semCadastro`, se lê de novo.
   - A conferência no topo do fluxo de caixa, de todas as contas ou só da escolhida, com o que o app espera em cada uma e a diferença. A de todas só salva com todos os campos preenchidos e grava a âncora de cada conta e a do caixa todo no fim de ontem, num lote só. A de uma conta grava só a âncora dela e lista os realizados sem conta, para receberem a conta antes de salvar.
-  - A demonstração do build debug (`app/src/debug/`): o app com uma casa inventada, em memória, de onde saem as capturas de tela do README. Nela, lançar e conferir funcionam até ela fechar, sem tocar na casa do casal.
+  - A demonstração do build debug (`app/src/debug/`): o app com uma casa inventada, em memória, de onde saem as capturas de tela do README. Nela, lançar, categorizar e conferir funcionam até ela fechar, sem tocar na casa do casal.
   - No celular do usuário, um build do C2 está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago, Bradesco, XP e Carteira do Google.
   - No OnePlus 5 de teste (Android 10, sem app de banco), onde rodam os testes instrumentados, o build da `main` está logado na conta do usuário, com acesso e bateria liberados.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
@@ -61,7 +62,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Fazer os cartões do C3 que faltam, nesta ordem: categoria aprendida por estabelecimento, projeção da fatura aberta, alerta do menor saldo e autocompletar no lançamento manual.
+1. Fazer os cartões do C3 que faltam, nesta ordem: projeção da fatura aberta, alerta do menor saldo e autocompletar no lançamento manual. O da categoria aprendida por estabelecimento (https://trello.com/c/QQUX7DQm) está em `Em teste`, à espera do OK do usuário.
 2. Abrir o C5.
 3. Com o MVP pronto, começar o uso diário por uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
 
@@ -82,5 +83,6 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 - **Estorno no cartão.** O único aviso real é de uma compra com a fatura ainda aberta, que o app do Mercado Pago risca.
   - **[SUPOSIÇÃO]** Com a fatura já fechada, o banco cobra a compra nela e devolve o valor na que está aberta. Vem do resumo de busca de um [texto do Mercado Pago](https://www.mercadopago.com.br/blog/compra-recusada-cancelada-devolvida). Conferir na fatura do banco no primeiro estorno assim.
   - **[SUPOSIÇÃO]** Na compra parcelada, o banco devolve de uma vez as parcelas já cobradas e cancela as outras. Conferir no primeiro estorno de compra parcelada.
+- **Código da cobrança no nome do lugar.** A categoria sugerida tira a palavra de 5 ou 6 letras e números do fim do nome, vista nos avisos de dois lugares. **[SUPOSIÇÃO]** Ela muda a cada cobrança: só há um aviso real de cada lugar. Conferir na próxima cobrança dos dois. Se ela não mudar, a regra não atrapalha.
 - **Resto da parcela.** A compra parcelada põe o resto dos centavos na primeira parcela. **[SUPOSIÇÃO]** Os bancos fazem igual. Para conferir, comparar com uma fatura real que tenha compra parcelada com valor que não divide por igual.
 - **[SUPOSIÇÃO]** O plano gratuito do Meu Pluggy é para uso pessoal, mas os limites não foram confirmados. Confirmar ao abrir o C4.

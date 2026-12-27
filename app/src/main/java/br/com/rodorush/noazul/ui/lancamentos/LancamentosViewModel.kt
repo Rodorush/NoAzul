@@ -29,6 +29,7 @@ import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
 import br.com.rodorush.noazul.recorrencia.Recorrencias
+import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,6 +63,8 @@ sealed interface EstadoLancamentos {
      * @property faturas as faturas dos cartões, de qualquer mês, que nascem das [compras].
      * @property pendentes quantos avisos do push esperam na caixa de entrada. Fica em 0 se a leitura da
      * caixa falhar, e o fluxo de caixa continua.
+     * @property sugestao a categoria que o histórico da casa sugere para cada lugar. Fica só com o que as
+     * [compras] ensinam se a leitura dos lançamentos com categoria falhar, e o fluxo de caixa continua.
      */
     data class Pronto(
         val hid: String,
@@ -73,6 +76,7 @@ sealed interface EstadoLancamentos {
         val compras: List<Compra> = emptyList(),
         val faturas: List<Fatura> = emptyList(),
         val pendentes: Int = 0,
+        val sugestao: SugestaoDeCategoria = SugestaoDeCategoria(),
     ) : EstadoLancamentos {
 
         /**
@@ -212,6 +216,21 @@ class LancamentosViewModel(
         return null
     }
 
+    /**
+     * Grava em cada um dos [lancamentos] a categoria que o app sugere para ele. O que já tem categoria, ou
+     * não tem sugestão, fica como está. A recusa do servidor chega depois, em [aviso].
+     */
+    fun aceitarSugestoes(lancamentos: List<Lancamento>) {
+        val sugestao = (estado.value as? EstadoLancamentos.Pronto)?.sugestao ?: return
+        lancamentos.forEach { l -> sugestao.para(l)?.let { salvar(l.copy(categoria = it)) } }
+    }
+
+    /** Como [aceitarSugestoes], para as [compras] no cartão. */
+    fun aceitarSugestoesDasCompras(compras: List<Compra>) {
+        val sugestao = (estado.value as? EstadoLancamentos.Pronto)?.sugestao ?: return
+        compras.forEach { c -> sugestao.para(c)?.let { salvarCompra(c.copy(categoria = it)) } }
+    }
+
     /** Apaga a compra manual ou a do push e avisa com a opção de desfazer. */
     fun apagarCompra(compra: Compra) {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return
@@ -321,8 +340,12 @@ class LancamentosViewModel(
                 .catch { }
                 .collect { (lista, contas) -> gerarPendentes(hid, lista, contas) }
         }
-        val doCartao = combine(cadastros.cartoes(hid), compras.todas(hid), repositorio.faturas(hid)) { cartoes, lista, gravadas ->
-            DoCartao(cartoes, lista, Faturas.de(lista, cartoes, gravadas))
+        val categoriasDaCasa = cadastros.categorias(hid)
+        // O repositório registra a falha. Sem os lançamentos, a sugestão aprende só com as compras.
+        val historico = repositorio.comCategoria(hid).catch { emit(emptyList()) }
+        val doCartao = combine(cadastros.cartoes(hid), compras.todas(hid), repositorio.faturas(hid), historico, categoriasDaCasa) {
+                cartoes, lista, gravadas, comCategoria, categorias ->
+            DoCartao(cartoes, lista, Faturas.de(lista, cartoes, gravadas), SugestaoDeCategoria.de(comCategoria, lista, categorias))
         }
         val ancorasDaCasa = ancoras.todas(hid)
         // A conferência lê os lançamentos depois da âncora vigente mais antiga, e os de hoje mesmo
@@ -338,7 +361,7 @@ class LancamentosViewModel(
         // O repositório registra a falha. Sem a contagem, o fluxo de caixa continua.
         val pendentes = caixa.pendentes(hid).map { it.size }.catch { emit(0) }
         val escolha = combine(doCartao, contaEscolhida, pendentes) { d, escolhida, n -> Triple(d, escolhida, n) }
-        combine(contasDaCasa, cadastros.categorias(hid), doMes, lidas, escolha) {
+        combine(contasDaCasa, categoriasDaCasa, doMes, lidas, escolha) {
                 contas, categorias, (m, lista), l, (d, escolhida, n) ->
             uidDoPronto = uid
             val ativas = contas.filter { it.fluxoDeCaixa && !it.arquivada }.map { it.id }
@@ -356,6 +379,7 @@ class LancamentosViewModel(
                 compras = d.compras,
                 faturas = d.faturas,
                 pendentes = n,
+                sugestao = d.sugestao,
             )
         }.collect { send(it) }
     }.catch { emit(EstadoLancamentos.Erro) }
@@ -373,8 +397,13 @@ class LancamentosViewModel(
     /** Se [l] é a fatura de um cartão, que nasce das compras dele. */
     private fun ehFatura(l: Lancamento) = l.natureza == Natureza.FATURA && l.cartao != null
 
-    /** Os cartões da casa, as compras neles e as faturas que nascem delas. */
-    private data class DoCartao(val cartoes: List<Cartao>, val compras: List<Compra>, val faturas: List<Fatura>)
+    /** Os cartões da casa, as compras neles, as faturas que nascem delas e a sugestão, que aprende também com elas. */
+    private data class DoCartao(
+        val cartoes: List<Cartao>,
+        val compras: List<Compra>,
+        val faturas: List<Fatura>,
+        val sugestao: SugestaoDeCategoria,
+    )
 
     /** O que a conferência e o saldo do mês leem além do mês: as âncoras e os lançamentos que movem o saldo. */
     private data class Lidas(

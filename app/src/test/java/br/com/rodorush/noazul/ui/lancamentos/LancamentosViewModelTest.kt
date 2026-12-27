@@ -836,6 +836,73 @@ class LancamentosViewModelTest {
         assertEquals(listOf("casa1" to doPush.copy(categoria = "casa"), "casa1" to doPush), compras.salvas)
     }
 
+    private val transporte = Categoria("transporte", "Transporte")
+    private val taxi = Categoria("taxi", "Táxi", mae = "transporte")
+
+    @Test
+    fun `aceitar a sugestao do lancamento muda so a categoria, no manual e no do push`() = runTest(despachante) {
+        cadastros.categorias.value = listOf(transporte, taxi)
+        // O histórico é de um mês que não está à vista.
+        val antigo = mercado.copy(id = "a1", data = LocalDate.of(2026, 3, 2), descricao = "Caronas", status = StatusLancamento.REALIZADO, categoria = "taxi")
+        val manual = mercado.copy(id = "m2", descricao = "CARONAS")
+        val doPush = manual.copy(id = "cap-x1", descricao = "Caronas CARONAS * PENDING", status = StatusLancamento.REALIZADO, origem = Origem.CAPTURA, captura = "x1")
+        val outro = mercado.copy(id = "m3", descricao = "Livraria")
+        repositorio.lancamentos.value = listOf(antigo, manual, doPush, outro)
+        observar()
+        assertEquals("taxi", pronto().sugestao.para(manual))
+        assertTrue(repositorio.salvos.isEmpty())
+
+        viewModel.aceitarSugestoes(listOf(manual))
+        assertEquals(listOf("casa1" to manual.copy(categoria = "taxi")), repositorio.salvos)
+
+        viewModel.aceitarSugestoes(listOf(doPush, outro, antigo))
+        assertEquals(listOf("casa1" to manual.copy(categoria = "taxi"), "casa1" to doPush.copy(categoria = "taxi")), repositorio.salvos)
+    }
+
+    @Test
+    fun `aceitar a sugestao da compra muda so a categoria, na manual e na do push`() = runTest(despachante) {
+        cadastros.categorias.value = listOf(transporte, taxi)
+        val antiga = feira.copy(id = "a1", data = LocalDate.of(2026, 3, 2), descricao = "Caronas", categoria = "taxi")
+        val manual = feira.copy(id = "c5", descricao = "caronas")
+        val doPush = feira.copy(id = "cap-x2", descricao = "DL *Caronas", origem = Origem.CAPTURA, captura = "x2", estornadaEm = hoje)
+        comCompras(antiga, manual, doPush, farmacia)
+        observar()
+        assertTrue(compras.salvas.isEmpty())
+
+        viewModel.aceitarSugestoesDasCompras(listOf(manual, doPush, farmacia, antiga))
+        assertEquals(listOf("casa1" to manual.copy(categoria = "taxi"), "casa1" to doPush.copy(categoria = "taxi")), compras.salvas)
+    }
+
+    @Test
+    fun `a categoria nova ensina na hora, e a recusa do servidor avisa`() = runTest(despachante) {
+        cadastros.categorias.value = listOf(transporte, taxi)
+        val sem = feira.copy(descricao = "Caronas")
+        comCompras(sem)
+        observar()
+        assertNull(pronto().sugestao.para(sem))
+        viewModel.aceitarSugestoesDasCompras(listOf(sem))
+        assertTrue(compras.salvas.isEmpty())
+
+        compras.lista.value = listOf(sem, sem.copy(id = "c9", categoria = "transporte"))
+        assertEquals("transporte", pronto().sugestao.para(sem))
+        compras.recusar = true
+        viewModel.aceitarSugestoesDasCompras(listOf(sem))
+        assertEquals(AvisoLancamentos.FalhaAoSalvar, viewModel.aviso.value)
+    }
+
+    @Test
+    fun `a falha ao ler o historico nao derruba o fluxo de caixa, e as compras ainda ensinam`() = runTest(despachante) {
+        repositorio.falharHistorico = true
+        cadastros.categorias.value = listOf(transporte, taxi)
+        comCompras(feira.copy(descricao = "Caronas", categoria = "taxi"))
+        val semCategoria = mercado.copy(descricao = "Caronas")
+        repositorio.lancamentos.value = listOf(semCategoria)
+        observar()
+
+        assertEquals(listOf("m1"), pronto().lancamentos.map { it.id })
+        assertEquals("taxi", pronto().sugestao.para(semCategoria))
+    }
+
     private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {
         override val usuario = MutableStateFlow(inicial)
         override suspend fun entrarComGoogle(idToken: String) = Unit
@@ -866,6 +933,7 @@ class LancamentosViewModelTest {
         val salvos = mutableListOf<Pair<String, Lancamento>>()
         val apagados = mutableListOf<Pair<String, String>>()
         var falharLeitura = false
+        var falharHistorico = false
         var recusar = false
 
         override fun doMes(hid: String, mes: YearMonth): Flow<List<Lancamento>> = flow {
@@ -884,6 +952,11 @@ class LancamentosViewModelTest {
 
         override fun faturas(hid: String): Flow<List<Lancamento>> =
             lancamentos.map { lista -> lista.filter { it.natureza == Natureza.FATURA && it.cartao != null } }
+
+        override fun comCategoria(hid: String): Flow<List<Lancamento>> = flow {
+            if (falharHistorico) throw IllegalStateException("leitura falhou")
+            lancamentos.map { lista -> lista.filter { it.categoria != null } }.collect { emit(it) }
+        }
 
         override fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit) {
             if (recusar) aoFalhar() else salvos += hid to lancamento

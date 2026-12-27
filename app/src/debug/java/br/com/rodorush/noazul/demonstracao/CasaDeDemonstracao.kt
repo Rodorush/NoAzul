@@ -79,13 +79,15 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         recorrencia("academia", "Academia", -250_00, RegraDoDia.DIA_FIXO, 25, PICPAY, "saude"),
     )
 
+    /** As sem categoria são de um lugar que já teve uma, para a fatura mostrar as sugeridas. */
     val compras = listOf(
         compra("padaria", 1, "Padaria do Bairro", -32_50, "alimentacao"),
-        compra("posto", 2, "Posto Avenida", -180_00, "combustivel"),
-        compra("mercado", 4, "Supermercado Boa Compra", -412_80, "mercado"),
+        compra("posto", 2, "Posto Avenida", -180_00, categoria = null),
+        compra("mercado", 4, "Supermercado Boa Compra", -412_80, categoria = null),
         compra("livraria", 6, "Livraria Página Um", -89_90, "educacao").copy(estornadaEm = hoje.minusDays(3)),
         compra("farmacia", 9, "Farmácia da Praça", -64_30, "saude", doPush = false),
         compra("mercado-anterior", 32, "Supermercado Boa Compra", -438_20, "mercado"),
+        compra("posto-anterior", 33, "MP *Posto Avenida", -165_00, "combustivel"),
         compra("geladeira", 35, "Geladeira", -3_600_00, "moradia", doPush = false).copy(parcelas = 10),
     )
 
@@ -153,7 +155,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         geradoAte = Recorrencias.horizonte(hoje),
     )
 
-    private fun compra(id: String, diasAtras: Long, loja: String, valorCentavos: Long, categoria: String, doPush: Boolean = true) =
+    private fun compra(id: String, diasAtras: Long, loja: String, valorCentavos: Long, categoria: String?, doPush: Boolean = true) =
         Compra(
             id = id,
             cartao = CARTAO,
@@ -195,9 +197,12 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
             contraConta = para,
         )
 
+    /** A feira e a padaria de agora não têm categoria: a feira de antes e a compra na padaria a sugerem. */
     private fun doPush() = listOf(
         doPush("pix-recebido", 1, "Pix recebido de Carla", 120_00, PICPAY, categoria = null),
-        doPush("feira", 3, "Feira Livre", -58_40, ITAU, "alimentacao"),
+        doPush("feira", 3, "Feira Livre", -58_40, ITAU, categoria = null),
+        doPush("padaria-debito", 5, "PADARIA DO BAIRRO", -18_90, ITAU, categoria = null),
+        doPush("feira-anterior", 10, "Feira Livre", -61_20, ITAU, "alimentacao"),
     )
 
     private fun doPush(id: String, diasAtras: Long, descricao: String, valorCentavos: Long, conta: String, categoria: String?) =

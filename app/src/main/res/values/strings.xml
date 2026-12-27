@@ -160,6 +160,15 @@
     <string name="lancamentos_categoria">Categoria</string>
     <string name="lancamentos_sem_categoria">Sem categoria</string>
     <string name="lancamentos_subcategoria">%1$s › %2$s</string>
+    <!-- A categoria que o app sugere, no botão que a aceita, e o que o leitor de tela diz dele. -->
+    <string name="sugestao_categoria">%1$s?</string>
+    <string name="sugestao_aceitar">Aceitar a categoria sugerida: %1$s</string>
+    <!-- Só aparece com pelo menos duas. -->
+    <plurals name="sugestao_faixa">
+        <item quantity="one">%d categoria sugerida</item>
+        <item quantity="other">%d categorias sugeridas</item>
+    </plurals>
+    <string name="sugestao_aceitar_todas">Aceitar todas</string>
     <string name="lancamentos_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui muda só a categoria.</string>
     <string name="compras_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui mudam só a categoria e o estorno.</string>
     <string name="lancamentos_importado">Veio da planilha. Data, valor e status se corrigem nela, e aqui muda só a categoria.</string>

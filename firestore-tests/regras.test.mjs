@@ -689,6 +689,14 @@ describe('lançamentos', () => {
     assert.deepEqual(snap.docs.map((d) => d.id), ['manual1']);
   });
 
+  test('o membro consulta só os lançamentos com categoria, e quem é de fora não', async () => {
+    await assertSucceeds(gravar('ana', `${T}/n1`, lancamento({ categoria: 'uber' })));
+    const comCategoria = (uid) => getDocs(query(collection(db(uid), T), where('categoria', '>', '')));
+    const snap = await assertSucceeds(comCategoria('bia'));
+    assert.deepEqual(snap.docs.map((d) => d.id), ['n1']);
+    await assertFails(comCategoria('caio'));
+  });
+
   test('o membro cria receita e despesa manuais, previstas ou realizadas', async () => {
     await assertSucceeds(gravar('ana', `${T}/n1`, lancamento()));
     await assertSucceeds(gravar('bia', `${T}/n2`, lancamento({ natureza: 'receita', valorCentavos: 500000, status: 'realizado' })));

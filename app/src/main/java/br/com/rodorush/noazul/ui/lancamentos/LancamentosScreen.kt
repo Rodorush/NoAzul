@@ -79,8 +79,11 @@ import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
+import br.com.rodorush.noazul.ui.comum.BotaoSugestao
+import br.com.rodorush.noazul.ui.comum.FaixaSugestoes
 import br.com.rodorush.noazul.ui.comum.Mensagem
 import br.com.rodorush.noazul.ui.comum.Rotulo
+import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_ACEITAR_TODAS
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import br.com.rodorush.noazul.ui.theme.corDoPrevisto
@@ -120,6 +123,8 @@ fun LancamentosRota(
         onConferirConta = { conta, saldo -> viewModel.conferirConta(conta, saldo) },
         onApagar = viewModel::apagar,
         onSalvarCompra = viewModel::salvarCompra,
+        onAceitarSugestoes = viewModel::aceitarSugestoes,
+        onAceitarSugestoesDasCompras = viewModel::aceitarSugestoesDasCompras,
         onApagarCompra = viewModel::apagarCompra,
         onVoltarAsCompras = viewModel::voltarAsCompras,
         onDesfazer = viewModel::desfazer,
@@ -139,6 +144,9 @@ fun LancamentosRota(
  * A compra no cartão entra pelo mesmo botão de adicionar e não vira linha: a linha é a fatura do
  * cartão, que soma as compras do ciclo. Tocar na fatura mostra as compras e deixa pôr o valor do banco.
  *
+ * A linha sem categoria, de um lugar que já teve uma, mostra a que o app sugere, num botão que a aceita.
+ * Com duas ou mais, o topo da lista aceita todas de uma vez.
+ *
  * Os nomes seguem "Lancamentos" porque a tela nasceu como a lista de lançamentos do mês.
  *
  * @param onEscolherConta mostra só a conta do id, ou o total, com `null`.
@@ -148,6 +156,8 @@ fun LancamentosRota(
  * @param onConferirConta grava só a âncora da conta do id, para o saldo dela no banco, em centavos, com
  * sinal.
  * @param onSalvarCompra grava a compra e devolve o erro que impediu a gravação, ou `null`.
+ * @param onAceitarSugestoes grava em cada lançamento a categoria que o app sugere para ele.
+ * @param onAceitarSugestoesDasCompras grava em cada compra a categoria que o app sugere para ela.
  * @param onVoltarAsCompras apaga o valor gravado da fatura, que volta à soma das compras.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -168,6 +178,8 @@ fun LancamentosScreen(
     onConferirConta: (String, Long) -> Unit,
     onApagar: (Lancamento) -> Unit,
     onSalvarCompra: (Compra) -> ErroCompra?,
+    onAceitarSugestoes: (List<Lancamento>) -> Unit,
+    onAceitarSugestoesDasCompras: (List<Compra>) -> Unit,
     onApagarCompra: (Compra) -> Unit,
     onVoltarAsCompras: (Fatura) -> Unit,
     onDesfazer: () -> Unit,
@@ -253,7 +265,14 @@ fun LancamentosScreen(
                     )
                     if (estado.pendentes > 0) FaixaCaixaDeEntrada(estado.pendentes, onCaixaDeEntrada)
                     SeletorMes(estado.mes, onMesAnterior, onProximoMes)
-                    ListaLancamentos(estado, hoje, onEditar = { editando = it }, onFatura = { faturaAberta = it }, onRealizar = onRealizar)
+                    ListaLancamentos(
+                        estado,
+                        hoje,
+                        onEditar = { editando = it },
+                        onFatura = { faturaAberta = it },
+                        onRealizar = onRealizar,
+                        onAceitarSugestoes = onAceitarSugestoes,
+                    )
                 }
             }
         }
@@ -303,11 +322,12 @@ fun LancamentosScreen(
                 fechar,
                 pronto.fluxo.conta,
                 onSalvarCompra = onSalvarCompra,
+                sugestao = pronto.sugestao,
             )
         } else {
             // O id que saiu da lista não mostra nada, para não virar um lançamento novo.
             pronto.lancamento(id)?.let {
-                DialogoLancamento(it, pronto.cadastros, it.data, hoje, onSalvar, onApagar, fechar)
+                DialogoLancamento(it, pronto.cadastros, it.data, hoje, onSalvar, onApagar, fechar, sugestao = pronto.sugestao)
             }
         }
     }
@@ -324,6 +344,8 @@ fun LancamentosScreen(
                 onVoltarAsCompras = onVoltarAsCompras,
                 onAbrirCompra = { compra -> compraAberta = compra },
                 onFechar = { faturaAberta = null },
+                sugestao = pronto.sugestao,
+                onAceitarSugestoes = onAceitarSugestoesDasCompras,
             )
         }
     }
@@ -342,6 +364,7 @@ fun LancamentosScreen(
                 compraOriginal = it,
                 onSalvarCompra = onSalvarCompra,
                 onApagarCompra = onApagarCompra,
+                sugestao = pronto.sugestao,
             )
         }
     }
@@ -685,8 +708,10 @@ private fun ListaLancamentos(
     onEditar: (String) -> Unit,
     onFatura: (String) -> Unit,
     onRealizar: (Lancamento) -> Unit,
+    onAceitarSugestoes: (List<Lancamento>) -> Unit,
 ) {
     val fluxo = pronto.fluxo
+    val comSugestao = fluxo.linhas.map { it.lancamento }.filter { pronto.sugestao.para(it) != null }
     val faturas = pronto.faturas.associateBy { it.id }
     val planilha = stringResource(R.string.lancamentos_planilha)
     val recorrente = stringResource(R.string.lancamentos_recorrente)
@@ -703,6 +728,11 @@ private fun ListaLancamentos(
     val rolagem = rememberSaveable(pronto.mes, saver = LazyListState.Saver) { LazyListState() }
     // A margem de baixo deixa o último item livre do botão de adicionar.
     LazyColumn(Modifier.fillMaxSize(), rolagem, contentPadding = PaddingValues(bottom = 88.dp)) {
+        if (comSugestao.size >= SUGESTOES_PARA_ACEITAR_TODAS) {
+            item {
+                FaixaSugestoes(comSugestao.size, Modifier.padding(start = 16.dp, end = 8.dp)) { onAceitarSugestoes(comSugestao) }
+            }
+        }
         item { SaldoAnterior(fluxo) }
         if (fluxo.linhas.isEmpty()) {
             item {
@@ -733,9 +763,15 @@ private fun ListaLancamentos(
                     l.conta?.let(nomeDaConta)
                 },
             ).joinToString(" · ")
+            val sugerida = pronto.sugestao.para(l)?.let { nomes[it] }
             ListItem(
                 headlineContent = { Text(l.descricao) },
-                supportingContent = { Text(detalhe) },
+                supportingContent = {
+                    Column {
+                        Text(detalhe)
+                        sugerida?.let { BotaoSugestao(it) { onAceitarSugestoes(listOf(l)) } }
+                    }
+                },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(horizontalAlignment = Alignment.End) {
@@ -847,6 +883,8 @@ private fun LancamentosScreenPreview() {
             onConferirConta = { _, _ -> },
             onApagar = {},
             onSalvarCompra = { null },
+            onAceitarSugestoes = {},
+            onAceitarSugestoesDasCompras = {},
             onApagarCompra = {},
             onVoltarAsCompras = {},
             onDesfazer = {},

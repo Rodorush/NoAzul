@@ -61,8 +61,8 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 | Fluxo de caixa | Fatura do cartão | Conferência |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o saldo negativo em vermelho no aluguel e na fatura e de volta ao positivo no salário"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, e uma compra estornada, riscada"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com uma conta que bate com o app e outra com diferença"> |
-| O saldo depois de cada lançamento, com o negativo em vermelho | As compras que formam a fatura, com parcela e estorno | O saldo de cada conta no banco e a diferença |
+| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o saldo negativo em vermelho no aluguel e na fatura e de volta ao positivo no salário"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, uma compra estornada, riscada, e duas com a categoria sugerida num botão"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com uma conta que bate com o app e outra com diferença"> |
+| O saldo depois de cada lançamento, com o negativo em vermelho | As compras que formam a fatura, com parcela, estorno e a categoria sugerida | O saldo de cada conta no banco e a diferença |
 
 | Caixa de entrada | Recorrências | Cadastros |
 |:---:|:---:|:---:|
@@ -122,6 +122,11 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Apagar:** o lançamento feito à mão ou vindo do push se apaga, e o aviso oferece Desfazer.
 - **Previsto da recorrência:** nasce das [Recorrências](#recorrências), com a marca "recorrente", e se realiza, se edita e se apaga como o lançado à mão. O botão de repetir, na barra, leva às recorrências.
 - **Lançamento do push:** vem do aviso do banco ([Lançamento pelo push](#lançamento-pelo-push)), realizado, com a marca "push". Aqui muda só a categoria: valor, data e descrição são os do aviso. Ele se apaga, com Desfazer.
+- **Categoria sugerida:** o lançamento sem categoria, de um lugar que já teve uma, mostra a que o app sugere num botão, como "Transporte › Uber?". Um toque a grava, e sem ele nada muda. Com duas ou mais à vista, o topo da lista oferece "Aceitar todas". No formulário, o botão só preenche o campo, e o Salvar grava.
+  - O lugar é a descrição, sem diferença de acento nem de maiúscula, e sem o que os bancos põem em volta do nome: o `DL*` ou `MP*` no começo, o `* PENDING` ou o código da cobrança no fim e a palavra repetida (`sugestao/SugestaoDeCategoria.kt`).
+  - Valem os 5 usos mais recentes do lugar que têm categoria, somando os lançamentos e as compras no cartão. Se todos estão na mesma subcategoria, ela é a sugerida. Se estão em subcategorias diferentes da mesma categoria, só a categoria. Se estão em categorias diferentes, nada.
+  - O que entra e o que sai aprendem separados. A categoria arquivada não é sugerida.
+  - A transferência e a fatura ficam sem sugestão. O previsto da recorrência também, até ser realizado: a categoria dele vem da recorrência.
 - **Caixa de entrada:** com aviso do push à espera, uma faixa abaixo da conferência diz quantos são e leva à [Caixa de entrada](#caixa-de-entrada).
 - **Lançamento da planilha:** vem do import ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)), com a marca "planilha". Ele espelha a planilha. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
 - O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas. A transferência é gravada na conta do lado do fluxo de caixa, com a outra em `contraConta`, e o valor leva o sinal dessa conta: o aporte é negativo, e o resgate, positivo (`lancamento/Transferencia.kt`).
@@ -133,7 +138,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Vencimento:** no dia do cartão, no mês do fechamento se o vencimento vem depois dele, e no mês seguinte se não. O dia 31 cai no último dia do mês mais curto. O vencimento fora de dia útil passa para o dia útil seguinte, pelo mesmo calendário das recorrências.
 - **Parcelas:** a compra parcelada põe uma parcela em cada fatura seguida, com o resto dos centavos na primeira. A parcelada que já corria antes do app entra com as parcelas que faltam e a data de hoje.
 - **A linha da fatura:** "Fatura" e o nome do cartão, no vencimento, na conta de débito do cartão, prevista, com "fecha em" ou "fechada em". O valor é a soma das parcelas do ciclo e muda sozinho com a compra nova. O ✓ marca a fatura como paga, como os outros previstos.
-- **Tocar na fatura** mostra o fechamento, o vencimento, a conta de débito e as compras, com a parcela de cada uma. Tocar numa compra a abre para editar ou apagar, com Desfazer. A compra do push tem a marca "push", e nela mudam só a categoria e o estorno.
+- **Tocar na fatura** mostra o fechamento, o vencimento, a conta de débito e as compras, com a parcela e a categoria de cada uma. A compra sem categoria mostra a sugerida, como no [Fluxo de caixa](#fluxo-de-caixa). Tocar numa compra a abre para editar ou apagar, com Desfazer. A compra do push tem a marca "push", e nela mudam só a categoria e o estorno.
 - **Compra estornada:** a que o aviso do banco ou a chave "Estornada", no formulário da compra, marca com o dia do estorno.
   - Se a fatura dela ainda não tinha fechado nesse dia, a compra aparece riscada e sai da soma.
   - Se já tinha, o banco cobra a compra nessa fatura: ela continua lá, com o dia do estorno, e a fatura aberta no dia do estorno ganha a linha "Estorno" e o nome da loja, com o valor positivo.
@@ -380,6 +385,7 @@ NoAzul/
 │   │   ├── fluxo/                Saldo projetado, fluxo do mês, conferência e âncoras
 │   │   ├── fatura/               Compras no cartão, faturas e a validação da compra
 │   │   ├── recorrencia/          Recorrências, dias úteis e a geração do previsto
+│   │   ├── sugestao/             A categoria sugerida para cada lugar
 │   │   ├── di/                   Módulos do Koin
 │   │   └── ui/                   Telas em Compose
 │   ├── src/debug/                Demonstração: o app com uma casa inventada, só no build debug
@@ -487,7 +493,7 @@ São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do ca
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, da conferência, dos dias úteis, da geração do previsto, das faturas, das capturas pendentes, dos view models e da casa inventada da demonstração, em cada dia de um ano.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, da conferência, dos dias úteis, da geração do previsto, das faturas, da categoria sugerida, das capturas pendentes, dos view models e da casa inventada da demonstração, em cada dia de um ano.
 
 O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final, a última linha do fluxo do mês e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
 
@@ -536,7 +542,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 adb shell am start -n br.com.rodorush.noazul/.demonstracao.DemonstracaoActivity
 ```
 
-As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Os lançamentos e as conferências mudam só na memória, até a demonstração fechar. O resto é só de leitura: salvar e apagar não mudam nada.
+As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Os lançamentos, as compras e as conferências mudam só na memória, até a demonstração fechar. O resto é só de leitura: salvar e apagar não mudam nada.
 
 ---
 
@@ -571,7 +577,9 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - A fatura de cada compra sai dos dias de fechamento e vencimento que o cartão tem agora. Mudar um deles leva as compras antigas para outras faturas, e uma fatura já paga pode ser descontada de novo. O formulário do cartão avisa antes de salvar.
 - O estorno de uma parte do valor não tem marca na compra: ele se corrige no valor da fatura.
 - O crédito de estorno que passa das compras da fatura não vai para a seguinte: a fatura fica em zero.
-- O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje.
+- O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje. Lê também todos os lançamentos com categoria, para sugerir a de cada lugar.
+- O lugar que cada banco escreve de um jeito, fora os formatos já tratados, conta como lugares diferentes, e cada nome aprende a sua categoria.
+- A caixa de entrada não sugere categoria: o formulário dela abre com o título do aviso, e não com o nome do lugar. O que sai dela recebe a sugestão no fluxo de caixa.
 - O Pix entre contas da casa avisado por um banco só supõe que o dinheiro saiu da conta corrente que a outra pessoa tem no app. Se ele saiu de uma conta fora do app, o saldo dela fica errado: apagar a transferência e lançar a receita à mão. O Nubank não avisa o Pix enviado, e o Bradesco avisa os dois lados.
 - O Pix da casa cujos dois avisos chegam com mais de 5 min entre eles pode contar duas vezes, quando cada pessoa tem uma conta corrente só. Com mais de uma, o segundo aviso vai para a caixa de entrada.
 - A recorrência tem valor fixo, e só receita e despesa se repetem. O valor pela média e a detecção da recorrência no histórico ficam para depois de alguns meses de uso.

@@ -35,11 +35,14 @@ import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
+import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.CampoData
 import br.com.rodorush.noazul.ui.comum.CampoDescricao
 import br.com.rodorush.noazul.ui.comum.Opcoes
 import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.Seletor
+import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.comum.opcoesDeCategoria
 import br.com.rodorush.noazul.ui.comum.opcoesDeConta
 import br.com.rodorush.noazul.ui.comum.opcoesDeTransferencia
@@ -63,6 +66,8 @@ import java.time.LocalDate
  * @param aviso o texto da notificação que o lançamento novo resolve, mostrado no topo para o casal ler o
  * valor, ou `null` fora da caixa de entrada. O app não interpreta o texto: quem interpreta é a Cloud
  * Function.
+ * @param sugestao a categoria de cada lugar. Enquanto o campo está sem categoria, a do lugar da descrição
+ * aparece num botão, que só preenche o campo: quem grava é o Salvar.
  */
 @Composable
 internal fun DialogoLancamento(
@@ -79,6 +84,7 @@ internal fun DialogoLancamento(
     onApagarCompra: (Compra) -> Unit = {},
     descricaoInicial: String = "",
     aviso: String? = null,
+    sugestao: SugestaoDeCategoria = SugestaoDeCategoria(),
 ) {
     val importado = original?.origem == Origem.IMPORT
     val doPush = original?.origem == Origem.CAPTURA || compraOriginal?.origem == Origem.CAPTURA
@@ -215,11 +221,22 @@ internal fun DialogoLancamento(
                 }
                 // A transferência não é receita nem despesa. Só a que não se edita mostra a categoria, que é o que muda nela.
                 if (!transferencia || soCategoria) {
+                    val previstoDaRecorrencia = SugestaoDeCategoria.previstoDaRecorrencia(original?.recorrencia, statusEfetivo)
+                    val sugerida = when {
+                        categoria.isNotEmpty() -> null
+                        naCompra -> sugestao.paraCompra(descricao)
+                        else -> sugestao.paraLancamento(descricao, natureza, previstoDaRecorrencia)
+                    }
+                    val nomeDaSugerida = nomesDasCategorias(cadastros.categorias)[sugerida]
                     Seletor(
                         stringResource(R.string.lancamentos_categoria),
                         listOf("" to stringResource(R.string.lancamentos_sem_categoria)) +
                             opcoesDeCategoria(cadastros.categorias, original?.categoria ?: compraOriginal?.categoria),
                         categoria,
+                        // Acima do botão, para aparecer sem rolar: a categoria é o último campo.
+                        sugestao = {
+                            if (sugerida != null && nomeDaSugerida != null) BotaoSugestao(nomeDaSugerida) { categoria = sugerida }
+                        },
                     ) { categoria = it }
                 }
                 val texto = when {

@@ -32,8 +32,8 @@ import org.koin.dsl.module
 
 /**
  * Os repositórios do app trocados pelos da [casa] inventada, para entrar depois do `appModule`, que
- * eles substituem. Os lançamentos e as âncoras mudam só na memória, até a demonstração fechar, para a
- * conferência se testar no aparelho sem tocar na casa do casal. O resto é só de leitura: salvar, apagar e
+ * eles substituem. Os lançamentos, as compras e as âncoras mudam só na memória, até a demonstração fechar,
+ * para o app se testar no aparelho sem tocar na casa do casal. O resto é só de leitura: salvar, apagar e
  * sair não mudam nada. Nada chega ao Firebase.
  */
 internal fun moduloDeDemonstracao(casa: CasaDeDemonstracao): Module = module {
@@ -79,6 +79,7 @@ private class LancamentosDeDemonstracao(casa: CasaDeDemonstracao) : LancamentoRe
     override fun depoisDe(hid: String, data: LocalDate) = filtrados { it.data.isAfter(data) }
     override fun previstos(hid: String) = filtrados { it.status == StatusLancamento.PREVISTO }
     override fun faturas(hid: String) = filtrados { it.natureza == Natureza.FATURA && it.cartao != null }
+    override fun comCategoria(hid: String) = filtrados { it.categoria != null }
 
     override fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit) {
         val gravado = if (lancamento.id.isEmpty()) lancamento.copy(id = "novo-${++novos}") else lancamento
@@ -109,10 +110,19 @@ private class RecorrenciasDeDemonstracao(private val casa: CasaDeDemonstracao) :
     override fun gerar(hid: String, id: String, contas: List<Conta>, hoje: LocalDate, aoTerminar: () -> Unit) = aoTerminar()
 }
 
-private class ComprasDeDemonstracao(private val casa: CasaDeDemonstracao) : CompraRepository {
-    override fun todas(hid: String) = flowOf(casa.compras)
-    override fun salvar(hid: String, compra: Compra, aoFalhar: () -> Unit) = Unit
-    override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) = Unit
+private class ComprasDeDemonstracao(casa: CasaDeDemonstracao) : CompraRepository {
+    private val compras = MutableStateFlow(casa.compras)
+    private var novas = 0
+
+    override fun todas(hid: String): Flow<List<Compra>> = compras
+
+    override fun salvar(hid: String, compra: Compra, aoFalhar: () -> Unit) {
+        val gravada = if (compra.id.isEmpty()) compra.copy(id = "nova-${++novas}") else compra
+        compras.update { lista -> lista.filter { it.id != gravada.id } + gravada }
+    }
+
+    override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) =
+        compras.update { lista -> lista.filter { it.id != id } }
 }
 
 private class CaixaDeEntradaDeDemonstracao(private val casa: CasaDeDemonstracao) : CaixaDeEntradaRepository {

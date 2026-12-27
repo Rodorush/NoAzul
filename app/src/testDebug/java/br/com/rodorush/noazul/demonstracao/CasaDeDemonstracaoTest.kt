@@ -10,6 +10,7 @@ import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.recorrencia.Recorrencias
 import br.com.rodorush.noazul.recorrencia.ValidacaoRecorrencia
+import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import java.time.LocalDate
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
@@ -55,6 +56,22 @@ class CasaDeDemonstracaoTest {
         assertEquals("$hoje", 1_850_00L, fluxo.saldoAnterior)
         assertTrue("$hoje", fluxo.linhas.first().saldo!! < 0)
         assertTrue("$hoje", fluxo.saldoFinal!! > 0)
+    }
+
+    @Test
+    fun `a lista e a fatura tem categoria sugerida`() = emCadaDia { hoje, casa ->
+        val sugestao = SugestaoDeCategoria.de(casa.lancamentos, casa.compras, casa.cadastros.categorias)
+
+        assertEquals(
+            "$hoje",
+            mapOf("cap-feira" to "alimentacao", "cap-padaria-debito" to "alimentacao"),
+            casa.lancamentos.mapNotNull { l -> sugestao.para(l)?.let { l.id to it } }.toMap(),
+        )
+        assertEquals(
+            "$hoje",
+            mapOf("posto" to "combustivel", "mercado" to "mercado"),
+            casa.compras.mapNotNull { c -> sugestao.para(c)?.let { c.id to it } }.toMap(),
+        )
     }
 
     /** Os lançamentos da casa com as faturas que ainda são a soma das compras, como no fluxo de caixa. */
