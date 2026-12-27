@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { BANCOS, descricaoSugerida, type Pendente } from '../../regras/pendente.ts';
+import { Painel } from '../comum/Painel.tsx';
 import { diaEHora } from '../formatos.ts';
-import { Painel } from './Painel.tsx';
 import { textoDoMotivo } from './textos.ts';
 
 type Props = {

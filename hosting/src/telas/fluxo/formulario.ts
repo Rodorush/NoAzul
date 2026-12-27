@@ -1,9 +1,11 @@
 import type { Item } from '../../casa/gravacao.ts';
-import { type Dia, ehDia, type Mes, mesDe } from '../../regras/dias.ts';
+import { type Dia, type Mes, mesDe } from '../../regras/dias.ts';
 import { centavosDe, paraEditar } from '../../regras/dinheiro.ts';
 import type { Cartao, Categoria, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
 import { deEPara, transferencia } from '../../regras/transferencia.ts';
 import { parcelasValidas } from '../../regras/validacao.ts';
+import type { Opcao } from '../comum/campos.tsx';
+import { dataValida } from '../comum/datas.ts';
 import { nomesDasCategorias } from './textos.ts';
 
 /* O formulário do lançamento e da compra no cartão, sem a tela: o que cada campo guarda e o que sai dele. */
@@ -87,14 +89,6 @@ export function parcelasDe({ parcelas }: Campos): number | null {
   return /^\d+$/.test(limpas) && parcelasValidas(Number(limpas)) ? Number(limpas) : null;
 }
 
-/** Se o [texto] do campo de data é um dia de verdade. O ano digitado pela metade, como "0202", não é. */
-export function dataValida(texto: string): boolean {
-  return ehDia(texto) && texto >= DATA_MIN && texto <= DATA_MAX;
-}
-
-export const DATA_MIN: Dia = '2000-01-01';
-export const DATA_MAX: Dia = '2099-12-31';
-
 /** Se os [campos] têm o que o Salvar precisa. O resto a validação confere ao salvar. */
 export function podeSalvar(campos: Campos, original: Item | null): boolean {
   if (campos.estornadaEm !== null && !dataValida(campos.estornadaEm)) return false;
@@ -152,9 +146,6 @@ export function itemDe(campos: Campos, id: string, original: Item | null, contas
   };
   return { parte: 'lancamentos', valor };
 }
-
-/** Uma escolha de uma lista: o id, ou `''` para nenhuma, e o nome. */
-export type Opcao = { id: string; nome: string };
 
 /** Os cartões ativos da casa, mais o [atual] se ele foi arquivado. */
 export function opcoesDeCartao(cartoes: readonly Cartao[], atual: string | null): Opcao[] {

@@ -14,12 +14,12 @@ import { hojeNoAparelho } from '../../regras/dias.ts';
 import { centavosComSinalDe, trocarSinal } from '../../regras/dinheiro.ts';
 import type { Conta, Lancamento } from '../../regras/modelos.ts';
 import type { Movimento } from '../../regras/saldoProjetado.ts';
+import { CampoDeTexto } from '../comum/campos.tsx';
+import { type Alvo, textoSumiu } from '../comum/mensagens.ts';
+import { Painel } from '../comum/Painel.tsx';
+import { useEnvio } from '../comum/useEnvio.ts';
 import { diaEMes, reais } from '../formatos.ts';
-import { CampoDeTexto } from './campos.tsx';
-import { type Alvo, textoSumiu } from './mensagens.ts';
-import { Painel } from './Painel.tsx';
 import { textoDaDiferenca, textoDaDiferencaTotal, textoDoEsperado } from './textos.ts';
-import { useEnvio } from './useEnvio.ts';
 
 const DO_SALDO: Alvo = { parte: 'saldo' };
 

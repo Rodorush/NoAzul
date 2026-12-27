@@ -12,21 +12,21 @@ import { descricaoSugerida, diaDoAviso, idDoLancamento, type Pendente } from '..
 import { realizado } from '../../regras/realizar.ts';
 import { sugestaoDe } from '../../regras/sugestaoDeCategoria.ts';
 import { validarLancamento } from '../../regras/validacao.ts';
+import { BarraDeAviso, useAvisos } from '../comum/BarraDeAviso.tsx';
+import { type Acao, type Alvo, textoDaFalha, textoDasNaoAceitas, textoDoErro } from '../comum/mensagens.ts';
+import { usePaineis } from '../comum/usePaineis.ts';
 import { mesPorExtenso } from '../formatos.ts';
 import { AvisosDeSaldo } from './AvisosDeSaldo.tsx';
-import { BarraDeAviso, useAvisos } from './BarraDeAviso.tsx';
 import { Contas } from './Contas.tsx';
-import { Formulario } from './Formulario.tsx';
 import { type Campos, camposNovos, diaDoNovo } from './formulario.ts';
+import { Formulario } from './Formulario.tsx';
 import { ListaDoMes } from './ListaDoMes.tsx';
-import { type Acao, type Alvo, textoDaFalha, textoDasNaoAceitas, textoDoErro } from './mensagens.ts';
 import { PainelDaCaixa } from './PainelDaCaixa.tsx';
 import { PainelDaConferencia } from './PainelDaConferencia.tsx';
 import { PainelDaFatura } from './PainelDaFatura.tsx';
-import { FaixaDeSugestoes } from './Sugestoes.tsx';
 import { type SugestaoNaTela, sugestoesPara } from './sugestoes.ts';
+import { FaixaDeSugestoes } from './Sugestoes.tsx';
 import { type LinhaNaTela, linhaNaTela, nomesDe, textoDosPendentes } from './textos.ts';
-import { usePaineis } from './usePaineis.ts';
 
 const DO_AVISO: Alvo = { parte: 'aviso' };
 

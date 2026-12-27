@@ -6,7 +6,6 @@ import {
   camposDe,
   camposNovos,
   comTipo,
-  dataValida,
   diaDoNovo,
   itemDe,
   opcoesDeCartao,
@@ -146,10 +145,6 @@ describe('o Salvar', () => {
     const doPush = compra({ origem: 'captura' });
     expect(podeSalvar({ ...camposDe(doPush), estornadaEm: '' }, doPush)).toBe(false);
   });
-});
-
-test('a data vai de 2000 a 2099, e tem de existir', () => {
-  expect(['1999-12-31', '2000-01-01', '2099-12-31', '2100-01-01', '2026-02-30', ''].map(dataValida)).toEqual([false, true, true, false, false, false]);
 });
 
 describe('as opções', () => {

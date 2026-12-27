@@ -1,8 +1,11 @@
 import { type InputHTMLAttributes, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { DESCRICAO_MAX } from '../../regras/validacao.ts';
-import { DATA_MAX, DATA_MIN, dataValida, type Opcao } from './formulario.ts';
+import { DATA_MAX, DATA_MIN, dataValida } from './datas.ts';
 
 /* Os campos dos formulários. A dica e o erro ficam ligados ao campo, para o leitor de tela os dizer com ele. */
+
+/** Uma escolha de uma lista: o id, ou `''` para nenhuma, e o nome. */
+export type Opcao = { id: string; nome: string };
 
 type PropsDoTexto = {
   rotulo: string;

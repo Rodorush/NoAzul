@@ -7,12 +7,15 @@ import type { Casa } from '../../regras/modelos.ts';
 import type { Pendente } from '../../regras/pendente.ts';
 import { type Sugestao, sugerida } from '../../regras/sugestaoDeCategoria.ts';
 import { PARCELAS_MAX, validarCompra, validarLancamento } from '../../regras/validacao.ts';
-import { CampoDaDescricao, CampoDeData, CampoDeTexto, CampoDoValor, Escolha, Selecao, STATUS } from './campos.tsx';
+import { CampoDaDescricao, CampoDeData, CampoDeTexto, CampoDoValor, Escolha, Selecao, STATUS } from '../comum/campos.tsx';
+import { dataValida } from '../comum/datas.ts';
+import { type Alvo, textoDoErro, textoDoErroDaCompra, textoSumiu } from '../comum/mensagens.ts';
+import { Painel } from '../comum/Painel.tsx';
+import { useEnvio } from '../comum/useEnvio.ts';
 import {
   type Campos,
   camposDe,
   comTipo,
-  dataValida,
   itemDe,
   opcoesDeCartao,
   opcoesDeCategoria,
@@ -23,11 +26,8 @@ import {
   soCategoria,
   statusDe,
 } from './formulario.ts';
-import { type Alvo, textoDoErro, textoDoErroDaCompra, textoSumiu } from './mensagens.ts';
-import { Painel } from './Painel.tsx';
 import { BotaoDaSugestao } from './Sugestoes.tsx';
 import { type Nomes, TEXTO_DO_TIPO, textoDasParcelas, textoDoEstorno, textoDoLugar } from './textos.ts';
-import { useEnvio } from './useEnvio.ts';
 
 type Props = {
   /** O id do documento. O novo já nasce com ele, para salvar de novo não criar outro. */
