@@ -196,7 +196,17 @@ describe('a fatura', () => {
 });
 
 describe('a conferência', () => {
-  const base: Conferencia = { contas: [], total: 0, conferidaEm: '2026-12-08', emDiasDiferentes: false, contasSemConferencia: 0 };
+  const base: Conferencia = {
+    hoje: '2026-12-10',
+    contas: [],
+    total: 0,
+    conferidaEm: '2026-12-08',
+    emDiasDiferentes: false,
+    contasSemConferencia: 0,
+    semConta: 0,
+    realizadosSemConta: [],
+    movidoHojeSemAncora: 0,
+  };
 
   test('no total', () => {
     expect(textoDaConferencia(base, null)).toBe('No banco hoje, pelo app. Conferido em 08/12.');
@@ -208,8 +218,8 @@ describe('a conferência', () => {
 
   test('numa conta, vale o dia dela, mesmo com as outras em dias diferentes', () => {
     const contas = [
-      { conta: conta('c1', 'Corrente'), esperadoNoBanco: 0, conferidaEm: '2026-12-09' },
-      { conta: conta('c2', 'Carteira'), esperadoNoBanco: null, conferidaEm: null },
+      { conta: conta('c1', 'Corrente'), esperadoNoBanco: 0, conferidaEm: '2026-12-09', movidoHoje: 0 },
+      { conta: conta('c2', 'Carteira'), esperadoNoBanco: null, conferidaEm: null, movidoHoje: 0 },
     ];
     expect(textoDaConferencia({ ...base, contas, emDiasDiferentes: true }, 'c1')).toBe('No banco hoje, pelo app. Conferido em 09/12.');
     expect(textoDaConferencia({ ...base, contas }, 'c2')).toBe('Esta conta ainda não foi conferida.');

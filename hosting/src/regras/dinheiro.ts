@@ -28,6 +28,28 @@ function separar(limpo: string): [reais: string, centavos: string] {
   return [limpo, ''];
 }
 
+/**
+ * Centavos de um saldo digitado, que pode ser negativo: o "-" vem no começo, antes ou depois do "R$". O resto
+ * segue [centavosDe].
+ *
+ * @returns os centavos com o sinal, ou `null` se o texto não é um valor.
+ */
+export function centavosComSinalDe(texto: string): number | null {
+  const limpo = texto.replaceAll('R$', '').replaceAll(/\s/g, '');
+  const centavos = centavosDe(limpo.replace(/^-/, ''));
+  if (centavos === null) return null;
+  return limpo.startsWith('-') ? 0 - centavos : centavos;
+}
+
+/**
+ * O saldo digitado com o sinal trocado, para o teclado que não tem a tecla "-". O campo vazio fica com o "-" à
+ * espera do valor. Vale para o que [centavosComSinalDe] lê, com o "-" antes ou depois do "R$".
+ */
+export function trocarSinal(texto: string): string {
+  const negativo = texto.replaceAll('R$', '').trimStart().startsWith('-');
+  return negativo ? texto.replace('-', '') : `-${texto.trimStart()}`;
+}
+
 /** O valor sem sinal e sem milhar, para editar: "1234,56". */
 export function paraEditar(centavos: number): string {
   const digitos = String(Math.abs(centavos)).padStart(3, '0');

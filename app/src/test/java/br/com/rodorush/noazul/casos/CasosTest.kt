@@ -75,9 +75,17 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "saldo" -> JSONArray(objetos(esperado as JSONArray).map(::saldo))
         "fluxo" -> JSONArray(objetos(esperado as JSONArray).map(::fluxo))
         "menores" -> menores(requireNotNull(hoje) { "falta o hoje" })
-        "conferencia" -> conferencia(requireNotNull(hoje) { "falta o hoje" })
+        "conferencia" -> conferencia(conferenciaDeHoje())
+        "aConferir" -> aConferir(conferenciaDeHoje())
+        "conferir" -> JSONArray(objetos(esperado as JSONArray).map { conferir(conferenciaDeHoje(), it) })
         "valorDigitado" -> JSONObject().apply {
             for (texto in campos(esperado as JSONObject)) put(texto, Dinheiro.centavosDe(texto) ?: JSONObject.NULL)
+        }
+        "saldoDigitado" -> JSONObject().apply {
+            for (texto in campos(esperado as JSONObject)) put(texto, Dinheiro.centavosComSinalDe(texto) ?: JSONObject.NULL)
+        }
+        "trocarSinal" -> JSONObject().apply {
+            for (texto in campos(esperado as JSONObject)) put(texto, Dinheiro.trocarSinal(texto))
         }
         "valorParaEditar" -> JSONObject().apply {
             for (centavos in campos(esperado as JSONObject)) put(centavos, Dinheiro.paraEditar(centavos.toLong()))
@@ -255,14 +263,35 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             )
     }
 
-    private fun conferencia(hoje: LocalDate): JSONObject {
-        val c = Conferencia.de(ancoras, comFaturas, contas, hoje)
-        return JSONObject()
-            .put("contas", JSONArray(c.contas.map { JSONArray(listOf(it.conta.id, it.esperadoNoBanco, it.conferidaEm?.toString())) }))
-            .put("total", c.total)
-            .put("conferidaEm", c.conferidaEm?.toString())
-            .put("emDiasDiferentes", c.emDiasDiferentes.takeIf { it })
-            .put("semConferencia", c.contasSemConferencia.takeIf { it > 0 })
+    private fun conferenciaDeHoje() = Conferencia.de(ancoras, comFaturas, contas, requireNotNull(hoje) { "falta o hoje" })
+
+    private fun conferencia(c: Conferencia) = JSONObject()
+        .put("contas", JSONArray(c.contas.map { JSONArray(listOf(it.conta.id, it.esperadoNoBanco, it.conferidaEm?.toString())) }))
+        .put("total", c.total)
+        .put("conferidaEm", c.conferidaEm?.toString())
+        .put("emDiasDiferentes", c.emDiasDiferentes.takeIf { it })
+        .put("semConferencia", c.contasSemConferencia.takeIf { it > 0 })
+
+    private fun aConferir(c: Conferencia) = JSONObject()
+        .put("semConta", c.semConta)
+        .put("lancamentos", JSONArray(c.realizadosSemConta.map { it.id }))
+
+    /** Sem a "conta", a conferência é a de todas, que só grava com o saldo de cada uma. */
+    private fun conferir(c: Conferencia, pergunta: JSONObject): JSONObject {
+        val conta = pergunta.textoOuNull("conta")
+        val saldos = pergunta.getJSONObject("saldos").let { s -> campos(s).associateWith { s.getLong(it) } }
+        val diferencas = JSONObject().apply {
+            for ((id, saldo) in saldos) put(id, c.contas.single { it.conta.id == id }.diferenca(saldo) ?: JSONObject.NULL)
+        }
+        val novas = when {
+            conta != null -> listOf(c.novaAncora(conta, saldos.getValue(conta)))
+            c.contas.all { it.conta.id in saldos } -> c.novasAncoras(saldos)
+            else -> null
+        }
+        return copia(pergunta, "conta", "saldos")
+            .put("diferencas", diferencas)
+            .put("diferencaTotal", if (conta == null) c.diferencaTotal(saldos) else null)
+            .put("grava", novas?.let { lista -> JSONArray(lista.map { JSONArray(listOf(it.conta, "${it.data}", it.valorCentavos)) }) })
     }
 
     private fun transferencia(pergunta: JSONObject): JSONObject {

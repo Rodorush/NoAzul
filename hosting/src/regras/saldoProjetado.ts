@@ -96,7 +96,7 @@ export function ancorasVigentes(ancoras: readonly Ancora[], caixa: ReadonlySet<s
  * Quanto [l] move em cada conta do fluxo de caixa: o valor na conta dele e, na transferência, o contrário na
  * contraConta. A conta `null` é o caixa todo. A conta fora de [caixa] não entra.
  */
-function efeitosNoCaixa(l: Lancamento, caixa: ReadonlySet<string>): { conta: string | null; valor: number }[] {
+export function efeitosNoCaixa(l: Lancamento, caixa: ReadonlySet<string>): { conta: string | null; valor: number }[] {
   const efeitos = [];
   if (l.conta === null || caixa.has(l.conta)) efeitos.push({ conta: l.conta, valor: l.valorCentavos });
   if (l.natureza === 'transferencia' && l.contraConta !== null && caixa.has(l.contraConta)) {

@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { casaNoDia, movimentoDe } from './casaNoDia.ts';
-import type { Conferencia } from './conferencia.ts';
+import { type Conferencia, diferenca, diferencaTotal, novaAncora, novasAncoras } from './conferencia.ts';
 import type { Dia, Mes } from './dias.ts';
 import { feriados, proximoUtil } from './diasUteis.ts';
-import { centavosDe, paraEditar } from './dinheiro.ts';
+import { centavosComSinalDe, centavosDe, paraEditar, trocarSinal } from './dinheiro.ts';
 import { documentoDaCompra, documentoDoLancamento } from './documento.ts';
 import { aberta, type Fatura, faturasDe } from './faturas.ts';
 import { desde, fluxoDoMes } from './fluxoDoMes.ts';
@@ -109,6 +109,13 @@ function resultado(caso: Json, esperado: Json): Json {
     fluxo: (perguntas: { mes: Mes; conta?: string }[]) => perguntas.map((p) => fluxo(movimento, p.mes, p.conta ?? null)),
     menores: () => menores(comHoje().menores, comHoje().hoje, (caso.noBanco ?? {}) as Record<string, number>),
     conferencia: () => conferencia(comHoje().conferencia),
+    aConferir: () => {
+      const { semConta, realizadosSemConta } = comHoje().conferencia;
+      return { semConta, lancamentos: realizadosSemConta.map((l) => l.id) };
+    },
+    conferir: (perguntas: PerguntaDaConferencia[]) => perguntas.map((p) => conferir(comHoje().conferencia, p)),
+    saldoDigitado: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, centavosComSinalDe(texto)])),
+    trocarSinal: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, trocarSinal(texto)])),
     valorDigitado: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, centavosDe(texto)])),
     valorParaEditar: (valores: Json) => Object.fromEntries(Object.keys(valores).map((v) => [v, paraEditar(Number(v))])),
     transferencia: (perguntas: PerguntaDeTransferencia[]) =>
@@ -259,6 +266,27 @@ function conferencia(c: Conferencia) {
     ...(c.conferidaEm !== null && { conferidaEm: c.conferidaEm }),
     ...(c.emDiasDiferentes && { emDiasDiferentes: true }),
     ...(c.contasSemConferencia > 0 && { semConferencia: c.contasSemConferencia }),
+  };
+}
+
+type PerguntaDaConferencia = { conta?: string; saldos: Record<string, number> };
+
+/** Sem a [conta], a conferência é a de todas, que só grava com o saldo de cada uma. */
+function conferir(c: Conferencia, { conta, saldos: digitados }: PerguntaDaConferencia) {
+  const saldos = new Map(Object.entries(digitados));
+  const daConta = (id: string) => {
+    const achada = c.contas.find((outra) => outra.conta.id === id);
+    if (achada === undefined) throw new Error(`falta ${id} na conferência`);
+    return achada;
+  };
+  const doTotal = conta === undefined ? diferencaTotal(c, saldos) : null;
+  const novas = conta === undefined ? novasAncoras(c, saldos) : [novaAncora(c, daConta(conta), digitados[conta])];
+  return {
+    ...(conta !== undefined && { conta }),
+    saldos: digitados,
+    diferencas: Object.fromEntries([...saldos].map(([id, saldo]) => [id, diferenca(daConta(id), saldo)])),
+    ...(doTotal !== null && { diferencaTotal: doTotal }),
+    ...(novas !== null && { grava: novas.map((a) => [a.conta, a.data, a.valorCentavos]) }),
   };
 }
 

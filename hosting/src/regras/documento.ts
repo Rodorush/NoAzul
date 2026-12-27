@@ -1,4 +1,4 @@
-import type { Compra, Lancamento } from './modelos.ts';
+import type { Ancora, Compra, Lancamento } from './modelos.ts';
 
 /*
  * Os documentos do Firestore, com os campos que `firestore.rules` aceita. O id não vai, porque é o do
@@ -14,6 +14,15 @@ export function documentoDoLancamento({ id: _, ...campos }: Lancamento): Documen
 
 export function documentoDaCompra({ id: _, ...campos }: Compra): Documento {
   return semVazios(campos);
+}
+
+export function documentoDaAncora(ancora: Ancora): Documento {
+  return semVazios(ancora);
+}
+
+/** O id da âncora junta a conta e a data: conferir de novo no mesmo dia troca a daquele dia. */
+export function idDaAncora({ conta, data }: Ancora): string {
+  return conta === null ? `caixa-${data}` : `conta-${conta}-${data}`;
 }
 
 function semVazios(campos: Record<string, Valor | null>): Documento {
