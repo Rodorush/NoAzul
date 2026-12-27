@@ -34,12 +34,15 @@ android {
     }
 }
 
-// O teste de aceitação do saldo projetado lê a planilha real, fora do git: sem esta entrada, o Gradle
-// daria o teste como em dia depois de a planilha mudar.
+// Os testes leem a planilha real, fora do git, e os casos divididos com a página web: sem estas entradas, o
+// Gradle daria o teste como em dia depois de um deles mudar.
 tasks.withType<Test>().configureEach {
     inputs.files(rootProject.file("dados-reais/planilha.json"))
         .withPropertyName("planilhaReal")
         .withPathSensitivity(PathSensitivity.NONE)
+    inputs.dir(rootProject.file("casos"))
+        .withPropertyName("casos")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 dependencies {

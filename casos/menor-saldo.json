@@ -1,0 +1,395 @@
+{
+  "sobre": "O menor saldo de cada conta até o fim do mês seguinte, como [dia, saldo], e o aviso das que ficam no vermelho. \"noBanco\" é o saldo que o banco mostra hoje.",
+  "casa": {
+    "hoje": "2026-12-10",
+    "contas": [
+      { "id": "corrente", "tipo": "caixa" },
+      { "id": "carteira", "tipo": "caixa" }
+    ],
+    "ancoras": [
+      { "conta": "corrente", "data": "2026-12-09", "valorCentavos": 10000 },
+      { "conta": "carteira", "data": "2026-12-09", "valorCentavos": 5000 }
+    ]
+  },
+  "casos": [
+    {
+      "nome": "cada conta tem o menor saldo dela, com o dia, mesmo positivo",
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-20", "valorCentavos": -4000, "status": "previsto", "conta": "corrente" },
+        { "id": "b", "data": "2027-01-05", "valorCentavos": 9000, "status": "previsto", "conta": "corrente" },
+        { "id": "c", "data": "2026-12-15", "valorCentavos": -1000, "status": "previsto", "conta": "carteira" }
+      ],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [
+            { "conta": "corrente", "menor": ["2026-12-20", 6000] },
+            { "conta": "carteira", "menor": ["2026-12-15", 4000] }
+          ],
+          "total": { "menor": ["2026-12-20", 10000] },
+          "noVermelho": []
+        }
+      }
+    },
+    {
+      "nome": "sem nada previsto, o menor saldo é o de hoje",
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [
+            { "conta": "corrente", "menor": ["2026-12-10", 10000] },
+            { "conta": "carteira", "menor": ["2026-12-10", 5000] }
+          ],
+          "total": { "menor": ["2026-12-10", 15000] },
+          "noVermelho": []
+        }
+      }
+    },
+    {
+      "nome": "avisa a conta que fica no vermelho, com o primeiro dia e o pior",
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-20", "valorCentavos": -10500, "status": "previsto", "conta": "corrente" },
+        { "id": "b", "data": "2027-01-05", "valorCentavos": -3000, "status": "previsto", "conta": "corrente" },
+        { "id": "c", "data": "2027-01-08", "valorCentavos": 20000, "status": "previsto", "conta": "corrente" }
+      ],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [
+            { "conta": "corrente", "menor": ["2027-01-05", -3500], "negativoEm": "2026-12-20" },
+            { "conta": "carteira", "menor": ["2026-12-10", 5000] }
+          ],
+          "total": { "menor": ["2027-01-05", 1500] },
+          "noVermelho": [["corrente", "entraEPiora"]]
+        }
+      }
+    },
+    {
+      "nome": "o saldo em zero não é vermelho",
+      "lancamentos": [{ "id": "a", "data": "2026-12-20", "valorCentavos": -10000, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [
+            { "conta": "corrente", "menor": ["2026-12-20", 0] },
+            { "conta": "carteira", "menor": ["2026-12-10", 5000] }
+          ],
+          "total": { "menor": ["2026-12-20", 5000] },
+          "noVermelho": []
+        }
+      }
+    },
+    {
+      "nome": "um centavo abaixo de zero já é vermelho",
+      "lancamentos": [{ "id": "a", "data": "2026-12-20", "valorCentavos": -10001, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [
+            { "conta": "corrente", "menor": ["2026-12-20", -1], "negativoEm": "2026-12-20" },
+            { "conta": "carteira", "menor": ["2026-12-10", 5000] }
+          ],
+          "total": { "menor": ["2026-12-20", 4999] },
+          "noVermelho": [["corrente", "fica"]]
+        }
+      }
+    },
+    {
+      "nome": "no mesmo dia, a entrada cobre a saída",
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-20", "valorCentavos": -15000, "status": "previsto", "conta": "corrente" },
+        { "id": "b", "data": "2026-12-20", "valorCentavos": 6000, "status": "previsto", "conta": "corrente" }
+      ],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [
+            { "conta": "corrente", "menor": ["2026-12-20", 1000] },
+            { "conta": "carteira", "menor": ["2026-12-10", 5000] }
+          ],
+          "total": { "menor": ["2026-12-20", 6000] },
+          "noVermelho": []
+        }
+      }
+    },
+    {
+      "nome": "a que entra primeiro no vermelho vem antes",
+      "lancamentos": [
+        { "id": "a", "data": "2027-01-05", "valorCentavos": -90000, "status": "previsto", "conta": "corrente" },
+        { "id": "b", "data": "2026-12-15", "valorCentavos": -6000, "status": "previsto", "conta": "carteira" }
+      ],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [
+            { "conta": "corrente", "menor": ["2027-01-05", -80000], "negativoEm": "2027-01-05" },
+            { "conta": "carteira", "menor": ["2026-12-15", -1000], "negativoEm": "2026-12-15" }
+          ],
+          "total": { "menor": ["2027-01-05", -81000], "negativoEm": "2027-01-05" },
+          "noVermelho": [["carteira", "fica"], ["corrente", "fica"]]
+        }
+      }
+    },
+    {
+      "nome": "a conta sem conferência, a arquivada e a de fora do fluxo ficam sem menor saldo",
+      "contas": [
+        { "id": "corrente", "tipo": "caixa" },
+        { "id": "carteira", "tipo": "caixa" },
+        { "id": "velha", "tipo": "caixa", "arquivada": true },
+        { "id": "reserva", "tipo": "investimento" }
+      ],
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-09", "valorCentavos": 500000 },
+        { "conta": "velha", "data": "2026-12-09", "valorCentavos": 1 },
+        { "conta": "reserva", "data": "2026-12-09", "valorCentavos": 1 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-20", "valorCentavos": -90000, "status": "previsto", "conta": "carteira" },
+        { "id": "b", "data": "2026-12-20", "valorCentavos": -90000, "status": "previsto", "conta": "velha" },
+        { "id": "c", "data": "2026-12-20", "valorCentavos": -90000, "status": "previsto", "conta": "reserva" }
+      ],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [{ "conta": "corrente", "menor": ["2026-12-10", 500000] }],
+          "total": { "menor": ["2026-12-20", 320001] },
+          "noVermelho": []
+        }
+      }
+    },
+    {
+      "nome": "a fatura maior que o saldo deixa a conta dela no vermelho",
+      "lancamentos": [{ "id": "a", "data": "2027-01-11", "valorCentavos": -12000, "status": "previsto", "natureza": "fatura", "conta": "carteira" }],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [
+            { "conta": "corrente", "menor": ["2026-12-10", 10000] },
+            { "conta": "carteira", "menor": ["2027-01-11", -7000], "negativoEm": "2027-01-11" }
+          ],
+          "total": { "menor": ["2027-01-11", 3000] },
+          "noVermelho": [["carteira", "fica"]]
+        }
+      }
+    },
+    {
+      "nome": "a transferência entre contas tira de uma e cobre a outra",
+      "lancamentos": [
+        { "id": "a", "data": "2027-01-11", "valorCentavos": -12000, "status": "previsto", "natureza": "fatura", "conta": "carteira" },
+        { "id": "b", "data": "2027-01-10", "valorCentavos": -8000, "status": "previsto", "natureza": "transferencia", "conta": "corrente", "contraConta": "carteira" }
+      ],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [
+            { "conta": "corrente", "menor": ["2027-01-10", 2000] },
+            { "conta": "carteira", "menor": ["2027-01-11", 1000] }
+          ],
+          "total": { "menor": ["2027-01-11", 3000] },
+          "noVermelho": []
+        }
+      }
+    },
+    {
+      "nome": "o total avisa quando nenhuma conta avisa",
+      "lancamentos": [{ "id": "a", "data": "2026-12-20", "valorCentavos": -20000, "status": "previsto" }],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [
+            { "conta": "corrente", "menor": ["2026-12-10", 10000] },
+            { "conta": "carteira", "menor": ["2026-12-10", 5000] }
+          ],
+          "total": { "menor": ["2026-12-20", -5000], "negativoEm": "2026-12-20" },
+          "noVermelho": [[null, "fica"]]
+        }
+      }
+    },
+    {
+      "nome": "com uma conta no vermelho, o total não avisa",
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-20", "valorCentavos": -20000, "status": "previsto" },
+        { "id": "b", "data": "2026-12-15", "valorCentavos": -11000, "status": "previsto", "conta": "corrente" }
+      ],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [
+            { "conta": "corrente", "menor": ["2026-12-15", -1000], "negativoEm": "2026-12-15" },
+            { "conta": "carteira", "menor": ["2026-12-10", 5000] }
+          ],
+          "total": { "menor": ["2026-12-20", -16000], "negativoEm": "2026-12-20" },
+          "noVermelho": [["corrente", "fica"]]
+        }
+      }
+    },
+    {
+      "nome": "o banco já mostra saldo negativo, e ele não piora",
+      "ancoras": [{ "conta": "corrente", "data": "2026-12-09", "valorCentavos": -2000 }],
+      "noBanco": { "corrente": -2000 },
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [{ "conta": "corrente", "menor": ["2026-12-10", -2000], "negativoEm": "2026-12-10" }],
+          "total": { "menor": ["2026-12-10", -2000], "negativoEm": "2026-12-10" },
+          "noVermelho": [["corrente", "jaEsta"]]
+        }
+      }
+    },
+    {
+      "nome": "o que falta receber hoje melhora o saldo sem tirá-lo do vermelho, e ele não piora",
+      "ancoras": [{ "conta": "corrente", "data": "2026-12-09", "valorCentavos": -2000 }],
+      "noBanco": { "corrente": -2000 },
+      "lancamentos": [{ "id": "a", "data": "2026-12-10", "valorCentavos": 500, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [{ "conta": "corrente", "menor": ["2026-12-10", -1500], "negativoEm": "2026-12-10" }],
+          "total": { "menor": ["2026-12-10", -1500], "negativoEm": "2026-12-10" },
+          "noVermelho": [["corrente", "jaEsta"]]
+        }
+      }
+    },
+    {
+      "nome": "o banco já mostra saldo negativo, e um previsto o piora",
+      "ancoras": [{ "conta": "corrente", "data": "2026-12-09", "valorCentavos": -2000 }],
+      "noBanco": { "corrente": -2000 },
+      "lancamentos": [{ "id": "a", "data": "2026-12-20", "valorCentavos": -30000, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [{ "conta": "corrente", "menor": ["2026-12-20", -32000], "negativoEm": "2026-12-10" }],
+          "total": { "menor": ["2026-12-20", -32000], "negativoEm": "2026-12-10" },
+          "noVermelho": [["corrente", "jaEstaEPiora"]]
+        }
+      }
+    },
+    {
+      "nome": "o banco já mostra saldo negativo, e o atrasado ainda vai piorá-lo",
+      "ancoras": [{ "conta": "corrente", "data": "2026-12-09", "valorCentavos": -2000 }],
+      "noBanco": { "corrente": -2000 },
+      "lancamentos": [{ "id": "a", "data": "2026-12-09", "valorCentavos": -12000, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [{ "conta": "corrente", "menor": ["2026-12-10", -14000], "negativoEm": "2026-12-10" }],
+          "total": { "menor": ["2026-12-10", -14000], "negativoEm": "2026-12-10" },
+          "noVermelho": [["corrente", "jaEstaEPiora"]]
+        }
+      }
+    },
+    {
+      "nome": "o banco mostra saldo, e o atrasado o deixa negativo hoje",
+      "ancoras": [{ "conta": "corrente", "data": "2026-12-09", "valorCentavos": 10000 }],
+      "noBanco": { "corrente": 10000 },
+      "lancamentos": [{ "id": "a", "data": "2026-12-01", "valorCentavos": -12000, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [{ "conta": "corrente", "menor": ["2026-12-10", -2000], "negativoEm": "2026-12-10" }],
+          "total": { "menor": ["2026-12-10", -2000], "negativoEm": "2026-12-10" },
+          "noVermelho": [["corrente", "ficaHoje"]]
+        }
+      }
+    },
+    {
+      "nome": "o atrasado deixa a conta negativa hoje, e o que vem depois piora",
+      "ancoras": [{ "conta": "corrente", "data": "2026-12-09", "valorCentavos": 10000 }],
+      "noBanco": { "corrente": 10000 },
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-09", "valorCentavos": -12000, "status": "previsto", "conta": "corrente" },
+        { "id": "b", "data": "2026-12-20", "valorCentavos": -30000, "status": "previsto", "conta": "corrente" }
+      ],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [{ "conta": "corrente", "menor": ["2026-12-20", -32000], "negativoEm": "2026-12-10" }],
+          "total": { "menor": ["2026-12-20", -32000], "negativoEm": "2026-12-10" },
+          "noVermelho": [["corrente", "entraEPiora"]]
+        }
+      }
+    },
+    {
+      "nome": "o banco mostra saldo negativo, o que entra hoje o cobre, e a conta volta ao vermelho depois",
+      "ancoras": [{ "conta": "corrente", "data": "2026-12-09", "valorCentavos": -2000 }],
+      "noBanco": { "corrente": -2000 },
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-10", "valorCentavos": 5000, "status": "previsto", "conta": "corrente" },
+        { "id": "b", "data": "2026-12-20", "valorCentavos": -10000, "status": "previsto", "conta": "corrente" }
+      ],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [{ "conta": "corrente", "menor": ["2026-12-20", -7000], "negativoEm": "2026-12-20" }],
+          "total": { "menor": ["2026-12-20", -7000], "negativoEm": "2026-12-20" },
+          "noVermelho": [["corrente", "fica"]]
+        }
+      }
+    },
+    {
+      "nome": "sem saber o que o banco mostra, não diz que a conta já está no vermelho",
+      "ancoras": [{ "conta": "corrente", "data": "2026-12-09", "valorCentavos": -100 }],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [{ "conta": "corrente", "menor": ["2026-12-10", -100], "negativoEm": "2026-12-10" }],
+          "total": { "menor": ["2026-12-10", -100], "negativoEm": "2026-12-10" },
+          "noVermelho": [["corrente", "ficaHoje"]]
+        }
+      }
+    },
+    {
+      "nome": "sem nenhuma conferência não há menor saldo",
+      "ancoras": [],
+      "lancamentos": [{ "id": "a", "data": "2026-12-20", "valorCentavos": -1, "status": "previsto", "conta": "corrente" }],
+      "esperado": { "menores": { "ate": "2027-01-31", "contas": [], "noVermelho": [] } }
+    },
+    {
+      "nome": "o que vem depois do mês seguinte ainda não avisa",
+      "lancamentos": [{ "id": "a", "data": "2027-02-01", "valorCentavos": -90000, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [
+            { "conta": "corrente", "menor": ["2026-12-10", 10000] },
+            { "conta": "carteira", "menor": ["2026-12-10", 5000] }
+          ],
+          "total": { "menor": ["2026-12-10", 15000] },
+          "noVermelho": []
+        }
+      }
+    },
+    {
+      "nome": "o mesmo lançamento avisa quando o mês dele passa a ser o seguinte",
+      "hoje": "2027-01-01",
+      "lancamentos": [{ "id": "a", "data": "2027-02-01", "valorCentavos": -90000, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "menores": {
+          "ate": "2027-02-28",
+          "contas": [
+            { "conta": "corrente", "menor": ["2027-02-01", -80000], "negativoEm": "2027-02-01" },
+            { "conta": "carteira", "menor": ["2027-01-01", 5000] }
+          ],
+          "total": { "menor": ["2027-02-01", -75000], "negativoEm": "2027-02-01" },
+          "noVermelho": [["corrente", "fica"]]
+        }
+      }
+    },
+    {
+      "nome": "o período vai até o 29 de fevereiro, mesmo a partir do dia 31",
+      "hoje": "2028-01-31",
+      "lancamentos": [{ "id": "a", "data": "2028-02-29", "valorCentavos": -90000, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "menores": {
+          "ate": "2028-02-29",
+          "contas": [
+            { "conta": "corrente", "menor": ["2028-02-29", -80000], "negativoEm": "2028-02-29" },
+            { "conta": "carteira", "menor": ["2028-01-31", 5000] }
+          ],
+          "total": { "menor": ["2028-02-29", -75000], "negativoEm": "2028-02-29" },
+          "noVermelho": [["corrente", "fica"]]
+        }
+      }
+    }
+  ]
+}
