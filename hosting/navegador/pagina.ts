@@ -52,3 +52,37 @@ export async function escolherConta(page: Page, nome: string) {
 
 /** Se a página inteira cabe na largura da tela, sem rolar para o lado. */
 export const cabe = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+/* A lista do mês, os painéis e a barra, para os testes do que a página grava. */
+
+export const linhas = (page: Page) => page.getByRole('table').getByRole('row').filter({ has: page.getByRole('cell') });
+export const linha = (page: Page, texto: string | RegExp) => linhas(page).filter({ hasText: texto });
+export const painel = (page: Page) => page.getByRole('dialog').last();
+export const paineis = (page: Page) => page.getByRole('dialog');
+export const botao = (page: Page, name: string) => painel(page).getByRole('button', { name, exact: true });
+export const barra = (page: Page) => page.locator('.barra');
+
+/** Se o painel de cima cabe na largura dele, sem rolar para o lado. */
+export const cabeNoPainel = (page: Page) => painel(page).evaluate((d) => d.scrollWidth <= d.clientWidth);
+
+/** Preenche no painel de cima os campos pelo rótulo, digitando ou escolhendo da lista. */
+export async function preencher(page: Page, campos: Record<string, string>) {
+  for (const [rotulo, valor] of Object.entries(campos)) {
+    const campo = painel(page).getByLabel(rotulo, { exact: true });
+    if ((await campo.evaluate((c) => c.tagName)) === 'SELECT') await campo.selectOption(valor);
+    else await campo.fill(valor);
+  }
+}
+
+/** Segura os pedidos de [endereco] sem responder, como a conexão que trava sem cair, até soltar. */
+export async function prender(context: BrowserContext, endereco: RegExp) {
+  const presas: (() => Promise<void>)[] = [];
+  await context.route(endereco, (rota) => void presas.push(() => rota.continue()));
+  return {
+    soltar: async () => {
+      await context.unroute(endereco);
+      // O pedido que o navegador já largou não tem mais como seguir.
+      await Promise.all(presas.map((seguir) => seguir().catch(() => {})));
+    },
+  };
+}

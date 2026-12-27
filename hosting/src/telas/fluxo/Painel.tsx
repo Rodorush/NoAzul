@@ -7,7 +7,8 @@ type Props = {
   /** Se o clique fora do painel o fecha. No formulário, um clique errado perderia o que foi digitado. */
   foraFecha?: boolean;
   aoFechar: () => void;
-  aoEnviar: () => void;
+  /** Sem ele, o painel não tem o que enviar. */
+  aoEnviar?: () => void;
   children: ReactNode;
 };
 
@@ -44,7 +45,7 @@ export function Painel({ titulo, ocupado, foraFecha = false, aoFechar, aoEnviar,
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          aoEnviar();
+          aoEnviar?.();
         }}
       >
         <h2 id={idDoTitulo}>{titulo}</h2>

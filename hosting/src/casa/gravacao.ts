@@ -1,6 +1,17 @@
-import { collection, deleteField, doc, type Firestore, runTransaction, type Transaction } from 'firebase/firestore';
-import { documentoDaCompra, documentoDoLancamento } from '../regras/documento.ts';
+import {
+  collection,
+  deleteField,
+  doc,
+  type DocumentReference,
+  type DocumentSnapshot,
+  type Firestore,
+  runTransaction,
+  Timestamp,
+  type Transaction,
+} from 'firebase/firestore';
+import { type Documento, documentoDaCompra, documentoDoLancamento } from '../regras/documento.ts';
 import type { Compra, Lancamento } from '../regras/modelos.ts';
+import { expiraEm, STATUS_PENDENTES } from '../regras/pendente.ts';
 import { codigoDoErro, registrarFalha } from '../registro.ts';
 import { comPrazo, FalhaDeRede } from '../sessao/rede.ts';
 import { COLECOES } from './observarCasa.ts';
@@ -14,7 +25,7 @@ export type Item = { parte: 'lancamentos'; valor: Lancamento } | { parte: 'compr
  * Como a gravação terminou.
  *
  * - `feito`: o servidor confirmou.
- * - `sumiu`: o item foi apagado em outro aparelho, e nada foi gravado.
+ * - `sumiu`: o item foi apagado em outro aparelho, ou o aviso já saiu da caixa de entrada, e nada foi gravado.
  * - `recusado`: o servidor recusou, e nada foi gravado.
  * - `semConexao`: a gravação não chegou a sair daqui, e nada foi gravado.
  * - `semResposta`: a gravação saiu, e a resposta não voltou. Não dá para saber se ela valeu.
@@ -38,6 +49,17 @@ export type Gravacao = {
   apagar: (item: Item) => Promise<Resultado>;
   /** Recria o [item] apagado, com o mesmo id. O que já voltou por outro aparelho fica como está. */
   devolver: (item: Item) => Promise<Resultado>;
+  /**
+   * Grava o [item] que resolve o aviso [id] e tira o aviso da caixa de entrada, as duas coisas ou nenhuma. O id
+   * do item é o `idDoLancamento` do aviso.
+   */
+  lancarAviso: (id: string, item: Item) => Promise<Resultado>;
+  /** Tira o aviso [id] da caixa de entrada. O Firestore o apaga 30 dias depois do dia dele. */
+  descartarAviso: (id: string) => Promise<Resultado>;
+  /** Desfaz o descarte do aviso [id]: a Cloud Function o lê de novo e o põe de volta na caixa. */
+  devolverAviso: (id: string) => Promise<Resultado>;
+  /** Manda a Cloud Function ler de novo o aviso [id], do status `semCadastro`. */
+  lerAvisoDeNovo: (id: string) => Promise<Resultado>;
 };
 
 /**
@@ -46,16 +68,21 @@ export type Gravacao = {
  * resposta do servidor, e a que passou do prazo não sai mais.
  */
 export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
-  const colecao = (parte: Item['parte']) => collection(db, 'households', hid, COLECOES[parte]);
+  const colecao = (parte: keyof typeof COLECOES) => collection(db, 'households', hid, COLECOES[parte]);
+  const refDe = ({ parte, valor }: Item) => doc(colecao(parte), valor.id);
+  const refDoAviso = (id: string) => doc(colecao('pendentes'), id);
 
-  const transacao = async ({ parte, valor }: Item, escrever: Escrita): Promise<Resultado> => {
-    const ref = doc(colecao(parte), valor.id);
+  /** Lê o documento de [ref] e, numa transação só, faz o que [escrever] pede com o que está nele. */
+  const transacao = async (ref: DocumentReference, escrever: Escrita): Promise<Resultado> => {
     let saiu = false;
     let desistiu = false;
     const feita = runTransaction(db, async (t) => {
-      const existe = (await lerAgora(() => t.get(ref))).exists();
-      if (desistiu) throw new FalhaDeRede();
-      const terminou = escrever(t, ref, existe);
+      const ler = async (outra: DocumentReference) => {
+        const lido = await lerAgora(() => t.get(outra));
+        if (desistiu) throw new FalhaDeRede();
+        return lido;
+      };
+      const terminou = await escrever(t, await ler(ref), ler);
       // Daqui em diante o servidor pode ter gravado, mesmo que a resposta não volte.
       if (terminou === 'feito') saiu = true;
       return terminou;
@@ -73,28 +100,77 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
   return {
     novoId: () => doc(colecao('lancamentos')).id,
     salvar: (item, novo) =>
-      transacao(item, (t, ref, existe) => {
-        if (!existe && !novo) return 'sumiu';
+      transacao(refDe(item), (t, gravado) => {
+        if (!gravado.exists() && !novo) return 'sumiu';
         const { origem, categoria } = item.valor;
-        if (origem === 'manual') t.set(ref, documentoDe(item));
-        else if (item.parte === 'lancamentos') t.update(ref, { categoria: categoria ?? deleteField() });
-        else t.update(ref, { categoria: categoria ?? deleteField(), estornadaEm: item.valor.estornadaEm ?? deleteField() });
+        if (origem === 'manual') t.set(gravado.ref, documentoDe(item));
+        else if (item.parte === 'lancamentos') t.update(gravado.ref, { categoria: categoria ?? deleteField() });
+        else t.update(gravado.ref, { categoria: categoria ?? deleteField(), estornadaEm: item.valor.estornadaEm ?? deleteField() });
         return 'feito';
       }),
     apagar: (item) =>
-      transacao(item, (t, ref, existe) => {
-        if (existe) t.delete(ref);
+      transacao(refDe(item), (t, gravado) => {
+        if (gravado.exists()) t.delete(gravado.ref);
         return 'feito';
       }),
     devolver: (item) =>
-      transacao(item, (t, ref, existe) => {
-        if (!existe) t.set(ref, documentoDe(item));
+      transacao(refDe(item), (t, gravado) => {
+        if (!gravado.exists()) t.set(gravado.ref, documentoDe(item));
+        return 'feito';
+      }),
+    lancarAviso: (id, item) =>
+      transacao(refDoAviso(id), async (t, aviso, ler) => {
+        const destino = refDe(item);
+        const lancamento = `${COLECOES[item.parte]}/${destino.id}`;
+        const documento = documentoDe(item);
+        if (!esperaNaCaixa(aviso)) {
+          // A tentativa anterior pode ter gravado sem a resposta chegar aqui.
+          const jaFoi = aviso.get('lancamento') === lancamento && mesmosCampos((await ler(destino)).data(), documento);
+          return jaFoi ? 'feito' : 'sumiu';
+        }
+        t.set(destino, documento);
+        t.update(aviso.ref, { status: 'lancada', lancamento, motivo: deleteField() });
+        return 'feito';
+      }),
+    descartarAviso: (id) =>
+      transacao(refDoAviso(id), (t, aviso) => {
+        if (foiDescartado(aviso)) return 'feito';
+        if (!esperaNaCaixa(aviso)) return 'sumiu';
+        const { seconds, nanoseconds } = expiraEm(aviso.get('postedAt') as Timestamp);
+        t.update(aviso.ref, { status: 'ignorada', motivo: 'descartada', expiraEm: new Timestamp(seconds, nanoseconds) });
+        return 'feito';
+      }),
+    devolverAviso: (id) =>
+      transacao(refDoAviso(id), (t, aviso) => {
+        if (!aviso.exists()) return 'sumiu';
+        if (foiDescartado(aviso)) t.update(aviso.ref, LER_DE_NOVO);
+        return 'feito';
+      }),
+    lerAvisoDeNovo: (id) =>
+      transacao(refDoAviso(id), (t, aviso) => {
+        const status = aviso.get('status');
+        if (status !== 'semCadastro' && status !== 'nova') return 'sumiu';
+        if (status === 'semCadastro') t.update(aviso.ref, LER_DE_NOVO);
         return 'feito';
       }),
   };
 }
 
-type Escrita = (t: Transaction, ref: Parameters<Transaction['get']>[0], existe: boolean) => 'feito' | 'sumiu';
+type Ler = (ref: DocumentReference) => Promise<DocumentSnapshot>;
+type Terminou = 'feito' | 'sumiu';
+/** @param gravado o documento como está no servidor. */
+type Escrita = (t: Transaction, gravado: DocumentSnapshot, ler: Ler) => Terminou | Promise<Terminou>;
+
+/** A Cloud Function lê o aviso que fica `nova`. O que a leitura anterior deixou sai. */
+const LER_DE_NOVO = { status: 'nova', motivo: deleteField(), expiraEm: deleteField() };
+
+const esperaNaCaixa = (aviso: DocumentSnapshot) => STATUS_PENDENTES.some((status) => status === aviso.get('status'));
+
+const foiDescartado = (aviso: DocumentSnapshot) => aviso.get('status') === 'ignorada' && aviso.get('motivo') === 'descartada';
+
+function mesmosCampos(gravado: Record<string, unknown> | undefined, documento: Documento): boolean {
+  return gravado !== undefined && Object.keys({ ...gravado, ...documento }).every((campo) => gravado[campo] === documento[campo]);
+}
 
 /** Os códigos com que o servidor diz que não gravou. Nos outros, a resposta é que não chegou. */
 const RECUSAS = new Set([
@@ -126,6 +202,6 @@ async function lerAgora<T>(ler: () => Promise<T>): Promise<T> {
   }
 }
 
-function documentoDe(item: Item) {
+function documentoDe(item: Item): Documento {
   return item.parte === 'lancamentos' ? documentoDoLancamento(item.valor) : documentoDaCompra(item.valor);
 }

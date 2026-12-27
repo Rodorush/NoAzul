@@ -1,4 +1,4 @@
-import type { Firestore } from 'firebase/firestore';
+import { type Firestore, Timestamp } from 'firebase/firestore';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Casa } from '../regras/modelos.ts';
 import { FalhaDeRede } from '../sessao/rede.ts';
@@ -11,8 +11,11 @@ type Escuta = { aoLer: (lidos: Lidos) => void; aoFalhar: (erro: unknown) => void
 /** As escutas abertas, pela coleção, no lugar das do Firestore. */
 const escutas = vi.hoisted(() => new Map<string, unknown>()) as Map<string, Escuta>;
 
-vi.mock('firebase/firestore', () => ({
+vi.mock('firebase/firestore', async (original) => ({
+  Timestamp: (await original<typeof import('firebase/firestore')>()).Timestamp,
   collection: (_db: unknown, ...caminho: string[]) => caminho.join('/'),
+  where: (campo: string, comparacao: string, valor: string[]) => `${campo} ${comparacao} ${valor}`,
+  query: (colecao: string, filtro: string) => `${colecao}?${filtro}`,
   onSnapshot: (colecao: string, _opcoes: unknown, aoLer: Escuta['aoLer'], aoFalhar: Escuta['aoFalhar']) => {
     const escuta: Escuta = { aoLer, aoFalhar, parou: false };
     escutas.set(colecao, escuta);
@@ -40,7 +43,9 @@ test('os cadastros vêm em ordem de nome, sem diferença de caixa nem de acento,
 });
 
 describe('observarCasa', () => {
-  const COLECOES = ['accounts', 'cards', 'categories', 'transactions', 'purchases', 'anchors'];
+  // Das capturas, só as da caixa de entrada: as outras são centenas, e a página não as usa.
+  const CAIXA = 'captures?status in naoEntendida,semCadastro';
+  const COLECOES = ['accounts', 'cards', 'categories', 'transactions', 'purchases', 'anchors', CAIXA];
   let lidas: CasaLida[];
   let falhas: unknown[];
   let parar: () => void;
@@ -57,16 +62,26 @@ describe('observarCasa', () => {
   });
   afterEach(() => void vi.useRealTimers());
 
-  test('escuta as seis coleções da casa, e só mostra depois de o servidor responder por todas', () => {
+  test('escuta as coleções da casa, e só mostra depois de o servidor responder por todas', () => {
     expect([...escutas.keys()].sort()).toEqual(COLECOES.map((c) => `households/casa1/${c}`).sort());
     responder('accounts', [conta('1', 'Banco')]);
-    for (const c of ['cards', 'categories', 'transactions', 'purchases']) responder(c);
+    for (const c of ['cards', 'categories', 'transactions', 'purchases', CAIXA]) responder(c);
     // A lista vazia da memória, sem rede, não é resposta.
     responder('anchors', [], true);
     expect(lidas).toEqual([]);
     responder('anchors');
     expect(lidas).toHaveLength(1);
-    expect(lidas[0]).toMatchObject({ aoVivo: true, casa: { contas: [{ id: '1', nome: 'Banco' }] } });
+    expect(lidas[0]).toMatchObject({ aoVivo: true, casa: { contas: [{ id: '1', nome: 'Banco' }] }, pendentes: [] });
+  });
+
+  test('os avisos da caixa de entrada vêm do mais novo para o mais antigo, sem o que não serve', () => {
+    const aviso = (id: string, segundos: number) => ({
+      id,
+      campos: { pacote: 'com.itau', texto: 'Compra', postedAt: new Timestamp(segundos, 0), status: 'naoEntendida' },
+    });
+    for (const c of COLECOES.slice(0, -1)) responder(c);
+    responder(CAIXA, [aviso('velho', 10), aviso('novo', 30), { id: 'ruim', campos: {} }, aviso('meio', 20)]);
+    expect(lidas[0].pendentes.map((p) => p.id)).toEqual(['novo', 'meio', 'velho']);
   });
 
   test('cada mudança chega com a casa inteira, e a conexão perdida mantém o que já veio', () => {

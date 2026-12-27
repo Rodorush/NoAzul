@@ -7,7 +7,13 @@ const FIRESTORE = 'http://127.0.0.1:8080';
 const PROJETO = 'demo-noazul';
 const DOCUMENTOS = `projects/${PROJETO}/databases/(default)/documents`;
 
-type Valor = string | number | boolean | string[];
+/** Um instante do Firestore, em "AAAA-MM-DDTHH:MM:SS.ffffffZ". */
+export type Instante = { instante: string };
+export type Valor = string | number | boolean | string[] | Instante;
+
+/** Regras que deixam ler e recusam toda gravação. */
+export const SO_LEITURA = `rules_version = '2';
+  service cloud.firestore { match /databases/{db}/documents { match /{tudo=**} { allow read: if true; } } }`;
 
 async function chamar(metodo: string, url: string, corpo?: unknown): Promise<unknown> {
   const resposta = await fetch(url, {
@@ -43,7 +49,8 @@ const paraFirestore = (valor: Valor): object => {
   if (typeof valor === 'boolean') return { booleanValue: valor };
   // Os centavos e os dias, sempre inteiros, como o app grava.
   if (typeof valor === 'number') return { integerValue: String(valor) };
-  return { arrayValue: { values: valor.map(paraFirestore) } };
+  if (Array.isArray(valor)) return { arrayValue: { values: valor.map(paraFirestore) } };
+  return { timestampValue: valor.instante };
 };
 
 /** Grava o documento inteiro em [caminho], como `households/casa1/accounts/c1`. */
@@ -52,7 +59,7 @@ export async function gravar(caminho: string, dados: Record<string, Valor>): Pro
   await chamar('PATCH', `${FIRESTORE}/v1/${DOCUMENTOS}/${caminho}`, { fields });
 }
 
-type Fields = Record<string, { stringValue?: string; booleanValue?: boolean; integerValue?: string }>;
+type Fields = Record<string, { stringValue?: string; booleanValue?: boolean; integerValue?: string; timestampValue?: string }>;
 
 /** Os documentos da coleção em [caminho], pelo id, com os campos como estão no servidor. */
 export async function lerColecao(caminho: string): Promise<Record<string, Record<string, Valor>>> {
@@ -60,7 +67,10 @@ export async function lerColecao(caminho: string): Promise<Record<string, Record
     documents?: { name: string; fields: Fields }[];
   };
   // O número que não é inteiro, que o app não grava, viria em outro campo e apareceria como indefinido.
-  const valor = (v: Fields[string]) => v.stringValue ?? v.booleanValue ?? Number(v.integerValue);
+  const valor = (v: Fields[string]): Valor => {
+    if (v.timestampValue !== undefined) return { instante: v.timestampValue };
+    return v.stringValue ?? v.booleanValue ?? Number(v.integerValue);
+  };
   return Object.fromEntries(
     documents.map(({ name, fields }) => [
       name.slice(name.lastIndexOf('/') + 1),

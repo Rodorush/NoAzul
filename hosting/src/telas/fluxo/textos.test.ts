@@ -5,6 +5,7 @@ import type { ItemDaFatura } from '../../regras/faturas.ts';
 import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
 import type { MenorSaldo } from '../../regras/menorSaldo.ts';
 import type { Casa, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
+import { MOTIVOS } from '../../regras/pendente.ts';
 import {
   linhaNaTela,
   nomesDe,
@@ -15,6 +16,8 @@ import {
   textoDoEstorno,
   textoDoItem,
   textoDoMenorSaldo,
+  textoDoMotivo,
+  textoDosPendentes,
   textoDoValor,
   textoNenhumaNoVermelho,
   textoNoVermelho,
@@ -289,5 +292,23 @@ describe('no formulário da compra', () => {
     );
     expect(estornada('2026-12-09')).toBeNull();
     expect(estornada(null)).toBeNull();
+  });
+});
+
+describe('a caixa de entrada', () => {
+  test('a faixa conta os avisos', () => {
+    expect(textoDosPendentes(1)).toBe('1 aviso para ver na caixa de entrada');
+    expect(textoDosPendentes(12)).toBe('12 avisos para ver na caixa de entrada');
+  });
+
+  test('cada motivo diz o que fazer, e o que a página não conhece tem um texto geral', () => {
+    const textos = [
+      textoDoMotivo({ status: 'naoEntendida', motivo: null }),
+      textoDoMotivo({ status: 'semCadastro', motivo: null }),
+      ...MOTIVOS.map((motivo) => textoDoMotivo({ status: 'semCadastro', motivo })),
+    ];
+    expect(new Set(textos).size).toBe(MOTIVOS.length + 2);
+    // A página ainda não tem os cadastros.
+    for (const texto of textos.filter((t) => t.includes('Cadastros'))) expect(texto).toContain('em Cadastros, no app');
   });
 });

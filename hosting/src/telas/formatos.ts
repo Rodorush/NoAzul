@@ -1,7 +1,16 @@
 import type { Dia, Mes } from '../regras/dias.ts';
+import { FUSO } from '../regras/pendente.ts';
 
 const REAIS = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const MES = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+const DIA_E_HORA = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: FUSO,
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+});
 
 /** O valor em reais, com o sinal: "-R$ 1.234,56". Vai em texto para o formatador, sem virar fração. */
 export function reais(centavos: number): string {
@@ -18,6 +27,11 @@ export function diaEMes(dia: Dia): string {
 /** "05/12/2026". */
 export function diaMesEAno(dia: Dia): string {
   return `${diaEMes(dia)}/${dia.slice(0, 4)}`;
+}
+
+/** "05/12 17:21", em Brasília, para o [instante] em milissegundos. */
+export function diaEHora(instante: number): string {
+  return DIA_E_HORA.format(instante).replace(',', '');
 }
 
 /** "dezembro de 2026". */

@@ -3,6 +3,7 @@ import type { Gravacao, Item } from '../../casa/gravacao.ts';
 import { type Dia, hojeNoAparelho } from '../../regras/dias.ts';
 import { centavosDe } from '../../regras/dinheiro.ts';
 import type { Casa } from '../../regras/modelos.ts';
+import type { Pendente } from '../../regras/pendente.ts';
 import { PARCELAS_MAX, validarCompra, validarLancamento } from '../../regras/validacao.ts';
 import { CampoDaDescricao, CampoDeData, CampoDeTexto, CampoDoValor, Escolha, Selecao, STATUS } from './campos.tsx';
 import {
@@ -21,7 +22,7 @@ import {
   statusDe,
   type Tipo,
 } from './formulario.ts';
-import { textoDoErro, textoDoErroDaCompra, textoSumiu } from './mensagens.ts';
+import { type Alvo, textoDoErro, textoDoErroDaCompra, textoSumiu } from './mensagens.ts';
 import { Painel } from './Painel.tsx';
 import { textoDasParcelas, textoDoEstorno } from './textos.ts';
 import { useEnvio } from './useEnvio.ts';
@@ -31,6 +32,10 @@ type Props = {
   id: string;
   /** O item como estava ao abrir, ou os campos de um novo. */
   abertoCom: Item | Campos;
+  /** O aviso da caixa de entrada que o lançamento novo resolve. */
+  aviso?: Pendente;
+  /** Se o [aviso] ainda está na caixa. */
+  avisoNaCaixa?: boolean;
   casa: Casa;
   hoje: Dia;
   gravacao: Gravacao;
@@ -46,8 +51,11 @@ const TODOS: Record<Tipo, string> = { ...DO_NOVO, fatura: 'Fatura' };
 /**
  * O formulário do lançamento e da compra no cartão, como o do app. No que veio da planilha e do push, só a
  * categoria muda, e na compra também o estorno. O lançamento não vira compra, nem a compra vira lançamento.
+ *
+ * Aberto por um aviso do banco, ele mostra o texto do aviso, para ler o valor, e salvar tira o aviso da caixa.
  */
-export function Formulario({ id, abertoCom, casa, hoje, gravacao, avisar, aoApagar, aoFechar }: Props) {
+export function Formulario(props: Props) {
+  const { id, abertoCom, aviso, avisoNaCaixa = false, casa, hoje, gravacao, avisar, aoApagar, aoFechar } = props;
   const aoAbrir = 'parte' in abertoCom ? abertoCom : null;
   const novo = aoAbrir === null;
   const [campos, setCampos] = useState<Campos>(() => ('parte' in abertoCom ? camposDe(abertoCom) : abertoCom));
@@ -59,7 +67,9 @@ export function Formulario({ id, abertoCom, casa, hoje, gravacao, avisar, aoApag
   const naCasa = achar(casa, naCompra ? 'compras' : 'lancamentos', id);
   // O apagado em outro aparelho continua à vista, com o que ele tinha.
   const original = novo ? naCasa : (naCasa ?? aoAbrir);
-  const sumiu = !novo && naCasa === null && enviando === null;
+  const alvo: Alvo = aviso ? { parte: 'aviso' } : { parte: naCompra ? 'compras' : 'lancamentos' };
+  // O que foi apagado, ou o aviso que saiu da caixa, enquanto o formulário estava aberto.
+  const sumiu = enviando === null && (aviso ? !avisoNaCaixa : !novo && naCasa === null);
   const fixo = !novo && soCategoria(original);
   const importado = fixo && original?.valor.origem === 'import';
   const deLancamento = original?.parte === 'lancamentos' ? original.valor : null;
@@ -76,12 +86,12 @@ export function Formulario({ id, abertoCom, casa, hoje, gravacao, avisar, aoApag
     const item = itemEm(agora);
     const erro = erroDe(item, original, casa, agora);
     if (erro !== null) return recusar(erro);
-    enviar('salvar', item, () => gravacao.salvar(item, novo));
+    enviar('salvar', alvo, () => (aviso ? gravacao.lancarAviso(aviso.id, item) : gravacao.salvar(item, novo)));
   };
 
   const apagar = () => {
     if (original === null) return;
-    enviar('apagar', original, () => gravacao.apagar(original), () => aoApagar(original));
+    enviar('apagar', alvo, () => gravacao.apagar(original), () => aoApagar(original));
   };
 
   return (
@@ -92,6 +102,13 @@ export function Formulario({ id, abertoCom, casa, hoje, gravacao, avisar, aoApag
       aoEnviar={salvar}
     >
       {fixo && <p className="fraco">{textoDaOrigem(importado, naCompra)}</p>}
+      {aviso && (
+        <div className="doBanco">
+          <h3>Aviso do banco</h3>
+          {aviso.titulo?.trim() && <p>{aviso.titulo}</p>}
+          <p>{aviso.texto}</p>
+        </div>
+      )}
       <fieldset className="campos" disabled={enviando !== null}>
         <Escolha
           rotulo="Tipo"
@@ -174,7 +191,7 @@ export function Formulario({ id, abertoCom, casa, hoje, gravacao, avisar, aoApag
         )}
       </fieldset>
       <p role="alert" className="erro">
-        {sumiu && original !== null ? textoSumiu(original) : erro}
+        {sumiu ? textoSumiu(alvo) : erro}
       </p>
       <footer className="acoes">
         {!novo && !importado && !sumiu && (

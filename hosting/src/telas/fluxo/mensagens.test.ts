@@ -11,6 +11,10 @@ test('a falha diz o que aconteceu com o que se tentou', () => {
   expect(textoDaFalha('voltar', 'semConexao', lancamento)).toBe('Sem conexão. A fatura continua como estava.');
   expect(textoDaFalha('salvar', 'sumiu', lancamento)).toBe('Este lançamento foi apagado em outro aparelho.');
   expect(textoDaFalha('salvar', 'sumiu', { parte: 'compras' })).toBe('Esta compra foi apagada em outro aparelho.');
+  const aviso = { parte: 'aviso' } as const;
+  expect(textoDaFalha('descartar', 'semConexao', aviso)).toBe('Sem conexão. O aviso continua na caixa.');
+  expect(textoDaFalha('lerDeNovo', 'recusado', aviso)).toBe('O servidor recusou. O aviso continua na caixa.');
+  expect(textoDaFalha('salvar', 'sumiu', aviso)).toBe('Este aviso já saiu da caixa de entrada. Se foi lançado, está na lista.');
 });
 
 test('na transferência, a conta inválida fala das duas pontas', () => {

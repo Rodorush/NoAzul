@@ -1,20 +1,30 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Gravacao, Item } from '../../casa/gravacao.ts';
-import { textoDaFalha } from './mensagens.ts';
+import type { Gravacao, Item, Resultado } from '../../casa/gravacao.ts';
+import { type Alvo, textoDaFalha } from './mensagens.ts';
 
 const VISIVEL_MS = 10_000;
 
 /**
  * O que a tela diz fora dos painéis.
  *
- * @property tipo o `apagado` some sozinho, o `andamento` espera o servidor, e o `erro` fica até ser fechado.
+ * @property tipo o `feito` some sozinho, o `andamento` espera o servidor, e o `erro` fica até ser fechado.
  */
-type Aviso = { tipo: 'apagado' | 'andamento' | 'erro'; texto: string; desfazer?: () => void };
+type Aviso = { tipo: 'feito' | 'andamento' | 'erro'; texto: string; desfazer?: () => void };
+
+/** O que se fez e pode ser desfeito. */
+type Desfazivel = {
+  alvo: Alvo;
+  desfazer: () => Promise<Resultado>;
+  /** O que dizer depois de desfeito. Sem ele, a barra some. */
+  desfeito?: string;
+};
 
 export type Avisos = {
   aviso: Aviso | null;
   avisar: (erro: string) => void;
-  /** Diz o [texto] do que foi apagado, com o Desfazer. Vale o último: o anterior deixa de ter volta. */
+  /** Diz o [texto] do que foi feito, com o Desfazer se há [volta]. Vale o último: o anterior deixa de ter volta. */
+  informar: (texto: string, volta?: Desfazivel) => void;
+  /** Diz o [texto] do que foi apagado, com o Desfazer, que recria o [item]. */
   apagou: (item: Item, texto: string) => void;
   fechar: () => void;
 };
@@ -24,31 +34,35 @@ export function useAvisos(gravacao: Gravacao): Avisos {
 
   const avisar = useCallback((texto: string) => setAviso({ tipo: 'erro', texto }), []);
   const fechar = useCallback(() => setAviso(null), []);
+  const informar = useCallback((texto: string, volta?: Desfazivel) => {
+    if (volta === undefined) return setAviso({ tipo: 'feito', texto });
+    const { alvo, desfeito } = volta;
+    const desfazer = async () => {
+      const andamento: Aviso = { tipo: 'andamento', texto: 'Desfazendo…' };
+      setAviso(andamento);
+      const resultado = await volta.desfazer();
+      if (resultado !== 'feito') return setAviso({ tipo: 'erro', texto: textoDaFalha('desfazer', resultado, alvo), desfazer });
+      // O aviso que chegou enquanto isso, de outra coisa apagada, continua.
+      const depois: Aviso | null = desfeito === undefined ? null : { tipo: 'feito', texto: desfeito };
+      setAviso((atual) => (atual === andamento ? depois : atual));
+    };
+    setAviso({ tipo: 'feito', texto, desfazer });
+  }, []);
   const apagou = useCallback(
-    (item: Item, texto: string) => {
-      const desfazer = async () => {
-        const andamento: Aviso = { tipo: 'andamento', texto: 'Desfazendo…' };
-        setAviso(andamento);
-        const resultado = await gravacao.devolver(item);
-        // O aviso que chegou enquanto isso, de outra coisa apagada, continua.
-        if (resultado === 'feito') setAviso((atual) => (atual === andamento ? null : atual));
-        else setAviso({ tipo: 'erro', texto: textoDaFalha('desfazer', resultado, item), desfazer });
-      };
-      setAviso({ tipo: 'apagado', texto, desfazer });
-    },
-    [gravacao],
+    (item: Item, texto: string) => informar(texto, { alvo: item, desfazer: () => gravacao.devolver(item) }),
+    [gravacao, informar],
   );
-  return { aviso, avisar, apagou, fechar };
+  return { aviso, avisar, informar, apagou, fechar };
 }
 
-/** A barra embaixo da tela. O apagado some em 10 s, menos com o ponteiro ou o foco nela. */
+/** A barra embaixo da tela. O que foi feito some em 10 s, menos com o ponteiro ou o foco nela. */
 export function BarraDeAviso({ avisos: { aviso, fechar } }: { avisos: Avisos }) {
   const [parada, setParada] = useState(false);
 
   // O botão que some com o foco nele não avisa que o perdeu.
   useEffect(() => setParada(false), [aviso]);
   useEffect(() => {
-    if (aviso?.tipo !== 'apagado' || parada) return;
+    if (aviso?.tipo !== 'feito' || parada) return;
     const prazo = setTimeout(fechar, VISIVEL_MS);
     return () => clearTimeout(prazo);
   }, [aviso, parada, fechar]);

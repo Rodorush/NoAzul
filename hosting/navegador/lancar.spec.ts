@@ -1,7 +1,7 @@
-import { type BrowserContext, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { mesPorExtenso, reais } from '../src/telas/formatos.ts';
-import { apagar, criarContaGoogle, gravar, lerColecao, trocarRegras } from './emuladores.ts';
-import { cabe, entrar, test } from './pagina.ts';
+import { apagar, criarContaGoogle, gravar, lerColecao, SO_LEITURA, trocarRegras } from './emuladores.ts';
+import { barra, botao, cabe, cabeNoPainel, entrar, linha, linhas, paineis, painel, preencher, prender, test } from './pagina.ts';
 
 /*
  * O que a página grava, conferido no servidor campo a campo, com as regras do `firestore.rules`. O dia é
@@ -42,25 +42,11 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(() => trocarRegras());
 
-const linhas = (page: Page) => page.getByRole('table').getByRole('row').filter({ has: page.getByRole('cell') });
-const linha = (page: Page, texto: string | RegExp) => linhas(page).filter({ hasText: texto });
-const painel = (page: Page) => page.getByRole('dialog').last();
-const paineis = (page: Page) => page.getByRole('dialog');
-const botao = (page: Page, name: string) => painel(page).getByRole('button', { name, exact: true });
-const barra = (page: Page) => page.locator('.barra');
 const noBanco = (page: Page) => page.getByRole('group', { name: 'Contas' }).getByRole('button', { name: /Banco da Ana/ });
 
 async function abrir(page: Page, descricao: string) {
   await linhas(page).getByRole('button', { name: descricao, exact: true }).click();
   await expect(painel(page).getByRole('heading', { level: 2 })).toHaveText(descricao);
-}
-
-async function preencher(page: Page, campos: Record<string, string>) {
-  for (const [rotulo, valor] of Object.entries(campos)) {
-    const campo = painel(page).getByLabel(rotulo, { exact: true });
-    if ((await campo.evaluate((c) => c.tagName)) === 'SELECT') await campo.selectOption(valor);
-    else await campo.fill(valor);
-  }
 }
 
 async function salvar(page: Page) {
@@ -425,8 +411,6 @@ test.describe('a fatura', () => {
 test.describe('quando a gravação falha', () => {
   const realizarLuz = (page: Page) => page.getByRole('button', { name: 'Marcar como realizado: Luz' });
   const COMECO = { mercado, luz };
-  const SO_LEITURA = `rules_version = '2';
-    service cloud.firestore { match /databases/{db}/documents { match /{tudo=**} { allow read: if true; } } }`;
 
   test('sem internet, a tela diz que não salvou, e nada se grava sozinho na volta', async ({ page, context }) => {
     await entrar(page, 'Ana');
@@ -660,7 +644,6 @@ for (const largura of [1280, 360]) {
       await gravar(`${CASA}/accounts/comprida`, { nome: comprido, tipo: 'caixa', titular: 'p1', arquivada: false, fluxoDeCaixa: true });
       await gravar(`${CASA}/purchases/loja`, { ...loja, descricao: comprido });
       const foto = (nome: string) => page.screenshot({ path: info.outputPath(`${nome}-${largura}-${tema}.png`) });
-      const cabeNoPainel = () => painel(page).evaluate((d) => d.scrollWidth <= d.clientWidth);
       await page.setViewportSize({ width: largura, height: 740 });
       await page.emulateMedia({ colorScheme: tema });
       await entrar(page, 'Ana');
@@ -670,15 +653,15 @@ for (const largura of [1280, 360]) {
       await preencher(page, { Valor: '1.234,56', Descrição: comprido });
       await painel(page).getByLabel('Transferência').check();
       await preencher(page, { De: comprido, Para: 'Reserva (fora do fluxo)' });
-      expect(await cabeNoPainel()).toBe(true);
+      expect(await cabeNoPainel(page)).toBe(true);
       await foto('transferencia');
       await botao(page, 'Cancelar').click();
       await abrir(page, 'Fatura Azul');
-      expect(await cabeNoPainel()).toBe(true);
+      expect(await cabeNoPainel(page)).toBe(true);
       await foto('fatura');
       await painel(page).getByRole('button', { name: comprido }).click();
       await painel(page).getByLabel('Estornada').check();
-      expect(await cabeNoPainel()).toBe(true);
+      expect(await cabeNoPainel(page)).toBe(true);
       await foto('compra');
       await botao(page, 'Apagar').click();
       await expect(barra(page)).toContainText('Compra apagada.');
@@ -686,17 +669,4 @@ for (const largura of [1280, 360]) {
       await foto('barra');
     });
   }
-}
-
-/** Segura os pedidos de [endereco] sem responder, como a conexão que trava sem cair, até soltar. */
-async function prender(context: BrowserContext, endereco: RegExp) {
-  const presas: (() => Promise<void>)[] = [];
-  await context.route(endereco, (rota) => void presas.push(() => rota.continue()));
-  return {
-    soltar: async () => {
-      await context.unroute(endereco);
-      // O pedido que o navegador já largou não tem mais como seguir.
-      await Promise.all(presas.map((seguir) => seguir().catch(() => {})));
-    },
-  };
 }

@@ -1,15 +1,19 @@
-import { collection, type Firestore, onSnapshot, type Unsubscribe } from 'firebase/firestore';
+import { collection, type Firestore, onSnapshot, query, type Unsubscribe, where } from 'firebase/firestore';
 import type { Casa } from '../regras/modelos.ts';
+import { type Pendente, STATUS_PENDENTES } from '../regras/pendente.ts';
 import { FalhaDeRede } from '../sessao/rede.ts';
-import { ancoraDe, type Campos, cartaoDe, categoriaDe, compraDe, contaDe, lancamentoDe } from './leitura.ts';
+import { ancoraDe, type Campos, cartaoDe, categoriaDe, compraDe, contaDe, lancamentoDe, pendenteDe } from './leitura.ts';
 
 const PRAZO_MS = 10_000;
 
 /** Ordem dos nomes na tela, sem diferença de caixa. É a das listas de cadastro do app. */
 const ordem = new Intl.Collator('pt-BR', { sensitivity: 'accent' });
 
-/** @property aoVivo `false` com a conexão perdida: a casa é a de antes de ela cair. */
-export type CasaLida = { casa: Casa; aoVivo: boolean };
+/**
+ * @property pendentes os avisos da caixa de entrada, o mais novo primeiro.
+ * @property aoVivo `false` com a conexão perdida: a casa é a de antes de ela cair.
+ */
+export type CasaLida = { casa: Casa; pendentes: Pendente[]; aoVivo: boolean };
 
 /** Cada parte da casa com a coleção dela em `households/{hid}`. */
 export const COLECOES = {
@@ -19,14 +23,16 @@ export const COLECOES = {
   lancamentos: 'transactions',
   compras: 'purchases',
   ancoras: 'anchors',
-} as const satisfies Record<keyof Casa, string>;
+  pendentes: 'captures',
+} as const satisfies Record<keyof Casa | 'pendentes', string>;
 
 type Parte = keyof typeof COLECOES;
 type Documento = { id: string; campos: Campos };
 
 /**
- * Observa a casa inteira, uma escuta por coleção. A conta de um mês precisa do previsto de qualquer data e das
- * compras parceladas antigas, e com tudo na memória a troca de mês é imediata.
+ * Observa a casa inteira, uma escuta por coleção, e das capturas só as da caixa de entrada. A conta de um mês
+ * precisa do previsto de qualquer data e das compras parceladas antigas, e com tudo na memória a troca de mês é
+ * imediata.
  *
  * Nada chega antes de o servidor responder por todas as coleções: um saldo com uma parte da casa estaria
  * errado. Depois disso, a queda da conexão mantém a casa, com `aoVivo` em `false`.
@@ -56,9 +62,10 @@ export function observarCasa(
   };
 
   const prazo = setTimeout(() => falhar(new FalhaDeRede()), PRAZO_MS);
-  const escutas = nomes.map((parte) =>
-    onSnapshot(
-      collection(db, 'households', hid, COLECOES[parte]),
+  const escutas = nomes.map((parte) => {
+    const colecao = collection(db, 'households', hid, COLECOES[parte]);
+    return onSnapshot(
+      parte === 'pendentes' ? query(colecao, where('status', 'in', [...STATUS_PENDENTES])) : colecao,
       { includeMetadataChanges: true },
       (lidos) => {
         if (parado) return;
@@ -69,17 +76,25 @@ export function observarCasa(
         if (partes.size < nomes.length) return;
         clearTimeout(prazo);
         const documentos = (p: Parte) => partes.get(p)?.documentos ?? [];
-        aoMudar({ casa: montarCasa(documentos), aoVivo: [...partes.values()].every((p) => p.aoVivo) });
+        aoMudar({
+          casa: montarCasa(documentos),
+          pendentes: pendentesDe(documentos('pendentes')),
+          aoVivo: [...partes.values()].every((p) => p.aoVivo),
+        });
       },
       falhar,
-    ),
-  );
+    );
+  });
   return parar;
 }
 
+function pendentesDe(documentos: readonly Documento[]): Pendente[] {
+  return documentos.flatMap(({ id, campos }) => pendenteDe(id, campos) ?? []).sort((a, b) => b.postedAt - a.postedAt);
+}
+
 /** A casa a partir dos documentos de cada coleção, na ordem do id. Os cadastros vêm em ordem de nome. */
-export function montarCasa(documentos: (parte: Parte) => readonly Documento[]): Casa {
-  const ler = <T>(parte: Parte, de: (id: string, campos: Campos) => T | null): T[] =>
+export function montarCasa(documentos: (parte: keyof Casa) => readonly Documento[]): Casa {
+  const ler = <T>(parte: keyof Casa, de: (id: string, campos: Campos) => T | null): T[] =>
     documentos(parte).flatMap(({ id, campos }) => de(id, campos) ?? []);
   const porNome = <T extends { nome: string }>(cadastros: T[]) => cadastros.sort((a, b) => ordem.compare(a.nome, b.nome));
   return {

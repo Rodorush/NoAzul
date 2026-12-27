@@ -7,7 +7,7 @@ type Props = {
   fluxo: FluxoDoMes;
   linhas: readonly LinhaNaTela[];
   /** Os ids que estão sendo marcados como realizados, à espera do servidor. */
-  marcando: ReadonlySet<string>;
+  gravando: ReadonlySet<string>;
   aoAbrir: (linha: LinhaNaTela) => void;
   aoRealizar: (id: string) => void;
 };
@@ -17,7 +17,7 @@ type Props = {
  * estreita, cada linha é como a do app, com o detalhe embaixo da descrição. Os papéis vão escritos porque o
  * navegador tira os da tabela quando o estilo muda a forma dela.
  */
-export function ListaDoMes({ fluxo, linhas, marcando, aoAbrir, aoRealizar }: Props) {
+export function ListaDoMes({ fluxo, linhas, gravando, aoAbrir, aoRealizar }: Props) {
   return (
     <div className="quadro">
       <table role="table" aria-label={`Lançamentos de ${mesPorExtenso(fluxo.mes)}`}>
@@ -39,7 +39,7 @@ export function ListaDoMes({ fluxo, linhas, marcando, aoAbrir, aoRealizar }: Pro
             <Linha
               key={linha.id}
               linha={linha}
-              marcando={marcando.has(linha.id)}
+              gravando={gravando.has(linha.id)}
               aoAbrir={() => aoAbrir(linha)}
               aoRealizar={() => aoRealizar(linha.id)}
             />
@@ -77,10 +77,10 @@ function SaldoAnterior({ fluxo: { saldoAnterior, conta } }: { fluxo: FluxoDoMes 
   );
 }
 
-type PropsDaLinha = { linha: LinhaNaTela; marcando: boolean; aoAbrir: () => void; aoRealizar: () => void };
+type PropsDaLinha = { linha: LinhaNaTela; gravando: boolean; aoAbrir: () => void; aoRealizar: () => void };
 
 /** O clique que abre a linha vale nela toda, e o teclado chega pelo botão da descrição. */
-function Linha({ linha, marcando, aoAbrir, aoRealizar }: PropsDaLinha) {
+function Linha({ linha, gravando, aoAbrir, aoRealizar }: PropsDaLinha) {
   return (
     <tr role="row" className={linha.previsto ? 'previsto' : undefined} onClick={aoAbrir}>
       <td role="cell" className="larga curta">
@@ -116,13 +116,13 @@ function Linha({ linha, marcando, aoAbrir, aoRealizar }: PropsDaLinha) {
             className="realizar"
             aria-label={`Marcar como realizado: ${linha.descricao}`}
             title="Marcar como realizado"
-            disabled={marcando}
+            disabled={gravando}
             onClick={(e) => {
               e.stopPropagation();
               aoRealizar();
             }}
           >
-            {marcando ? '…' : '✓'}
+            {gravando ? '…' : '✓'}
           </button>
         )}
       </td>

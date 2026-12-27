@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Item, Resultado } from '../../casa/gravacao.ts';
-import { type Acao, textoDaFalha } from './mensagens.ts';
+import type { Resultado } from '../../casa/gravacao.ts';
+import { type Acao, type Alvo, textoDaFalha } from './mensagens.ts';
 
 export type Envio = {
   /** O que está indo ao servidor agora, ou `null`. */
@@ -11,11 +11,11 @@ export type Envio = {
   incerto: boolean;
   recusar: (erro: string) => void;
   /**
-   * Faz a [acao] no [item], espera o servidor e fecha o painel. Enquanto espera, outro pedido não faz nada.
+   * Faz a [acao] no [alvo], espera o servidor e fecha o painel. Enquanto espera, outro pedido não faz nada.
    *
    * @param aoFeito chamado quando o servidor confirma, mesmo com o painel já fechado.
    */
-  enviar: (acao: Acao, item: Item, fazer: () => Promise<Resultado>, aoFeito?: () => void) => Promise<void>;
+  enviar: (acao: Acao, alvo: Alvo, fazer: () => Promise<Resultado>, aoFeito?: () => void) => Promise<void>;
 };
 
 /**
@@ -36,7 +36,7 @@ export function useEnvio(avisar: (erro: string) => void, aoFechar: () => void): 
     };
   }, []);
 
-  const enviar: Envio['enviar'] = async (acao, item, fazer, aoFeito) => {
+  const enviar: Envio['enviar'] = async (acao, alvo, fazer, aoFeito) => {
     if (ocupado.current) return;
     ocupado.current = true;
     setEnviando(acao);
@@ -48,7 +48,7 @@ export function useEnvio(avisar: (erro: string) => void, aoFechar: () => void): 
       if (aberto.current) aoFechar();
       return;
     }
-    const falha = textoDaFalha(acao, resultado, item);
+    const falha = textoDaFalha(acao, resultado, alvo);
     if (!aberto.current) return avisar(falha);
     ocupado.current = false;
     setEnviando(null);

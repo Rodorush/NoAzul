@@ -1,5 +1,6 @@
+import { Timestamp } from 'firebase/firestore';
 import { describe, expect, test } from 'vitest';
-import { ancoraDe, type Campos, cartaoDe, categoriaDe, compraDe, contaDe, lancamentoDe } from './leitura.ts';
+import { ancoraDe, type Campos, cartaoDe, categoriaDe, compraDe, contaDe, lancamentoDe, pendenteDe } from './leitura.ts';
 
 const CONTA = { nome: 'Corrente', tipo: 'caixa', titular: 'p1', arquivada: false, fluxoDeCaixa: true };
 const CARTAO = { nome: 'Azul', titular: 'p1', contaDebito: 'c1', diaFechamento: 20, diaVencimento: 28, arquivada: false };
@@ -13,6 +14,7 @@ const LANCAMENTO = {
 };
 const COMPRA = { cartao: 'k1', data: '2026-12-10', descricao: 'Loja', valorCentavos: -5000, parcelas: 1, origem: 'captura' };
 const ANCORA = { data: '2026-12-09', valorCentavos: 200000 };
+const AVISO = { pacote: 'com.itau', texto: 'Compra aprovada', postedAt: new Timestamp(1_797_000_000, 123_456_000), status: 'naoEntendida' };
 
 describe('o documento completo', () => {
   test('a conta e o cartão deixam fora o que a página não usa', () => {
@@ -61,6 +63,7 @@ describe('o documento que não serve fica de fora', () => {
     ['lançamento', lancamentoDe, LANCAMENTO, Object.keys(LANCAMENTO)],
     ['compra', compraDe, COMPRA, Object.keys(COMPRA)],
     ['âncora', ancoraDe, ANCORA, Object.keys(ANCORA)],
+    ['aviso', pendenteDe, AVISO, Object.keys(AVISO)],
   ] as const)('%s sem um campo obrigatório, ou com ele de outro tipo', (_, ler, documento, obrigatorios) => {
     for (const campo of obrigatorios) {
       expect(ler('x', sem(documento, campo)), `sem ${campo}`).toBeNull();
@@ -76,6 +79,17 @@ describe('o documento que não serve fica de fora', () => {
     expect(lancamentoDe('l1', { ...LANCAMENTO, valorCentavos: -80.5 })).toBeNull();
     expect(ancoraDe('x', { ...ANCORA, data: '2026-12-9' })).toBeNull();
   });
+});
+
+test('o aviso espera na caixa só nos dois status, e o motivo é só do que faltou cadastro', () => {
+  const lido = { id: 'a1', pacote: 'com.itau', titulo: null, texto: 'Compra aprovada', postedAt: 1_797_000_000_123.456 };
+  expect(pendenteDe('a1', { ...AVISO, userId: 'ana', canal: 'x' })).toEqual({ ...lido, status: 'naoEntendida', motivo: null });
+  const semCadastro = { ...AVISO, titulo: 'Loja', status: 'semCadastro' };
+  const { id, ...resto } = { ...lido, titulo: 'Loja', status: 'semCadastro' };
+  expect(pendenteDe(id, { ...semCadastro, motivo: 'semCartao' })).toEqual({ id, ...resto, motivo: 'semCartao' });
+  expect(pendenteDe(id, { ...semCadastro, motivo: 'motivoNovo' })?.motivo).toBeNull();
+  expect(pendenteDe(id, { ...AVISO, motivo: 'semCartao' })?.motivo).toBeNull();
+  for (const status of ['nova', 'lancada', 'ignorada', 'duplicada']) expect(pendenteDe('a1', { ...AVISO, status })).toBeNull();
 });
 
 test('a conta sem a marca do fluxo de caixa segue o tipo', () => {

@@ -39,20 +39,35 @@ export function textoDoErroDaCompra(erro: ErroDaCompra): string {
   return DA_COMPRA[erro];
 }
 
-/** O que se pede ao servidor. O `voltar` apaga o valor do banco de uma fatura, que volta à soma das compras. */
-export type Acao = 'salvar' | 'apagar' | 'voltar' | 'desfazer';
+/**
+ * O que se pede ao servidor. O `voltar` apaga o valor do banco de uma fatura, que volta à soma das compras. O
+ * `descartar` e o `lerDeNovo` são do aviso na caixa de entrada.
+ */
+export type Acao = 'salvar' | 'apagar' | 'voltar' | 'desfazer' | 'descartar' | 'lerDeNovo';
+
+/** Em que se mexe: um lançamento, uma compra ou um aviso da caixa de entrada. */
+export type Alvo = { parte: Item['parte'] | 'aviso' };
 
 const NADA_MUDOU: Record<Acao, string> = {
   salvar: 'Nada foi salvo.',
   apagar: 'Nada foi apagado.',
   voltar: 'A fatura continua como estava.',
   desfazer: 'Nada foi desfeito.',
+  descartar: 'O aviso continua na caixa.',
+  lerDeNovo: 'O aviso continua na caixa.',
 };
 
-const SE_VALEU: Record<Acao, string> = { salvar: 'salvou', apagar: 'apagou', voltar: 'a fatura mudou', desfazer: 'desfez' };
+const SE_VALEU: Record<Acao, string> = {
+  salvar: 'salvou',
+  apagar: 'apagou',
+  voltar: 'a fatura mudou',
+  desfazer: 'desfez',
+  descartar: 'descartou',
+  lerDeNovo: 'o aviso foi para leitura',
+};
 
 /** O que dizer quando a [acao] não terminou em `feito`. Repetir qualquer uma delas não duplica nada. */
-export function textoDaFalha(acao: Acao, resultado: Exclude<Resultado, 'feito'>, { parte }: Pick<Item, 'parte'>): string {
+export function textoDaFalha(acao: Acao, resultado: Exclude<Resultado, 'feito'>, { parte }: Alvo): string {
   switch (resultado) {
     case 'semConexao':
       return `Sem conexão. ${NADA_MUDOU[acao]}`;
@@ -65,6 +80,12 @@ export function textoDaFalha(acao: Acao, resultado: Exclude<Resultado, 'feito'>,
   }
 }
 
-export function textoSumiu({ parte }: Pick<Item, 'parte'>): string {
-  return parte === 'compras' ? 'Esta compra foi apagada em outro aparelho.' : 'Este lançamento foi apagado em outro aparelho.';
+const SUMIU: Record<Alvo['parte'], string> = {
+  lancamentos: 'Este lançamento foi apagado em outro aparelho.',
+  compras: 'Esta compra foi apagada em outro aparelho.',
+  aviso: 'Este aviso já saiu da caixa de entrada. Se foi lançado, está na lista.',
+};
+
+export function textoSumiu({ parte }: Alvo): string {
+  return SUMIU[parte];
 }

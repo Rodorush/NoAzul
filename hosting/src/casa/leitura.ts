@@ -1,5 +1,7 @@
+import { Timestamp } from 'firebase/firestore';
 import { ehDia } from '../regras/dias.ts';
 import type { Ancora, Cartao, Categoria, Compra, Conta, Lancamento } from '../regras/modelos.ts';
+import { MOTIVOS, type Pendente, STATUS_PENDENTES } from '../regras/pendente.ts';
 
 /*
  * Os documentos da casa como o Firestore os guarda, lidos com a tolerância do app: o documento em que falta um
@@ -89,6 +91,17 @@ export function ancoraDe(_id: string, d: Campos): Ancora | null {
   return data === null || valorCentavos === null ? null : { conta: texto(d.conta), data, valorCentavos };
 }
 
+/** O aviso que espera na caixa de entrada. O que já saiu dela vira `null`. */
+export function pendenteDe(id: string, d: Campos): Pendente | null {
+  const pacote = texto(d.pacote);
+  const corpo = texto(d.texto);
+  const postedAt = instante(d.postedAt);
+  const status = umDe(d.status, STATUS_PENDENTES);
+  if (pacote === null || corpo === null || postedAt === null || status === null) return null;
+  const motivo = status === 'semCadastro' ? umDe(d.motivo, MOTIVOS) : null;
+  return { id, pacote, titulo: texto(d.titulo), texto: corpo, postedAt, status, motivo };
+}
+
 function texto(valor: unknown): string | null {
   return typeof valor === 'string' ? valor : null;
 }
@@ -99,6 +112,11 @@ function inteiro(valor: unknown): number | null {
 
 function dia(valor: unknown): string | null {
   return typeof valor === 'string' && ehDia(valor) ? valor : null;
+}
+
+/** O instante do Firestore em milissegundos. */
+function instante(valor: unknown): number | null {
+  return valor instanceof Timestamp ? valor.toMillis() : null;
 }
 
 function umDe<const T extends string>(valor: unknown, aceitos: readonly T[]): T | null {

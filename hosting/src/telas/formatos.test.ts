@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { diaEMes, diaMesEAno, mesPorExtenso, reais } from './formatos.ts';
+import { diaEHora, diaEMes, diaMesEAno, mesPorExtenso, reais } from './formatos.ts';
 
 test('os centavos viram reais sem passar por fração', () => {
   const comum = (centavos: number) => reais(centavos).replaceAll('\u00a0', ' ');
@@ -16,6 +16,11 @@ test('os centavos viram reais sem passar por fração', () => {
   ]);
   // Dividido por 100, este já sairia com outros centavos.
   expect(comum(Number.MAX_SAFE_INTEGER)).toBe('R$ 90.071.992.547.409,91');
+});
+
+test('a hora do aviso é a de Brasília, com o dia dela', () => {
+  expect(diaEHora(Date.parse('2026-12-21T02:30:00Z'))).toBe('20/12 23:30');
+  expect(diaEHora(Date.parse('2026-12-21T03:05:00Z'))).toBe('21/12 00:05');
 });
 
 test('os dias e os meses como no app', () => {

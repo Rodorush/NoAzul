@@ -1,4 +1,4 @@
-import type { Firestore } from 'firebase/firestore';
+import { type Firestore, Timestamp } from 'firebase/firestore';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Compra, Lancamento } from '../regras/modelos.ts';
 import { gravacaoDaCasa, type Item } from './gravacao.ts';
@@ -10,7 +10,8 @@ const servidor = vi.hoisted(() => ({
   enviar: async () => {},
 }));
 
-vi.mock('firebase/firestore', () => ({
+vi.mock('firebase/firestore', async (original) => ({
+  Timestamp: (await original<typeof import('firebase/firestore')>()).Timestamp,
   collection: (_db: unknown, ...caminho: string[]) => caminho.join('/'),
   doc: (colecao: string, id = 'sorteado') => ({ id, caminho: `${colecao}/${id}` }),
   deleteField: () => 'APAGAR',
@@ -25,7 +26,8 @@ vi.mock('firebase/firestore', () => ({
         const r = await corpo({
           get: async (ref: Ref) => {
             await servidor.ler();
-            return { exists: () => documentos.has(ref.caminho) };
+            const dados = documentos.get(ref.caminho) as Record<string, unknown> | undefined;
+            return { ref, exists: () => dados !== undefined, data: () => dados, get: (campo: string) => dados?.[campo] };
           },
           set: (ref: Ref, campos: object) => escrever(() => documentos.set(ref.caminho, campos)),
           update: (ref: Ref, campos: object) => escrever(() => documentos.set(ref.caminho, { ...documentos.get(ref.caminho), ...campos })),
@@ -143,6 +145,102 @@ test('devolver recria com o mesmo id, até o do push, e não mexe no que já vol
   documentos.set(K1, { outro: 'aparelho' });
   expect(await gravacao.devolver(compra())).toBe('feito');
   expect(documentos.get(K1)).toEqual({ outro: 'aparelho' });
+});
+
+describe('o aviso da caixa de entrada', () => {
+  const A1 = 'households/casa1/captures/a1';
+  const DESTINO = 'households/casa1/transactions/cap-a1';
+  const postedAt = new Timestamp(1_797_000_000, 123_456_000);
+  const AVISO = { texto: 'Compra aprovada', postedAt, status: 'semCadastro', motivo: 'semCartao' };
+  const doAviso = lancamento({ id: 'cap-a1' });
+  const lancar = () => gravacao.lancarAviso('a1', doAviso);
+
+  beforeEach(() => void documentos.set(A1, AVISO));
+
+  test('lançar grava o item e aponta o aviso para ele', async () => {
+    expect(await lancar()).toBe('feito');
+    expect(documentos.get(DESTINO)).toEqual(DOC);
+    expect(documentos.get(A1)).toEqual({ ...AVISO, status: 'lancada', lancamento: 'transactions/cap-a1', motivo: 'APAGAR' });
+
+    documentos.set(A1, { ...AVISO, status: 'naoEntendida' });
+    expect(await gravacao.lancarAviso('a1', compra({ id: 'cap-a1' }))).toBe('feito');
+    expect(documentos.get('households/casa1/purchases/cap-a1')).toMatchObject({ descricao: 'Loja' });
+    expect(documentos.get(A1)).toMatchObject({ status: 'lancada', lancamento: 'purchases/cap-a1' });
+  });
+
+  test('lançar de novo o mesmo está feito, e o que outro lançou, descartou ou apagou não muda', async () => {
+    await lancar();
+    const antes = new Map(documentos);
+    expect(await lancar()).toBe('feito');
+    expect(await gravacao.lancarAviso('a1', lancamento({ id: 'cap-a1', valorCentavos: -1 }))).toBe('sumiu');
+    expect(await gravacao.lancarAviso('a1', lancamento({ id: 'cap-a1', categoria: 'casa' }))).toBe('sumiu');
+    expect(await gravacao.lancarAviso('a1', compra({ id: 'cap-a1' }))).toBe('sumiu');
+    expect(new Map(documentos)).toEqual(antes);
+
+    for (const aviso of [{ ...AVISO, status: 'ignorada', motivo: 'descartada' }, { ...AVISO, status: 'nova' }]) {
+      documentos.clear();
+      documentos.set(A1, aviso);
+      expect(await lancar()).toBe('sumiu');
+      expect([...documentos]).toEqual([[A1, aviso]]);
+    }
+    documentos.clear();
+    expect(await lancar()).toBe('sumiu');
+    expect(documentos.size).toBe(0);
+  });
+
+  test('a resposta que se perde e volta na repetição do Firestore conta como feita', async () => {
+    let perdidas = 1;
+    servidor.enviar = async () => {
+      if (perdidas-- === 0) return;
+      documentos.set(DESTINO, DOC);
+      documentos.set(A1, { ...AVISO, status: 'lancada', lancamento: 'transactions/cap-a1' });
+      throw erro('unavailable');
+    };
+    expect(await lancar()).toBe('feito');
+  });
+
+  test('o descartado sai em 30 dias exatos, com a fração de segundo do aviso, e o Desfazer o manda ler de novo', async () => {
+    expect(await gravacao.descartarAviso('a1')).toBe('feito');
+    const descartado = { ...AVISO, status: 'ignorada', motivo: 'descartada', expiraEm: new Timestamp(1_799_592_000, 123_456_000) };
+    expect(documentos.get(A1)).toEqual(descartado);
+    expect(await gravacao.descartarAviso('a1')).toBe('feito');
+    expect(documentos.get(A1)).toEqual(descartado);
+
+    expect(await gravacao.devolverAviso('a1')).toBe('feito');
+    expect(documentos.get(A1)).toEqual({ ...AVISO, status: 'nova', motivo: 'APAGAR', expiraEm: 'APAGAR' });
+  });
+
+  test('descartar o que já saiu da caixa não mexe nele, e desfazer o que já voltou também não', async () => {
+    for (const status of ['lancada', 'nova', 'duplicada']) {
+      const aviso = { ...AVISO, status, motivo: undefined };
+      documentos.set(A1, aviso);
+      expect(await gravacao.descartarAviso('a1')).toBe('sumiu');
+      expect(await gravacao.devolverAviso('a1')).toBe('feito');
+      expect(documentos.get(A1)).toBe(aviso);
+    }
+    // A ignorada pela Cloud Function, como a propaganda, não foi o casal que descartou.
+    const propaganda = { ...AVISO, status: 'ignorada', motivo: 'propaganda' };
+    documentos.set(A1, propaganda);
+    expect(await gravacao.descartarAviso('a1')).toBe('sumiu');
+    expect(await gravacao.devolverAviso('a1')).toBe('feito');
+    expect(documentos.get(A1)).toBe(propaganda);
+    documentos.clear();
+    expect(await gravacao.descartarAviso('a1')).toBe('sumiu');
+    expect(await gravacao.devolverAviso('a1')).toBe('sumiu');
+  });
+
+  test('ler de novo vale para o que faltou cadastro, e repetir não faz nada', async () => {
+    expect(await gravacao.lerAvisoDeNovo('a1')).toBe('feito');
+    const nova = { ...AVISO, status: 'nova', motivo: 'APAGAR', expiraEm: 'APAGAR' };
+    expect(documentos.get(A1)).toEqual(nova);
+    expect(await gravacao.lerAvisoDeNovo('a1')).toBe('feito');
+    expect(documentos.get(A1)).toEqual(nova);
+    for (const status of ['naoEntendida', 'lancada', 'ignorada']) {
+      documentos.set(A1, { ...AVISO, status });
+      expect(await gravacao.lerAvisoDeNovo('a1')).toBe('sumiu');
+      expect(documentos.get(A1)).toEqual({ ...AVISO, status });
+    }
+  });
 });
 
 describe('sem a resposta do servidor', () => {
