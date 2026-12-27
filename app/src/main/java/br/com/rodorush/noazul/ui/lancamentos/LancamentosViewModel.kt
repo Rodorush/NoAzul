@@ -17,8 +17,10 @@ import br.com.rodorush.noazul.fatura.CompraRepository
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.fatura.Faturas
+import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
+import br.com.rodorush.noazul.fluxo.MenoresSaldos
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
@@ -29,6 +31,8 @@ import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
 import br.com.rodorush.noazul.recorrencia.Recorrencias
+import br.com.rodorush.noazul.sugestao.LugaresConhecidos
+import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -59,9 +63,14 @@ sealed interface EstadoLancamentos {
      * @property fluxo o fluxo de caixa do [mes], no total ou na conta escolhida, com as faturas dos
      * cartões. A conta que saiu do fluxo de caixa ou foi arquivada volta ao total.
      * @property compras as compras no cartão da casa, de qualquer data.
-     * @property faturas as faturas dos cartões, de qualquer mês, que nascem das [compras].
+     * @property faturas as faturas dos cartões, de qualquer mês, que nascem das [compras], com a projeção na
+     * que está aberta hoje e nas próximas.
      * @property pendentes quantos avisos do push esperam na caixa de entrada. Fica em 0 se a leitura da
      * caixa falhar, e o fluxo de caixa continua.
+     * @property sugestao a categoria que o histórico da casa sugere para cada lugar. Fica só com o que as
+     * [compras] ensinam se a leitura dos lançamentos com categoria falhar, e o fluxo de caixa continua.
+     * @property menores o menor saldo de cada conta, de hoje ao fim do mês seguinte, qualquer que seja o [mes].
+     * @property lugares os lugares que o casal já usou, para completar a descrição do lançamento novo.
      */
     data class Pronto(
         val hid: String,
@@ -73,7 +82,18 @@ sealed interface EstadoLancamentos {
         val compras: List<Compra> = emptyList(),
         val faturas: List<Fatura> = emptyList(),
         val pendentes: Int = 0,
-    ) : EstadoLancamentos
+        val sugestao: SugestaoDeCategoria = SugestaoDeCategoria(),
+        val menores: MenoresSaldos? = null,
+        val lugares: LugaresConhecidos = LugaresConhecidos(),
+    ) : EstadoLancamentos {
+
+        /**
+         * O lançamento gravado com o [id], ou `null` fora do que o formulário abre: os do [mes] e os sem
+         * conta que a [conferencia] lista, que podem ser de outro mês.
+         */
+        fun lancamento(id: String): Lancamento? =
+            lancamentos.firstOrNull { it.id == id } ?: conferencia.realizadosSemConta.firstOrNull { it.id == id }
+    }
 }
 
 /** Aviso que chega depois de o formulário fechar. */
@@ -105,7 +125,8 @@ sealed interface AvisoLancamentos {
  *
  * Enquanto o fluxo de caixa está à vista, o previsto das recorrências nasce até o fim do mês seguinte
  * ([Recorrencias.aGerar]). A fatura de cada cartão nasce das compras dele ([Faturas]) e entra no fluxo
- * sem ser gravada, até o casal pagá-la ou corrigi-la com o valor do banco.
+ * sem ser gravada, até o casal pagá-la ou corrigi-la com o valor do banco. A que recebe compras hoje e a
+ * seguinte entram com o que devem somar no fechamento ([ProjecaoDaFatura]).
  *
  * @param hoje o dia de hoje, trocado nos testes.
  */
@@ -163,6 +184,12 @@ class LancamentosViewModel(
         contaEscolhida.value = id
     }
 
+    /** Mostra o dia [dia] no fluxo de caixa da conta [id], ou no total, com `null`. */
+    fun abrirNoDia(id: String?, dia: LocalDate) {
+        mes.value = YearMonth.from(dia)
+        contaEscolhida.value = id
+    }
+
     /**
      * Valida e grava [lancamento], com a descrição sem espaço nas pontas. Do importado, grava só a
      * categoria.
@@ -181,8 +208,7 @@ class LancamentosViewModel(
             if (fatura.gravada == null && limpo == fatura.derivada) return null
             fatura.gravada
         } else {
-            pronto.lancamentos.firstOrNull { it.id == limpo.id && limpo.id.isNotEmpty() }
-                ?: if (limpo.id.isNotEmpty()) return ErroLancamento.INDISPONIVEL else null
+            if (limpo.id.isEmpty()) null else pronto.lancamento(limpo.id) ?: return ErroLancamento.INDISPONIVEL
         }
         ValidacaoLancamento.validar(limpo, pronto.cadastros, original, hoje())?.let { return it }
         repositorio.salvar(pronto.hid, limpo) { _aviso.value = AvisoLancamentos.FalhaAoSalvar }
@@ -203,6 +229,21 @@ class LancamentosViewModel(
         ValidacaoCompra.validar(limpa, pronto.cadastros, original)?.let { return it }
         compras.salvar(pronto.hid, limpa) { _aviso.value = AvisoLancamentos.FalhaAoSalvar }
         return null
+    }
+
+    /**
+     * Grava em cada um dos [lancamentos] a categoria que o app sugere para ele. O que já tem categoria, ou
+     * não tem sugestão, fica como está. A recusa do servidor chega depois, em [aviso].
+     */
+    fun aceitarSugestoes(lancamentos: List<Lancamento>) {
+        val sugestao = (estado.value as? EstadoLancamentos.Pronto)?.sugestao ?: return
+        lancamentos.forEach { l -> sugestao.para(l)?.let { salvar(l.copy(categoria = it)) } }
+    }
+
+    /** Como [aceitarSugestoes], para as [compras] no cartão. */
+    fun aceitarSugestoesDasCompras(compras: List<Compra>) {
+        val sugestao = (estado.value as? EstadoLancamentos.Pronto)?.sugestao ?: return
+        compras.forEach { c -> sugestao.para(c)?.let { salvarCompra(c.copy(categoria = it)) } }
     }
 
     /** Apaga a compra manual ou a do push e avisa com a opção de desfazer. */
@@ -232,13 +273,16 @@ class LancamentosViewModel(
     /**
      * Marca o previsto como realizado. O de data futura foi pago adiantado e passa para hoje, porque
      * o realizado é o que já está no banco. O atrasado mantém a data: o caso comum é marcar depois o
-     * que foi pago no dia. Sem formulário aberto, o erro que impede a gravação chega também em
-     * [aviso].
+     * que foi pago no dia. A fatura projetada é paga pela soma das compras, porque a estimativa nunca é
+     * gravada. Sem formulário aberto, o erro que impede a gravação chega também em [aviso].
      */
-    fun realizar(lancamento: Lancamento): ErroLancamento? =
-        salvar(lancamento.copy(status = StatusLancamento.REALIZADO, data = minOf(lancamento.data, hoje())))?.also {
+    fun realizar(lancamento: Lancamento): ErroLancamento? {
+        val projetada = (estado.value as? EstadoLancamentos.Pronto)?.faturas?.firstOrNull { it.id == lancamento.id && it.projecao != null }
+        val aPagar = projetada?.derivada ?: lancamento
+        return salvar(aPagar.copy(status = StatusLancamento.REALIZADO, data = minOf(aPagar.data, hoje())))?.also {
             _aviso.value = AvisoLancamentos.NaoRealizado(it)
         }
+    }
 
     /**
      * Apaga o lançamento manual ou o do push e avisa com a opção de desfazer. O importado não se apaga
@@ -262,19 +306,34 @@ class LancamentosViewModel(
     }
 
     /**
-     * Grava as âncoras da conferência de hoje para os [saldos] no banco, um por conta.
+     * Grava as âncoras da conferência de hoje de todas as contas para os [saldos] no banco, um por conta.
      *
      * @param saldos o saldo de cada conta da conferência, pelo id, em centavos, com sinal.
      * @return `false` se a casa ainda não foi lida ou se falta o saldo de alguma conta, e nada é
      * gravado. A recusa do servidor chega depois, em [aviso].
      */
-    fun conferir(saldos: Map<String, Long>): Boolean {
+    fun conferir(saldos: Map<String, Long>): Boolean = gravarAncoras { c ->
+        if (c.contas.any { it.conta.id !in saldos }) null else c.novasAncoras(saldos)
+    }
+
+    /**
+     * Grava só a âncora da [conta] na conferência de hoje. As outras contas e a do caixa todo ficam como
+     * estão.
+     *
+     * @param conta o id de uma conta da conferência.
+     * @param saldo o saldo dela no banco, em centavos, com sinal.
+     * @return `false` se a casa ainda não foi lida ou se a conta não está na conferência, como a que saiu
+     * do fluxo de caixa, e nada é gravado. A recusa do servidor chega depois, em [aviso].
+     */
+    fun conferirConta(conta: String, saldo: Long): Boolean = gravarAncoras { c ->
+        if (c.contas.none { it.conta.id == conta }) null else listOf(c.novaAncora(conta, saldo))
+    }
+
+    /** Grava as âncoras que [novas] tira da conferência de hoje, ou nada, se ela devolver `null`. */
+    private fun gravarAncoras(novas: (Conferencia) -> List<Ancora>?): Boolean {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return false
-        val conferencia = pronto.conferencia
-        if (conferencia.contas.any { it.conta.id !in saldos }) return false
-        ancoras.gravar(pronto.hid, conferencia.novasAncoras(saldos)) {
-            _aviso.value = AvisoLancamentos.FalhaAoConferir
-        }
+        val lista = novas(pronto.conferencia) ?: return false
+        ancoras.gravar(pronto.hid, lista) { _aviso.value = AvisoLancamentos.FalhaAoConferir }
         return true
     }
 
@@ -299,8 +358,19 @@ class LancamentosViewModel(
                 .catch { }
                 .collect { (lista, contas) -> gerarPendentes(hid, lista, contas) }
         }
-        val doCartao = combine(cadastros.cartoes(hid), compras.todas(hid), repositorio.faturas(hid)) { cartoes, lista, gravadas ->
-            DoCartao(cartoes, lista, Faturas.de(lista, cartoes, gravadas))
+        val categoriasDaCasa = cadastros.categorias(hid)
+        // O repositório registra a falha. Sem os lançamentos, a sugestão aprende só com as compras.
+        val historico = repositorio.comCategoria(hid).catch { emit(emptyList()) }
+        val semLugares = combine(cadastros.cartoes(hid), compras.todas(hid), repositorio.faturas(hid), historico, categoriasDaCasa) {
+                cartoes, lista, gravadas, comCategoria, categorias ->
+            val faturas = ProjecaoDaFatura.projetar(Faturas.de(lista, cartoes, gravadas), lista, cartoes, hoje())
+            DoCartao(cartoes, lista, faturas, comCategoria, SugestaoDeCategoria.de(comCategoria, lista, categorias))
+        }
+        // O lugar que ainda não tem categoria também completa a descrição. Sem esta leitura, valem os outros.
+        val recentes = repositorio.depoisDe(hid, hoje().minusDays(LugaresConhecidos.JANELA_DIAS)).catch { emit(emptyList()) }
+        val doCartao = combine(semLugares, recentes, contasDaCasa) { d, doPeriodo, contas ->
+            val lancados = (d.comCategoria + doPeriodo).distinctBy { it.id }
+            d.copy(lugares = LugaresConhecidos.de(lancados, d.compras, contas, d.cartoes, d.sugestao))
         }
         val ancorasDaCasa = ancoras.todas(hid)
         // A conferência lê os lançamentos depois da âncora vigente mais antiga, e os de hoje mesmo
@@ -316,12 +386,12 @@ class LancamentosViewModel(
         // O repositório registra a falha. Sem a contagem, o fluxo de caixa continua.
         val pendentes = caixa.pendentes(hid).map { it.size }.catch { emit(0) }
         val escolha = combine(doCartao, contaEscolhida, pendentes) { d, escolhida, n -> Triple(d, escolhida, n) }
-        combine(contasDaCasa, cadastros.categorias(hid), doMes, lidas, escolha) {
+        combine(contasDaCasa, categoriasDaCasa, doMes, lidas, escolha) {
                 contas, categorias, (m, lista), l, (d, escolhida, n) ->
             uidDoPronto = uid
             val ativas = contas.filter { it.fluxoDeCaixa && !it.arquivada }.map { it.id }
             // A fatura ainda não gravada entra no fluxo como prevista. A gravada já está nas listas.
-            val derivadas = d.faturas.filter { it.gravada == null }.map { it.derivada }
+            val derivadas = d.faturas.filter { it.gravada == null }.map { it.noFluxo }
             // O mês primeiro: a versão dele de um lançamento é a que a lista mostra.
             val todos = (lista + l.posteriores + l.previstos + derivadas).distinctBy { it.id }
             EstadoLancamentos.Pronto(
@@ -334,6 +404,9 @@ class LancamentosViewModel(
                 compras = d.compras,
                 faturas = d.faturas,
                 pendentes = n,
+                sugestao = d.sugestao,
+                menores = MenoresSaldos.de(l.ancoras, todos, contas, hoje()),
+                lugares = d.lugares,
             )
         }.collect { send(it) }
     }.catch { emit(EstadoLancamentos.Erro) }
@@ -351,8 +424,18 @@ class LancamentosViewModel(
     /** Se [l] é a fatura de um cartão, que nasce das compras dele. */
     private fun ehFatura(l: Lancamento) = l.natureza == Natureza.FATURA && l.cartao != null
 
-    /** Os cartões da casa, as compras neles e as faturas que nascem delas. */
-    private data class DoCartao(val cartoes: List<Cartao>, val compras: List<Compra>, val faturas: List<Fatura>)
+    /**
+     * Os cartões da casa, as compras neles, as faturas que nascem delas, os lançamentos com categoria, a
+     * sugestão, que aprende com as compras e com eles, e os lugares já usados.
+     */
+    private data class DoCartao(
+        val cartoes: List<Cartao>,
+        val compras: List<Compra>,
+        val faturas: List<Fatura>,
+        val comCategoria: List<Lancamento>,
+        val sugestao: SugestaoDeCategoria,
+        val lugares: LugaresConhecidos = LugaresConhecidos(),
+    )
 
     /** O que a conferência e o saldo do mês leem além do mês: as âncoras e os lançamentos que movem o saldo. */
     private data class Lidas(

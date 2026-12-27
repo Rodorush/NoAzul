@@ -61,8 +61,8 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 | Fluxo de caixa | Fatura do cartão | Conferência |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o saldo negativo em vermelho no aluguel e na fatura e de volta ao positivo no salário"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, e uma compra estornada, riscada"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com uma conta que bate com o app e outra com diferença"> |
-| O saldo depois de cada lançamento, com o negativo em vermelho | As compras que formam a fatura, com parcela e estorno | O saldo de cada conta no banco e a diferença |
+| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o aviso da conta que entra no vermelho e o saldo negativo no aluguel e na fatura projetada, de volta ao positivo no salário"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, uma compra estornada, riscada, e duas com a categoria sugerida num botão"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com uma conta que bate com o app e outra com diferença"> |
+| O saldo depois de cada lançamento e o aviso da conta que fica no vermelho | As compras que formam a fatura, com parcela, estorno e a categoria sugerida | O saldo de cada conta no banco e a diferença |
 
 | Caixa de entrada | Recorrências | Cadastros |
 |:---:|:---:|:---:|
@@ -110,9 +110,18 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Saldo linha a linha:** a primeira linha é o saldo anterior, o do fim do mês anterior, e cada lançamento mostra embaixo do valor o saldo depois dele. O saldo negativo fica em vermelho. No mesmo dia, as entradas vêm antes das saídas.
 - **A coluna da planilha:** cada lançamento diz onde cairia na planilha. O previsto é "a receber" ou "a pagar", e o realizado, "recebido" ou "pago".
 - **Por conta:** no topo, "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o saldo de hoje no banco. Tocar numa conta mostra só os lançamentos dela, com o saldo dela. O lançamento sem conta aparece só em "Todas". Com uma conta escolhida, o lançamento novo já vem nela.
-- O realizado com data até a âncora aparece com o valor e não muda o saldo, porque já está no saldo conferido, como o realizado na planilha. Em "Todas", o mesmo vale para a transferência entre contas do fluxo e para o lançamento de conta fora do fluxo.
+- **Menor saldo:** acima do mês, o app avisa cada conta que fica negativa de hoje até o fim do mês seguinte, com o valor e o dia. Se ela entra no vermelho num dia e piora depois, o aviso diz os dois. Ele só diz que a conta já está no vermelho quando o saldo no banco é negativo: o previsto de hoje e o atrasado ainda não saíram dela. A que entra primeiro vem antes, e tocar no aviso abre a conta no mês do menor saldo.
+  - Se nenhuma fica negativa, uma linha diz isso. Com uma conta escolhida, a linha mostra o menor saldo dela, mesmo positivo.
+  - Vale o saldo do fim do dia, com o previsto atrasado e as faturas projetadas. O período não muda com o mês que está na tela.
+  - A conta sem conferência não tem aviso, porque falta o saldo de onde partir.
+  - O total das contas só tem aviso quando fica negativo sem que nenhuma conta fique, como no caso do lançamento sem conta.
+- Com o celular deitado, o topo da tela rola junto com a lista.
+- O realizado com data até a âncora aparece com o valor e não muda o saldo, porque já está no saldo conferido, como o realizado na planilha. Em "Todas", o mesmo vale para a transferência entre contas do fluxo e para o lançamento de conta fora do fluxo. A exceção é a transferência entre contas conferidas em dias diferentes: se só uma delas já a tem no saldo conferido, a linha muda o saldo pelo lado da outra, e o do fim do dia fica certo.
 - Cada mês parte das conferências de até o fim dele, como a aba da planilha parte da conferência dela. O mês que acabou antes da primeira conferência fica sem saldo.
 - **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta do fluxo de caixa e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto. O realizado é o que já está no banco, então não tem data futura. O tipo "Cartão" lança uma compra, que vai para a fatura do cartão ([Faturas do cartão](#faturas-do-cartão)).
+  - **Lugares já usados:** com 2 letras na descrição do lançamento novo, aparecem até 4 lugares do histórico, cada um com o tipo, a conta ou o cartão e a categoria. O mesmo lugar tem uma linha por forma de pagar. O toque preenche o que a linha mostra, De e Para na transferência inclusive, e nunca o valor. A conta e a categoria escolhidas à mão ficam quando a linha não mostra outras. Quem grava é o Salvar (`sugestao/LugaresConhecidos.kt`).
+  - A busca acha também o meio da palavra, sem diferença de acento nem de maiúscula. Vêm antes os nomes que começam com o digitado e, entre eles, o usado há menos tempo.
+  - Contam as compras no cartão e os lançamentos com categoria, de qualquer data, e os sem categoria dos últimos 90 dias. A fatura e o que nasceu de recorrência ficam de fora.
 - **Transferência:** de uma conta para outra da casa, com De e Para no lugar da conta e da categoria. É um lançamento só, que mexe nas duas contas, e não é receita nem despesa.
   - As duas contas são diferentes, e pelo menos uma é do fluxo de caixa. A outra pode ser de qualquer tipo, e a conta fora do fluxo aparece com "(fora do fluxo)".
   - O Pix entre contas do fluxo sai de uma e entra na outra, e o total não muda. O aporte, para uma conta fora do fluxo, tira do total, e o resgate põe.
@@ -122,6 +131,11 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Apagar:** o lançamento feito à mão ou vindo do push se apaga, e o aviso oferece Desfazer.
 - **Previsto da recorrência:** nasce das [Recorrências](#recorrências), com a marca "recorrente", e se realiza, se edita e se apaga como o lançado à mão. O botão de repetir, na barra, leva às recorrências.
 - **Lançamento do push:** vem do aviso do banco ([Lançamento pelo push](#lançamento-pelo-push)), realizado, com a marca "push". Aqui muda só a categoria: valor, data e descrição são os do aviso. Ele se apaga, com Desfazer.
+- **Categoria sugerida:** o lançamento sem categoria, de um lugar que já teve uma, mostra a que o app sugere num botão, como "Transporte › Uber?". Um toque a grava, e sem ele nada muda. Com duas ou mais à vista, o topo da lista oferece "Aceitar todas". No formulário, o botão só preenche o campo, e o Salvar grava.
+  - O lugar é a descrição, sem diferença de acento nem de maiúscula, e sem o que os bancos põem em volta do nome: o `DL*` ou `MP*` no começo, o `* PENDING` ou o código da cobrança no fim e a palavra repetida (`sugestao/SugestaoDeCategoria.kt`).
+  - Valem os 5 usos mais recentes do lugar que têm categoria, somando os lançamentos e as compras no cartão. Se todos estão na mesma subcategoria, ela é a sugerida. Se estão em subcategorias diferentes da mesma categoria, só a categoria. Se estão em categorias diferentes, nada.
+  - O que entra e o que sai aprendem separados. A categoria arquivada não é sugerida.
+  - A transferência e a fatura ficam sem sugestão. O previsto da recorrência também, até ser realizado: a categoria dele vem da recorrência.
 - **Caixa de entrada:** com aviso do push à espera, uma faixa abaixo da conferência diz quantos são e leva à [Caixa de entrada](#caixa-de-entrada).
 - **Lançamento da planilha:** vem do import ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)), com a marca "planilha". Ele espelha a planilha. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
 - O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas. A transferência é gravada na conta do lado do fluxo de caixa, com a outra em `contraConta`, e o valor leva o sinal dessa conta: o aporte é negativo, e o resgate, positivo (`lancamento/Transferencia.kt`).
@@ -133,19 +147,28 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Vencimento:** no dia do cartão, no mês do fechamento se o vencimento vem depois dele, e no mês seguinte se não. O dia 31 cai no último dia do mês mais curto. O vencimento fora de dia útil passa para o dia útil seguinte, pelo mesmo calendário das recorrências.
 - **Parcelas:** a compra parcelada põe uma parcela em cada fatura seguida, com o resto dos centavos na primeira. A parcelada que já corria antes do app entra com as parcelas que faltam e a data de hoje.
 - **A linha da fatura:** "Fatura" e o nome do cartão, no vencimento, na conta de débito do cartão, prevista, com "fecha em" ou "fechada em". O valor é a soma das parcelas do ciclo e muda sozinho com a compra nova. O ✓ marca a fatura como paga, como os outros previstos.
-- **Tocar na fatura** mostra o fechamento, o vencimento, a conta de débito e as compras, com a parcela de cada uma. Tocar numa compra a abre para editar ou apagar, com Desfazer. A compra do push tem a marca "push", e nela mudam só a categoria e o estorno.
+- **A fatura aberta é projetada:** a que recebe as compras de hoje entra no saldo com a soma das compras mais a média por dia do cartão nos dias que faltam, de amanhã até a véspera do fechamento. A linha diz "projetada" e quanto já foi gasto.
+  - A média é a das compras à vista do cartão nos últimos 60 dias, ou desde a primeira que veio do push, se ela for mais recente. Sem nenhuma do push, vale a primeira de todas. A lançada à mão com data de antes dessa não entra na média, para uma compra esquecida não a baixar. A parcelada fica de fora, porque as parcelas dela já estão nas faturas, e a estornada também.
+  - Com menos de 14 dias desde essa primeira compra, a fatura vale só a soma das compras.
+  - A linha projetada não tem o ✓, porque a estimativa nunca é gravada. Para pagar antes de fechar, abrir a fatura, marcar Realizado e salvar: a data passa para hoje, e o valor é a soma das compras ou o do banco.
+  - No dia do fechamento, a fatura volta à soma das compras, e a seguinte passa a ser a aberta.
+- **A fatura que ainda não abriu também é projetada**, se vence até o fim do mês seguinte: a média por dia vezes os dias do ciclo dela, mais as parcelas já lançadas nela.
+- **Tocar na fatura** mostra o fechamento, o vencimento, a conta de débito, a soma das compras, a projeção com a média por dia e as compras, com a parcela e a categoria de cada uma. A compra sem categoria mostra a sugerida, como no [Fluxo de caixa](#fluxo-de-caixa). Tocar numa compra a abre para editar ou apagar, com Desfazer. A compra do push tem a marca "push", e nela mudam só a categoria e o estorno.
 - **Compra estornada:** a que o aviso do banco ou a chave "Estornada", no formulário da compra, marca com o dia do estorno.
   - Se a fatura dela ainda não tinha fechado nesse dia, a compra aparece riscada e sai da soma.
   - Se já tinha, o banco cobra a compra nessa fatura: ela continua lá, com o dia do estorno, e a fatura aberta no dia do estorno ganha a linha "Estorno" e o nome da loja, com o valor positivo.
   - Na parcelada, a regra vale para cada parcela, e o crédito junta as já cobradas.
   - A fatura que os estornos zeram fica no fluxo de caixa, sem o ✓.
-- **Valor do banco:** trocar o valor da fatura e salvar grava a fatura com ele. Daí em diante, a compra nova e o estorno do ciclo não mudam mais a fatura, e o formulário mostra quanto as compras somam. "Voltar às compras" apaga o valor gravado e oferece Desfazer.
+- **Valor do banco:** trocar o valor da fatura e salvar grava a fatura com ele. Daí em diante, a compra nova, o estorno do ciclo e a projeção não mudam mais a fatura, e o formulário mostra quanto as compras somam. "Voltar às compras" apaga o valor gravado e oferece Desfazer.
 - O cartão arquivado continua com as faturas das compras dele.
 
 ### Saldo conferido
-- No topo do fluxo de caixa, cada conta do fluxo mostra o que o app espera no banco hoje, e "Todas", a soma delas. Embaixo fica o dia da última conferência, e a conta do fluxo que ainda não foi conferida aparece num aviso.
-- **Conferir:** um campo por conta ativa do fluxo de caixa, com o nome dela. O casal digita o saldo de cada uma como o app do banco mostra, e o app mostra, antes de gravar, o que espera em cada conta, a diferença de cada uma e a do total. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente, que o botão "+/−" do campo põe e tira.
-- Todas as contas são conferidas juntas: o Salvar só habilita com todos os campos preenchidos, e a conta zerada vai com 0. Conferir de novo no mesmo dia troca os saldos daquele dia.
+- No topo do fluxo de caixa, cada conta do fluxo mostra o que o app espera no banco hoje, e "Todas", a soma delas. Embaixo fica o dia da última conferência: o da conta escolhida ou, em "Todas", o da conferida há mais tempo. A conta do fluxo que ainda não foi conferida aparece num aviso.
+- **Conferir todas:** em "Todas", um campo por conta ativa do fluxo de caixa, com o nome dela. O casal digita o saldo de cada uma como o app do banco mostra, e o app mostra, antes de gravar, o que espera em cada conta, a diferença de cada uma e a do total. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente, que o botão "+/−" do campo põe e tira.
+  - O Salvar só habilita com todos os campos preenchidos, e a conta zerada vai com 0. Conferir de novo no mesmo dia troca os saldos daquele dia.
+- **Conferir uma conta:** com uma conta escolhida no topo, o Conferir pede só o saldo dela, e as outras ficam como estão.
+  - Embaixo do campo aparecem os realizados sem conta desde a última conferência de todas, menos os do dia dela que ela já descontou. O que é da conta conferida já está no saldo do banco e conta duas vezes no total até ganhar a conta. Tocar nele abre o formulário, e o saldo digitado fica.
+  - A lista não trava o Salvar. O de até ontem se corrige ao ganhar a conta depois. O de hoje, só na conferência seguinte da conta, e por isso ele ganha a conta antes de salvar.
 - O realizado sem conta entra no total, fora dos campos. Quando ele explica a diferença de uma conta, o total bate, e basta dar a conta a ele.
 
 ### Recorrências
@@ -231,16 +254,17 @@ O saldo projetado do dia D soma as âncoras de saldo das contas do fluxo de caix
 - Vale a âncora mais recente de cada conta do fluxo e a do caixa todo. O lançamento sem conta, ou de conta sem âncora própria, segue a do caixa todo.
 - O previsto entra na data dele, mesmo atrasado. O realizado entra só com data depois da âncora que ele segue.
 - O aporte, de uma conta do fluxo para uma de fora, é saída, e o resgate é entrada. A transferência entre contas do fluxo soma zero.
-- O saldo é o do fim de cada dia. O menor saldo do período vem com a data, e no empate vale o primeiro dia.
+- O saldo é o do fim de cada dia. O menor saldo do período vem com a data, e no empate vale o primeiro dia. O aviso do fluxo de caixa sai dele, conta a conta, em `fluxo/MenorSaldo.kt`.
 - Numa conta só, vale a âncora dela e o que cada lançamento move nela, com a transferência que chega com o sinal trocado. A âncora do caixa todo e o lançamento sem conta ficam de fora, e a conta sem âncora própria não tem saldo só dela.
 - O fluxo do mês usa as âncoras de até o fim do mês, e a última linha de cada dia tem o saldo projetado do dia.
 
 A âncora nasce da conferência no app (`fluxo/Conferencia.kt`) e fica em `households/{hid}/anchors`, uma por conta por dia, com o id `conta-{id}-AAAA-MM-DD`, e a do caixa todo com o id `caixa-AAAA-MM-DD`:
 
 - **O que o app espera em cada conta** é a última âncora dela mais os realizados dela com data depois da âncora, até hoje. O previsto não entra, porque ainda não está no banco. O total é o saldo projetado de hoje sem os previstos.
-- **A conferência grava a âncora de cada conta no fim de ontem:** o saldo informado menos o que os realizados de hoje movem na conta. Assim o realizado de hoje entra no saldo, lançado antes ou depois da conferência.
-- **A âncora do caixa todo guarda o que não tem âncora própria**, como o lançamento sem conta. A conferência a grava junto com as das contas, num lote só, com o oposto do que os realizados de hoje sem âncora própria movem, quase sempre zero. O realizado sem conta de até ontem já está nos saldos informados, e o de hoje em diante entra no total.
-- A âncora do caixa todo que veio antes, da planilha ou de uma conferência de campo único, perde a vigência na primeira conferência conta a conta.
+- **A conferência grava a âncora da conta no fim de ontem:** o saldo informado menos o que os realizados de hoje movem nela. Assim o realizado de hoje entra no saldo, lançado antes ou depois da conferência.
+- **A âncora do caixa todo guarda o que não tem âncora própria**, como o lançamento sem conta. Só a conferência de todas a grava, junto com as das contas, num lote só, com o oposto do que os realizados de hoje sem âncora própria movem, quase sempre zero. O realizado sem conta de até ontem já está nos saldos informados, e o de hoje em diante entra no total.
+- **A conferência de uma conta grava só a âncora dela.** Ela não diz se o lançamento sem conta já está no saldo das outras. Por isso a do caixa todo não anda, e o realizado sem conta desde ela continua no total.
+- A âncora do caixa todo que veio antes, da planilha ou de uma conferência de campo único, perde a vigência na primeira conferência de todas.
 
 O previsto das recorrências nasce pelo `recorrencia/Recorrencias.kt`, e a recorrência fica em `households/{hid}/recurrences`:
 
@@ -252,6 +276,7 @@ O previsto das recorrências nasce pelo `recorrencia/Recorrencias.kt`, e a recor
 A fatura de cada cartão nasce pelo `fatura/Faturas.kt`, e a compra fica em `households/{hid}/purchases`:
 
 - **A fatura que é a soma das compras não é gravada.** O app a calcula das compras e dos cartões e a junta aos lançamentos antes do saldo projetado, como um previsto na conta de débito do cartão. A compra que a Cloud Function grava entra do mesmo jeito.
+- **A projeção da fatura aberta e das próximas** sai do `fatura/ProjecaoDaFatura.kt` a cada leitura e muda só o valor que vai para o fluxo de caixa. O formulário e o que se grava continuam na soma das compras.
 - **A fatura gravada** fica em `transactions`, com o id `fatura-{cartão}-AAAA-MM`, do mês do vencimento, e o campo `cartao`. Ela nasce do ✓ ou do valor do banco e toma o lugar da soma das compras. O id fixo deixa uma fatura por cartão por mês, mesmo com os dois celulares gravando.
 - **O valor da compra** é a compra inteira, negativo como a despesa, e a parcela sai da divisão pelo número de parcelas.
 - **O estorno** é só o dia dele, no campo `estornadaEm` da compra, que mantém o valor. O app compara esse dia com o fechamento da fatura de cada parcela e decide se a risca ou se a devolve como crédito.
@@ -373,9 +398,10 @@ NoAzul/
 │   │   ├── caixadeentrada/       Capturas pendentes e o que o casal faz com elas
 │   │   ├── casa/                 Casa do casal no Firestore
 │   │   ├── lancamento/           Lançamentos, a validação e o valor em reais
-│   │   ├── fluxo/                Saldo projetado, fluxo do mês, conferência e âncoras
+│   │   ├── fluxo/                Saldo projetado, menor saldo, fluxo do mês, conferência e âncoras
 │   │   ├── fatura/               Compras no cartão, faturas e a validação da compra
 │   │   ├── recorrencia/          Recorrências, dias úteis e a geração do previsto
+│   │   ├── sugestao/             A categoria sugerida e os lugares que completam a descrição
 │   │   ├── di/                   Módulos do Koin
 │   │   └── ui/                   Telas em Compose
 │   ├── src/debug/                Demonstração: o app com uma casa inventada, só no build debug
@@ -483,7 +509,7 @@ São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do ca
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, da conferência, dos dias úteis, da geração do previsto, das faturas, das capturas pendentes, dos view models e da casa inventada da demonstração, em cada dia de um ano.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, do menor saldo de cada conta, da conferência, dos dias úteis, da geração do previsto, das faturas, da projeção delas, da categoria sugerida, dos lugares já usados, das capturas pendentes, dos view models e da casa inventada da demonstração, em cada dia de um ano.
 
 O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final, a última linha do fluxo do mês e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
 
@@ -532,7 +558,7 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 adb shell am start -n br.com.rodorush.noazul/.demonstracao.DemonstracaoActivity
 ```
 
-As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Ela é só de leitura: salvar e apagar não mudam nada.
+As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Os dois cartões fecham em dias diferentes, para sempre haver uma fatura projetada. Os lançamentos, as compras e as conferências mudam só na memória, até a demonstração fechar. O resto é só de leitura: salvar e apagar não mudam nada.
 
 ---
 
@@ -567,15 +593,20 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - A fatura de cada compra sai dos dias de fechamento e vencimento que o cartão tem agora. Mudar um deles leva as compras antigas para outras faturas, e uma fatura já paga pode ser descontada de novo. O formulário do cartão avisa antes de salvar.
 - O estorno de uma parte do valor não tem marca na compra: ele se corrige no valor da fatura.
 - O crédito de estorno que passa das compras da fatura não vai para a seguinte: a fatura fica em zero.
-- O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje.
+- O aviso do menor saldo só conhece o que está no app: sem o salário e as contas do mês nas recorrências, ele conta só as saídas já lançadas e as faturas.
+- A projeção não conhece a parcelada de antes do app até ela ser lançada com as parcelas que faltam. A média segue o gasto recente: uma compra grande ou um mês atípico a puxam até sair dos 60 dias.
+- O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje. Lê também todos os lançamentos com categoria, para sugerir a de cada lugar, e os dos últimos 90 dias, para completar a descrição.
+- O lugar que cada banco escreve de um jeito, fora os formatos já tratados, conta como lugares diferentes, e cada nome aprende a sua categoria.
+- A caixa de entrada não sugere categoria nem completa a descrição: o formulário dela abre com o título do aviso, e não com o nome do lugar. O que sai dela recebe a sugestão no fluxo de caixa.
 - O Pix entre contas da casa avisado por um banco só supõe que o dinheiro saiu da conta corrente que a outra pessoa tem no app. Se ele saiu de uma conta fora do app, o saldo dela fica errado: apagar a transferência e lançar a receita à mão. O Nubank não avisa o Pix enviado, e o Bradesco avisa os dois lados.
 - O Pix da casa cujos dois avisos chegam com mais de 5 min entre eles pode contar duas vezes, quando cada pessoa tem uma conta corrente só. Com mais de uma, o segundo aviso vai para a caixa de entrada.
-- A recorrência tem valor fixo, e só receita e despesa se repetem. O valor pela média do histórico fica para o C3.
+- A recorrência tem valor fixo, e só receita e despesa se repetem. O valor pela média e a detecção da recorrência no histórico ficam para depois de alguns meses de uso.
 - O previsto das recorrências nasce só até o fim do mês seguinte, e só com o fluxo de caixa aberto e com rede: sem conexão, ele espera a próxima abertura. Salvar a recorrência também precisa de rede.
 - O dia útil não conhece feriado estadual nem municipal: o previsto que cai num deles se corrige à mão.
 - A conta arquivada que continua marcada com "Fluxo de caixa" sai da conferência, mas a última âncora dela fica no total. Ao encerrar uma conta, desmarcar a marca.
 - Que a conta que debita um cartão ativo fique no fluxo de caixa, só o app confere. A regra do Firestore não consulta os cartões.
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
+- O realizado sem conta que a conferência de todas já descontou, por ser do dia dela, deixa o total errado pelo valor dele se depois ganhar uma conta e ela for conferida sozinha. O saldo da conta fica certo, e a conferência seguinte de todas acerta o total. A conferência de uma conta não o lista, mas ele pode voltar à lista quando os sem conta daquele dia mudam depois da de todas, como um que ganha a conta ou outro que entra: o app compara só a soma deles.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.
@@ -596,13 +627,13 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 | C0 Quadro e repositório | Quadro de acompanhamento e repositório prontos |
 | C1 Coletor | Notificações reais no Firestore e o histórico da planilha lido e conferido |
 | C2 MVP Android | Fluxo de caixa sólido no app, conta a conta, com as categorias |
-| C3 Sugestões e projeção | O previsto do mês seguinte nasce sozinho, a partir do histórico |
+| C3 Sugestões e projeção | A categoria vem sugerida, a fatura aberta é projetada, e o app avisa o menor saldo do período |
+| C5 Web | O casal usa o No Azul no navegador, e o MVP fica completo |
 | C4 Open Finance | O Meu Pluggy confere e completa o que o push captou |
-| C5 Web | O casal usa o No Azul no navegador |
 | C6 Investimentos | O patrimônio soma todas as contas, dentro e fora do fluxo de caixa |
 | C7 Aprovação | A planilha é importada com ajuste, o No Azul é aprovado em uso diário, e a planilha sai de cena |
 
-O ciclo em andamento está em [`docs/estado.md`](docs/estado.md).
+A tabela está na ordem de execução. O uso diário começa com o MVP completo, depois do C5. O ciclo em andamento está em [`docs/estado.md`](docs/estado.md).
 
 ---
 

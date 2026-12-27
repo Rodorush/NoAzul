@@ -160,6 +160,15 @@
     <string name="lancamentos_categoria">Categoria</string>
     <string name="lancamentos_sem_categoria">Sem categoria</string>
     <string name="lancamentos_subcategoria">%1$s › %2$s</string>
+    <!-- A categoria que o app sugere, no botão que a aceita, e o que o leitor de tela diz dele. -->
+    <string name="sugestao_categoria">%1$s?</string>
+    <string name="sugestao_aceitar">Aceitar a categoria sugerida: %1$s</string>
+    <!-- Só aparece com pelo menos duas. -->
+    <plurals name="sugestao_faixa">
+        <item quantity="one">%d categoria sugerida</item>
+        <item quantity="other">%d categorias sugeridas</item>
+    </plurals>
+    <string name="sugestao_aceitar_todas">Aceitar todas</string>
     <string name="lancamentos_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui muda só a categoria.</string>
     <string name="compras_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui mudam só a categoria e o estorno.</string>
     <string name="lancamentos_importado">Veio da planilha. Data, valor e status se corrigem nela, e aqui muda só a categoria.</string>
@@ -191,9 +200,20 @@
     <!-- A compra do dia do fechamento já vai para a fatura seguinte. -->
     <string name="fluxo_fatura_fecha">fecha em %1$s</string>
     <string name="fluxo_fatura_fechada">fechada em %1$s</string>
+    <string name="fluxo_fatura_projetada">projetada, com %1$s em compras</string>
+    <string name="fluxo_fatura_projetada_sem_compras">projetada, ainda sem compras</string>
 
     <string name="faturas_datas">%1$s · vence em %2$s · debitada em %3$s</string>
     <string name="faturas_valor_dica">A soma das compras. Troque pelo valor do banco quando ele for diferente.</string>
+    <plurals name="faturas_projetada">
+        <item quantity="one">Projetada em %1$s até fechar: %2$s por dia no dia que falta.</item>
+        <item quantity="other">Projetada em %1$s até fechar: %2$s por dia nos %3$d dias que faltam.</item>
+    </plurals>
+    <!-- A fatura que ainda não abriu: a média conta o ciclo todo dela. -->
+    <plurals name="faturas_projetada_ciclo">
+        <item quantity="one">Projetada em %1$s até fechar: %2$s por dia no dia do ciclo.</item>
+        <item quantity="other">Projetada em %1$s até fechar: %2$s por dia nos %3$d dias do ciclo.</item>
+    </plurals>
     <string name="faturas_valor_gravado">Valor gravado: a compra nova e o estorno deste ciclo não mudam mais a fatura. As compras somam %1$s.</string>
     <string name="faturas_compras">Compras</string>
     <string name="faturas_sem_compras">Nenhuma compra lançada nesta fatura.</string>
@@ -205,8 +225,24 @@
     <string name="faturas_voltar_as_compras">Voltar às compras</string>
     <string name="faturas_voltou_as_compras">A fatura voltou à soma das compras.</string>
 
+    <!-- O dia do menor saldo é "hoje" ou "em 11/01", e entra no fim das frases abaixo. -->
+    <string name="menor_saldo_hoje">hoje</string>
+    <string name="menor_saldo_no_dia">em %1$s</string>
+    <string name="menor_saldo_ja_esta">%1$s já está em %2$s</string>
+    <string name="menor_saldo_fica_hoje">%1$s fica em %2$s hoje, com o que falta pagar</string>
+    <string name="menor_saldo_fica">%1$s fica em %2$s %3$s</string>
+    <string name="menor_saldo_entra_e_piora">%1$s entra no vermelho %2$s e chega a %3$s %4$s</string>
+    <string name="menor_saldo_ja_no_vermelho">%1$s já está no vermelho e chega a %2$s %3$s</string>
+    <string name="menor_saldo_total">O total das contas</string>
+    <string name="menor_saldo_da_conta">Menor saldo até %1$s: %2$s %3$s</string>
+    <string name="menor_saldo_nenhuma">Nenhuma conta fica no vermelho até %1$s</string>
+    <string name="menor_saldo_nenhuma_conferida">Nenhuma conta conferida fica no vermelho até %1$s</string>
+
     <string name="conferencia_nenhuma">Nenhum saldo conferido</string>
+    <string name="conferencia_nenhuma_na_conta">Esta conta ainda não foi conferida.</string>
     <string name="conferencia_em">No banco hoje, pelo app. Conferido em %1$s.</string>
+    <!-- Em "Todas", com as contas conferidas em dias diferentes. -->
+    <string name="conferencia_mais_antiga">No banco hoje, pelo app. Conferência mais antiga: %1$s.</string>
     <!-- Só aparece com pelo menos uma conta sem conferência. -->
     <plurals name="conferencia_contas_sem_conferencia">
         <item quantity="one">%d conta sem conferência</item>
@@ -214,7 +250,10 @@
     </plurals>
     <string name="conferencia_conferir">Conferir</string>
     <string name="conferencia_titulo">Conferir os saldos</string>
+    <!-- Com o nome da conta. -->
+    <string name="conferencia_titulo_conta">Conferir %1$s</string>
     <string name="conferencia_instrucao">Digite o saldo de cada conta como o app do banco mostra agora. Todas entram, e a conta zerada vai com 0.</string>
+    <string name="conferencia_instrucao_conta">Digite o saldo da conta como o app do banco mostra agora. As outras contas ficam como estão.</string>
     <string name="conferencia_sem_contas">Nenhuma conta está no fluxo de caixa. Marque uma em Cadastros → Contas.</string>
     <string name="conferencia_esperado">O app espera: %1$s</string>
     <string name="conferencia_primeira">Primeira conferência: o saldo vira o ponto de partida.</string>
@@ -222,12 +261,15 @@
     <string name="conferencia_exemplo">Exemplo: 1.234,56, ou -50,00 no negativo</string>
     <string name="conferencia_diferenca">Diferença: %1$s</string>
     <string name="conferencia_bate">Bate com o app.</string>
-    <string name="conferencia_sem_conta">Sem conta, desde a última conferência: %1$s</string>
+    <string name="conferencia_sem_conta">Sem conta, desde a última conferência de todas: %1$s</string>
     <string name="conferencia_total">Total pelo app: %1$s</string>
     <string name="conferencia_diferenca_total">Diferença no total: %1$s</string>
     <string name="conferencia_total_bate">O total bate com o app.</string>
     <string name="conferencia_dica">A diferença é o que falta lançar ou marcar com ✓.</string>
     <string name="conferencia_dica_sem_conta">A diferença de uma conta pode ser um lançamento sem conta: dê a conta a ele.</string>
+    <!-- Título da lista na conferência de uma conta só. -->
+    <string name="conferencia_realizados_sem_conta">Lançamentos sem conta</string>
+    <string name="conferencia_dica_dar_conta">Se algum é desta conta, toque nele e dê a conta antes de salvar. Sem ela, ele conta duas vezes no total.</string>
 
     <string name="lancamentos_erro_descricao_vazia">Escreva a descrição.</string>
     <string name="lancamentos_erro_descricao_longa">A descrição tem até %1$d caracteres.</string>

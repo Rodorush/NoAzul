@@ -1,15 +1,16 @@
 package br.com.rodorush.noazul.demonstracao
 
 import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
-import br.com.rodorush.noazul.fatura.Faturas
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
+import br.com.rodorush.noazul.fluxo.MenoresSaldos
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.recorrencia.Recorrencias
 import br.com.rodorush.noazul.recorrencia.ValidacaoRecorrencia
+import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import java.time.LocalDate
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
@@ -57,11 +58,42 @@ class CasaDeDemonstracaoTest {
         assertTrue("$hoje", fluxo.saldoFinal!! > 0)
     }
 
-    /** Os lançamentos da casa com as faturas que ainda são a soma das compras, como no fluxo de caixa. */
+    @Test
+    fun `a lista e a fatura tem categoria sugerida`() = emCadaDia { hoje, casa ->
+        val sugestao = SugestaoDeCategoria.de(casa.lancamentos, casa.compras, casa.cadastros.categorias)
+
+        assertEquals(
+            "$hoje",
+            mapOf("cap-feira" to "alimentacao", "cap-padaria-debito" to "alimentacao"),
+            casa.lancamentos.mapNotNull { l -> sugestao.para(l)?.let { l.id to it } }.toMap(),
+        )
+        assertEquals(
+            "$hoje",
+            mapOf("posto" to "combustivel", "mercado" to "mercado"),
+            casa.compras.mapNotNull { c -> sugestao.para(c)?.let { c.id to it } }.toMap(),
+        )
+    }
+
+    @Test
+    fun `sempre ha uma fatura projetada, acima do que ja foi gasto`() = emCadaDia { hoje, casa ->
+        val projetadas = casa.faturas.filter { it.projecao != null }
+
+        assertTrue("$hoje", projetadas.isNotEmpty())
+        projetadas.forEach { assertTrue("$hoje ${it.id}", it.noFluxo.valorCentavos < it.derivada.valorCentavos) }
+    }
+
+    @Test
+    fun `o alerta aponta o Itau, no vermelho desde o aluguel ate o salario`() = emCadaDia { hoje, casa ->
+        val alerta = MenoresSaldos.de(casa.ancoras, todos(casa), casa.cadastros.contas, hoje).noVermelho.first { it.conta?.nome == "Itaú" }
+        val mes = YearMonth.from(hoje)
+        val salario = Recorrencias.ocorrencia(casa.recorrencias.first { it.id == "salario-ana" }, mes).data
+
+        assertEquals("$hoje", if (hoje.isBefore(salario)) hoje else mes.plusMonths(1).atDay(1), alerta.primeiroNegativo)
+    }
+
+    /** Os lançamentos da casa com as faturas que não foram gravadas, como no fluxo de caixa. */
     private fun todos(casa: CasaDeDemonstracao): List<Lancamento> =
-        casa.lancamentos + Faturas.de(casa.compras, casa.cadastros.cartoes, casa.lancamentos.filter { it.cartao != null })
-            .filter { it.gravada == null }
-            .map { it.derivada }
+        casa.lancamentos + casa.faturas.filter { it.gravada == null }.map { it.noFluxo }
 
     private fun emCadaDia(conferir: (LocalDate, CasaDeDemonstracao) -> Unit) =
         dias.forEach { conferir(it, CasaDeDemonstracao(it)) }

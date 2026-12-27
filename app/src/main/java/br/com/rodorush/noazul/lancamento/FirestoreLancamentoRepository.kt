@@ -45,6 +45,10 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
             lista.filter { it.cartao != null }
         }
 
+    // O documento sem o campo fica fora de toda comparação, e o índice automático do campo basta.
+    override fun comCategoria(hid: String): Flow<List<Lancamento>> =
+        ouvir("comCategoria", colecao(hid).whereGreaterThan(CATEGORIA, ""))
+
     /** Os lançamentos de [consulta], de novo a cada mudança. A falha fecha o fluxo, com [nome] no log. */
     private fun ouvir(nome: String, consulta: Query): Flow<List<Lancamento>> = callbackFlow {
         val registro = consulta.addSnapshotListener { snapshot, erro ->

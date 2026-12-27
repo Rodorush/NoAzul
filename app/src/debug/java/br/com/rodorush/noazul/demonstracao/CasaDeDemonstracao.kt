@@ -12,6 +12,7 @@ import br.com.rodorush.noazul.caixadeentrada.Pendente
 import br.com.rodorush.noazul.caixadeentrada.StatusPendente
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.Faturas
+import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.SaldoProjetado
 import br.com.rodorush.noazul.lancamento.Lancamento
@@ -50,6 +51,8 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         ),
         cartoes = listOf(
             Cartao(CARTAO, "Itaú", ANA, ITAU, diaFechamento = 28, diaVencimento = 5, banco = Banco.ITAU, finais = listOf("1234", "5678")),
+            // Fecha longe do outro: em qualquer dia, a fatura de um dos dois tem projeção.
+            Cartao(CARTAO_PICPAY, "PicPay", BRUNO, PICPAY, diaFechamento = 15, diaVencimento = 22, banco = Banco.PICPAY, finais = listOf("9012")),
         ),
         categorias = listOf(
             Categoria("moradia", "Moradia"),
@@ -79,20 +82,29 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         recorrencia("academia", "Academia", -250_00, RegraDoDia.DIA_FIXO, 25, PICPAY, "saude"),
     )
 
+    /** As sem categoria são de um lugar que já teve uma, para a fatura mostrar as sugeridas. */
     val compras = listOf(
         compra("padaria", 1, "Padaria do Bairro", -32_50, "alimentacao"),
-        compra("posto", 2, "Posto Avenida", -180_00, "combustivel"),
-        compra("mercado", 4, "Supermercado Boa Compra", -412_80, "mercado"),
+        compra("posto", 2, "Posto Avenida", -180_00, categoria = null),
+        compra("mercado", 4, "Supermercado Boa Compra", -412_80, categoria = null),
         compra("livraria", 6, "Livraria Página Um", -89_90, "educacao").copy(estornadaEm = hoje.minusDays(3)),
         compra("farmacia", 9, "Farmácia da Praça", -64_30, "saude", doPush = false),
         compra("mercado-anterior", 32, "Supermercado Boa Compra", -438_20, "mercado"),
+        compra("posto-anterior", 33, "MP *Posto Avenida", -165_00, "combustivel"),
         compra("geladeira", 35, "Geladeira", -3_600_00, "moradia", doPush = false).copy(parcelas = 10),
+        compra("aplicativo", 2, "Aplicativo de Corridas", -27_40, "transporte", cartao = CARTAO_PICPAY),
+        compra("restaurante", 7, "Restaurante da Vila", -96_00, "alimentacao", cartao = CARTAO_PICPAY),
+        compra("papelaria", 12, "Papelaria Central", -58_00, "educacao", cartao = CARTAO_PICPAY),
+        compra("restaurante-anterior", 25, "Restaurante da Vila", -88_00, "alimentacao", cartao = CARTAO_PICPAY),
     )
 
     /** A fatura que já venceu foi paga no dia. A que ainda vai vencer é só a soma das compras. */
     private val faturasPagas = Faturas.de(compras, cadastros.cartoes, gravadas = emptyList())
         .filter { it.vencimento.isBefore(hoje) }
         .map { it.derivada.copy(status = StatusLancamento.REALIZADO) }
+
+    /** As faturas como o fluxo de caixa as vê: pagas, a pagar e, na aberta, projetada até o fechamento. */
+    val faturas = ProjecaoDaFatura.projetar(Faturas.de(compras, cadastros.cartoes, faturasPagas), compras, cadastros.cartoes, hoje)
 
     val lancamentos: List<Lancamento> = doMesAnteriorAteHoje() + previstos() + entreContas() + doPush() + faturasPagas
 
@@ -103,7 +115,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
     val ancoras: List<Ancora> = run {
         val dia = hoje.minusDays(6)
         val fim = mes.atEndOfMonth()
-        val aPagar = Faturas.de(compras, cadastros.cartoes, faturasPagas).filter { it.gravada == null }.map { it.derivada }
+        val aPagar = faturas.filter { it.gravada == null }.map { it.noFluxo }
         SALDOS_NO_FIM_DO_MES.map { (conta, saldo) ->
             val zerada = Ancora(conta, dia, 0)
             val movido = checkNotNull(
@@ -153,10 +165,18 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         geradoAte = Recorrencias.horizonte(hoje),
     )
 
-    private fun compra(id: String, diasAtras: Long, loja: String, valorCentavos: Long, categoria: String, doPush: Boolean = true) =
+    private fun compra(
+        id: String,
+        diasAtras: Long,
+        loja: String,
+        valorCentavos: Long,
+        categoria: String?,
+        doPush: Boolean = true,
+        cartao: String = CARTAO,
+    ) =
         Compra(
             id = id,
-            cartao = CARTAO,
+            cartao = cartao,
             data = hoje.minusDays(diasAtras),
             descricao = loja,
             valorCentavos = valorCentavos,
@@ -195,9 +215,12 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
             contraConta = para,
         )
 
+    /** A feira e a padaria de agora não têm categoria: a feira de antes e a compra na padaria a sugerem. */
     private fun doPush() = listOf(
         doPush("pix-recebido", 1, "Pix recebido de Carla", 120_00, PICPAY, categoria = null),
-        doPush("feira", 3, "Feira Livre", -58_40, ITAU, "alimentacao"),
+        doPush("feira", 3, "Feira Livre", -58_40, ITAU, categoria = null),
+        doPush("padaria-debito", 5, "PADARIA DO BAIRRO", -18_90, ITAU, categoria = null),
+        doPush("feira-anterior", 10, "Feira Livre", -61_20, ITAU, "alimentacao"),
     )
 
     private fun doPush(id: String, diasAtras: Long, descricao: String, valorCentavos: Long, conta: String, categoria: String?) =
@@ -225,6 +248,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         private const val PICPAY = "picpay"
         private const val RESERVA = "reserva"
         private const val CARTAO = "cartao"
+        private const val CARTAO_PICPAY = "cartao-picpay"
 
         private val SALDOS_NO_FIM_DO_MES = mapOf(ITAU to 1_450_00L, PICPAY to 400_00L)
     }

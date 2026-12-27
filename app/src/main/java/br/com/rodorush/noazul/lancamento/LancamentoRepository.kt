@@ -27,6 +27,12 @@ interface LancamentoRepository {
     fun faturas(hid: String): Flow<List<Lancamento>>
 
     /**
+     * Os lançamentos da casa [hid] que têm categoria, de qualquer data e sem ordem certa: é com eles que o
+     * app aprende a categoria de cada lugar. Emite de novo a cada mudança.
+     */
+    fun comCategoria(hid: String): Flow<List<Lancamento>>
+
+    /**
      * Grava [lancamento] na casa [hid], criando um documento novo se o id estiver vazio. Do
      * importado grava só a categoria. O do push vai com merge, que troca só a categoria do que existe
      * e recria o apagado. Não espera o servidor: sem rede, a gravação fica no cache e já aparece na

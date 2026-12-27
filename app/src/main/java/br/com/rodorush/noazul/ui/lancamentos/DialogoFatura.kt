@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -47,10 +48,15 @@ import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
+import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.CampoData
+import br.com.rodorush.noazul.ui.comum.FaixaSugestoes
 import br.com.rodorush.noazul.ui.comum.Opcoes
 import br.com.rodorush.noazul.ui.comum.Rotulo
+import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_ACEITAR_TODAS
 import br.com.rodorush.noazul.ui.comum.Seletor
+import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.comum.opcoesDeCartao
 import java.time.LocalDate
 import java.time.YearMonth
@@ -62,15 +68,21 @@ private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forL
 /**
  * A fatura de um cartão: quando fecha e vence, a conta de débito, o valor, a data, o status e as
  * compras do ciclo. O valor começa na soma das compras, e trocá-lo pelo do banco grava a fatura, que
- * daí em diante fica com esse valor. "Voltar às compras" apaga o valor gravado. A compra estornada
+ * daí em diante fica com esse valor. Enquanto ela recebe compras, o texto do valor diz também quanto ela
+ * deve somar no fechamento. "Voltar às compras" apaga o valor gravado. A compra estornada
  * aparece riscada, e o crédito do estorno de uma fatura já fechada, numa linha própria. Tocar numa compra
- * ou no crédito dela a abre por cima.
+ * ou no crédito dela a abre por cima. A compra sem categoria mostra a que o app sugere, num botão que a
+ * aceita.
+ *
+ * Marcar como realizada a fatura que ainda vai vencer passa a data para hoje, enquanto o casal não escolhe
+ * outra.
  *
  * O formulário segue a fatura enquanto o casal não mexe nele: a compra editada por cima muda o valor à
  * vista.
  *
  * @param onSalvar grava a fatura e devolve o erro que impediu a gravação, ou `null`.
  * @param onAbrirCompra abre a compra do id.
+ * @param onAceitarSugestoes grava em cada compra a categoria que a [sugestao] tem para ela.
  */
 @Composable
 internal fun DialogoFatura(
@@ -81,6 +93,8 @@ internal fun DialogoFatura(
     onVoltarAsCompras: (Fatura) -> Unit,
     onAbrirCompra: (String) -> Unit,
     onFechar: () -> Unit,
+    sugestao: SugestaoDeCategoria,
+    onAceitarSugestoes: (List<Compra>) -> Unit,
 ) {
     val atual = fatura.lancamento
     // O que o casal mudou, ou null para seguir a fatura.
@@ -90,8 +104,10 @@ internal fun DialogoFatura(
     var erro by remember { mutableStateOf<ErroLancamento?>(null) }
 
     val valor = valorEditado ?: Dinheiro.paraEditar(atual.valorCentavos)
-    val dia = dataEditada?.let(LocalDate::parse) ?: atual.data
     val status = statusEscolhido ?: atual.status
+    // Paga antes do vencimento, ela sai hoje, como no ✓ da lista.
+    val dia = dataEditada?.let(LocalDate::parse)
+        ?: if (status == StatusLancamento.REALIZADO) minOf(atual.data, hoje) else atual.data
     val centavos = Dinheiro.centavosDe(valor)
     val valorInvalido = valor.isNotBlank() && centavos == null
     val nomeDaConta = cadastros.contas.firstOrNull { it.id == atual.conta }?.nome ?: stringResource(R.string.lancamentos_desconhecido)
@@ -117,14 +133,27 @@ internal fun DialogoFatura(
                     singleLine = true,
                     isError = valorInvalido,
                     supportingText = {
-                        Text(
-                            when {
-                                valorInvalido -> stringResource(R.string.lancamentos_valor_exemplo)
-                                fatura.gravada == null -> stringResource(R.string.faturas_valor_dica)
-                                // Sem sinal, como o campo Valor ao lado.
-                                else -> stringResource(R.string.faturas_valor_gravado, Dinheiro.formatar(-fatura.somaCentavos))
-                            },
-                        )
+                        Column {
+                            Text(
+                                when {
+                                    valorInvalido -> stringResource(R.string.lancamentos_valor_exemplo)
+                                    fatura.gravada == null -> stringResource(R.string.faturas_valor_dica)
+                                    // Sem sinal, como o campo Valor ao lado.
+                                    else -> stringResource(R.string.faturas_valor_gravado, Dinheiro.formatar(-fatura.somaCentavos))
+                                },
+                            )
+                            fatura.projecao?.let {
+                                Text(
+                                    pluralStringResource(
+                                        if (it.cicloInteiro) R.plurals.faturas_projetada_ciclo else R.plurals.faturas_projetada,
+                                        it.dias,
+                                        Dinheiro.formatar(-it.valorCentavos),
+                                        Dinheiro.formatar(-it.porDiaCentavos),
+                                        it.dias,
+                                    ),
+                                )
+                            }
+                        }
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
@@ -142,6 +171,11 @@ internal fun DialogoFatura(
                 if (fatura.itens.isEmpty()) {
                     Text(stringResource(R.string.faturas_sem_compras), style = MaterialTheme.typography.bodyMedium)
                 }
+                val comSugestao = fatura.itens.filter { it.situacao != SituacaoDoItem.CREDITO && sugestao.para(it.compra) != null }.map { it.compra }
+                if (comSugestao.size >= SUGESTOES_PARA_ACEITAR_TODAS) {
+                    FaixaSugestoes(comSugestao.size) { onAceitarSugestoes(comSugestao) }
+                }
+                val nomes = nomesDasCategorias(cadastros.categorias)
                 val doPush = stringResource(R.string.lancamentos_do_push)
                 fatura.itens.forEach { item ->
                     val compra = item.compra
@@ -160,10 +194,17 @@ internal fun DialogoFatura(
                         doPush.takeIf { compra.origem == Origem.CAPTURA && !credito },
                         // Também na que a fatura fechada cobrou: o crédito dela está em outra fatura.
                         estornada.takeIf { compra.estornadaEm != null && !credito },
+                        compra.categoria?.let { nomes[it] }.takeIf { !credito },
                     )
+                    val sugerida = if (credito) null else sugestao.para(compra)?.let { nomes[it] }
                     ListItem(
                         headlineContent = { Text(nome, textDecoration = risco) },
-                        supportingContent = { Text(detalhe.joinToString(" · ")) },
+                        supportingContent = {
+                            Column {
+                                Text(detalhe.joinToString(" · "))
+                                sugerida?.let { BotaoSugestao(it) { onAceitarSugestoes(listOf(compra)) } }
+                            }
+                        },
                         trailingContent = { Text(Dinheiro.formatar(item.valorCentavos), textDecoration = risco) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.clickable { onAbrirCompra(compra.id) },

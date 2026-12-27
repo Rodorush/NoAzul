@@ -47,6 +47,8 @@ data class ItemDaFatura(
  * @property itens as parcelas das compras do ciclo e os créditos de estorno, em ordem de data.
  * @property gravada a fatura que o casal pagou ou corrigiu com o valor do banco, ou `null` enquanto ela
  * é a soma das compras.
+ * @property projecao quanto ela deve somar no fechamento, só na que recebe compras hoje e nas próximas
+ * ([ProjecaoDaFatura.projetar]), ou `null` quando vale o que ela já tem.
  */
 data class Fatura(
     val cartao: Cartao,
@@ -55,6 +57,7 @@ data class Fatura(
     val vencimento: LocalDate,
     val itens: List<ItemDaFatura>,
     val gravada: Lancamento?,
+    val projecao: ProjecaoDaFatura? = null,
 ) {
 
     val id: String get() = Faturas.idDe(cartao.id, mes)
@@ -79,8 +82,11 @@ data class Fatura(
             cartao = cartao.id,
         )
 
-    /** A linha do fluxo de caixa: a [gravada], quando há, ou a [derivada]. */
+    /** O que o formulário da fatura mostra e grava: a [gravada], quando há, ou a [derivada]. */
     val lancamento: Lancamento get() = gravada ?: derivada
+
+    /** A linha do fluxo de caixa: o [lancamento], com o valor da [projecao] enquanto há uma. */
+    val noFluxo: Lancamento get() = projecao?.let { lancamento.copy(valorCentavos = it.valorCentavos) } ?: lancamento
 
     /** Se a fatura ainda recebe compras no dia [hoje]. */
     fun aberta(hoje: LocalDate): Boolean = hoje.isBefore(fechamento)
@@ -93,6 +99,9 @@ data class Fatura(
  * compra estornada sai riscada da fatura ainda aberta e vira crédito quando a fatura dela já fechou.
  */
 object Faturas {
+
+    /** A ordem das faturas nas listas: a do vencimento e, no mesmo dia, a do nome do cartão. */
+    internal val ORDEM: Comparator<Fatura> = compareBy({ it.vencimento }, { it.cartao.nome })
 
     /** O id da fatura do [cartao] que vence no [mes], que é também o do documento quando ela é gravada. */
     fun idDe(cartao: String, mes: YearMonth): String = "fatura-$cartao-$mes"
@@ -160,17 +169,20 @@ object Faturas {
             .mapNotNull { chave ->
                 val (id, mes) = chave
                 val cartao = porId[id] ?: return@mapNotNull null
-                Fatura(
-                    cartao = cartao,
-                    mes = mes,
-                    fechamento = fechamento(cartao, mes),
-                    vencimento = vencimento(cartao, mes),
-                    itens = itens[chave].orEmpty().sortedBy { it.data },
-                    gravada = dasGravadas[chave],
-                )
+                fatura(cartao, mes, itens[chave].orEmpty(), dasGravadas[chave])
             }
-            .sortedWith(compareBy({ it.vencimento }, { it.cartao.nome }))
+            .sortedWith(ORDEM)
     }
+
+    /** A fatura do [cartao] que vence no [mes], com os [itens] em ordem de data. */
+    internal fun fatura(cartao: Cartao, mes: YearMonth, itens: List<ItemDaFatura> = emptyList(), gravada: Lancamento? = null) = Fatura(
+        cartao = cartao,
+        mes = mes,
+        fechamento = fechamento(cartao, mes),
+        vencimento = vencimento(cartao, mes),
+        itens = itens.sortedBy { it.data },
+        gravada = gravada,
+    )
 
     /** O cartão e o mês da fatura gravada [l], tirados do id, ou `null` se ele não é o de uma fatura. */
     private fun chaveDaGravada(l: Lancamento): Pair<String, YearMonth>? {
