@@ -53,11 +53,17 @@ Retrato de 27/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-Nenhum ciclo está aberto. O C0, o C1, o C2 e o C3 estão fechados, e o próximo é o C5, a versão web, que vem antes do C4.
+O C5, a versão web, está aberto na branch `feat/c5-web`, com 11 cartões e 36 pontos. O C0, o C1, o C2 e o C3 estão fechados, e o C4 vem depois do C5.
+
+- **O que entra:** tudo o que o app faz, menos a coleta dos avisos, e mais os relatórios por categoria.
+- **Quem usa:** os dois membros da casa. O outro membro entra pela web, sem instalar o app, no último cartão do ciclo.
+- **Onde:** no computador e no celular, numa página só, que se ajusta à largura.
+- **Dados no navegador:** nenhuma cópia fica gravada, só o login. Por isso salvar espera a confirmação do servidor.
+- **Ordem:** esqueleto com login, regras do saldo em TypeScript, fluxo de caixa, lançamento manual, caixa de entrada, conferência, sugestões, cadastros, recorrências, relatórios e a entrada do outro membro.
 
 O MVP fica completo com o C5. O uso diário só começa com o MVP.
 
-O segundo celular, do outro membro da casa, não tem previsão: se entrar, é só com o app pronto, e nenhum ciclo depende dele.
+O app no celular do outro membro não tem previsão, e nenhum ciclo depende dele.
 
 A conferência contra o saldo do banco começa com o uso diário, e até lá os saldos do app servem para testar telas e regras, não para decidir pagamento. A casa tem uma conferência gravada, de 18/12/2026, com 4 das contas, e os saldos de hoje partem dela. **[SUPOSIÇÃO]** Ela veio do teste da tela, porque o cartão da conferência conta a conta fechou nesse dia. Só o usuário confirma. A primeira conferência do uso diário toma o lugar dela. A planilha segue em uso como referência aproximada.
 
@@ -65,7 +71,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Abrir o C5.
+1. Planejar o primeiro cartão do C5, o [esqueleto web com login](https://trello.com/c/AxBDSv3E), que faz a primeira publicação no Firebase Hosting.
 2. Com o MVP pronto, começar o uso diário por uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
 
 ## Em aberto
