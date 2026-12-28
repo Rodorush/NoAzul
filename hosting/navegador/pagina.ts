@@ -6,7 +6,7 @@ const ESTATISTICA_DO_GOOGLE = 'https://apis.google.com/js/gen_204';
 const EMULADORES = 'http://127.0.0.1:9099 http://127.0.0.1:8080';
 
 /** Soma os endereços dos emuladores à política de segurança da página, e só isso: o resto é o que vai ao ar. */
-async function liberarEmuladores(contexto: BrowserContext) {
+export async function liberarEmuladores(contexto: BrowserContext) {
   await contexto.route('http://127.0.0.1:5000/', async (rota) => {
     const resposta = await rota.fetch();
     const politica = resposta.headers()['content-security-policy'] ?? '';

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { textoDaFalha, textoDasNaoAceitas, textoDoErro } from './mensagens.ts';
+import { textoDaFalha, textoDasNaoAceitas, textoDoErro, textoDoErroDaRecorrencia } from './mensagens.ts';
 
 test('a falha diz o que aconteceu com o que se tentou', () => {
   const lancamento = { parte: 'lancamentos' } as const;
@@ -30,6 +30,18 @@ test('das categorias aceitas, só se diz o que falhou', () => {
   expect(textoDasNaoAceitas(['feito', 'recusado', 'feito'], compra)).toBe(nemTudo(1, 3));
   expect(textoDasNaoAceitas(['semConexao', 'semResposta'], compra)).toBe(nemTudo(2, 2));
   expect(textoDasNaoAceitas(['sumiu', 'semConexao', 'semConexao'], compra)).toBe(nemTudo(2, 3));
+});
+
+test('arquivar fala do cadastro ou da recorrência, conforme o que se arquiva', () => {
+  expect(textoDaFalha('arquivar', 'semConexao', { parte: 'cadastro' })).toBe('Sem conexão. O cadastro continua como estava.');
+  expect(textoDaFalha('arquivar', 'semConexao', { parte: 'recorrencia' })).toBe('Sem conexão. A recorrência continua como estava.');
+  expect(textoDaFalha('reativar', 'recusado', { parte: 'recorrencia' })).toBe('O servidor recusou. A recorrência continua como estava.');
+});
+
+test('o dia da recorrência vai até o da regra escolhida', () => {
+  expect(textoDoErroDaRecorrencia('diaInvalido', 'fixo')).toBe('O dia vai de 1 a 31.');
+  expect(textoDoErroDaRecorrencia('diaInvalido', 'util')).toBe('O dia vai de 1 a 23.');
+  expect(textoDoErroDaRecorrencia('naturezaInvalida', 'util')).toBe('Só receita e despesa se repetem.');
 });
 
 test('na transferência, a conta inválida fala das duas pontas', () => {

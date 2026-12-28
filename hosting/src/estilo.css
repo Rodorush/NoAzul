@@ -235,7 +235,7 @@ small {
 }
 
 /* Os cadastros: as abas, com o Adicionar, e a lista. */
-.cadastros {
+:is(.cadastros, .recorrencias) {
   max-width: 800px;
 }
 
@@ -290,6 +290,16 @@ small {
 
 .linhas button:hover {
   background: color-mix(in srgb, var(--azul) 8%, var(--cartao));
+}
+
+/* O valor fica à direita da descrição, e o detalhe, embaixo dos dois. */
+.tela.recorrencias .linhas button {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+}
+
+.recorrencias .linhas small {
+  grid-column: 1 / -1;
 }
 
 /* O contorno do foco, por dentro: o quadro corta o que passa dele. */
@@ -510,8 +520,12 @@ tbody tr {
     margin: 0;
   }
 
+  /* As telas numa linha só. O nome que não cabe quebra dentro do botão. */
   .menu button {
-    flex: 1;
+    flex: auto;
+    padding: 0 4px;
+    font-size: 0.875rem;
+    line-height: 1.2;
   }
 
   /* As quatro abas numa linha só. Com a letra maior do celular, elas quebram. */
@@ -772,7 +786,7 @@ input[aria-invalid='true'] {
 
 .escolha label,
 .campo .marca,
-.cadastros > .marca {
+:is(.cadastros, .recorrencias) > .marca {
   display: inline-flex;
   align-items: center;
   gap: 8px;

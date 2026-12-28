@@ -1,5 +1,7 @@
 import type { Item, Resultado } from '../../casa/gravacao.ts';
 import { DIA_MAX, DIA_MIN, type ErroDoCadastro, FINAIS_MAX, NOME_COMPLETO_MAX, NOME_MAX } from '../../regras/cadastros.ts';
+import type { Recorrencia } from '../../regras/modelos.ts';
+import { DIA_MAX as DIA_MAX_DA_REGRA, type ErroDaRecorrencia } from '../../regras/recorrencias.ts';
 import { DESCRICAO_MAX, type ErroDaCompra, type ErroDoLancamento, PARCELAS_MAX } from '../../regras/validacao.ts';
 
 /* O que impede uma gravação e o que ela deixou, com as palavras do app (`strings.xml`) onde ele as tem. */
@@ -31,6 +33,12 @@ const DA_COMPRA: Record<ErroDaCompra, string> = {
   estornoAntesDaCompra: 'O estorno não pode ser de antes da compra.',
 };
 
+const DA_RECORRENCIA: Record<Exclude<ErroDaRecorrencia, 'diaInvalido'>, string> = {
+  ...COMUNS,
+  naturezaInvalida: 'Só receita e despesa se repetem.',
+  contaInvalida: DO_LANCAMENTO.contaInvalida,
+};
+
 const DO_CADASTRO: Record<ErroDoCadastro, string> = {
   nomeVazio: 'Dê um nome.',
   nomeLongo: `O nome tem até ${NOME_MAX} caracteres.`,
@@ -55,18 +63,36 @@ export function textoDoErroDaCompra(erro: ErroDaCompra): string {
   return DA_COMPRA[erro];
 }
 
+/** @param regra a do formulário: o maior dia é o dela. */
+export function textoDoErroDaRecorrencia(erro: ErroDaRecorrencia, regra: Recorrencia['regra']): string {
+  return erro === 'diaInvalido' ? `O dia vai de 1 a ${DIA_MAX_DA_REGRA[regra]}.` : DA_RECORRENCIA[erro];
+}
+
 export function textoDoErroDoCadastro(erro: ErroDoCadastro): string {
   return DO_CADASTRO[erro];
 }
 
 /**
  * O que se pede ao servidor. O `voltar` apaga o valor do banco de uma fatura, que volta à soma das compras. O
- * `descartar` e o `lerDeNovo` são do aviso na caixa de entrada, e o `arquivar` e o `restaurar`, do cadastro.
+ * `descartar` e o `lerDeNovo` são do aviso na caixa de entrada. O `arquivar` é do cadastro, que se restaura, e da
+ * recorrência, que se reativa.
  */
-export type Acao = 'salvar' | 'apagar' | 'voltar' | 'desfazer' | 'descartar' | 'lerDeNovo' | 'arquivar' | 'restaurar';
+export type Acao =
+  | 'salvar'
+  | 'apagar'
+  | 'voltar'
+  | 'desfazer'
+  | 'descartar'
+  | 'lerDeNovo'
+  | 'arquivar'
+  | 'restaurar'
+  | 'reativar';
 
-/** Em que se mexe: um lançamento, uma compra, um aviso da caixa de entrada, o saldo conferido de uma conta ou um cadastro. */
-export type Alvo = { parte: Item['parte'] | 'aviso' | 'saldo' | 'cadastro' };
+/**
+ * Em que se mexe: um lançamento, uma compra, um aviso da caixa de entrada, o saldo conferido de uma conta, um cadastro
+ * ou uma recorrência.
+ */
+export type Alvo = { parte: Item['parte'] | 'aviso' | 'saldo' | 'cadastro' | 'recorrencia' };
 
 const NADA_MUDOU: Record<Acao, string> = {
   salvar: 'Nada foi salvo.',
@@ -77,6 +103,7 @@ const NADA_MUDOU: Record<Acao, string> = {
   lerDeNovo: 'O aviso continua na caixa.',
   arquivar: 'O cadastro continua como estava.',
   restaurar: 'O cadastro continua como estava.',
+  reativar: 'A recorrência continua como estava.',
 };
 
 const SE_VALEU: Record<Acao, string> = {
@@ -88,17 +115,19 @@ const SE_VALEU: Record<Acao, string> = {
   lerDeNovo: 'o aviso foi para leitura',
   arquivar: 'arquivou',
   restaurar: 'restaurou',
+  reativar: 'reativou',
 };
 
 /** O que dizer quando a [acao] não terminou em `feito`. Repetir qualquer uma delas não duplica nada. */
 export function textoDaFalha(acao: Acao, resultado: Exclude<Resultado, 'feito'>, { parte }: Alvo): string {
+  const nadaMudou = NADA_MUDOU[acao === 'arquivar' && parte === 'recorrencia' ? 'reativar' : acao];
   switch (resultado) {
     case 'semConexao':
-      return `Sem conexão. ${NADA_MUDOU[acao]}`;
+      return `Sem conexão. ${nadaMudou}`;
     case 'semResposta':
       return `O servidor não respondeu, e não dá para saber se ${SE_VALEU[acao]}. Tente de novo: nada se repete.`;
     case 'recusado':
-      return `O servidor recusou. ${NADA_MUDOU[acao]}`;
+      return `O servidor recusou. ${nadaMudou}`;
     case 'sumiu':
       return textoSumiu({ parte });
   }
@@ -122,6 +151,7 @@ const SUMIU: Record<Alvo['parte'], string> = {
   aviso: 'Este aviso já saiu da caixa de entrada. Se foi lançado, está na lista.',
   saldo: 'Esta conta saiu do fluxo de caixa em outro aparelho.',
   cadastro: 'Este cadastro não existe mais.',
+  recorrencia: 'Esta recorrência não existe mais.',
 };
 
 export function textoSumiu({ parte }: Alvo): string {
