@@ -69,6 +69,10 @@ import br.com.rodorush.noazul.cadastro.ErroCadastro
 import br.com.rodorush.noazul.cadastro.Pessoa
 import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
+import br.com.rodorush.noazul.cadastro.nomesDasContas
+import br.com.rodorush.noazul.fluxo.ContaNaConferencia
+import br.com.rodorush.noazul.lancamento.Dinheiro
+import br.com.rodorush.noazul.ui.comum.DialogoConferenciaDaConta
 import br.com.rodorush.noazul.ui.comum.Mensagem
 import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.Seletor
@@ -93,6 +97,7 @@ fun CadastrosRota(onVoltar: () -> Unit, viewModel: CadastrosViewModel = koinView
         aviso = aviso,
         onVoltar = onVoltar,
         onSalvar = viewModel::salvar,
+        onConferir = { conta, saldo -> viewModel.conferir(conta, saldo) },
         onTentarDeNovo = viewModel::tentarDeNovo,
         onAvisoVisto = viewModel::avisoVisto,
     )
@@ -103,6 +108,7 @@ fun CadastrosRota(onVoltar: () -> Unit, viewModel: CadastrosViewModel = koinView
  * editar e arquivar.
  *
  * @param onSalvar grava o cadastro e devolve o erro que impediu a gravação, ou `null`.
+ * @param onConferir grava o saldo no banco da conta do id, fora do fluxo de caixa, em centavos, com sinal.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,15 +117,22 @@ fun CadastrosScreen(
     aviso: AvisoCadastros?,
     onVoltar: () -> Unit,
     onSalvar: (Cadastro) -> ErroCadastro?,
+    onConferir: (String, Long) -> Unit,
     onTentarDeNovo: () -> Unit,
     onAvisoVisto: () -> Unit,
 ) {
     var aba by rememberSaveable { mutableStateOf(AbaCadastros.PESSOAS) }
     // Id do cadastro aberto no formulário: vazio num cadastro novo, null sem formulário.
     var editando by rememberSaveable { mutableStateOf<String?>(null) }
+    // Id da conta fora do fluxo de caixa que se confere, por cima do formulário dela.
+    var conferindo by rememberSaveable { mutableStateOf<String?>(null) }
     var mostrarArquivados by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
-    val textoAviso = aviso?.let { stringResource(R.string.cadastros_falha_ao_salvar) }
+    val textoAviso = when (aviso) {
+        AvisoCadastros.FALHA_AO_SALVAR -> stringResource(R.string.cadastros_falha_ao_salvar)
+        AvisoCadastros.FALHA_AO_CONFERIR -> stringResource(R.string.lancamentos_falha_ao_conferir)
+        null -> null
+    }
     LaunchedEffect(aviso) {
         if (textoAviso != null) {
             snackbar.showSnackbar(textoAviso)
@@ -170,7 +183,7 @@ fun CadastrosScreen(
                         }
                     }
                     ListaCadastros(
-                        linhas = linhas(aba, estado.cadastros, mostrarArquivados),
+                        linhas = linhas(aba, estado, mostrarArquivados),
                         vazio = stringResource(vazio(aba)),
                         falta = faltaParaAdicionar(aba, estado.cadastros)?.let { stringResource(it) },
                         temArquivados = temArquivados(aba, estado.cadastros),
@@ -183,17 +196,37 @@ fun CadastrosScreen(
         }
     }
 
+    val foraDoFluxo = (estado as? EstadoCadastros.Pronto)?.foraDoFluxo.orEmpty()
     val id = editando
     if (cadastros != null && id != null) {
         val fechar = { editando = null }
         when (aba) {
             AbaCadastros.PESSOAS -> ComOriginal(id, cadastros.pessoas) { DialogoPessoa(it, onSalvar, fechar) }
-            AbaCadastros.CONTAS -> ComOriginal(id, cadastros.contas) { DialogoConta(it, cadastros, onSalvar, fechar) }
+            AbaCadastros.CONTAS -> ComOriginal(id, cadastros.contas) {
+                DialogoConta(it, cadastros, foraDoFluxo[id]?.contas?.single(), onSalvar, onConferir = { conferindo = id }, fechar)
+            }
             AbaCadastros.CARTOES -> ComOriginal(id, cadastros.cartoes) { DialogoCartao(it, cadastros, onSalvar, fechar) }
             AbaCadastros.CATEGORIAS -> ComOriginal(id, cadastros.categorias) {
                 DialogoCategoria(it, cadastros, onSalvar, fechar)
             }
         }
+    }
+
+    // A conta que entrou no fluxo de caixa se confere lá, e o diálogo some.
+    val conta = conferindo?.let { foraDoFluxo[it] }?.contas?.single()
+    if (cadastros != null && conta != null) {
+        DialogoConferenciaDaConta(
+            conta,
+            nomesDasContas(cadastros.contas).getValue(conta.conta.id),
+            semConta = emptyList(),
+            onAbrir = {},
+            onConferir = { saldo ->
+                onConferir(conta.conta.id, saldo)
+                conferindo = null
+            },
+            onFechar = { conferindo = null },
+            noFluxo = false,
+        )
     }
 }
 
@@ -220,7 +253,8 @@ private data class Linha(
 )
 
 @Composable
-private fun linhas(aba: AbaCadastros, c: Cadastros, mostrarArquivados: Boolean): List<Linha> {
+private fun linhas(aba: AbaCadastros, pronto: EstadoCadastros.Pronto, mostrarArquivados: Boolean): List<Linha> {
+    val c = pronto.cadastros
     val desconhecido = stringResource(R.string.cadastros_desconhecido)
     val nomePessoa = { id: String -> c.pessoas.firstOrNull { it.id == id }?.nome ?: desconhecido }
     val visivel = { item: Cadastro -> mostrarArquivados || !item.arquivada }
@@ -252,6 +286,7 @@ private fun linhas(aba: AbaCadastros, c: Cadastros, mostrarArquivados: Boolean):
             val detalhe = stringResource(R.string.cadastros_conta_detalhe)
             val noFluxo = stringResource(R.string.cadastros_conta_no_fluxo)
             val sub = stringResource(R.string.cadastros_conta_sub)
+            val saldo = stringResource(R.string.cadastros_conta_saldo)
             // A mãe arquivada fica na lista enquanto tiver subconta ativa.
             val comSubconta = c.contas.filter(visivel).mapNotNull { it.mae }.toSet()
             c.contas.filter { visivel(it) || it.id in comSubconta }.map { conta ->
@@ -261,6 +296,7 @@ private fun linhas(aba: AbaCadastros, c: Cadastros, mostrarArquivados: Boolean):
                     detalhe.format(tipo, nomePessoa(conta.titular)),
                     conta.banco?.nome,
                     noFluxo.takeIf { conta.fluxoDeCaixa },
+                    pronto.foraDoFluxo[conta.id]?.contas?.single()?.esperadoNoBanco?.let { saldo.format(Dinheiro.formatar(it)) },
                 )
                 Linha(conta.id, conta.nome, partes.joinToString(" · "), conta.arquivada, sub = conta.mae != null)
             }
@@ -453,11 +489,17 @@ private fun DialogoPessoa(original: Pessoa?, onSalvar: (Cadastro) -> ErroCadastr
     }
 }
 
+/**
+ * @param conferencia o saldo da conta [original], se ela está fora do fluxo de caixa. A do fluxo se confere lá.
+ * @param onConferir abre a conferência dela por cima do formulário, que fica como está.
+ */
 @Composable
 private fun DialogoConta(
     original: Conta?,
     cadastros: Cadastros,
+    conferencia: ContaNaConferencia?,
     onSalvar: (Cadastro) -> ErroCadastro?,
+    onConferir: () -> Unit,
     onFechar: () -> Unit,
 ) {
     val titulares = cadastros.pessoas.filter { !it.arquivada || it.id == original?.titular }
@@ -471,6 +513,9 @@ private fun DialogoConta(
     var banco by rememberSaveable { mutableStateOf(original?.banco?.valor.orEmpty()) }
     // Vazio quando não é subconta.
     var mae by rememberSaveable { mutableStateOf(original?.mae.orEmpty()) }
+    var cashback by rememberSaveable { mutableStateOf(original?.recebeCashback ?: false) }
+    // A conta nova pode ter escolhido a mãe antes de voltar a conta corrente.
+    val maeEscolhida = mae.takeIf { it.isNotEmpty() && tipo == TipoConta.INVESTIMENTO }
     val maes = cadastros.contas.filter { it.tipo == TipoConta.CAIXA && (!it.arquivada || it.id == original?.mae) }
     var erro by remember { mutableStateOf<ErroCadastro?>(null) }
     DialogoCadastro(
@@ -487,8 +532,8 @@ private fun DialogoConta(
                 arquivada = original?.arquivada ?: false,
                 fluxoDeCaixa = noFluxo,
                 banco = Banco.de(banco),
-                // A conta nova pode ter escolhido a mãe antes de voltar a conta corrente.
-                mae = mae.takeIf { it.isNotEmpty() && tipo == TipoConta.INVESTIMENTO },
+                mae = maeEscolhida,
+                recebeCashback = maeEscolhida != null && cashback,
             )
             erro = gravar(conta, onSalvar, onFechar)
         },
@@ -530,21 +575,42 @@ private fun DialogoConta(
                 Rotulo(stringResource(R.string.cadastros_subconta_dica))
             }
         }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .toggleable(value = noFluxo, role = Role.Switch, onValueChange = { fluxo = it })
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.cadastros_fluxo_de_caixa))
-                Rotulo(stringResource(R.string.cadastros_fluxo_de_caixa_dica))
-            }
-            Switch(checked = noFluxo, onCheckedChange = null)
+        if (maeEscolhida != null) {
+            Marca(stringResource(R.string.cadastros_cashback), stringResource(R.string.cadastros_cashback_dica), cashback) { cashback = it }
+        }
+        Marca(stringResource(R.string.cadastros_fluxo_de_caixa), stringResource(R.string.cadastros_fluxo_de_caixa_dica), noFluxo) {
+            fluxo = it
         }
         Seletor(stringResource(R.string.cadastros_titular), titulares.map { it.id to it.nome }, titular) { titular = it }
         SeletorBanco(banco) { banco = it }
+        if (conferencia != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    conferencia.esperadoNoBanco?.let { stringResource(R.string.cadastros_saldo, Dinheiro.formatar(it)) }
+                        ?: stringResource(R.string.conferencia_nenhuma_na_conta),
+                    Modifier.weight(1f),
+                )
+                TextButton(onClick = onConferir) { Text(stringResource(R.string.cadastros_conferir_saldo)) }
+            }
+        }
+    }
+}
+
+/** Uma marca de sim ou não da conta, com a [dica] do que ela faz. */
+@Composable
+private fun Marca(rotulo: String, dica: String, valor: Boolean, onValor: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = valor, role = Role.Switch, onValueChange = onValor)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(rotulo)
+            Rotulo(dica)
+        }
+        Switch(checked = valor, onCheckedChange = null)
     }
 }
 
@@ -770,6 +836,7 @@ private fun mensagem(erro: ErroCadastro): String = when (erro) {
     ErroCadastro.FINAL_REPETIDO -> stringResource(R.string.cadastros_erro_final_repetido)
     ErroCadastro.MAE_INVALIDA -> stringResource(R.string.cadastros_erro_mae)
     ErroCadastro.SUBCONTA_INVALIDA -> stringResource(R.string.cadastros_erro_subconta)
+    ErroCadastro.CASHBACK_REPETIDO -> stringResource(R.string.cadastros_erro_cashback)
     ErroCadastro.TIPO_IMUTAVEL -> stringResource(R.string.cadastros_erro_tipo)
     ErroCadastro.NIVEL_IMUTAVEL -> stringResource(R.string.cadastros_erro_nivel)
     ErroCadastro.INDISPONIVEL -> stringResource(R.string.cadastros_erro_indisponivel)
@@ -789,6 +856,7 @@ private fun CadastrosScreenPreview() {
             aviso = null,
             onVoltar = {},
             onSalvar = { null },
+            onConferir = { _, _ -> },
             onTentarDeNovo = {},
             onAvisoVisto = {},
         )

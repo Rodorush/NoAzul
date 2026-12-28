@@ -25,6 +25,7 @@ const conta = (id: string, nome: string, fluxoDeCaixa: boolean): Conta => ({
   arquivada: false,
   fluxoDeCaixa,
   mae: null,
+  recebeCashback: false,
 });
 const CASA = {
   contas: [conta('c1', 'Corrente', true), conta('c2', 'Paralela', false), { ...conta('c3', 'Cofre', true), tipo: 'investimento' as const, mae: 'c1' }],

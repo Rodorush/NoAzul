@@ -1,5 +1,6 @@
 import { type Dia, maisDias } from './dias.ts';
 import type { Casa, Lancamento } from './modelos.ts';
+import { contasDoFluxo, mexeNoFluxo } from './saldoProjetado.ts';
 import { comparavel, lugarDe, nomeDoLugar, recentesPrimeiro, type Sugestao, sugerida } from './sugestaoDeCategoria.ts';
 import { deEPara } from './transferencia.ts';
 
@@ -35,12 +36,13 @@ const JANELA_DIAS = 90;
  * lançamento novo. O mesmo lugar tem uma entrada por forma: a padaria no débito de uma conta e no crédito de um
  * cartão são duas. A forma sem conta nem cartão só aparece quando o lugar não tem outra com o mesmo tipo.
  *
- * A fatura do cartão e o que nasceu de uma recorrência ficam de fora, porque já nascem sozinhos. A conta e o
- * cartão arquivados não se escolhem mais, nem a conta que saiu do fluxo de caixa no que não é transferência: o
- * lugar aparece sem eles.
+ * A fatura do cartão e o que nasceu de uma recorrência ficam de fora, porque já nascem sozinhos. A receita e a
+ * despesa de uma conta fora do fluxo de caixa também, porque não se lança à mão nela. A conta e o cartão arquivados
+ * não se escolhem mais, e o lugar aparece sem eles.
  */
 export function lugaresConhecidos(casa: Casa, hoje: Dia, sugestao: Sugestao): LugarConhecido[] {
   const ativas = new Set(casa.contas.filter((c) => !c.arquivada).map((c) => c.id));
+  const caixa = contasDoFluxo(casa.contas);
   const doFluxo = new Set(casa.contas.filter((c) => !c.arquivada && c.fluxoDeCaixa).map((c) => c.id));
   const cartoes = new Set(casa.cartoes.filter((c) => !c.arquivada).map((c) => c.id));
   const se = (ids: ReadonlySet<string>, id: string | null) => (id !== null && ids.has(id) ? id : null);
@@ -48,6 +50,7 @@ export function lugaresConhecidos(casa: Casa, hoje: Dia, sugestao: Sugestao): Lu
 
   const dosLancamentos = casa.lancamentos
     .filter((l) => l.natureza !== 'fatura' && l.recorrencia === null && (l.categoria !== null || l.data > desde))
+    .filter((l) => l.natureza === 'transferencia' || mexeNoFluxo(l, caixa))
     .map((l) => {
       const lugar = { ...SEM_FORMA, nome: nomeDoLugar(l.descricao), natureza: l.natureza };
       if (l.natureza !== 'transferencia') {

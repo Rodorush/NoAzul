@@ -149,8 +149,12 @@ class LugaresConhecidosTest {
     @Test
     fun `a conta e o cartao arquivados saem, e o lugar fica`() {
         assertEquals(listOf(despesa("Padaria", conta = null)), lugares(gasto("Padaria", 1, "velha")).para("pad"))
-        assertEquals(listOf(despesa("Padaria", conta = null)), lugares(gasto("Padaria", 1, "reserva")).para("pad"))
         assertEquals(listOf(LugarConhecido("Padaria", null)), lugares(compras = listOf(compra("Padaria", 1, "cartao-velho"))).para("pad"))
+    }
+
+    @Test
+    fun `o lugar so de conta fora do fluxo nao aparece`() {
+        assertTrue(lugares(gasto("Padaria", 1, "reserva")).para("pad").isEmpty())
     }
 
     @Test

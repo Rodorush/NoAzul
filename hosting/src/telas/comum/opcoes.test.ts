@@ -14,6 +14,7 @@ test('a conta é do fluxo de caixa e ativa, ou a que o item já tem', () => {
     arquivada: false,
     fluxoDeCaixa: true,
     mae: null,
+    recebeCashback: false,
     ...resto,
   });
   const contas = [

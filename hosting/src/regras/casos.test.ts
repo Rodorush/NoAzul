@@ -12,7 +12,7 @@ import {
   validarCadastro,
 } from './cadastros.ts';
 import { casaNoDia, movimentoDe } from './casaNoDia.ts';
-import { type Conferencia, diferenca, diferencaTotal, novaAncora, novasAncoras } from './conferencia.ts';
+import { type Conferencia, conferenciaDaConta, diferenca, diferencaTotal, novaAncora, novasAncoras } from './conferencia.ts';
 import type { Dia, Mes } from './dias.ts';
 import { enesimoUtil, feriados, proximoUtil } from './diasUteis.ts';
 import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSinal } from './dinheiro.ts';
@@ -63,7 +63,15 @@ const lista = (caso: Json, campo: string) => (caso[campo] ?? []) as Json[];
 const pessoaDe = (p: Json) => lido<Pessoa>(p, ['id', 'nome'], { nomeCompleto: null, entrouNoApp: false, arquivada: false });
 
 const contaDe = (c: Json) =>
-  lido<Conta>(c, ['id', 'tipo'], { nome: c.id, titular: 'p1', banco: null, arquivada: false, fluxoDeCaixa: c.tipo === 'caixa', mae: null });
+  lido<Conta>(c, ['id', 'tipo'], {
+    nome: c.id,
+    titular: 'p1',
+    banco: null,
+    arquivada: false,
+    fluxoDeCaixa: c.tipo === 'caixa',
+    mae: null,
+    recebeCashback: false,
+  });
 
 const cartaoDe = (c: Json) =>
   lido<Cartao>(c, ['id', 'nome', 'contaDebito', 'diaFechamento', 'diaVencimento'], {
@@ -148,6 +156,12 @@ function resultado(caso: Json, esperado: Json): Json {
 
   const daRecorrencia = (trocas: Json) => recorrenciaDe({ ...(caso.recorrencia as Json), ...trocas });
 
+  /** A conferência que tem a conta do [id]: a dela só, se está fora do fluxo de caixa, ou a de todas. */
+  const conferenciaPara = (id: string | undefined): Conferencia => {
+    const fora = casa.contas.find((c) => c.id === id && !c.fluxoDeCaixa);
+    return fora === undefined ? comHoje().conferencia : conferenciaDaConta(movimento, fora, comHoje().hoje);
+  };
+
   const partes: Record<string, (pedido: never) => unknown> = {
     feriados: (anos: Json) => Object.fromEntries(Object.keys(anos).map((ano) => [ano, feriados(Number(ano))])),
     proximoUtil: (dias: Json) => Object.fromEntries(Object.keys(dias).map((dia) => [dia, proximoUtil(dia)])),
@@ -168,7 +182,8 @@ function resultado(caso: Json, esperado: Json): Json {
       const { semConta, realizadosSemConta } = comHoje().conferencia;
       return { semConta, lancamentos: realizadosSemConta.map((l) => l.id) };
     },
-    conferir: (perguntas: PerguntaDaConferencia[]) => perguntas.map((p) => conferir(comHoje().conferencia, p)),
+    conferir: (perguntas: PerguntaDaConferencia[]) => perguntas.map((p) => conferir(conferenciaPara(p.conta), p)),
+    foraDoFluxo: () => casa.contas.filter((c) => !c.fluxoDeCaixa).flatMap((c) => saldos(conferenciaPara(c.id))),
     saldoDigitado: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, centavosComSinalDe(texto)])),
     trocarSinal: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, trocarSinal(texto)])),
     valorDigitado: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, centavosDe(texto)])),
@@ -443,9 +458,11 @@ function menor(m: MenorSaldo | null, hoje: Dia, noBanco: number | null) {
   };
 }
 
+const saldos = (c: Conferencia) => c.contas.map((conta) => [conta.conta.id, conta.esperadoNoBanco, conta.conferidaEm]);
+
 function conferencia(c: Conferencia) {
   return {
-    contas: c.contas.map((conta) => [conta.conta.id, conta.esperadoNoBanco, conta.conferidaEm]),
+    contas: saldos(c),
     ...(c.total !== null && { total: c.total }),
     ...(c.conferidaEm !== null && { conferidaEm: c.conferidaEm }),
     ...(c.emDiasDiferentes && { emDiasDiferentes: true }),

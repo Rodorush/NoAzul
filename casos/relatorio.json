@@ -383,6 +383,25 @@
       }
     },
     {
+      "nome": "a receita e a despesa de uma conta fora do fluxo de caixa não contam",
+      "lancamentos": [
+        { "id": "rendimento", "data": "2027-03-05", "valorCentavos": 900, "status": "realizado", "conta": "reserva" },
+        { "id": "taxa", "data": "2027-03-06", "valorCentavos": -100, "status": "realizado", "conta": "reserva" },
+        { "id": "venda", "data": "2027-03-05", "valorCentavos": 3000, "status": "realizado", "conta": "corrente" },
+        { "id": "feira", "data": "2027-03-06", "valorCentavos": -2000, "status": "realizado" }
+      ],
+      "esperado": {
+        "relatorio": [
+          {
+            "mes": "2027-03",
+            "receitas": { "valor": 3000 },
+            "despesas": { "valor": 2000 },
+            "sobra": { "valor": 1000 }
+          }
+        ]
+      }
+    },
+    {
       "nome": "casa vazia não tem média",
       "compras": [],
       "esperado": {

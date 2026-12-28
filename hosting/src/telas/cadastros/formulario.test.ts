@@ -35,6 +35,7 @@ const conta = (id: string, resto: Partial<Conta> = {}): Conta => ({
   arquivada: false,
   fluxoDeCaixa: true,
   mae: null,
+  recebeCashback: false,
   ...resto,
 });
 const azul: Cartao = {
@@ -57,7 +58,7 @@ const CASA: Cadastros = {
     conta('antiga', { arquivada: true }),
     conta('paralela', { fluxoDeCaixa: false }),
     conta('reserva', { tipo: 'investimento', fluxoDeCaixa: false }),
-    conta('cofre', { tipo: 'investimento', fluxoDeCaixa: false, mae: 'antiga' }),
+    conta('cofre', { tipo: 'investimento', fluxoDeCaixa: false, mae: 'antiga', recebeCashback: true }),
   ],
   cartoes: [azul],
   categorias: [categoria('transporte'), categoria('uber', 'transporte'), categoria('velha', null, true)],
@@ -88,6 +89,13 @@ test('a subconta fica dentro de uma conta corrente ativa, ou da que ela já tem'
   expect(contaDe({ tipo: 'investimento' })).toMatchObject({ mae: null });
   // Ao voltar o tipo para conta corrente, a mãe escolhida antes não vai.
   expect(contaDe({ tipo: 'caixa', contaMae: 'corrente' })).toMatchObject({ mae: null });
+});
+
+test('só a subconta leva a marca do cashback', () => {
+  const recebe = (campos: Partial<Campos>) => cadastroDe('contas', com({ ...campos, recebeCashback: true }), 'x', null, CASA).valor;
+  expect(recebe({ tipo: 'investimento', contaMae: 'corrente' })).toMatchObject({ recebeCashback: true });
+  expect(recebe({ tipo: 'investimento' })).toMatchObject({ recebeCashback: false });
+  expect(recebe({ tipo: 'caixa', contaMae: 'corrente' })).toMatchObject({ recebeCashback: false });
 });
 
 test('o nome vai sem espaço nas pontas, e o nome completo vazio não vai', () => {

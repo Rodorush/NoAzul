@@ -3,17 +3,15 @@ import type { Gravacao } from '../../casa/gravacao.ts';
 import {
   type Conferencia,
   type ContaNaConferencia,
-  conferenciaDe,
   diferenca,
   diferencaTotal,
   novaAncora,
   novasAncoras,
   type Saldos,
 } from '../../regras/conferencia.ts';
-import { hojeNoAparelho } from '../../regras/dias.ts';
+import { type Dia, hojeNoAparelho } from '../../regras/dias.ts';
 import { centavosComSinalDe, paraEditarSaldo, trocarSinal } from '../../regras/dinheiro.ts';
 import type { Conta, Lancamento } from '../../regras/modelos.ts';
-import type { Movimento } from '../../regras/saldoProjetado.ts';
 import { CampoDeTexto } from '../comum/campos.tsx';
 import { type Alvo, textoSumiu } from '../comum/mensagens.ts';
 import type { Nomes } from '../comum/opcoes.ts';
@@ -29,23 +27,25 @@ type Props = {
   conta: Conta | null;
   conferencia: Conferencia;
   nomes: Nomes;
-  movimento: Movimento;
+  /** A conferência de novo, no dia do Salvar, que pode não ser mais o da abertura. */
+  conferirEm: (hoje: Dia) => Conferencia;
   gravacao: Gravacao;
   avisar: (erro: string) => void;
-  /** Abre por cima um lançamento sem conta, para ele ganhar uma. O saldo digitado fica. */
-  aoAbrir: (lancamento: Lancamento) => void;
+  /** Abre por cima um lançamento sem conta, para ele ganhar uma. O saldo digitado fica. Na conta fora do fluxo, não há nenhum. */
+  aoAbrir?: (lancamento: Lancamento) => void;
   aoFechar: () => void;
   /** A barra de avisos, que por baixo do painel não seria vista. */
-  children: ReactNode;
+  children?: ReactNode;
 };
 
 /**
  * A conferência dos saldos: cada campo já vem com o que se espera no banco, e o casal muda só os que o banco
  * mostra diferentes. Antes de gravar, ele vê a diferença. A de todas as contas grava todas e só salva com todos os
- * campos preenchidos: a conta que nunca foi conferida vem vazia. A de uma só deixa as outras como estão e mostra os realizados sem conta: o que é dela já está no
- * saldo do banco e segue no total até ganhar a conta. Essa lista avisa e não trava o Salvar.
+ * campos preenchidos: a conta que nunca foi conferida vem vazia. A de uma só deixa as outras como estão e mostra os
+ * realizados sem conta: o que é dela já está no saldo do banco e segue no total até ganhar a conta. Essa lista avisa e
+ * não trava o Salvar. Na conta fora do fluxo de caixa, a diferença não se explica pelo que falta lançar.
  */
-export function PainelDaConferencia({ conta, conferencia, nomes, movimento, gravacao, avisar, aoAbrir, aoFechar, children }: Props) {
+export function PainelDaConferencia({ conta, conferencia, nomes, conferirEm, gravacao, avisar, aoAbrir, aoFechar, children }: Props) {
   // O texto digitado em cada conta, pelo id. A que não está aqui segue o que se espera, mesmo que mude.
   const [textos, setTextos] = useState<Textos>({});
   const { enviando, erro, enviar } = useEnvio(avisar, aoFechar);
@@ -66,7 +66,7 @@ export function PainelDaConferencia({ conta, conferencia, nomes, movimento, grav
   const salvar = () => {
     if (!completo) return;
     // O dia pode ter virado com o painel aberto.
-    const agora = conferenciaDe(movimento, hojeNoAparelho());
+    const agora = conferirEm(hojeNoAparelho());
     const novas = conta === null ? novasAncoras(agora, saldosDe(agora.contas, textos)) : daConta(agora, conta.id);
     if (novas !== null) enviar('salvar', DO_SALDO, () => gravacao.conferir(novas));
   };
@@ -99,7 +99,7 @@ export function PainelDaConferencia({ conta, conferencia, nomes, movimento, grav
           {doTotal !== null && <p className="negativo">{doTotal}</p>}
         </div>
       )}
-      {algumaDiferenca && (
+      {algumaDiferenca && conta?.fluxoDeCaixa !== false && (
         <p className="fraco">
           A diferença é o que falta lançar ou marcar com ✓.
           {conta === null && semConta !== 0 && ' A diferença de uma conta pode ser um lançamento sem conta: dê a conta a ele.'}
@@ -110,7 +110,7 @@ export function PainelDaConferencia({ conta, conferencia, nomes, movimento, grav
           <h3>Lançamentos sem conta</h3>
           <ul className="compras">
             {realizadosSemConta.map((l) => (
-              <li key={l.id} onClick={() => enviando === null && aoAbrir(l)}>
+              <li key={l.id} onClick={() => enviando === null && aoAbrir?.(l)}>
                 <div>
                   <button type="button" className="abrir" aria-haspopup="dialog">
                     {l.descricao}

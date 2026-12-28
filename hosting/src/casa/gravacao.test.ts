@@ -396,7 +396,7 @@ describe('os cadastros', () => {
   const pessoa: Cadastro = { parte: 'pessoas', valor: { id: 'p1', nome: 'Ana', nomeCompleto: null, entrouNoApp: false, arquivada: false } };
   const conta: Cadastro = {
     parte: 'contas',
-    valor: { id: 'c1', nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: 'inter', arquivada: false, fluxoDeCaixa: true, mae: null },
+    valor: { id: 'c1', nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: 'inter', arquivada: false, fluxoDeCaixa: true, mae: null, recebeCashback: false },
   };
   const dias = { contaDebito: 'c1', diaFechamento: 20, diaVencimento: 28 };
   const cartao = (finais: string[]): Cadastro => ({
@@ -426,6 +426,15 @@ describe('os cadastros', () => {
     expect(documentos.get(P1)).toEqual({ nome: 'Ana', nomeCompleto: 'APAGAR', uid: 'x', arquivada: true });
     expect(await gravacao.cadastrar(cartao([]), false)).toBe('feito');
     expect(documentos.get(AZUL)).toEqual({ nome: 'Azul', titular: 'p1', ...dias, finais: 'APAGAR', banco: 'APAGAR', arquivada: false });
+  });
+
+  test('a subconta do cashback leva a marca, que sai do documento ao desmarcar', async () => {
+    const subconta = (recebeCashback: boolean) =>
+      ({ ...conta, valor: { ...conta.valor, tipo: 'investimento', fluxoDeCaixa: false, mae: 'c0', recebeCashback } }) as Cadastro;
+    expect(await gravacao.cadastrar(subconta(true), true)).toBe('feito');
+    expect(documentos.get(C1)).toMatchObject({ mae: 'c0', recebeCashback: true });
+    expect(await gravacao.cadastrar(subconta(false), false)).toBe('feito');
+    expect(documentos.get(C1)).toMatchObject({ mae: 'c0', recebeCashback: 'APAGAR' });
   });
 
   test('arquivar troca só o arquivamento, e põe a marca do fluxo na conta que não a tem', async () => {
@@ -479,7 +488,7 @@ describe('as recorrências', () => {
     ...resto,
   });
   const contas: Conta[] = [
-    { id: 'c1', nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: null, arquivada: false, fluxoDeCaixa: true, mae: null },
+    { id: 'c1', nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: null, arquivada: false, fluxoDeCaixa: true, mae: null, recebeCashback: false },
   ];
   const gerado = (resto: object = {}) => {
     documentos.set(R1, { ...DOC_R1, geradoAte: '2027-01', ...resto });

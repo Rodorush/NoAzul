@@ -94,6 +94,27 @@
       }
     },
     {
+      "nome": "o cashback vai para uma subconta só de cada conta corrente",
+      "contas": [
+        { "id": "corrente", "tipo": "caixa" },
+        { "id": "outra", "tipo": "caixa" },
+        { "id": "cashback", "tipo": "investimento", "mae": "corrente", "recebeCashback": true },
+        { "id": "antiga", "tipo": "investimento", "mae": "outra", "recebeCashback": true, "arquivada": true }
+      ],
+      "conta": { "id": "nova", "nome": "Nova", "tipo": "investimento", "titular": "ana", "recebeCashback": true },
+      "esperado": {
+        "validarConta": [
+          { "com": { "mae": "corrente" }, "erro": "cashbackRepetido" },
+          { "com": { "mae": "corrente", "recebeCashback": false } },
+          { "com": { "mae": "corrente", "arquivada": true } },
+          { "com": { "mae": "outra" } },
+          { "com": { "id": "cashback", "mae": "corrente" } },
+          { "com": {}, "erro": "subcontaInvalida" },
+          { "com": { "tipo": "caixa" }, "erro": "subcontaInvalida" }
+        ]
+      }
+    },
+    {
       "nome": "a subconta vem logo depois da mãe, com o nome dela na frente, e o resto fica na ordem em que veio",
       "contas": [
         { "id": "cofre", "nome": "Cofre", "tipo": "investimento", "mae": "nu" },

@@ -638,6 +638,19 @@ describe('contas', () => {
     }
   });
 
+  test('só a subconta recebe o cashback, e a marca é verdadeira ou não existe', async () => {
+    const subconta = (resto) => conta({ tipo: 'investimento', fluxoDeCaixa: false, mae: 'corrente', ...resto });
+    await assertSucceeds(gravar('ana', `${CASA}/accounts/c1`, subconta({ recebeCashback: true })));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/accounts/c1`), { recebeCashback: deleteField() }));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/accounts/c1`), { recebeCashback: true }));
+    await assertFails(updateDoc(doc(db('ana'), `${CASA}/accounts/c1`), { mae: deleteField() }));
+    await assertFails(updateDoc(doc(db('ana'), `${CASA}/accounts/corrente`), { recebeCashback: true }));
+    await assertFails(updateDoc(doc(db('ana'), `${CASA}/accounts/reserva`), { recebeCashback: true }));
+    for (const recebeCashback of [false, 'sim', 1, null]) {
+      await assertFails(gravar('ana', `${CASA}/accounts/c2`, subconta({ recebeCashback })));
+    }
+  });
+
   test('a conta sem campo obrigatório ou com campo a mais é negada', async () => {
     for (const campo of ['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa']) {
       const dados = conta();

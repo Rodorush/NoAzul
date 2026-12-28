@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { somar } from './centavos.ts';
 import { maisMeses, type Mes, mesesDe } from './dias.ts';
-import type { Cartao, Casa, Categoria, Compra, Lancamento } from './modelos.ts';
+import type { Cartao, Casa, Categoria, Compra, Conta, Lancamento } from './modelos.ts';
 import { relatorioDoMes } from './relatorio.ts';
 
 /*
@@ -10,6 +10,18 @@ import { relatorioDoMes } from './relatorio.ts';
  */
 
 const HOJE = '2027-03-10';
+
+const corrente: Conta = {
+  id: 'corrente',
+  nome: 'Corrente',
+  tipo: 'caixa',
+  titular: 'p1',
+  banco: null,
+  arquivada: false,
+  fluxoDeCaixa: true,
+  mae: null,
+  recebeCashback: false,
+};
 
 const lancamento = (id: string, data: string, valorCentavos: number, resto: Partial<Lancamento> = {}): Lancamento => ({
   id,
@@ -60,7 +72,7 @@ const azul: Cartao = {
 
 const vazia: Casa = {
   pessoas: [],
-  contas: [],
+  contas: [corrente],
   cartoes: [azul],
   categorias: [
     categoria('moradia'),

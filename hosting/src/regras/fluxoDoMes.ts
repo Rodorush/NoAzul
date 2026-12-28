@@ -21,15 +21,14 @@ export type LinhaDoFluxo = { lancamento: Lancamento; valor: number; saldo: numbe
  * O fluxo de caixa de um mês, linha a linha, como a aba da planilha.
  *
  * O saldo parte do [saldoAnterior] e anda pelo que cada linha move no saldo projetado. Por isso algumas linhas
- * mostram o valor e não mudam o saldo: o realizado com data até a âncora, a transferência entre contas do
- * fluxo, no total, e a linha de conta fora do fluxo de caixa. A última linha de cada dia tem o saldo projetado
- * do dia.
+ * mostram o valor e não mudam o saldo: o realizado com data até a âncora e a transferência entre contas do
+ * fluxo, no total. A última linha de cada dia tem o saldo projetado do dia.
  *
  * O mês parte das âncoras de até o fim dele: a conferência de um mês seguinte não muda o saldo de um mês que
  * já acabou, e o mês que acabou antes da primeira conferência fica sem saldo.
  *
  * @property conta a conta à vista, ou `null` para o total.
- * @property linhas em ordem de data. No mesmo dia, as saídas vêm por último, para o saldo do meio do dia não
+ * @property linhas as que mexem no fluxo de caixa ou, numa conta, nela, em ordem de data. No mesmo dia, as saídas vêm por último, para o saldo do meio do dia não
  * ficar negativo à toa.
  */
 export type FluxoDoMes = {
@@ -88,11 +87,15 @@ function ateOFim(ancoras: readonly Ancora[], mes: Mes): Ancora[] {
 
 type Vista = Pick<LinhaDoFluxo, 'valor' | 'coluna'>;
 
-/** O que [l] mostra no total. As duas pontas no fluxo se anulam, e o valor vai sem sinal. */
-function noTotal(l: Lancamento, caixa: ReadonlySet<string>): Vista {
+/**
+ * O que [l] mostra no total, ou `null` se ele não mexe em conta do fluxo. As duas pontas no fluxo se anulam, e o valor
+ * vai sem sinal.
+ */
+function noTotal(l: Lancamento, caixa: ReadonlySet<string>): Vista | null {
   const efeitos = efeitosNoCaixa(l, caixa);
   if (efeitos.length === 2) return { valor: Math.abs(l.valorCentavos), coluna: 'entreContas' };
-  const valor = efeitos[0]?.valor ?? l.valorCentavos;
+  if (efeitos.length === 0) return null;
+  const { valor } = efeitos[0];
   return { valor, coluna: colunaDe(l, valor) };
 }
 

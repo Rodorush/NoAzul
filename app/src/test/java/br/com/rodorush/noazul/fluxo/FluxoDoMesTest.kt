@@ -123,13 +123,12 @@ class FluxoDoMesTest {
 
         assertEquals(listOf(Triple(6, -50L, 250L), Triple(9, -40L, 210L)), fluxo(ancoras, lancamentos, conta = "carteira").resumo())
 
-        // No total, a conta fora do fluxo e o Pix entre contas do fluxo, sem sinal, aparecem sem mudar o saldo.
+        // No total, o Pix entre contas do fluxo aparece sem sinal e sem mudar o saldo, e a conta de fora não aparece.
         assertEquals(
             listOf(
                 Triple(5, -200L, 1_100L),
                 Triple(6, -50L, 1_050L),
                 Triple(7, -70L, 980L),
-                Triple(8, -1_000L, 980L),
                 Triple(9, 40L, 980L),
             ),
             fluxo(ancoras, lancamentos).resumo(),

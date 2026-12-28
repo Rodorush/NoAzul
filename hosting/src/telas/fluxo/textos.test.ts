@@ -37,6 +37,7 @@ const conta = (id: string, nome: string, tipo: Conta['tipo'] = 'caixa'): Conta =
   arquivada: false,
   fluxoDeCaixa: tipo === 'caixa',
   mae: null,
+  recebeCashback: false,
 });
 
 const lancamento = (id: string, valorCentavos: number, resto: Partial<Lancamento> = {}): Lancamento => ({
@@ -125,7 +126,9 @@ describe('a linha do fluxo de caixa', () => {
   });
 
   test('o cadastro que sumiu não deixa a linha sem resposta', () => {
-    expect(detalhe(lancamento('a', -100, { conta: 'x', categoria: 'x' }))).toBe('12/12 · pago · (não encontrado)');
+    const sumida = { natureza: 'transferencia', conta: 'c1', contraConta: 'x' } as const;
+    expect(detalhe(lancamento('a', -100, sumida))).toBe('12/12 · pago · Corrente → (não encontrado)');
+    expect(detalhe(lancamento('a', -100, { conta: 'c1', categoria: 'x' }))).toBe('12/12 · pago · Corrente');
     expect(detalhe(lancamento('a', -100, { categoria: 'o' }))).toBe('12/12 · pago · (não encontrado) › Solta');
   });
 

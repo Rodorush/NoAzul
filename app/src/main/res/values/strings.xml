@@ -66,6 +66,7 @@
     <string name="cadastros_conta_detalhe">%1$s · %2$s</string>
     <string name="cadastros_conta_no_fluxo">no fluxo de caixa</string>
     <string name="cadastros_conta_sub">Subconta de %1$s</string>
+    <string name="cadastros_conta_saldo">saldo de %1$s</string>
     <string name="cadastros_cartao_detalhe">%1$s · fecha dia %2$d, vence dia %3$d · débito em %4$s</string>
     <string name="cadastros_cartao_finais">finais %1$s</string>
     <string name="cadastros_categoria_primeiro_nivel">Categoria</string>
@@ -86,6 +87,10 @@
     <string name="cadastros_subconta_de">Subconta de</string>
     <string name="cadastros_subconta_nenhuma">Nenhuma</string>
     <string name="cadastros_subconta_dica">A conta corrente em que ela fica, como a caixinha dentro da conta do banco. O saldo continua à parte.</string>
+    <string name="cadastros_cashback">Recebe o cashback</string>
+    <string name="cadastros_cashback_dica">O cashback que o banco avisa entra nesta subconta, e não na conta corrente.</string>
+    <string name="cadastros_saldo">Saldo pelo app: %1$s</string>
+    <string name="cadastros_conferir_saldo">Conferir saldo</string>
     <string name="cadastros_fluxo_de_caixa">Fluxo de caixa</string>
     <string name="cadastros_fluxo_de_caixa_dica">O saldo desta conta entra no fluxo de caixa.</string>
     <string name="cadastros_titular">Titular</string>
@@ -119,6 +124,7 @@
     <string name="cadastros_erro_final_repetido">Um destes finais já é de outro cartão ativo do mesmo banco.</string>
     <string name="cadastros_erro_mae">Escolha uma categoria de primeiro nível.</string>
     <string name="cadastros_erro_subconta">A subconta é um investimento dentro de uma conta corrente.</string>
+    <string name="cadastros_erro_cashback">Outra subconta desta conta já recebe o cashback.</string>
     <string name="cadastros_erro_tipo">O tipo da conta não muda depois de criada.</string>
     <string name="cadastros_erro_nivel">A categoria não muda de nível depois de criada.</string>
     <string name="cadastros_erro_indisponivel">Os cadastros ainda não carregaram.</string>

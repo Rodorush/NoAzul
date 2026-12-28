@@ -595,7 +595,7 @@ private fun RelatoriosScreenPreview() {
         RelatoriosScreen(
             estado = EstadoRelatorios.Pronto(
                 "casa",
-                Relatorio.de(lancamentos, emptyList(), emptyList(), categorias, YearMonth.from(dia), dia),
+                Relatorio.de(lancamentos, emptyList(), emptyList(), categorias, emptyList(), YearMonth.from(dia), dia),
                 SaldoDoMes(350_000, 332_000),
                 Cadastros(categorias = categorias),
                 lancamentos,

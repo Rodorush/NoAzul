@@ -73,6 +73,8 @@ enum class Banco(val valor: String, val nome: String) {
  * saque.
  * @property mae id da conta corrente de que esta é subconta, como a caixinha dentro da conta do banco, ou `null`.
  * Só o investimento é subconta. O saldo e a marca do fluxo de caixa continuam os dela, à parte dos da mãe.
+ * @property recebeCashback se é nesta subconta que cai o cashback que o banco da mãe avisa. No máximo uma por mãe. Sem
+ * nenhuma, o cashback cai na conta corrente.
  */
 data class Conta(
     override val id: String,
@@ -83,6 +85,7 @@ data class Conta(
     val fluxoDeCaixa: Boolean = tipo == TipoConta.CAIXA,
     val banco: Banco? = null,
     val mae: String? = null,
+    val recebeCashback: Boolean = false,
 ) : Cadastro
 
 /**

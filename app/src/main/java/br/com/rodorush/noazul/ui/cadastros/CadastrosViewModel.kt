@@ -14,7 +14,11 @@ import br.com.rodorush.noazul.cadastro.Pessoa
 import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
 import br.com.rodorush.noazul.cadastro.subcontasDepoisDaMae
 import br.com.rodorush.noazul.casa.CasaRepository
+import br.com.rodorush.noazul.fluxo.AncoraRepository
+import br.com.rodorush.noazul.fluxo.Conferencia
+import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import java.text.Collator
+import java.time.LocalDate
 import java.util.Locale
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -37,22 +41,36 @@ sealed interface EstadoCadastros {
     data object SemCasa : EstadoCadastros
     data object Erro : EstadoCadastros
 
-    /** Os cadastros da casa [hid], cada lista em ordem alfabética. */
-    data class Pronto(val hid: String, val cadastros: Cadastros) : EstadoCadastros
+    /**
+     * Os cadastros da casa [hid], cada lista em ordem alfabética.
+     *
+     * @property foraDoFluxo a conferência de cada conta fora do fluxo de caixa, pelo id dela: o saldo dessas contas só
+     * aparece aqui. Fica vazia se a leitura dos saldos falhar, e os cadastros continuam.
+     */
+    data class Pronto(
+        val hid: String,
+        val cadastros: Cadastros,
+        val foraDoFluxo: Map<String, Conferencia> = emptyMap(),
+    ) : EstadoCadastros
 }
 
 /** Aviso que chega depois de o formulário fechar. */
-enum class AvisoCadastros { FALHA_AO_SALVAR }
+enum class AvisoCadastros { FALHA_AO_SALVAR, FALHA_AO_CONFERIR }
 
 /**
  * Cadastros da casa de quem está logado. As listas seguem a conta: o ViewModel sobrevive à troca
  * de conta, e a casa é da conta.
+ *
+ * @param hoje o dia de hoje, trocado nos testes.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CadastrosViewModel(
     auth: AuthRepository,
     private val casas: CasaRepository,
     private val repositorio: CadastroRepository,
+    private val lancamentos: LancamentoRepository,
+    private val ancoras: AncoraRepository,
+    private val hoje: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
 
     private val tentativas = MutableStateFlow(0)
@@ -88,6 +106,19 @@ class CadastrosViewModel(
         return null
     }
 
+    /**
+     * Grava a âncora da [conta] fora do fluxo de caixa para o [saldo] dela no banco hoje, em centavos, com sinal.
+     *
+     * @return `false` se a conferência dela não foi lida, como a da conta que entrou no fluxo, e nada é gravado. A
+     * recusa do servidor chega depois, em [aviso].
+     */
+    fun conferir(conta: String, saldo: Long): Boolean {
+        val pronto = estado.value as? EstadoCadastros.Pronto ?: return false
+        val conferencia = pronto.foraDoFluxo[conta] ?: return false
+        ancoras.gravar(pronto.hid, listOf(conferencia.novaAncora(conta, saldo))) { _aviso.value = AvisoCadastros.FALHA_AO_CONFERIR }
+        return true
+    }
+
     fun avisoVisto() {
         _aviso.value = null
     }
@@ -107,7 +138,8 @@ class CadastrosViewModel(
                 repositorio.contas(hid),
                 repositorio.cartoes(hid),
                 repositorio.categorias(hid),
-            ) { pessoas, contas, cartoes, categorias ->
+                foraDoFluxo(hid),
+            ) { pessoas, contas, cartoes, categorias, fora ->
                 uidDoPronto = uid
                 EstadoCadastros.Pronto(
                     hid,
@@ -117,10 +149,22 @@ class CadastrosViewModel(
                         cartoes.sortedWith(compareBy(ordem) { it.nome }),
                         categorias.sortedWith(compareBy(ordem) { it.nome }),
                     ),
+                    fora,
                 )
             },
         )
     }.catch { emit(EstadoCadastros.Erro) }
+
+    /** A conferência de cada conta fora do fluxo de caixa da casa [hid]. O repositório registra a falha, e ela fica vazia. */
+    private fun foraDoFluxo(hid: String): Flow<Map<String, Conferencia>> =
+        combine(ancoras.todas(hid), repositorio.contas(hid)) { a, contas -> a to contas.filter { !it.fluxoDeCaixa } }
+            .flatMapLatest { (daCasa, fora) ->
+                if (fora.isEmpty()) return@flatMapLatest flowOf(emptyMap())
+                lancamentos.depoisDe(hid, Conferencia.desdeForaDoFluxo(daCasa, fora, hoje())).map { lista ->
+                    fora.associate { it.id to Conferencia.daConta(it, daCasa, lista, hoje()) }
+                }
+            }
+            .catch { emit(emptyMap()) }
 
     private fun Cadastro.comNomeLimpo(): Cadastro {
         val nome = nome.trim()

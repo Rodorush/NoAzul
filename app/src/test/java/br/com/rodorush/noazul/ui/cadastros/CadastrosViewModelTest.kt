@@ -11,6 +11,13 @@ import br.com.rodorush.noazul.cadastro.ErroCadastro
 import br.com.rodorush.noazul.cadastro.Pessoa
 import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.casa.CasaRepository
+import br.com.rodorush.noazul.fluxo.Ancora
+import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.ui.AncoraRepositoryFalso
+import br.com.rodorush.noazul.ui.LancamentoRepositoryFalso
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +32,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -37,7 +45,11 @@ class CadastrosViewModelTest {
     private val auth = AuthRepositoryFalso(Usuario(uid = "ana", nome = null))
     private val casas = CasaRepositoryFalso(mutableMapOf("ana" to "casa1"))
     private val repositorio = CadastroRepositoryFalso()
-    private val viewModel by lazy { CadastrosViewModel(auth, casas, repositorio) }
+    private val lancamentos = LancamentoRepositoryFalso()
+    private val ancoras = AncoraRepositoryFalso()
+    private val viewModel by lazy {
+        CadastrosViewModel(auth, casas, repositorio, lancamentos, ancoras) { LocalDate.of(2026, 12, 17) }
+    }
 
     @Before
     fun prepara() = Dispatchers.setMain(despachante)
@@ -183,6 +195,50 @@ class CadastrosViewModelTest {
         assertNull(viewModel.salvar(pronto().cadastros.pessoas.single().copy(arquivada = true)))
 
         assertEquals(listOf("casa1" to Pessoa("p1", "Ana", uid = "ana", arquivada = true)), repositorio.salvos)
+    }
+
+    private val corrente = Conta("corrente", "Corrente", TipoConta.CAIXA, "p1")
+    private val cashback = Conta("cashback", "Cashback", TipoConta.INVESTIMENTO, "p1", mae = "corrente", recebeCashback = true)
+
+    private fun recebido(dia: Int, valor: Long) =
+        Lancamento("c$dia", LocalDate.of(2026, 12, dia), "Cashback", valor, StatusLancamento.REALIZADO, Natureza.RECEITA, conta = "cashback")
+
+    @Test
+    fun `a conta fora do fluxo traz o saldo dela, e conferir grava so a ancora dela`() = runTest(despachante) {
+        repositorio.dados("casa1").contas.value = listOf(corrente, cashback)
+        ancoras.lista.value = listOf(
+            Ancora("corrente", LocalDate.of(2026, 12, 1), 9_999),
+            Ancora("cashback", LocalDate.of(2026, 12, 14), 5_000),
+        )
+        lancamentos.lancamentos.value = listOf(recebido(14, 1), recebido(15, 47), recebido(17, 30))
+        observar()
+
+        assertEquals(setOf("cashback"), pronto().foraDoFluxo.keys)
+        val doCashback = pronto().foraDoFluxo.getValue("cashback").contas.single()
+        assertEquals(5_077L, doCashback.esperadoNoBanco)
+        assertEquals(cashback, doCashback.conta)
+        // A âncora da conta do fluxo, mais antiga, não alarga a leitura.
+        assertEquals("casa1" to LocalDate.of(2026, 12, 14), lancamentos.cortes.last())
+
+        assertTrue(viewModel.conferir("cashback", 5_100))
+        assertEquals(listOf("casa1" to listOf(Ancora("cashback", LocalDate.of(2026, 12, 16), 5_070))), ancoras.gravadas)
+
+        assertFalse(viewModel.conferir("corrente", 1))
+        ancoras.recusar = true
+        assertTrue(viewModel.conferir("cashback", 5_100))
+        assertEquals(AvisoCadastros.FALHA_AO_CONFERIR, viewModel.aviso.value)
+    }
+
+    @Test
+    fun `sem conta fora do fluxo nada mais se le, e a falha nos saldos nao derruba os cadastros`() = runTest(despachante) {
+        repositorio.dados("casa1").contas.value = listOf(corrente)
+        observar()
+        assertTrue(lancamentos.cortes.isEmpty())
+
+        lancamentos.falharDesde = LocalDate.of(2026, 12, 16)
+        repositorio.dados("casa1").contas.value = listOf(corrente, cashback)
+        assertEquals(listOf("Corrente", "Cashback"), pronto().cadastros.contas.map { it.nome })
+        assertTrue(pronto().foraDoFluxo.isEmpty())
     }
 
     private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {

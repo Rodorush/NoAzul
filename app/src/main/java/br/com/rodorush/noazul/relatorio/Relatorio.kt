@@ -2,8 +2,10 @@ package br.com.rodorush.noazul.relatorio
 
 import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Categoria
+import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.Faturas
+import br.com.rodorush.noazul.fluxo.SaldoProjetado
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
@@ -136,6 +138,7 @@ data class Relatorio(
          * - A fatura não conta, porque as compras dela já contam. Da que tem o valor do banco, conta a diferença
          *   para elas, no mês em que é paga. A da planilha, que não tem compra nenhuma, conta inteira.
          * - A transferência não é gasto nem ganho.
+         * - O que é de uma conta fora do fluxo de caixa não conta: só o saldo dela o mostra.
          *
          * O que a fatura aberta ainda deve receber de compras, que é só estimativa, fica de fora.
          *
@@ -143,27 +146,31 @@ data class Relatorio(
          * @param compras as da casa, de qualquer data.
          * @param cartoes os da casa, arquivados incluídos.
          * @param categorias as da casa, arquivadas incluídas.
+         * @param contas as da casa, arquivadas incluídas: é por elas que se sabe o que está no fluxo de caixa.
          */
         fun de(
             lancamentos: List<Lancamento>,
             compras: List<Compra>,
             cartoes: List<Cartao>,
             categorias: List<Categoria>,
+            contas: List<Conta>,
             mes: YearMonth,
             hoje: LocalDate,
         ): Relatorio {
             val meses = (0..MESES_ANTES).map(mes::minusMonths)
             val inicio = primeiroMes(lancamentos, compras)
             val mesesDaMedia = meses.drop(1).filter { inicio != null && it > inicio && it < YearMonth.from(hoje) }
-            val contas = Contas(meses, mesesDaMedia, categorias.associateBy { it.id })
+            val somas = Contas(meses, mesesDaMedia, categorias.associateBy { it.id })
 
-            val itens = itensDe(lancamentos, compras, cartoes, hoje).filter { it.mes in meses }
+            val caixa = SaldoProjetado.contasDoFluxo(contas)
+            val doFluxo = lancamentos.filter { SaldoProjetado.mexeNoFluxo(it, caixa) }
+            val itens = itensDe(doFluxo, compras, cartoes, hoje).filter { it.mes in meses }
             val (deReceita, deDespesa) = itens.partition {
                 it is ItemDoRelatorio.DoLancamento && it.lancamento.natureza == Natureza.RECEITA
             }
-            val receitas = contas.bloco(deReceita)
-            val despesas = contas.bloco(deDespesa)
-            val sobra = contas.soma(
+            val receitas = somas.bloco(deReceita)
+            val despesas = somas.bloco(deDespesa)
+            val sobra = somas.soma(
                 receitas.soma.porMes.zip(despesas.soma.porMes, Long::minus),
                 receitas.soma.podeMudarCentavos - despesas.soma.podeMudarCentavos,
             )

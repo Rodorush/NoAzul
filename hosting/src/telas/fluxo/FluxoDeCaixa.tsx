@@ -3,6 +3,7 @@ import type { Gravacao, Item, Resultado } from '../../casa/gravacao.ts';
 import { useHoje } from '../../casa/useHoje.ts';
 import { baixas as baixasDe } from '../../regras/baixa.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
+import { conferenciaDe } from '../../regras/conferencia.ts';
 import { type Dia, hojeNoAparelho, mesDe } from '../../regras/dias.ts';
 import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
 import { lugaresConhecidos } from '../../regras/lugaresConhecidos.ts';
@@ -233,7 +234,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
               {...comuns}
               conta={painel.conta}
               conferencia={conferencia}
-              movimento={movimento}
+              conferirEm={(dia) => conferenciaDe(movimento, dia)}
               aoAbrir={abrirLancamento}
             >
               <BarraDeAviso avisos={avisos} />

@@ -114,6 +114,9 @@ object SaldoProjetado {
         if (l.natureza == Natureza.TRANSFERENCIA && contra != null && contra in caixa) add(contra to -l.valorCentavos)
     }
 
+    /** Se [l] mexe em alguma conta do fluxo de caixa. A receita e a despesa de uma conta de fora só mexem no saldo dela. */
+    internal fun mexeNoFluxo(l: Lancamento, caixa: Set<String>): Boolean = efeitosNoCaixa(l, caixa).isNotEmpty()
+
     /**
      * Quanto [l] move no saldo projetado: no total, ou só na [conta], quando ela vem. O realizado
      * só move depois da âncora que ele segue, a da conta dele ou, sem ela, a do caixa todo, porque

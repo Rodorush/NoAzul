@@ -42,8 +42,9 @@ describe('o documento completo', () => {
   });
 
   test('o banco que a página não conhece vira null, e os finais saem do texto', () => {
-    expect(contaDe('c1', { ...CONTA, banco: 'inter' })).toEqual({ id: 'c1', ...CONTA, banco: 'inter', mae: null });
-    expect(contaDe('c1', { ...CONTA, banco: 'outro' })).toEqual({ id: 'c1', ...CONTA, banco: null, mae: null });
+    expect(contaDe('c1', { ...CONTA, banco: 'inter' })).toEqual({ id: 'c1', ...CONTA, banco: 'inter', mae: null, recebeCashback: false });
+    expect(contaDe('c1', { ...CONTA, mae: 'c0', recebeCashback: true })).toMatchObject({ mae: 'c0', recebeCashback: true });
+    expect(contaDe('c1', { ...CONTA, banco: 'outro' })).toEqual({ id: 'c1', ...CONTA, banco: null, mae: null, recebeCashback: false });
     expect(cartaoDe('k1', { ...CARTAO, banco: 'bb', finais: '0001,5678' })).toEqual({ id: 'k1', ...CARTAO, banco: 'bb', finais: ['0001', '5678'] });
     expect(cartaoDe('k1', CARTAO)).toEqual({ id: 'k1', ...CARTAO, banco: null, finais: [] });
   });

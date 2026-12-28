@@ -39,9 +39,8 @@ data class LinhaDoFluxo(val lancamento: Lancamento, val valor: Long, val saldo: 
  *
  * O saldo de cada linha parte do [saldoAnterior] e anda pelo que a linha move no saldo projetado.
  * Por isso algumas linhas mostram o valor e não mudam o saldo: o realizado com data até a âncora,
- * que já está no saldo conferido, como o realizado na planilha; a transferência entre contas do
- * fluxo, no total; e a linha de conta fora do fluxo de caixa. A última linha de cada dia tem o
- * saldo projetado do dia.
+ * que já está no saldo conferido, como o realizado na planilha, e a transferência entre contas do
+ * fluxo, no total. A última linha de cada dia tem o saldo projetado do dia.
  *
  * O mês parte das âncoras de até o fim dele, como a aba da planilha parte da conferência dela. A
  * conferência de um mês seguinte não muda o saldo de um mês que já acabou, e o mês que acabou antes
@@ -50,7 +49,7 @@ data class LinhaDoFluxo(val lancamento: Lancamento, val valor: Long, val saldo: 
  * @property conta a conta à vista, ou `null` para o total.
  * @property saldoAnterior o saldo projetado no fim do mês anterior. `null` sem âncora até o fim do
  * mês: no total, sem nenhuma, e numa conta, sem a dela.
- * @property linhas os lançamentos do mês, numa conta só os que mexem nela, em ordem de data. No
+ * @property linhas os lançamentos do mês que mexem no fluxo de caixa ou, numa conta, nela, em ordem de data. No
  * mesmo dia, as saídas vêm por último, para o saldo do meio do dia não ficar negativo à toa.
  */
 data class FluxoDoMes(
@@ -112,11 +111,14 @@ data class FluxoDoMes(
             return ancoras.filter { !it.data.isAfter(fim) }
         }
 
-        /** A linha de [l] no total, ainda sem o saldo. As duas pontas no fluxo se anulam, e o valor vai sem sinal. */
-        private fun noTotal(l: Lancamento, caixa: Set<String>): LinhaDoFluxo {
+        /**
+         * A linha de [l] no total, ainda sem o saldo, ou `null` se ele não mexe em conta do fluxo. As duas pontas no
+         * fluxo se anulam, e o valor vai sem sinal.
+         */
+        private fun noTotal(l: Lancamento, caixa: Set<String>): LinhaDoFluxo? {
             val efeitos = SaldoProjetado.efeitosNoCaixa(l, caixa)
             if (efeitos.size == 2) return LinhaDoFluxo(l, abs(l.valorCentavos), saldo = null, entreContas = true)
-            return LinhaDoFluxo(l, efeitos.singleOrNull()?.second ?: l.valorCentavos, saldo = null)
+            return efeitos.singleOrNull()?.let { (_, valor) -> LinhaDoFluxo(l, valor, saldo = null) }
         }
 
         /** A linha de [l] na [conta], com o que ele move nela e ainda sem o saldo, ou `null` se não mexe nela. */

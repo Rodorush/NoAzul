@@ -54,7 +54,9 @@ export type Cadastros = Pick<Casa, Cadastro['parte']>;
  * - `contaDebitaCartao`: a conta debita um cartão ativo e não pode sair do fluxo de caixa.
  * - `finaisInvalidos`: um final sem 4 dígitos ou repetido, ou mais de [FINAIS_MAX] finais.
  * - `finalRepetido`: o final já é de outro cartão ativo do mesmo banco, e o aviso não saberia em qual cair.
- * - `subcontaInvalida`: a subconta não é um investimento, ou a mãe dela não é uma conta corrente.
+ * - `subcontaInvalida`: a subconta não é um investimento, ou a mãe dela não é uma conta corrente. É também o erro de quem
+ *   recebe o cashback sem ser subconta.
+ * - `cashbackRepetido`: outra subconta ativa da mesma mãe já recebe o cashback, e o aviso não saberia em qual cair.
  */
 export type ErroDoCadastro =
   | 'nomeVazio'
@@ -68,6 +70,7 @@ export type ErroDoCadastro =
   | 'finalRepetido'
   | 'maeInvalida'
   | 'subcontaInvalida'
+  | 'cashbackRepetido'
   | 'tipoImutavel'
   | 'nivelImutavel';
 
@@ -142,7 +145,9 @@ function erroDaConta(conta: Conta, base: Cadastros): ErroDoCadastro | null {
   const anterior = base.contas.find((c) => c.id === conta.id);
   if (!titularExiste(conta.titular, base)) return 'titularInvalido';
   if (anterior !== undefined && anterior.tipo !== conta.tipo) return 'tipoImutavel';
-  if (conta.mae !== null && !subcontaValida(conta, base)) return 'subcontaInvalida';
+  if ((conta.mae !== null || conta.recebeCashback) && !subcontaValida(conta, base)) return 'subcontaInvalida';
+  const recebe = (c: Conta) => c.recebeCashback && !c.arquivada && c.mae === conta.mae;
+  if (recebe(conta) && base.contas.some((outra) => outra.id !== conta.id && recebe(outra))) return 'cashbackRepetido';
   if (!conta.fluxoDeCaixa && base.cartoes.some((k) => !k.arquivada && k.contaDebito === conta.id)) return 'contaDebitaCartao';
   return null;
 }

@@ -1022,6 +1022,14 @@ input[aria-invalid='true'] {
 }
 
 /* Os botões do painel, sempre à vista no fim dele. */
+.saldoDaConta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .acoes {
   position: sticky;
   bottom: 0;

@@ -448,6 +448,22 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
     });
   });
 
+  test('o cashback cai na conta corrente e, com a subconta marcada para ele, nela', async () => {
+    const contas = casa.collection('accounts');
+    const cashback = (id: string, instante: number) => interpretada(id, captura({
+      pacote: 'com.mercadopago.wallet', titulo: 'Você ganhou R$ 0,47 de cashback', texto: 'Continue usando seu Cartão de Crédito Mercado Pago para ganhar mais.',
+      canal: '100', postedAt: Timestamp.fromMillis(instante),
+    }));
+    const contaDe = async (id: string) => (await casa.collection('transactions').doc(`cap-${id}`).get()).get('conta');
+    assert.equal((await cashback('cb1', INSTANTE + 28_000_000)).status, 'lancada');
+    assert.equal(await contaDe('cb1'), 'mp');
+    await contas.doc('cb').set({
+      nome: 'Cashback', tipo: 'investimento', titular: 'beto', arquivada: false, fluxoDeCaixa: false, mae: 'mp', recebeCashback: true,
+    });
+    assert.equal((await cashback('cb2', INSTANTE + 29_000_000)).status, 'lancada');
+    assert.equal(await contaDe('cb2'), 'cb');
+  });
+
   describe('com um previsto do mesmo valor na conta', () => {
     const previsto = (id: string, extra: Record<string, unknown> = {}) => casa.collection('transactions').doc(id).set({
       data: '2026-12-20', descricao: 'Aluguel', valorCentavos: -150000, status: 'previsto', natureza: 'despesa', origem: 'manual',

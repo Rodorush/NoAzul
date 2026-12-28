@@ -12,6 +12,7 @@ const conta = (id: string, nome: string, resto: Partial<Conta> = {}): Conta => (
   arquivada: false,
   fluxoDeCaixa: true,
   mae: null,
+  recebeCashback: false,
   ...resto,
 });
 const cartao = (id: string, resto: Partial<Cartao> = {}): Cartao => ({
@@ -73,6 +74,15 @@ describe('a linha', () => {
     expect(linhas('contas')).toEqual(linhas('contas', true));
     const semCofre = { ...CASA, contas: CASA.contas.slice(0, 3) };
     expect(linhasDe('contas', semCofre, false)).toHaveLength(2);
+  });
+
+  test('da conta fora do fluxo diz o saldo dela, se já foi conferida', () => {
+    const comSaldo = (conta: Conta, esperadoNoBanco: number | null) =>
+      [conta.id, { conta, esperadoNoBanco, conferidaEm: null, movidoHoje: 0 }] as const;
+    const saldos = new Map([comSaldo(CASA.contas[1], -12_34), comSaldo(CASA.contas[3], null)]);
+    const detalhes = linhasDe('contas', CASA, false, saldos).map((l) => l.detalhe.replace(/\s/g, ' '));
+    expect(detalhes[1]).toBe('Investimento · Ana · saldo de -R$ 12,34');
+    expect(detalhes[3]).toBe('Subconta de Carteira · Investimento · Ana');
   });
 
   test('do cartão diz o banco, o titular, os dias, o débito e os finais', () => {

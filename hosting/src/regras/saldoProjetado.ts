@@ -105,6 +105,11 @@ export function efeitosNoCaixa(l: Lancamento, caixa: ReadonlySet<string>): { con
   return efeitos;
 }
 
+/** Se [l] mexe em alguma conta do fluxo de caixa. A receita e a despesa de uma conta de fora só mexem no saldo dela. */
+export function mexeNoFluxo(l: Lancamento, caixa: ReadonlySet<string>): boolean {
+  return efeitosNoCaixa(l, caixa).length > 0;
+}
+
 /**
  * Quanto [l] move no saldo projetado: no total, ou só na [conta], quando ela vem. O realizado só move depois
  * da âncora que ele segue, a da conta dele ou, sem ela, a do caixa todo.

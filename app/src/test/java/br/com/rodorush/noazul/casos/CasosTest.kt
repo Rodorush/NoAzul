@@ -105,7 +105,8 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "menor" -> menor(requireNotNull(hoje) { "falta o hoje" }) ?: JSONObject.NULL
         "conferencia" -> conferencia(conferenciaDeHoje())
         "aConferir" -> aConferir(conferenciaDeHoje())
-        "conferir" -> JSONArray(objetos(esperado as JSONArray).map { conferir(conferenciaDeHoje(), it) })
+        "conferir" -> JSONArray(objetos(esperado as JSONArray).map { conferir(conferenciaPara(it.textoOuNull("conta")), it) })
+        "foraDoFluxo" -> JSONArray(contas.filter { !it.fluxoDeCaixa }.flatMap { saldos(conferenciaPara(it.id)) })
         "valorDigitado" -> JSONObject().apply {
             for (texto in campos(esperado as JSONObject)) put(texto, Dinheiro.centavosDe(texto) ?: JSONObject.NULL)
         }
@@ -202,7 +203,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     }
 
     private fun conta(json: JSONObject): Conta {
-        soComOsCampos(json, setOf("id", "nome", "tipo", "titular", "banco", "fluxoDeCaixa", "arquivada", "mae"))
+        soComOsCampos(json, setOf("id", "nome", "tipo", "titular", "banco", "fluxoDeCaixa", "arquivada", "mae", "recebeCashback"))
         val tipo = requireNotNull(TipoConta.de(json.getString("tipo")))
         return Conta(
             id = json.getString("id"),
@@ -213,6 +214,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             fluxoDeCaixa = json.optBoolean("fluxoDeCaixa", tipo == TipoConta.CAIXA),
             banco = json.banco(),
             mae = json.textoOuNull("mae"),
+            recebeCashback = json.optBoolean("recebeCashback"),
         )
     }
 
@@ -363,8 +365,16 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
 
     private fun conferenciaDeHoje() = Conferencia.de(ancoras, comFaturas, contas, requireNotNull(hoje) { "falta o hoje" })
 
+    /** A conferência que tem a conta do [id]: a dela só, se está fora do fluxo de caixa, ou a de todas. */
+    private fun conferenciaPara(id: String?): Conferencia {
+        val fora = contas.firstOrNull { it.id == id && !it.fluxoDeCaixa } ?: return conferenciaDeHoje()
+        return Conferencia.daConta(fora, ancoras, comFaturas, requireNotNull(hoje) { "falta o hoje" })
+    }
+
+    private fun saldos(c: Conferencia) = c.contas.map { JSONArray(listOf(it.conta.id, it.esperadoNoBanco, it.conferidaEm?.toString())) }
+
     private fun conferencia(c: Conferencia) = JSONObject()
-        .put("contas", JSONArray(c.contas.map { JSONArray(listOf(it.conta.id, it.esperadoNoBanco, it.conferidaEm?.toString())) }))
+        .put("contas", JSONArray(saldos(c)))
         .put("total", c.total)
         .put("conferidaEm", c.conferidaEm?.toString())
         .put("emDiasDiferentes", c.emDiasDiferentes.takeIf { it })
@@ -458,7 +468,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     /** O que o caso confere do relatório: de cada bloco, só o que ele pede, com a `ordem` das linhas no lugar delas. */
     private fun relatorio(pergunta: JSONObject): JSONObject {
         val dia = requireNotNull(hoje) { "falta o hoje" }
-        val r = Relatorio.de(lancamentos, compras, cartoes, categorias, YearMonth.parse(pergunta.getString("mes")), dia)
+        val r = Relatorio.de(lancamentos, compras, cartoes, categorias, contas, YearMonth.parse(pergunta.getString("mes")), dia)
         val obtido = copia(pergunta, "mes")
         for (parte in campos(pergunta) - "mes") {
             val tudo = when (parte) {

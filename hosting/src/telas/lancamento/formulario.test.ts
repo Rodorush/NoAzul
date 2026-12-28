@@ -25,6 +25,7 @@ const conta = (id: string, resto: Partial<Conta> = {}): Conta => ({
   arquivada: false,
   fluxoDeCaixa: true,
   mae: null,
+  recebeCashback: false,
   ...resto,
 });
 const CONTAS = [

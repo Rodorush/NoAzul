@@ -40,6 +40,7 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
             fluxoDeCaixa = d.getBoolean("fluxoDeCaixa") ?: (tipo == TipoConta.CAIXA),
             banco = Banco.de(d.getString("banco")),
             mae = d.getString("mae"),
+            recebeCashback = d.getBoolean("recebeCashback") == true,
         )
     }.map(::subcontasDepoisDaMae)
 
@@ -64,7 +65,7 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
     override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit) {
         val (colecao, dados) = when (cadastro) {
             // Sem o uid: só o admin o grava, e o merge mantém o que já está lá.
-            // O nome completo, o banco, a mãe da conta e os finais vazios saem do documento, e não ficam como texto
+            // O nome completo, o banco, a mãe e o cashback da conta e os finais vazios saem do documento, e não ficam como texto
             // vazio, que a regra recusa.
             is Pessoa -> PESSOAS to mapOf(
                 "nome" to cadastro.nome,
@@ -79,6 +80,7 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
                 "fluxoDeCaixa" to cadastro.fluxoDeCaixa,
                 "banco" to (cadastro.banco?.valor ?: FieldValue.delete()),
                 "mae" to (cadastro.mae ?: FieldValue.delete()),
+                "recebeCashback" to if (cadastro.recebeCashback) true else FieldValue.delete(),
             )
             is Cartao -> CARTOES to mapOf(
                 "nome" to cadastro.nome,

@@ -1,5 +1,5 @@
 {
-  "sobre": "O que o app espera no banco hoje em cada conta, como [conta, saldo, dia da conferência], e no total. \"conferidaEm\" é o dia da conferência mais antiga entre as últimas de cada conta. \"aConferir\" é o que está no total e em nenhuma conta, com os lançamentos sem conta que a última conferência de todas não cobriu. \"conferir\" é, para os saldos digitados, a diferença de cada conta e a do total e as âncoras que se gravam, como [conta, data, valor]: as de todas as contas e a do caixa todo, ou só a da \"conta\".",
+  "sobre": "O que o app espera no banco hoje em cada conta, como [conta, saldo, dia da conferência], e no total. \"conferidaEm\" é o dia da conferência mais antiga entre as últimas de cada conta. \"aConferir\" é o que está no total e em nenhuma conta, com os lançamentos sem conta que a última conferência de todas não cobriu. \"conferir\" é, para os saldos digitados, a diferença de cada conta e a do total e as âncoras que se gravam, como [conta, data, valor]: as de todas as contas e a do caixa todo, ou só a da \"conta\". \"foraDoFluxo\" são as contas fora do fluxo de caixa, que não entram no total e se conferem uma a uma.",
   "casa": {
     "hoje": "2026-12-17",
     "contas": [
@@ -292,6 +292,52 @@
             "saldos": { "corrente": -3500 },
             "diferencas": { "corrente": 0 },
             "grava": [["corrente", "2026-12-16", -500]]
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a conta fora do fluxo tem o saldo dela e se confere sozinha, sem mexer no total",
+      "contas": [
+        { "id": "corrente", "tipo": "caixa" },
+        { "id": "carteira", "tipo": "caixa" },
+        { "id": "cofre", "tipo": "investimento", "mae": "corrente" },
+        { "id": "paralela", "tipo": "caixa", "fluxoDeCaixa": false }
+      ],
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-14", "valorCentavos": 10000 },
+        { "conta": "carteira", "data": "2026-12-14", "valorCentavos": 1000 },
+        { "conta": "cofre", "data": "2026-12-01", "valorCentavos": 1 },
+        { "conta": "cofre", "data": "2026-12-14", "valorCentavos": 5000 },
+        { "data": "2026-12-14", "valorCentavos": 0 }
+      ],
+      "lancamentos": [
+        { "id": "na-ancora", "data": "2026-12-14", "valorCentavos": 100, "status": "realizado", "conta": "cofre" },
+        { "id": "cashback", "data": "2026-12-15", "valorCentavos": 47, "status": "realizado", "conta": "cofre" },
+        { "id": "aporte", "data": "2026-12-16", "valorCentavos": -2000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "cofre" },
+        { "id": "cashback-de-hoje", "data": "2026-12-17", "valorCentavos": 30, "status": "realizado", "conta": "cofre" },
+        { "id": "resgate", "data": "2026-12-17", "valorCentavos": 500, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "cofre" },
+        { "id": "previsto", "data": "2026-12-16", "valorCentavos": -40, "status": "previsto", "conta": "cofre" },
+        { "id": "sem-conta", "data": "2026-12-16", "valorCentavos": -999, "status": "realizado" }
+      ],
+      "esperado": {
+        "conferencia": {
+          "contas": [["corrente", 8500, "2026-12-15"], ["carteira", 1000, "2026-12-15"]],
+          "total": 8501, "conferidaEm": "2026-12-15"
+        },
+        "foraDoFluxo": [["cofre", 6577, "2026-12-15"], ["paralela", null, null]],
+        "conferir": [
+          {
+            "conta": "cofre",
+            "saldos": { "cofre": 6600 },
+            "diferencas": { "cofre": 23 },
+            "grava": [["cofre", "2026-12-16", 7070]]
+          },
+          {
+            "conta": "paralela",
+            "saldos": { "paralela": 1234 },
+            "diferencas": { "paralela": null },
+            "grava": [["paralela", "2026-12-16", 1234]]
           }
         ]
       }

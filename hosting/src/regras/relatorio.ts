@@ -3,6 +3,7 @@ import { type Dia, maisMeses, type Mes, mesDe } from './dias.ts';
 import { faturasDe, valoresDasParcelas } from './faturas.ts';
 import type { Casa, Categoria, Compra, Lancamento } from './modelos.ts';
 import { podeMudar } from './previsto.ts';
+import { contasDoFluxo, mexeNoFluxo } from './saldoProjetado.ts';
 
 /** Quantos meses antes do que está à vista o relatório mostra, e no máximo quantos a média junta. */
 const MESES_ANTES = 6;
@@ -68,6 +69,7 @@ export type Relatorio = { mes: Mes; meses: Mes[]; mesesDaMedia: Mes[]; receitas:
  * - A fatura não conta, porque as compras dela já contam. Da que tem o valor do banco, conta a diferença para elas, no
  *   mês em que é paga. A da planilha, que não tem compra nenhuma, conta inteira.
  * - A transferência não é gasto nem ganho.
+ * - O que é de uma conta fora do fluxo de caixa não conta: só o saldo dela o mostra.
  *
  * O que a fatura aberta ainda deve receber de compras, que é só estimativa, fica de fora.
  */
@@ -124,7 +126,8 @@ function agrupar<C>(itens: readonly ItemDoRelatorio[], chaveDe: (item: ItemDoRel
 }
 
 /** Tudo o que conta na [casa], em qualquer mês. */
-function itensDe({ lancamentos, compras, cartoes }: Casa, hoje: Dia): ItemDoRelatorio[] {
+function itensDe({ contas, lancamentos, compras, cartoes }: Casa, hoje: Dia): ItemDoRelatorio[] {
+  const caixa = contasDoFluxo(contas);
   const gravadas = new Map(
     faturasDe(compras, cartoes, lancamentos)
       .filter((f) => f.gravada !== null)
@@ -137,7 +140,7 @@ function itensDe({ lancamentos, compras, cartoes }: Casa, hoje: Dia): ItemDoRela
     podeMudar: podeMudar(l, gravadas.get(l.id)),
   });
   return [
-    ...lancamentos.flatMap((l): ItemDoRelatorio[] => {
+    ...lancamentos.filter((l) => mexeNoFluxo(l, caixa)).flatMap((l): ItemDoRelatorio[] => {
       switch (l.natureza) {
         case 'receita':
           return [{ tipo: 'lancamento', ...doLancamento(l), valorCentavos: l.valorCentavos, lancamento: l }];
