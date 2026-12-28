@@ -388,6 +388,28 @@ test.describe('a fatura', () => {
     expect((await compras())['cap-x2']).toEqual({ ...doPush, categoria: 'casa', estornadaEm: '2026-12-10' });
   });
 
+  test('marcar e desmarcar o estorno por engano não apaga o que o aviso do banco marca', async ({ page }) => {
+    const doPush = { ...loja, descricao: 'Farmácia', origem: 'captura', captura: 'x2' };
+    await gravar(`${CASA}/purchases/cap-x2`, doPush);
+    await entrar(page, 'Ana');
+    await abrir(page, 'Fatura Azul');
+    await painel(page).getByRole('button', { name: 'Farmácia' }).click();
+    await passarOToqueDuplo(page);
+    await painel(page).getByLabel('Estornada').check();
+    await expect(painel(page).getByLabel('Data do estorno')).toHaveValue('2026-12-10');
+    // O aviso chega com a marca do engano ainda na tela.
+    await gravar(`${CASA}/purchases/cap-x2`, { ...doPush, estornadaEm: '2026-12-09' });
+    await page.waitForTimeout(1_000);
+    await expect(painel(page).getByLabel('Data do estorno')).toHaveValue('2026-12-10');
+    // Desfeito o engano, aparece o estorno do aviso.
+    await painel(page).getByLabel('Estornada').click();
+    await expect(painel(page).getByLabel('Data do estorno')).toHaveValue('2026-12-09');
+    await preencher(page, { Categoria: 'casa' });
+    await botao(page, 'Salvar').click();
+    await expect(paineis(page)).toHaveCount(1);
+    expect((await compras())['cap-x2']).toEqual({ ...doPush, categoria: 'casa', estornadaEm: '2026-12-09' });
+  });
+
   test('a data nova que passa do estorno marcado com o formulário aberto é recusada com o motivo', async ({ page }) => {
     await entrar(page, 'Ana');
     await abrir(page, 'Fatura Azul');

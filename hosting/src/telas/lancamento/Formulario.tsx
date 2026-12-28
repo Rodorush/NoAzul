@@ -69,14 +69,11 @@ export function Formulario(props: Props) {
   const [completada, setCompletada] = useState<string | null>(null);
   // O que o último lugar tocado preencheu: o toque em outro limpa só isto, e não o que o casal escolheu.
   const [doLugar, setDoLugar] = useState(SEM_LUGAR);
-  // Se o casal mexeu no estorno. Até lá, vale o do servidor, que o aviso do banco pode marcar com o formulário aberto.
-  const [mexeuNoEstorno, setMexeuNoEstorno] = useState(false);
+  // O estorno que o casal viu ao mexer nele, ou `undefined` sem ter mexido. Até lá, vale o do servidor, que o aviso do
+  // banco pode marcar com o formulário aberto.
+  const [estornoVisto, setEstornoVisto] = useState<Dia | null | undefined>(undefined);
+  const mexeuNoEstorno = estornoVisto !== undefined;
   const { enviando, erro, incerto, recusar, enviar } = useEnvio(avisar, aoFechar);
-
-  const mudar = (mudanca: Partial<Campos>) => {
-    setDigitados((c) => ({ ...c, ...mudanca }));
-    if ('estornadaEm' in mudanca) setMexeuNoEstorno(true);
-  };
 
   const naCompra = digitados.tipo === 'cartao';
   const naCasa = achar(casa, naCompra ? 'compras' : 'lancamentos', id);
@@ -90,6 +87,13 @@ export function Formulario(props: Props) {
   const deLancamento = original?.parte === 'lancamentos' ? original.valor : null;
   const deCompra = original?.parte === 'compras' ? original.valor : null;
   const campos = novo || mexeuNoEstorno || !deCompra ? digitados : { ...digitados, estornadaEm: deCompra.estornadaEm };
+  const mudar = (mudanca: Partial<Campos>) => {
+    setDigitados((c) => ({ ...c, ...mudanca }));
+    if (!('estornadaEm' in mudanca)) return;
+    const visto = mexeuNoEstorno ? estornoVisto : (deCompra?.estornadaEm ?? null);
+    // Marcar e desmarcar é não ter mexido, a não ser que uma tentativa sem resposta possa ter gravado a marca.
+    setEstornoVisto(incerto || mudanca.estornadaEm !== visto ? visto : undefined);
+  };
   const pontas = aoAbrir ? camposDe(aoAbrir) : null;
   // Só o importado chega sem conta: o caixa todo, como na planilha.
   const semPonta = importado ? 'Sem conta' : 'Escolha a conta';
