@@ -59,17 +59,17 @@ export function contaDo(banco: string, contas: Conta[]): Conta | SemCadastro {
 }
 
 /**
- * Onde cai o cashback do banco: na subconta ativa marcada para ele, dentro da conta corrente ativa do banco. Como em
- * [contaDo], a corrente que está no fluxo de caixa vale antes da que não está. A subconta pode estar fora dele. Sem
- * nenhuma, o cashback cai na conta corrente.
+ * Onde cai o cashback do banco: na subconta ativa marcada para ele, dentro de uma conta corrente ativa do banco. Com
+ * uma marcada em cada corrente, vale a da que está no fluxo de caixa. A subconta pode estar fora dele. Sem nenhuma, o
+ * cashback cai na conta corrente.
  */
 export function contaDoCashback(banco: string, contas: Conta[]): Conta | SemCadastro {
-  const doBanco = contas.filter((c) => !c.arquivada && c.tipo === 'caixa' && c.banco === banco);
-  const noFluxo = doBanco.filter((c) => c.fluxoDeCaixa);
-  const maes = new Set((noFluxo.length > 0 ? noFluxo : doBanco).map((c) => c.id));
-  const subcontas = contas.filter((c) => !c.arquivada && c.recebeCashback && c.mae !== undefined && maes.has(c.mae));
-  if (subcontas.length === 1) return subcontas[0];
-  return subcontas.length === 0 ? contaDo(banco, contas) : 'contaAmbigua';
+  const maes = new Map(contas.filter((c) => !c.arquivada && c.tipo === 'caixa' && c.banco === banco).map((c) => [c.id, c]));
+  const marcadas = contas.filter((c) => !c.arquivada && c.recebeCashback && c.mae !== undefined && maes.has(c.mae));
+  const daMaeNoFluxo = marcadas.filter((c) => maes.get(c.mae!)?.fluxoDeCaixa);
+  const candidatas = daMaeNoFluxo.length > 0 ? daMaeNoFluxo : marcadas;
+  if (candidatas.length === 1) return candidatas[0];
+  return candidatas.length === 0 ? contaDo(banco, contas) : 'contaAmbigua';
 }
 
 /**
