@@ -65,6 +65,7 @@ import br.com.rodorush.noazul.ui.comum.Mensagem
 import br.com.rodorush.noazul.ui.comum.Opcoes
 import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.Seletor
+import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.comum.opcoesDeCategoria
 import br.com.rodorush.noazul.ui.comum.opcoesDeConta
@@ -274,6 +275,7 @@ private fun DialogoRecorrencia(
 
     AlertDialog(
         onDismissRequest = onFechar,
+        modifier = Modifier.ignorarToqueNoQueMudou(),
         title = { Text(original?.descricao ?: stringResource(R.string.recorrencias_nova)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {

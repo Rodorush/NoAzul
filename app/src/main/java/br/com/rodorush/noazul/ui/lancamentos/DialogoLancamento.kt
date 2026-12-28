@@ -48,6 +48,7 @@ import br.com.rodorush.noazul.ui.comum.DescricaoComLugares
 import br.com.rodorush.noazul.ui.comum.Opcoes
 import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.Seletor
+import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.comum.opcoesDeCategoria
 import br.com.rodorush.noazul.ui.comum.opcoesDeConta
@@ -149,7 +150,7 @@ internal fun DialogoLancamento(
     AlertDialog(
         onDismissRequest = onFechar,
         // O formulário fica acima do teclado, que senão cobre a lista de lugares.
-        modifier = Modifier.safeDrawingPadding(),
+        modifier = Modifier.safeDrawingPadding().ignorarToqueNoQueMudou(),
         properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text(original?.descricao ?: compraOriginal?.descricao ?: stringResource(R.string.lancamentos_novo)) },
         text = {

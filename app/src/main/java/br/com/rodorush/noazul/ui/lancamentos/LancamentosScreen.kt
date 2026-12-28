@@ -91,9 +91,11 @@ import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.FaixaSugestoes
+import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
 import br.com.rodorush.noazul.ui.comum.Mensagem
 import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_ACEITAR_TODAS
+import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import br.com.rodorush.noazul.ui.theme.corDoPrevisto
@@ -213,6 +215,7 @@ fun LancamentosScreen(
     // Id da conta na conferência: vazio para todas, null sem diálogo.
     var conferindo by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
+    val toque = LocalToqueDuplo.current
     val textoAviso = when (aviso) {
         AvisoLancamentos.FalhaAoSalvar -> stringResource(R.string.lancamentos_falha_ao_salvar)
         AvisoLancamentos.FalhaAoApagar -> stringResource(R.string.lancamentos_falha_ao_apagar)
@@ -233,7 +236,10 @@ fun LancamentosScreen(
             } else {
                 snackbar.showSnackbar(textoAviso)
             }
-            if (resultado == SnackbarResult.ActionPerformed) onDesfazer()
+            if (resultado == SnackbarResult.ActionPerformed) {
+                toque.mudou()
+                onDesfazer()
+            }
             onAvisoVisto()
         }
     }
@@ -576,6 +582,7 @@ private fun DialogoConferencia(conferencia: Conferencia, onConferir: (Map<String
 
     AlertDialog(
         onDismissRequest = onFechar,
+        modifier = Modifier.ignorarToqueNoQueMudou(),
         title = { Text(stringResource(R.string.conferencia_titulo)) },
         text = {
             Column(
@@ -648,6 +655,7 @@ private fun DialogoConferenciaDaConta(
 
     AlertDialog(
         onDismissRequest = onFechar,
+        modifier = Modifier.ignorarToqueNoQueMudou(),
         title = { Text(stringResource(R.string.conferencia_titulo_conta, conta.conta.nome)) },
         text = {
             Column(
@@ -818,6 +826,7 @@ private fun ListaLancamentos(
         if (id == null) semConta else pronto.cadastros.contas.firstOrNull { it.id == id }?.nome ?: desconhecido
     }
     val fundoPrevisto = corDoPrevisto()
+    val toque = LocalToqueDuplo.current
     // Cada mês abre no topo: a rolagem do mês anterior não passa para o seguinte.
     val rolagem = rememberSaveable(pronto.mes, saver = LazyListState.Saver) { LazyListState() }
     // A margem de baixo deixa o último item livre do botão de adicionar.
@@ -878,7 +887,10 @@ private fun ListaLancamentos(
                         }
                         // A fatura que os estornos zeraram não tem o que pagar, e a projetada ainda é estimativa.
                         if (ehPrevisto && l.origem == Origem.MANUAL && l.valorCentavos != 0L && fatura?.projecao == null) {
-                            IconButton(onClick = { onRealizar(l) }) {
+                            IconButton(onClick = {
+                                toque.mudou()
+                                onRealizar(l)
+                            }) {
                                 Icon(painterResource(R.drawable.ic_realizar), stringResource(R.string.lancamentos_realizar))
                             }
                         }

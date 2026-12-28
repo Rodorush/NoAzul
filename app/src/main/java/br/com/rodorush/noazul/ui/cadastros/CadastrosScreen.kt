@@ -72,6 +72,7 @@ import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
 import br.com.rodorush.noazul.ui.comum.Mensagem
 import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.Seletor
+import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -391,6 +392,7 @@ private fun DialogoCadastro(
 ) {
     AlertDialog(
         onDismissRequest = onFechar,
+        modifier = Modifier.ignorarToqueNoQueMudou(),
         title = { Text(titulo) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {

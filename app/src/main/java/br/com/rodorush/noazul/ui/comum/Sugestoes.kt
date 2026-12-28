@@ -43,8 +43,12 @@ internal const val SUGESTOES_PARA_ACEITAR_TODAS = 2
 @Composable
 internal fun BotaoSugestao(categoria: String, onAceitar: () -> Unit) {
     val descricao = stringResource(R.string.sugestao_aceitar, categoria)
+    val toque = LocalToqueDuplo.current
     SuggestionChip(
-        onClick = onAceitar,
+        onClick = {
+            toque.mudou()
+            onAceitar()
+        },
         // A margem afasta da borda o nome que quebra em duas linhas, como nas compras da fatura.
         label = { Text(stringResource(R.string.sugestao_categoria, categoria), Modifier.padding(vertical = 4.dp)) },
         modifier = Modifier.semantics { contentDescription = descricao },
@@ -54,6 +58,7 @@ internal fun BotaoSugestao(categoria: String, onAceitar: () -> Unit) {
 /** Quantas categorias sugeridas estão à vista, com o botão que aceita todas de uma vez. */
 @Composable
 internal fun FaixaSugestoes(quantas: Int, modifier: Modifier = Modifier, onAceitarTodas: () -> Unit) {
+    val toque = LocalToqueDuplo.current
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             pluralStringResource(R.plurals.sugestao_faixa, quantas, quantas),
@@ -61,7 +66,10 @@ internal fun FaixaSugestoes(quantas: Int, modifier: Modifier = Modifier, onAceit
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary,
         )
-        TextButton(onClick = onAceitarTodas) { Text(stringResource(R.string.sugestao_aceitar_todas)) }
+        TextButton(onClick = {
+            toque.mudou()
+            onAceitarTodas()
+        }) { Text(stringResource(R.string.sugestao_aceitar_todas)) }
     }
 }
 
@@ -102,6 +110,7 @@ private fun ListaDeLugares(lugares: List<LugarConhecido>, cadastros: Cadastros, 
     val contas = cadastros.contas.associate { it.id to it.nome }
     val cartoes = cadastros.cartoes.associate { it.id to it.nome }
     val categorias = nomesDasCategorias(cadastros.categorias)
+    val toque = LocalToqueDuplo.current
     Surface(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
@@ -118,7 +127,10 @@ private fun ListaDeLugares(lugares: List<LugarConhecido>, cadastros: Cadastros, 
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clickable(role = Role.Button) { onEscolher(lugar) }
+                        .clickable(role = Role.Button) {
+                            toque.mudou()
+                            onEscolher(lugar)
+                        }
                         .heightIn(min = 48.dp)
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.Center,

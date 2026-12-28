@@ -56,6 +56,7 @@ import br.com.rodorush.noazul.ui.comum.Opcoes
 import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_ACEITAR_TODAS
 import br.com.rodorush.noazul.ui.comum.Seletor
+import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.comum.opcoesDeCartao
 import java.time.LocalDate
@@ -114,6 +115,7 @@ internal fun DialogoFatura(
 
     AlertDialog(
         onDismissRequest = onFechar,
+        modifier = Modifier.ignorarToqueNoQueMudou(),
         title = { Text(Faturas.descricao(fatura.cartao)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {

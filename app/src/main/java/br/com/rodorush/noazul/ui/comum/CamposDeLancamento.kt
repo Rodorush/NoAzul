@@ -175,6 +175,7 @@ internal fun CampoData(
         )
         DatePickerDialog(
             onDismissRequest = { escolhendo = false },
+            modifier = Modifier.ignorarToqueNoQueMudou(),
             confirmButton = {
                 TextButton(onClick = {
                     estado.selectedDateMillis?.let { onDia(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
