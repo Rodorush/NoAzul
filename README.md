@@ -35,7 +35,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento. Por enquanto, o app Android faz login com Google e coleta as notificações dos apps de banco, e uma Cloud Function as lança: a compra no crédito vai para a fatura do cartão, e o débito e o Pix, para a conta. O app também lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. A versão web, em construção, mostra o fluxo de caixa do mês, lança, edita e apaga à mão, resolve a caixa de entrada, confere os saldos, sugere a categoria e completa a descrição com os lugares já usados. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento. Por enquanto, o app Android faz login com Google e coleta as notificações dos apps de banco, e uma Cloud Function as lança: a compra no crédito vai para a fatura do cartão, e o débito e o Pix, para a conta. O app também lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. A versão web, em construção, mostra o fluxo de caixa do mês, lança, edita e apaga à mão, resolve a caixa de entrada, confere os saldos, sugere a categoria, completa a descrição com os lugares já usados e tem os cadastros e as recorrências. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -146,7 +146,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Lançamento da planilha:** vem do import ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)), com a marca "planilha". Ele espelha a planilha. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
 - O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas. A transferência é gravada na conta do lado do fluxo de caixa, com a outra em `contraConta`, e o valor leva o sinal dessa conta: o aporte é negativo, e o resgate, positivo (`lancamento/Transferencia.kt`).
 - Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
-- **No navegador:** a mesma tela, com os mesmos números, ao lado dos [Cadastros](#cadastros) no menu do topo: as contas com o saldo de hoje no banco, os avisos, o mês e a fatura. O que muda no celular aparece sem recarregar.
+- **No navegador:** a mesma tela, com os mesmos números, ao lado das [Recorrências](#recorrências) e dos [Cadastros](#cadastros) no menu do topo: as contas com o saldo de hoje no banco, os avisos, o mês e a fatura. O que muda no celular aparece sem recarregar.
   - O botão Adicionar, o clique na linha, o ✓ e o Desfazer fazem o mesmo que no app, com as mesmas regras para o que veio do push e da planilha. O lançamento novo vem com a data de hoje ou, noutro mês, com o dia 1 dele.
   - Na tela larga, a lista é uma tabela, e o formulário e a fatura abrem num painel ao lado. Na estreita, a linha é como a do app, o painel ocupa a tela, e o Voltar do aparelho fecha um por vez.
   - O clique fora do painel não fecha o formulário, para não perder o que foi digitado. Fecham o Cancelar, o Esc e o Voltar.
@@ -195,11 +195,12 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 ### Recorrências
 - O salário, o aluguel e as contas de todo mês, com valor, descrição e, opcionais, conta do fluxo de caixa e categoria, como no lançamento. Só receita e despesa se repetem, com valor fixo.
 - **O dia:** um dia fixo do mês, de 1 a 31, que no mês mais curto cai no último dia, ou o N-ésimo dia útil, de 1 a 23, como o salário do 5º dia útil. Dia útil é de segunda a sexta, fora os feriados nacionais e os dias sem expediente bancário (a segunda e a terça de Carnaval, a Sexta-feira Santa e Corpus Christi), como no calendário da ANBIMA. No mês com menos dias úteis, vale o último.
-- **O previsto nasce sozinho:** com o fluxo de caixa aberto, cada recorrência ativa grava o previsto até o fim do mês seguinte, só com data de hoje em diante, porque o que já passou está no saldo do banco. O mês que já nasceu não nasce de novo, nem depois de o previsto dele ser apagado.
+- **O previsto nasce sozinho:** com o fluxo de caixa aberto no app, ou a página aberta em qualquer tela, cada recorrência ativa grava o previsto até o fim do mês seguinte, só com data de hoje em diante, porque o que já passou está no saldo do banco. O mês que já nasceu não nasce de novo, nem depois de o previsto dele ser apagado.
 - **Mudar a recorrência** leva junto o previsto de data futura que ninguém editou. Se o dia novo já passou no mês, o previsto fica no dia dele e recebe o resto da mudança. O previsto editado, o realizado e o de data passada ficam como estão. Salvar precisa de rede: sem conexão, a tela avisa, e nada é gravado.
 - **Arquivar** apaga o previsto de data futura que ninguém editou, e **reativar** o devolve. Junto volta o previsto do mês corrente e do seguinte que tinha sido apagado à mão.
 - A recorrência numa conta que saiu do fluxo de caixa não gera e aparece na lista com aviso.
 - Nada se apaga: a recorrência arquivada sai da lista e volta pela chave "Mostrar arquivadas".
+- **No navegador:** a mesma lista e o mesmo formulário, com as mesmas recusas, na tela Recorrências do menu. O previsto nasce logo depois de salvar. Se a recorrência muda em outro aparelho com o formulário aberto, arquivar e reativar não desfazem essa mudança.
 
 ### Cadastros
 - Pessoas, contas, cartões e categorias da casa, numa aba cada, com criar, editar e arquivar. Nada se apaga: o item arquivado sai da lista e volta pela chave "Mostrar arquivados".
@@ -295,8 +296,8 @@ A âncora nasce da conferência, no app (`fluxo/Conferencia.kt`) ou na página (
 O previsto das recorrências nasce pelo `recorrencia/Recorrencias.kt`, e a recorrência fica em `households/{hid}/recurrences`:
 
 - **O previsto é um lançamento** em `transactions`, com o id `{recorrência}-AAAA-MM` e o campo `recorrencia`, que aponta para ela e não muda. O id fixo impede o mesmo mês de nascer duas vezes.
-- **`geradoAte`** guarda o último mês gerado. A geração segue nos meses depois dele, até o seguinte ao de hoje, e grava o novo `geradoAte` junto, numa transação que cria só o previsto que ainda não existe. Assim o mesmo mês gerado nos dois celulares não sobrescreve o previsto editado nem o realizado.
-- **Salvar a recorrência** é outra transação: relê no servidor a recorrência e o previsto já gerado e grava ela e o previsto que segue a mudança. O previsto intocado é o igual ao que a versão gravada gera no mesmo mês. Assim o previsto que o outro celular realizou não volta a previsto, e o `geradoAte` não anda para trás. Reativar volta o `geradoAte` ao mês anterior ao de hoje, para o previsto apagado no arquivamento renascer.
+- **`geradoAte`** guarda o último mês gerado. A geração segue nos meses depois dele, até o seguinte ao de hoje, e grava o novo `geradoAte` junto, numa transação que cria só o previsto que ainda não existe. Assim o mesmo mês gerado em dois aparelhos, o app e a página incluídos, não sobrescreve o previsto editado nem o realizado.
+- **Salvar a recorrência** é outra transação: relê no servidor a recorrência e o previsto já gerado e grava ela e o previsto que segue a mudança. O previsto intocado é o igual ao que a versão gravada gera no mesmo mês. Assim o previsto que outro aparelho realizou não volta a previsto, e o `geradoAte` não anda para trás. Reativar volta o `geradoAte` ao mês anterior ao de hoje, para o previsto apagado no arquivamento renascer.
 - O dia útil sai de `recorrencia/DiasUteis.kt`, com os feriados móveis calculados a partir da Páscoa.
 
 A fatura de cada cartão nasce pelo `fatura/Faturas.kt`, e a compra fica em `households/{hid}/purchases`:
@@ -468,9 +469,9 @@ NoAzul/
 │   ├── src/
 │   │   ├── firebase.ts           A configuração, o cache só em memória e os emuladores
 │   │   ├── sessao/               Login, busca da casa e a escolha da tela
-│   │   ├── casa/                 Leitura da casa ao vivo, uma escuta por coleção, e a gravação
-│   │   ├── regras/               Saldo, faturas, menor saldo, saldo no banco, lançamento e cadastros, com os mesmos resultados do app
-│   │   ├── telas/                Uma tela por situação, com `fluxo/`, `cadastros/` e o que as duas usam em `comum/`
+│   │   ├── casa/                 Leitura da casa ao vivo, uma escuta por coleção, a gravação e a geração do previsto
+│   │   ├── regras/               Saldo, faturas, menor saldo, saldo no banco, lançamento, recorrências e cadastros, com os mesmos resultados do app
+│   │   ├── telas/                Uma tela por situação, com `fluxo/`, `recorrencias/`, `cadastros/` e o que elas usam em `comum/`
 │   │   └── estilo.css            As cores do app, no claro e no escuro
 │   ├── navegador/                Testes com navegador, nos emuladores
 │   └── public/                   Ícone e robots.txt
@@ -577,11 +578,11 @@ O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar o
 
 ### Casos do app e da página
 
-O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a categoria sugerida, os lugares já usados, o que a caixa de entrada tira do aviso e as recusas dos cadastros existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
+O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a categoria sugerida, os lugares já usados, o que a caixa de entrada tira do aviso, o previsto das recorrências e as recusas delas e dos cadastros existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
 
 Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso traz o `nome`, os dados que faltam ou trocam os da `casa` e o `esperado`:
 
-- **Dados:** `hoje`, `pessoas`, `contas`, `cartoes`, `categorias`, `ancoras`, `compras`, `lancamentos` e `noBanco`, com os campos do Firestore, e `lancamento`, `compra`, `pessoa`, `conta`, `cartao` e `categoria`, o que se valida ou se grava no caso. O campo que falta fica no valor comum: a compra à vista, o lançamento à mão, a despesa ou a receita pelo sinal.
+- **Dados:** `hoje`, `pessoas`, `contas`, `cartoes`, `categorias`, `ancoras`, `compras`, `lancamentos` e `noBanco`, com os campos do Firestore, e `lancamento`, `compra`, `pessoa`, `conta`, `cartao`, `categoria` e `recorrencia`, o que se valida ou se grava no caso. O campo que falta fica no valor comum: a compra à vista, o lançamento à mão, a despesa ou a receita pelo sinal.
 - **Esperado:** uma ou mais destas partes, comparadas inteiras.
   - `saldo`: de `inicio` a `fim`, no total ou numa `conta`. `muda` tem o primeiro dia e os dias em que o saldo muda.
   - `fluxo`: o mês, com as linhas em `[lançamento, valor, saldo, coluna]`.
@@ -591,12 +592,15 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `conferencia`: o saldo esperado hoje no banco, com o dia da conferência, em `[conta, saldo, dia]` e no `total`.
   - `aConferir`: a parte do total que não está em conta nenhuma, em `semConta`, e os `lancamentos` sem conta que a última conferência de todas não cobriu.
   - `conferir`: para os `saldos` digitados, as `diferencas`, a `diferencaTotal` e as âncoras que se gravam, em `[conta, data, valor]`. Com `conta`, só a dela.
-  - `feriados` e `proximoUtil`.
+  - `feriados`, `proximoUtil` e `enesimoUtil`, o dia em que cai cada N-ésimo dia útil do mês.
   - `valorDigitado`, o texto do campo em centavos, e `valorParaEditar`, o caminho de volta. `saldoDigitado` aceita o sinal, e `trocarSinal` é o botão "+/−".
   - `transferencia`, a conta, a contraConta e o valor gravados para um De e um Para, e `deEPara`, o caminho de volta.
-  - `validarLancamento`, `validarCompra`, `validarPessoa`, `validarConta`, `validarCartao` e `validarCategoria`: em cada pergunta, `com` tem os campos trocados, `gravado`, o que já existia, e `erro`, o que impede de salvar.
+  - `validarLancamento`, `validarCompra`, `validarPessoa`, `validarConta`, `validarCartao`, `validarCategoria` e `validarRecorrencia`: em cada pergunta, `com` tem os campos trocados, `gravado`, o que já existia, e `erro`, o que impede de salvar.
   - `realizar`: o que o ✓ grava, com o id do lançamento.
   - `documento`: os campos exatos que vão para o Firestore.
+  - `diasDaRecorrencia`, o dia dela em cada mês, e `previstoDaRecorrencia`, o id e os campos do previsto de um mês.
+  - `gerar`: o previsto que falta nascer, em `[id, dia]`, e o novo `geradoAte`. Sem `nascem`, nada falta.
+  - `salvarRecorrencia`: o documento que se `grava` e, do previsto já nascido, os que `trocam` e os que `somem`. `gravada` é a que está no servidor.
   - `nomeDoLugar`: para cada descrição, o nome que se compara e o que se mostra.
   - `sugeridas`: a categoria sugerida para os lançamentos e as compras do caso, pelo id. `sugeridaPara` pergunta por uma `descricao`, numa compra ou num lançamento com a `natureza`.
   - `lugares`: para cada texto digitado, as linhas que aparecem. Sem a `natureza`, a linha é a compra no cartão.
@@ -707,14 +711,13 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O Pix entre contas da casa avisado por um banco só supõe que o dinheiro saiu da conta corrente que a outra pessoa tem no app. Se ele saiu de uma conta fora do app, o saldo dela fica errado: apagar a transferência e lançar a receita à mão. O Nubank não avisa o Pix enviado, e o Bradesco avisa os dois lados.
 - O Pix da casa cujos dois avisos chegam com mais de 5 min entre eles pode contar duas vezes, quando cada pessoa tem uma conta corrente só. Com mais de uma, o segundo aviso vai para a caixa de entrada.
 - A recorrência tem valor fixo, e só receita e despesa se repetem. O valor pela média e a detecção da recorrência no histórico ficam para depois de alguns meses de uso.
-- O previsto das recorrências nasce só até o fim do mês seguinte, e só com o fluxo de caixa aberto e com rede: sem conexão, ele espera a próxima abertura. Salvar a recorrência também precisa de rede.
+- O previsto das recorrências nasce só até o fim do mês seguinte, e só com o fluxo de caixa aberto no app, ou a página aberta, e com rede: sem conexão, ele espera a próxima abertura do app ou, na página, a conexão voltar. Salvar a recorrência também precisa de rede.
 - O dia útil não conhece feriado estadual nem municipal: o previsto que cai num deles se corrige à mão.
 - A conta arquivada que continua marcada com "Fluxo de caixa" sai da conferência, mas a última âncora dela fica no total. Ao encerrar uma conta, desmarcar a marca.
 - Que a conta que debita um cartão ativo fique no fluxo de caixa, só o app e a página conferem. A regra do Firestore não consulta os cartões.
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
 - O realizado sem conta que a conferência de todas já descontou, por ser do dia dela, deixa o total errado pelo valor dele se depois ganhar uma conta e ela for conferida sozinha. O saldo da conta fica certo, e a conferência seguinte de todas acerta o total. A conferência de uma conta não o lista, mas ele pode voltar à lista quando os sem conta daquele dia mudam depois da de todas, como um que ganha a conta ou outro que entra: o app compara só a soma deles.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
-- As recorrências são só no app. O previsto delas nasce com o fluxo de caixa aberto no app, e não na página.
 - A página web precisa de internet: sem cópia dos dados no navegador, ela não abre a casa nem grava sem rede. Se a conexão cai com ela aberta, os números ficam, com o aviso de que são de antes.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.
