@@ -47,6 +47,7 @@ const mercado: Lancamento = {
   recorrencia: null,
   cartao: null,
   captura: null,
+  valorConfirmado: false,
 };
 const loja: Compra = {
   id: 'k1',
@@ -70,6 +71,7 @@ test.each([
   ['despesa', lancamento()],
   ['receita sem conta nem categoria', lancamento({ natureza: 'receita', valorCentavos: 100, conta: null, categoria: null })],
   ['previsto da recorrência', lancamento({ status: 'previsto', recorrencia: 'r1' })],
+  ['previsto confirmado', lancamento({ status: 'previsto', valorConfirmado: true })],
   ['aporte', lancamento({ natureza: 'transferencia', contraConta: 'reserva', categoria: null })],
   ['resgate', lancamento({ natureza: 'transferencia', valorCentavos: 5000, contraConta: 'reserva', categoria: null })],
   ['importado sem conta', lancamento({ origem: 'import', natureza: 'transferencia', conta: null, contraConta: 'reserva' })],
@@ -104,6 +106,14 @@ describe('o que o formulário grava', () => {
     const daLoja = compra({ origem: 'captura' });
     expect(itemDe({ ...camposDe(daLoja), ...campos, estornadaEm: null }, 'k1', daLoja, CONTAS, HOJE)).toEqual(compra({ origem: 'captura', categoria: 'lazer', estornadaEm: null }));
   });
+});
+
+test('o valor confirmado só vai no previsto', () => {
+  const item = lancamento({ status: 'previsto', valorConfirmado: true });
+  const gravado = (campos: Partial<Campos>) => itemDe({ ...camposDe(item), ...campos }, item.valor.id, item, CONTAS, HOJE)?.valor;
+  expect(gravado({})).toMatchObject({ status: 'previsto', valorConfirmado: true });
+  expect(gravado({ status: 'realizado' })).toMatchObject({ status: 'realizado', valorConfirmado: false });
+  expect(gravado({ valorConfirmado: false })).toMatchObject({ status: 'previsto', valorConfirmado: false });
 });
 
 test('sem escolha, o status segue a data', () => {

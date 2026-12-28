@@ -47,6 +47,7 @@ object Recorrencias {
         conta = r.conta,
         categoria = r.categoria,
         recorrencia = r.id,
+        valorConfirmado = r.valorConfirmado,
     )
 
     /** O último mês em que o previsto nasce: o seguinte ao de [hoje]. */

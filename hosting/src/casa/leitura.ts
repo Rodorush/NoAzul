@@ -80,6 +80,7 @@ export function lancamentoDe(id: string, d: Campos): Lancamento | null {
     recorrencia: texto(d.recorrencia),
     cartao: texto(d.cartao),
     captura: texto(d.captura),
+    valorConfirmado: d.valorConfirmado === true,
   };
 }
 
@@ -127,6 +128,7 @@ export function recorrenciaDe(id: string, d: Campos): Recorrencia | null {
     categoria: texto(d.categoria),
     geradoAte,
     arquivada: d.arquivada === true,
+    valorConfirmado: d.valorConfirmado === true,
   };
 }
 

@@ -213,6 +213,20 @@ test.describe('editar', () => {
     });
   });
 
+  test('o valor confirmado passa para o previsto que ninguém editou, e a lista o diz', async ({ page }) => {
+    await abrirRecorrencias(page);
+    await abrir(page, 'Aluguel');
+    await expect(painel(page).getByLabel('Pode mudar')).toBeChecked();
+    await painel(page).getByLabel('Confirmado').check();
+    await clicarEFechar(page, 'Salvar');
+    await expect(item(page, 'Aluguel')).toContainText('todo dia 15 · valor confirmado · Banco da Ana');
+    expect((await recorrencias()).aluguel).toEqual({ ...RECORRENCIAS.aluguel, valorConfirmado: true });
+    const gravados = await lancamentos();
+    for (const id of ['aluguel-2026-12', 'aluguel-2027-01'] as const) {
+      expect(gravados[id]).toEqual({ ...LANCAMENTOS[id], valorConfirmado: true });
+    }
+  });
+
   test('com o dia novo já passado neste mês, o previsto fica no dia dele e recebe o resto', async ({ page }) => {
     await abrirRecorrencias(page);
     await abrir(page, 'Aluguel');

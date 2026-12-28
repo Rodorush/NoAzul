@@ -107,6 +107,9 @@ private const val NATUREZA = "natureza"
 private const val CARTAO = "cartao"
 private const val CAPTURA = "captura"
 
+/** Só no previsto e na recorrência de valor certo. Sem o campo, o valor pode mudar. */
+internal const val VALOR_CONFIRMADO = "valorConfirmado"
+
 /** O lançamento do documento, ou `null` se ele não existe ou se algum campo obrigatório falta ou não é reconhecido. */
 internal fun lancamentoDe(d: DocumentSnapshot): Lancamento? {
     if (!d.exists()) return null
@@ -129,6 +132,7 @@ internal fun lancamentoDe(d: DocumentSnapshot): Lancamento? {
         recorrencia = d.getString(RECORRENCIA),
         cartao = d.getString(CARTAO),
         captura = d.getString(CAPTURA),
+        valorConfirmado = d.getBoolean(VALOR_CONFIRMADO) ?: false,
     )
 }
 
@@ -153,6 +157,7 @@ internal fun camposDoLancamento(l: Lancamento): Map<String, Any> = buildMap {
     l.recorrencia?.let { put(RECORRENCIA, it) }
     l.cartao?.let { put(CARTAO, it) }
     l.captura?.let { put(CAPTURA, it) }
+    if (l.valorConfirmado) put(VALOR_CONFIRMADO, true)
 }
 
 /**

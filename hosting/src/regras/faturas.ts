@@ -139,6 +139,7 @@ export function montarFatura(
     recorrencia: null,
     cartao: cartao.id,
     captura: null,
+    valorConfirmado: false,
   };
   const lancamento = gravada ?? derivada;
   return {

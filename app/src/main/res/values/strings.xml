@@ -126,6 +126,9 @@
     <string name="lancamentos_sem_casa">A casa do casal não foi encontrada. Confira a conexão e tente de novo.</string>
     <string name="lancamentos_erro">Não foi possível ler os lançamentos.</string>
     <string name="lancamentos_previsto">Previsto</string>
+    <string name="lancamentos_valor_do_previsto">Valor do previsto</string>
+    <string name="lancamentos_pode_mudar">Pode mudar</string>
+    <string name="lancamentos_confirmado">Confirmado</string>
     <string name="lancamentos_realizado">Realizado</string>
     <string name="lancamentos_planilha">planilha</string>
     <string name="lancamentos_recorrente">recorrente</string>
@@ -191,6 +194,9 @@
     <string name="fluxo_saldo_anterior">Saldo anterior</string>
     <string name="fluxo_conta_sem_conferencia">Esta conta não tem saldo conferido até o fim deste mês.</string>
     <string name="fluxo_casa_sem_conferencia">Nenhum saldo conferido até o fim deste mês.</string>
+    <!-- Se o valor do previsto é certo, depois de "a pagar" ou "a receber". -->
+    <string name="fluxo_pode_mudar">pode mudar</string>
+    <string name="fluxo_confirmado">confirmado</string>
     <!-- As colunas da planilha: o previsto é "a receber" ou "a pagar", e o realizado, "recebido" ou "pago". -->
     <string name="fluxo_a_receber">a receber</string>
     <string name="fluxo_recebido">recebido</string>
@@ -213,6 +219,8 @@
         <item quantity="one">Projetada em %1$s até fechar: %2$s por dia no dia do ciclo.</item>
         <item quantity="other">Projetada em %1$s até fechar: %2$s por dia nos %3$d dias do ciclo.</item>
     </plurals>
+    <string name="faturas_valor_do_banco">É o valor do banco</string>
+    <string name="faturas_valor_do_banco_dica">Confirma a fatura com esta soma, e a compra nova não a muda mais.</string>
     <string name="faturas_valor_gravado">Valor gravado: a compra nova e o estorno deste ciclo não mudam mais a fatura. As compras somam %1$s.</string>
     <string name="faturas_compras">Compras</string>
     <string name="faturas_sem_compras">Nenhuma compra lançada nesta fatura.</string>
@@ -301,6 +309,7 @@
     <string name="recorrencias_sem_conexao">Sem conexão, a recorrência não foi salva. Salvar precisa de rede, para levar a mudança ao previsto já nascido.</string>
     <string name="recorrencias_todo_dia">todo dia %1$d</string>
     <string name="recorrencias_enesimo_dia_util">%1$dº dia útil</string>
+    <string name="recorrencias_valor_confirmado">valor confirmado</string>
     <string name="recorrencias_conta_fora">A conta saiu do fluxo de caixa, e o previsto não nasce. Escolha outra conta.</string>
 
     <string name="recorrencias_nova">Nova recorrência</string>

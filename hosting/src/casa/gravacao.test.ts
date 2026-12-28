@@ -61,6 +61,7 @@ const mercado: Lancamento = {
   recorrencia: null,
   cartao: null,
   captura: null,
+  valorConfirmado: false,
 };
 const loja: Compra = {
   id: 'k1',
@@ -447,6 +448,7 @@ describe('as recorrências', () => {
     categoria: null,
     geradoAte: null,
     arquivada: false,
+    valorConfirmado: false,
   };
   const DOC_R1 = { descricao: 'Aluguel', valorCentavos: -150000, natureza: 'despesa', regra: 'fixo', dia: 25, conta: 'c1', arquivada: false };
   const previsto = (data: string, resto: object = {}) => ({

@@ -75,6 +75,8 @@ enum class Origem(val valor: String) {
  * vem sem cartão.
  * @property captura id da captura de onde o lançamento veio, só na [Origem.CAPTURA]. O id do documento
  * é `cap-{captura}`, o mesmo do lançamento manual que resolve a captura na caixa de entrada.
+ * @property valorConfirmado se o casal disse que o valor do previsto não muda mais. No realizado e na
+ * [Natureza.FATURA] é sempre `false` ([podeMudar]).
  */
 data class Lancamento(
     val id: String,
@@ -90,4 +92,5 @@ data class Lancamento(
     val recorrencia: String? = null,
     val cartao: String? = null,
     val captura: String? = null,
+    val valorConfirmado: Boolean = false,
 )

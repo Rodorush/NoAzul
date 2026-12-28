@@ -199,15 +199,16 @@ class LancamentosViewModel(
      * A fatura do cartão é gravada com o id dela, e daí em diante ocupa o lugar da soma das compras. A
      * fatura que ainda é a soma das compras e chega sem mudança não é gravada.
      *
+     * @param valorDoBanco se a soma das compras já é o valor do banco. A fatura é gravada com ela, mesmo sem mudança.
      * @return o erro que impediu a gravação, ou `null` se ela foi feita. A recusa do servidor chega
      * depois, em [aviso].
      */
-    fun salvar(lancamento: Lancamento): ErroLancamento? {
+    fun salvar(lancamento: Lancamento, valorDoBanco: Boolean = false): ErroLancamento? {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return ErroLancamento.INDISPONIVEL
         val limpo = lancamento.copy(descricao = lancamento.descricao.trim())
         val original = if (ehFatura(limpo)) {
             val fatura = pronto.faturas.firstOrNull { it.id == limpo.id } ?: return ErroLancamento.INDISPONIVEL
-            if (fatura.gravada == null && limpo == fatura.derivada) return null
+            if (fatura.gravada == null && !valorDoBanco && limpo == fatura.derivada) return null
             fatura.gravada
         } else {
             if (limpo.id.isEmpty()) null else pronto.lancamento(limpo.id) ?: return ErroLancamento.INDISPONIVEL

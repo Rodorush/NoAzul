@@ -63,6 +63,7 @@ import br.com.rodorush.noazul.recorrencia.RegraDoDia
 import br.com.rodorush.noazul.ui.comum.CampoDescricao
 import br.com.rodorush.noazul.ui.comum.Mensagem
 import br.com.rodorush.noazul.ui.comum.Opcoes
+import br.com.rodorush.noazul.ui.comum.OpcoesValorConfirmado
 import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.Seletor
 import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
@@ -183,6 +184,7 @@ private fun ListaRecorrencias(
 ) {
     val arquivada = stringResource(R.string.recorrencias_arquivada)
     val contaFora = stringResource(R.string.recorrencias_conta_fora)
+    val confirmado = stringResource(R.string.recorrencias_valor_confirmado)
     val nomes = nomesDasCategorias(pronto.cadastros.categorias)
     val contas = pronto.cadastros.contas
     val visiveis = pronto.recorrencias.filter { mostrarArquivadas || !it.arquivada }
@@ -216,6 +218,7 @@ private fun ListaRecorrencias(
             val detalhe = listOfNotNull(
                 arquivada.takeIf { r.arquivada },
                 textoDaRegra(r),
+                confirmado.takeIf { r.valorConfirmado },
                 r.conta?.let { id -> contas.firstOrNull { it.id == id }?.nome },
                 r.categoria?.let { nomes[it] },
             ).joinToString(" · ")
@@ -260,6 +263,7 @@ private fun DialogoRecorrencia(
 ) {
     var natureza by rememberSaveable { mutableStateOf(original?.natureza ?: Natureza.DESPESA) }
     var valor by rememberSaveable { mutableStateOf(original?.valorCentavos?.let(Dinheiro::paraEditar).orEmpty()) }
+    var valorConfirmado by rememberSaveable { mutableStateOf(original?.valorConfirmado ?: false) }
     var descricao by rememberSaveable { mutableStateOf(original?.descricao.orEmpty()) }
     var regra by rememberSaveable { mutableStateOf(original?.regra ?: RegraDoDia.DIA_FIXO) }
     var dia by rememberSaveable { mutableStateOf(original?.dia?.toString().orEmpty()) }
@@ -300,6 +304,7 @@ private fun DialogoRecorrencia(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                OpcoesValorConfirmado(valorConfirmado) { valorConfirmado = it }
                 CampoDescricao(descricao) { descricao = it }
                 Opcoes(
                     rotulo = stringResource(R.string.recorrencias_regra),
@@ -361,6 +366,7 @@ private fun DialogoRecorrencia(
                             categoria = categoria.ifEmpty { null },
                             geradoAte = original?.geradoAte,
                             arquivada = original?.arquivada ?: false,
+                            valorConfirmado = valorConfirmado,
                         ),
                     )
                 },

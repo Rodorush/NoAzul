@@ -46,6 +46,7 @@ import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.CampoData
 import br.com.rodorush.noazul.ui.comum.DescricaoComLugares
 import br.com.rodorush.noazul.ui.comum.Opcoes
+import br.com.rodorush.noazul.ui.comum.OpcoesValorConfirmado
 import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.Seletor
 import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
@@ -111,6 +112,8 @@ internal fun DialogoLancamento(
     var descricao by rememberSaveable { mutableStateOf(original?.descricao ?: compraOriginal?.descricao ?: descricaoInicial) }
     // No lançamento novo, o status segue a data até ser escolhido: futuro é previsto.
     var status by rememberSaveable { mutableStateOf(original?.status) }
+    // Só vale no previsto, e fica como foi escolhido se o status vai e volta.
+    var valorConfirmado by rememberSaveable { mutableStateOf(original?.valorConfirmado ?: false) }
     var conta by rememberSaveable { mutableStateOf((if (original != null) original.conta else contaInicial).orEmpty()) }
     var categoria by rememberSaveable { mutableStateOf((original?.categoria ?: compraOriginal?.categoria).orEmpty()) }
     // As pontas da transferência como ela está gravada: o importado pode vir sem conta.
@@ -246,6 +249,9 @@ internal fun DialogoLancamento(
                         },
                         enabled = editavel,
                     ) { status = it }
+                    if (statusEfetivo == StatusLancamento.PREVISTO) {
+                        OpcoesValorConfirmado(valorConfirmado, editavel) { valorConfirmado = it }
+                    }
                 }
                 if (transferencia) {
                     // Só o importado chega sem conta: o caixa todo, como na planilha.
@@ -328,6 +334,7 @@ internal fun DialogoLancamento(
                         if (erroCompra == null) onFechar()
                         return@TextButton
                     }
+                    val confirmado = statusEfetivo == StatusLancamento.PREVISTO && valorConfirmado
                     val novo = when {
                         original != null && soCategoria -> original.copy(categoria = categoria.ifEmpty { null })
                         transferencia -> {
@@ -342,6 +349,7 @@ internal fun DialogoLancamento(
                                 conta = gravacao.conta,
                                 contraConta = gravacao.contraConta,
                                 recorrencia = original?.recorrencia,
+                                valorConfirmado = confirmado,
                             )
                         }
                         else -> Lancamento(
@@ -354,6 +362,7 @@ internal fun DialogoLancamento(
                             conta = conta.ifEmpty { null },
                             categoria = categoria.ifEmpty { null },
                             recorrencia = original?.recorrencia,
+                            valorConfirmado = confirmado,
                         )
                     }
                     erro = onSalvar(novo)

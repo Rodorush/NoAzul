@@ -25,6 +25,7 @@ const lancamento = (resto: Partial<Lancamento>): Lancamento => ({
   recorrencia: null,
   cartao: null,
   captura: null,
+  valorConfirmado: false,
   ...resto,
 });
 

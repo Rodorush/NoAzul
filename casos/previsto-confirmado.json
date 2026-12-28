@@ -1,0 +1,38 @@
+{
+  "sobre": "O previsto confirmado e o que ainda pode mudar. O realizado nunca pode mudar, e a fatura do cartão só não pode com o valor do banco, que a grava.",
+  "casa": {
+    "contas": [{ "id": "corrente", "tipo": "caixa" }, { "id": "reserva", "tipo": "investimento" }],
+    "cartoes": [
+      { "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28 },
+      { "id": "verde", "nome": "Verde", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28 }
+    ],
+    "ancoras": [{ "conta": "corrente", "data": "2027-01-01", "valorCentavos": 100000 }],
+    "lancamentos": [
+      { "id": "atrasado", "data": "2026-12-28", "valorCentavos": -1000, "status": "previsto", "conta": "corrente" },
+      { "id": "mercado", "data": "2027-01-05", "valorCentavos": -30000, "status": "realizado", "conta": "corrente" },
+      { "id": "salario", "data": "2027-01-08", "valorCentavos": 500000, "status": "previsto", "conta": "corrente", "valorConfirmado": true },
+      { "id": "aporte", "data": "2027-01-10", "valorCentavos": -50000, "status": "previsto", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva", "valorConfirmado": true },
+      { "id": "luz", "data": "2027-01-20", "valorCentavos": -20000, "status": "previsto", "conta": "corrente" },
+      { "id": "fatura-verde-2027-01", "data": "2027-01-28", "valorCentavos": -7000, "status": "previsto", "natureza": "fatura", "conta": "corrente", "cartao": "verde" },
+      { "id": "fatura da planilha", "data": "2027-02-10", "valorCentavos": -300, "status": "previsto", "natureza": "fatura", "origem": "import" }
+    ],
+    "compras": [{ "id": "loja", "cartao": "azul", "data": "2027-01-04", "valorCentavos": -4000 }]
+  },
+  "casos": [
+    {
+      "nome": "o previsto sem a marca pode mudar, e a fatura, até ter o valor do banco",
+      "esperado": {
+        "podeMudar": {
+          "atrasado": true,
+          "mercado": false,
+          "salario": false,
+          "aporte": false,
+          "luz": true,
+          "fatura-azul-2027-01": true,
+          "fatura-verde-2027-01": false,
+          "fatura da planilha": true
+        }
+      }
+    }
+  ]
+}

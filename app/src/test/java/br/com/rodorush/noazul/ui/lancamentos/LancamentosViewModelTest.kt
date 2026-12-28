@@ -781,6 +781,16 @@ class LancamentosViewModelTest {
         assertTrue(repositorio.apagados.isEmpty())
     }
 
+    @Test
+    fun `a soma que ja e o valor do banco grava a fatura sem mudanca`() = runTest(despachante) {
+        comCompras(feira)
+        observar()
+        val derivada = faturaDeDezembro().derivada
+
+        assertNull(viewModel.salvar(derivada, valorDoBanco = true))
+        assertEquals(listOf("casa1" to derivada), repositorio.salvos)
+    }
+
     /** 20 dias de compras até hoje, 16/12: R$ 200,00, ou R$ 10,00 por dia. Faltam 3 dias, de 17 a 19/12. */
     private val doCicloAberto = Compra("c0", "nu", LocalDate.of(2026, 11, 27), "Mercado", -20_000)
 

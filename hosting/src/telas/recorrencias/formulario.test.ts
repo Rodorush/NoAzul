@@ -13,6 +13,7 @@ const aluguel: Recorrencia = {
   categoria: 'casa',
   geradoAte: null,
   arquivada: false,
+  valorConfirmado: false,
 };
 const salario: Recorrencia = {
   ...aluguel,
@@ -27,7 +28,7 @@ const salario: Recorrencia = {
 const com = (campos: Partial<Campos>): Campos => ({ ...camposDe(aluguel), ...campos });
 
 test('salvar sem mudar nada devolve a recorrência como estava', () => {
-  for (const r of [aluguel, salario]) {
+  for (const r of [aluguel, salario, { ...aluguel, valorConfirmado: true }]) {
     expect(podeSalvar(camposDe(r))).toBe(true);
     expect(recorrenciaDe(camposDe(r), 'r1')).toEqual(r);
   }

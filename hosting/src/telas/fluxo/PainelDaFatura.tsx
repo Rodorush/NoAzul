@@ -7,7 +7,7 @@ import type { Casa, Compra, Lancamento } from '../../regras/modelos.ts';
 import type { Sugestao } from '../../regras/sugestaoDeCategoria.ts';
 import { iguais, validarLancamento } from '../../regras/validacao.ts';
 import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
-import { CampoDeData, CampoDoValor, Escolha, STATUS } from '../comum/campos.tsx';
+import { CampoDeData, CampoDoValor, Escolha, Marca, STATUS } from '../comum/campos.tsx';
 import { dataValida } from '../comum/datas.ts';
 import { textoDoErro } from '../comum/mensagens.ts';
 import type { Nomes } from '../comum/opcoes.ts';
@@ -40,8 +40,9 @@ type Props = {
 
 /**
  * A fatura de um cartão: o valor, a data, o status e as compras do ciclo, que se abrem por cima. O valor começa
- * na soma das compras, e trocá-lo pelo do banco grava a fatura, que daí em diante fica com ele. Os campos seguem
- * a fatura enquanto o casal não mexe neles: a compra editada por cima muda o valor à vista.
+ * na soma das compras, e trocá-lo pelo do banco grava a fatura, que daí em diante fica com ele. Quando a soma já é o
+ * valor do banco, a marca a confirma. Os campos seguem a fatura enquanto o casal não mexe neles: a compra editada por
+ * cima muda o valor à vista.
  */
 export function PainelDaFatura(props: Props) {
   const { fatura, casa, nomes, sugestao, gravando, hoje, gravacao, avisar } = props;
@@ -51,6 +52,7 @@ export function PainelDaFatura(props: Props) {
   const [valorEditado, setValor] = useState<string | null>(null);
   const [dataEditada, setData] = useState<Dia | null>(null);
   const [statusEscolhido, setStatus] = useState<Lancamento['status'] | null>(null);
+  const [doBanco, setDoBanco] = useState(false);
   const { enviando, erro, recusar, enviar } = useEnvio(avisar, aoFechar);
 
   const valor = valorEditado ?? paraEditar(atual.valorCentavos);
@@ -60,6 +62,8 @@ export function PainelDaFatura(props: Props) {
   const data = dataEditada ?? (status === 'realizado' && hoje < atual.data ? hoje : atual.data);
   const vale = centavos !== null && centavos > 0 && dataValida(data);
   const projecao = textoDaProjecao(fatura);
+  // O valor trocado já grava a fatura, e a gravada já tem o do banco.
+  const confirma = gravada === null && status === 'previsto' && vale && 0 - centavos === atual.valorCentavos;
   // O crédito é de uma compra que está noutra fatura, e a sugestão aparece lá.
   const doCiclo = fatura.itens.filter((i) => i.situacao !== 'credito').map((i): Item => ({ parte: 'compras', valor: i.compra }));
   const sugestoes = sugestoesPara(doCiclo, sugestao, nomes);
@@ -68,7 +72,7 @@ export function PainelDaFatura(props: Props) {
     if (!vale) return;
     const nova: Lancamento = { ...atual, valorCentavos: 0 - centavos, data, status };
     // Sem mudança, a fatura continua a soma das compras, em vez de ficar gravada com ela.
-    if (iguais(nova, atual)) return aoFechar();
+    if (iguais(nova, atual) && !(confirma && doBanco)) return aoFechar();
     const impedimento = validarLancamento(nova, casa, gravada, hojeNoAparelho());
     if (impedimento !== null) return recusar(textoDoErro(impedimento));
     const item: Item = { parte: 'lancamentos', valor: nova };
@@ -85,7 +89,7 @@ export function PainelDaFatura(props: Props) {
     <Painel
       titulo={fatura.derivada.descricao}
       ocupado={enviando !== null}
-      foraFecha={valorEditado === null && dataEditada === null && statusEscolhido === null}
+      foraFecha={valorEditado === null && dataEditada === null && statusEscolhido === null && !doBanco}
       aoFechar={aoFechar}
       aoEnviar={salvar}
     >
@@ -102,6 +106,14 @@ export function PainelDaFatura(props: Props) {
           }
           aoMudar={setValor}
         />
+        {confirma && (
+          <Marca
+            rotulo="É o valor do banco"
+            valor={doBanco}
+            dica="Confirma a fatura com esta soma, e a compra nova não a muda mais."
+            aoMudar={setDoBanco}
+          />
+        )}
         <CampoDeData valor={data} aoMudar={setData} />
         <Escolha rotulo="Status" valor={status} opcoes={STATUS} aoMudar={setStatus} />
       </fieldset>

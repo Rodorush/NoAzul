@@ -4,7 +4,7 @@ import { hojeNoAparelho } from '../../regras/dias.ts';
 import { centavosDe } from '../../regras/dinheiro.ts';
 import type { Casa, Recorrencia } from '../../regras/modelos.ts';
 import { validarRecorrencia } from '../../regras/recorrencias.ts';
-import { CampoDaDescricao, CampoDeTexto, CampoDoValor, Escolha, Selecao } from '../comum/campos.tsx';
+import { CampoDaDescricao, CampoDeTexto, CampoDoValor, Escolha, Selecao, ValorConfirmado } from '../comum/campos.tsx';
 import { type Alvo, textoDoErroDaRecorrencia, textoSumiu } from '../comum/mensagens.ts';
 import { opcoesDeCategoria, opcoesDeConta } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
@@ -68,6 +68,7 @@ export function Formulario({ id, aoAbrir, casa, gravacao, avisar, aoFechar }: Pr
           invalido={campos.valor.trim() !== '' && centavosDe(campos.valor) === null}
           aoMudar={(valor) => mudar({ valor })}
         />
+        <ValorConfirmado valor={campos.valorConfirmado} aoMudar={(valorConfirmado) => mudar({ valorConfirmado })} />
         <CampoDaDescricao valor={campos.descricao} aoMudar={(descricao) => mudar({ descricao })} />
         <Escolha rotulo="Repete" valor={campos.regra} opcoes={TEXTO_DA_REGRA} aoMudar={(regra) => mudar({ regra })} />
         <CampoDoDia campos={campos} aoMudar={(dia) => mudar({ dia })} />

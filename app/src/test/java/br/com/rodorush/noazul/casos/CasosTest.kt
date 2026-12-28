@@ -33,6 +33,7 @@ import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.lancamento.camposDoLancamento
+import br.com.rodorush.noazul.lancamento.podeMudar
 import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.DiasUteis
 import br.com.rodorush.noazul.recorrencia.Recorrencia
@@ -116,6 +117,10 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "validarLancamento" -> JSONArray(objetos(esperado as JSONArray).map(::validarLancamento))
         "validarCompra" -> JSONArray(objetos(esperado as JSONArray).map(::validarCompra))
         "realizar" -> JSONArray(objetos(esperado as JSONArray).map(::realizar))
+        "podeMudar" -> JSONObject().apply {
+            val faturas = Faturas.de(compras, cartoes, lancamentos)
+            for (id in campos(esperado as JSONObject)) put(id, podeMudar(comFaturas.single { it.id == id }, faturas.firstOrNull { it.id == id }))
+        }
         "documento" -> JSONArray(objetos(esperado as JSONArray).map(::documento))
         "avisos" -> JSONArray(objetos(esperado as JSONArray).map(::aviso))
         "statusPendentes" -> JSONArray(StatusPendente.entries.map { it.valor })
@@ -264,6 +269,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             recorrencia = json.textoOuNull("recorrencia"),
             cartao = json.textoOuNull("cartao"),
             captura = json.textoOuNull("captura"),
+            valorConfirmado = json.optBoolean("valorConfirmado"),
         )
     }
 
@@ -443,6 +449,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             categoria = json.textoOuNull("categoria"),
             geradoAte = json.textoOuNull("geradoAte")?.let(YearMonth::parse),
             arquivada = json.optBoolean("arquivada"),
+            valorConfirmado = json.optBoolean("valorConfirmado"),
         )
     }
 
@@ -597,7 +604,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             setOf("nome", "esperado", "lancamento", "compra", "pessoa", "conta", "cartao", "categoria", "recorrencia")
         private val CAMPOS_DO_LANCAMENTO = setOf(
             "id", "data", "descricao", "valorCentavos", "status", "natureza", "origem",
-            "conta", "categoria", "contraConta", "recorrencia", "cartao", "captura",
+            "conta", "categoria", "contraConta", "recorrencia", "cartao", "captura", "valorConfirmado",
         )
         private val CAMPOS_DA_COMPRA = setOf(
             "id", "cartao", "data", "descricao", "valorCentavos", "parcelas", "categoria", "origem", "captura", "estornadaEm",
@@ -605,6 +612,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
 
         private val CAMPOS_DA_RECORRENCIA = setOf(
             "id", "descricao", "valorCentavos", "natureza", "regra", "dia", "conta", "categoria", "geradoAte", "arquivada",
+            "valorConfirmado",
         )
 
         /** Cada caso com o arquivo dele no nome. O que o caso não traz vem da `casa` do arquivo. */

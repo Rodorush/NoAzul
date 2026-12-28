@@ -89,6 +89,7 @@ import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
+import br.com.rodorush.noazul.lancamento.podeMudar
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.FaixaSugestoes
 import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
@@ -140,6 +141,7 @@ fun LancamentosRota(
         onConferir = { viewModel.conferir(it) },
         onConferirConta = { conta, saldo -> viewModel.conferirConta(conta, saldo) },
         onApagar = viewModel::apagar,
+        onSalvarFatura = viewModel::salvar,
         onSalvarCompra = viewModel::salvarCompra,
         onAceitarSugestoes = viewModel::aceitarSugestoes,
         onAceitarSugestoesDasCompras = viewModel::aceitarSugestoesDasCompras,
@@ -174,6 +176,8 @@ fun LancamentosRota(
  * @param onConferirConta grava só a âncora da conta do id, para o saldo dela no banco, em centavos, com
  * sinal.
  * @param onAbrirNoDia mostra o total no mês do dia.
+ * @param onSalvarFatura grava a fatura e devolve o erro, ou `null`. O `true` diz que a soma das compras é o valor do
+ * banco.
  * @param onSalvarCompra grava a compra e devolve o erro que impediu a gravação, ou `null`. O `true` mantém o
  * estorno que está no servidor.
  * @param onAceitarSugestoes grava em cada lançamento a categoria que o app sugere para ele.
@@ -198,6 +202,7 @@ fun LancamentosScreen(
     onConferir: (Map<String, Long>) -> Unit,
     onConferirConta: (String, Long) -> Unit,
     onApagar: (Lancamento) -> Unit,
+    onSalvarFatura: (Lancamento, Boolean) -> ErroLancamento?,
     onSalvarCompra: (Compra, Boolean) -> ErroCompra?,
     onAceitarSugestoes: (List<Lancamento>) -> Unit,
     onAceitarSugestoesDasCompras: (List<Compra>) -> Unit,
@@ -373,7 +378,7 @@ fun LancamentosScreen(
                 fatura = it,
                 cadastros = pronto.cadastros,
                 hoje = hoje,
-                onSalvar = onSalvar,
+                onSalvar = onSalvarFatura,
                 onVoltarAsCompras = onVoltarAsCompras,
                 onAbrirCompra = { compra -> compraAberta = compra },
                 onFechar = { faturaAberta = null },
@@ -817,6 +822,8 @@ private fun ListaLancamentos(
     val faturas = pronto.faturas.associateBy { it.id }
     val planilha = stringResource(R.string.lancamentos_planilha)
     val recorrente = stringResource(R.string.lancamentos_recorrente)
+    val incerto = stringResource(R.string.fluxo_pode_mudar)
+    val confirmado = stringResource(R.string.fluxo_confirmado)
     val doPush = stringResource(R.string.lancamentos_do_push)
     val semConta = stringResource(R.string.lancamentos_sem_conta)
     val desconhecido = stringResource(R.string.lancamentos_desconhecido)
@@ -855,6 +862,7 @@ private fun ListaLancamentos(
             val detalhe = listOfNotNull(
                 l.data.format(FORMATO_DIA),
                 textoColuna(linha.coluna),
+                if (ehPrevisto) (if (podeMudar(l, fatura)) incerto else confirmado) else null,
                 fatura?.takeIf { ehPrevisto }?.let { textoFechamento(it, hoje) },
                 fatura?.takeIf { it.projecao != null }?.let { textoProjetada(it) },
                 planilha.takeIf { l.origem == Origem.IMPORT },
@@ -995,6 +1003,7 @@ private fun LancamentosScreenPreview() {
             onConferir = {},
             onConferirConta = { _, _ -> },
             onApagar = {},
+            onSalvarFatura = { _, _ -> null },
             onSalvarCompra = { _, _ -> null },
             onAceitarSugestoes = {},
             onAceitarSugestoesDasCompras = {},

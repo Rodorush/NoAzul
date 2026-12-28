@@ -52,6 +52,7 @@ const lancamento = (id: string, valorCentavos: number, resto: Partial<Lancamento
   recorrencia: null,
   cartao: null,
   captura: null,
+  valorConfirmado: false,
   ...resto,
 });
 
@@ -116,9 +117,10 @@ describe('a linha do fluxo de caixa', () => {
       '12/12 · pago · push · Transporte › Uber · Corrente',
     );
     expect(detalhe(lancamento('a', -100, { status: 'previsto', recorrencia: 'r1', categoria: 't' }))).toBe(
-      '12/12 · a pagar · recorrente · Transporte',
+      '12/12 · a pagar · pode mudar · recorrente · Transporte',
     );
-    expect(detalhe(lancamento('a', 100, { status: 'previsto', conta: 'c2' }))).toBe('12/12 · a receber · Carteira');
+    expect(detalhe(lancamento('a', 100, { status: 'previsto', conta: 'c2' }))).toBe('12/12 · a receber · pode mudar · Carteira');
+    expect(detalhe(lancamento('a', 100, { status: 'previsto', valorConfirmado: true }))).toBe('12/12 · a receber · confirmado');
   });
 
   test('o cadastro que sumiu não deixa a linha sem resposta', () => {
@@ -144,12 +146,12 @@ describe('a linha do fluxo de caixa', () => {
     const [aberta] = linhas(casa({ compras }));
     // 150,00 em 16 dias, de 25/11 a 10/12: em 9 dias, até a véspera do fechamento, são 84,37 a mais.
     expect(aberta).toMatchObject({ valor: -23437, ehFatura: true, previsto: true, conta: 'Corrente' });
-    expect(comum(aberta.detalhe)).toBe('28/12 · a pagar · fecha em 20/12 · projetada, com R$ 150,00 em compras · Corrente');
+    expect(comum(aberta.detalhe)).toBe('28/12 · a pagar · pode mudar · fecha em 20/12 · projetada, com R$ 150,00 em compras · Corrente');
 
     const { faturas, movimento } = casaNoDia(casa({ compras }), '2026-12-21');
     const [fechada] = fluxoDoMes(movimento, '2026-12').linhas;
     expect(linhaNaTela(fechada, new Map(faturas.map((f) => [f.id, f])), nomes, '2026-12-21').detalhe).toBe(
-      '28/12 · a pagar · fechada em 20/12 · Corrente',
+      '28/12 · a pagar · pode mudar · fechada em 20/12 · Corrente',
     );
   });
 

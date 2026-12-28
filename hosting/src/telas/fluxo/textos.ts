@@ -4,6 +4,7 @@ import { aberta, type Fatura, type ItemDaFatura } from '../../regras/faturas.ts'
 import type { Coluna, LinhaDoFluxo } from '../../regras/fluxoDoMes.ts';
 import { avisoNoVermelho, type MenorSaldo } from '../../regras/menorSaldo.ts';
 import type { Motivo, Pendente } from '../../regras/pendente.ts';
+import { podeMudar } from '../../regras/previsto.ts';
 import { deEPara } from '../../regras/transferencia.ts';
 import type { Nomes } from '../comum/opcoes.ts';
 import { diaEMes, diaMesEAno, reais } from '../formatos.ts';
@@ -20,7 +21,8 @@ const TEXTO_DA_COLUNA: Record<Coluna, string> = {
 /**
  * Uma linha do fluxo de caixa como a tela a mostra.
  *
- * @property marcas o que não tem coluna própria na tela larga: o fechamento da fatura, a projeção e a origem.
+ * @property marcas o que não tem coluna própria na tela larga: se o valor do previsto pode mudar, o fechamento da
+ * fatura, a projeção e a origem.
  * @property detalhe tudo numa linha só, como no app, para a tela estreita.
  * @property aRealizar se o ✓ aparece: o previsto lançado à mão. A fatura que os estornos zeraram não tem o que
  * pagar, e a projetada ainda é estimativa.
@@ -47,6 +49,7 @@ export function linhaNaTela(linha: LinhaDoFluxo, faturas: ReadonlyMap<string, Fa
   const previsto = l.status === 'previsto';
   const fatura = l.cartao === null ? undefined : faturas.get(l.id);
   const marcas = [
+    previsto && (podeMudar(l, fatura) ? 'pode mudar' : 'confirmado'),
     fatura && previsto && textoFechamento(fatura, hoje),
     fatura?.projecao && textoProjetada(fatura),
     l.origem === 'import' && 'planilha',

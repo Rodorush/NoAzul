@@ -702,6 +702,18 @@ describe('lançamentos', () => {
     await assertSucceeds(gravar('bia', `${T}/n2`, lancamento({ natureza: 'receita', valorCentavos: 500000, status: 'realizado' })));
   });
 
+  test('o valor confirmado é só do previsto, e a fatura não o tem', async () => {
+    await assertSucceeds(gravar('ana', `${T}/n1`, lancamento({ valorConfirmado: true })));
+    await assertSucceeds(gravar('ana', `${T}/n2`, transferencia({ valorConfirmado: true })));
+    await assertSucceeds(gravar('bia', `${T}/n1`, lancamento({ status: 'realizado' })));
+    await assertFails(gravar('ana', `${T}/n3`, lancamento({ status: 'realizado', valorConfirmado: true })));
+    await assertFails(gravar('ana', `${T}/fatura-cartao1-2027-01`, fatura({ valorConfirmado: true })));
+    for (const valorConfirmado of [false, null, 'true', 1]) {
+      await assertFails(gravar('ana', `${T}/n4`, lancamento({ valorConfirmado })));
+    }
+    await assertFails(updateDoc(doc(db('ana'), `${T}/imp1`), { valorConfirmado: true }));
+  });
+
   test('conta do fluxo de caixa e categoria ou subcategoria são opcionais', async () => {
     await assertSucceeds(gravar('ana', `${T}/n1`, lancamento({ conta: 'corrente', categoria: 'uber' })));
     await assertSucceeds(gravar('ana', `${T}/n2`, lancamento({ categoria: 'transporte' })));
@@ -1112,6 +1124,14 @@ describe('recorrências', () => {
     );
     await assertSucceeds(gravar('ana', `${R}/r3`, recorrencia({ conta: 'corrente', categoria: 'uber', geradoAte: '2027-01' })));
     await assertSucceeds(gravar('ana', `${R}/r4`, recorrencia({ conta: 'caixinha', categoria: 'transporte' })));
+  });
+
+  test('o valor confirmado é opcional, e só o true vale', async () => {
+    await assertSucceeds(gravar('ana', `${R}/r1`, recorrencia({ valorConfirmado: true })));
+    await assertSucceeds(gravar('ana', `${R}/r1`, recorrencia()));
+    for (const valorConfirmado of [false, null, 'true', 1]) {
+      await assertFails(gravar('ana', `${R}/r2`, recorrencia({ valorConfirmado })));
+    }
   });
 
   test('o membro edita, arquiva e avança o último mês gerado', async () => {

@@ -25,6 +25,7 @@ const lancamento = (id: string, data: string, valorCentavos: number, resto: Part
   recorrencia: null,
   cartao: null,
   captura: null,
+  valorConfirmado: false,
   ...resto,
 });
 

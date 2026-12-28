@@ -49,21 +49,21 @@ describe('o documento completo', () => {
   });
 
   test('o que falta e não é obrigatório vira null', () => {
-    const vazios = { conta: null, categoria: null, contraConta: null, recorrencia: null, cartao: null, captura: null };
+    const vazios = { conta: null, categoria: null, contraConta: null, recorrencia: null, cartao: null, captura: null, valorConfirmado: false };
     expect(lancamentoDe('l1', LANCAMENTO)).toEqual({ id: 'l1', ...LANCAMENTO, ...vazios });
     expect(compraDe('a1', COMPRA)).toEqual({ id: 'a1', ...COMPRA, categoria: null, captura: null, estornadaEm: null });
     expect(ancoraDe('caixa-2026-12-09', ANCORA)).toEqual({ conta: null, ...ANCORA });
-    const semMes = { conta: null, categoria: null, geradoAte: null, arquivada: false };
+    const semMes = { conta: null, categoria: null, geradoAte: null, arquivada: false, valorConfirmado: false };
     expect(recorrenciaDe('r1', RECORRENCIA)).toEqual({ id: 'r1', ...RECORRENCIA, ...semMes });
     expect(categoriaDe('t', { nome: 'Transporte' })).toEqual({ id: 't', nome: 'Transporte', mae: null, arquivada: false });
   });
 
   test('o que não falta passa inteiro', () => {
-    const cheio = { conta: 'c1', categoria: 'u', contraConta: 'c2', recorrencia: 'r1', cartao: 'k1', captura: 'x' };
+    const cheio = { conta: 'c1', categoria: 'u', contraConta: 'c2', recorrencia: 'r1', cartao: 'k1', captura: 'x', valorConfirmado: true };
     expect(lancamentoDe('l1', { ...LANCAMENTO, ...cheio })).toEqual({ id: 'l1', ...LANCAMENTO, ...cheio });
     const estornada = { ...COMPRA, categoria: 'u', captura: 'x', estornadaEm: '2026-12-12' };
     expect(compraDe('a1', estornada)).toEqual({ id: 'a1', ...estornada });
-    const salario = { ...RECORRENCIA, natureza: 'receita', regra: 'util', conta: 'c1', categoria: 'u', geradoAte: '2027-01', arquivada: true };
+    const salario = { ...RECORRENCIA, natureza: 'receita', regra: 'util', conta: 'c1', categoria: 'u', geradoAte: '2027-01', arquivada: true, valorConfirmado: true };
     expect(recorrenciaDe('r1', salario)).toEqual({ id: 'r1', ...salario });
     expect(ancoraDe('conta-c1-2026-12-09', { ...ANCORA, conta: 'c1' })).toEqual({ ...ANCORA, conta: 'c1' });
     expect(categoriaDe('u', { nome: 'Uber', mae: 't', arquivada: true })).toEqual({ id: 'u', nome: 'Uber', mae: 't', arquivada: true });

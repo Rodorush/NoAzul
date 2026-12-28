@@ -13,6 +13,7 @@ import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, luga
 import { avisoNoVermelho, type MenorSaldo } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from './modelos.ts';
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
+import { podeMudar } from './previsto.ts';
 import { realizado } from './realizar.ts';
 import { aGerar, aoSalvar, dataEm, ocorrencia, validarRecorrencia } from './recorrencias.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
@@ -86,6 +87,7 @@ const lancamentoDe = (l: Json) =>
     recorrencia: null,
     cartao: null,
     captura: null,
+    valorConfirmado: false,
   });
 
 const recorrenciaDe = (r: Json) =>
@@ -94,6 +96,7 @@ const recorrenciaDe = (r: Json) =>
     categoria: null,
     geradoAte: null,
     arquivada: false,
+    valorConfirmado: false,
   });
 
 function ler(caso: Json) {
@@ -121,6 +124,12 @@ function resultado(caso: Json, esperado: Json): Json {
   const comHoje = () => {
     if (noDia === null) throw new Error('falta o hoje');
     return noDia;
+  };
+
+  const naLista = (id: string) => {
+    const lancamento = movimento.lancamentos.find((l) => l.id === id);
+    if (lancamento === undefined) throw new Error(`falta ${id} na lista`);
+    return lancamento;
   };
 
   const validarNaCasa = (cadastroDe: (com: Json) => Cadastro) => (perguntas: PerguntaDeValidacao[]) =>
@@ -171,11 +180,9 @@ function resultado(caso: Json, esperado: Json): Json {
         return validada(p, validarCompra(com(p.com), casa, p.gravado ? com(p.gravado) : null));
       }),
     realizar: (perguntas: { id: string }[]) =>
-      perguntas.map(({ id }) => {
-        const naLista = movimento.lancamentos.find((l) => l.id === id);
-        if (naLista === undefined) throw new Error(`falta ${id} na lista`);
-        return { id, grava: documentoDoLancamento(realizado(naLista, comHoje().faturas, comHoje().hoje)) };
-      }),
+      perguntas.map(({ id }) => ({ id, grava: documentoDoLancamento(realizado(naLista(id), comHoje().faturas, comHoje().hoje)) })),
+    podeMudar: (ids: Json) =>
+      Object.fromEntries(Object.keys(ids).map((id) => [id, podeMudar(naLista(id), semProjecao.find((f) => f.id === id))])),
     documento: (perguntas: { lancamento?: Json; compra?: Json }[]) =>
       perguntas.map(({ lancamento, compra }) =>
         compra === undefined
