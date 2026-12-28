@@ -4,7 +4,7 @@ import { compraDoEstorno, type Compra } from './estorno.js';
 import { cartaoDo, diaDe, lancar, type SemCadastro } from './lancar.js';
 import type { Cartao, Conta, Pessoa } from './tipos.js';
 import { JANELA_PIX_MS, destinoDoPix, lancarSaque, lancarTransferencia } from './transferencia.js';
-import { CARTEIRA_ANTES_MS, CARTEIRA_DEPOIS_MS, carteiraSemPar, parDaCarteira, repeticaoDe, type Vizinha } from './vizinhas.js';
+import { CARTEIRA_ANTES_NO_MESMO_BANCO_MS, CARTEIRA_DEPOIS_MS, carteiraSemPar, parDaCarteira, repeticaoDe, type Vizinha } from './vizinhas.js';
 
 /** A captura ignorada ou duplicada se apaga depois disso, pela política de TTL do campo `expiraEm`. */
 export const VIDA_DA_IGNORADA_MS = 30 * 24 * 60 * 60 * 1000;
@@ -14,7 +14,7 @@ export const VIDA_DA_IGNORADA_MS = 30 * 24 * 60 * 60 * 1000;
  * a captura já pareada com o aviso vizinho, para o par ser de um para um, na Carteira e no Pix. A mais
  * distante é a do outro banco no Pix entre contas da casa, visto da Carteira atrasada.
  */
-const ALCANCE_DAS_VIZINHAS_MS = CARTEIRA_DEPOIS_MS + Math.max(CARTEIRA_ANTES_MS, JANELA_PIX_MS);
+const ALCANCE_DAS_VIZINHAS_MS = CARTEIRA_DEPOIS_MS + Math.max(CARTEIRA_ANTES_NO_MESMO_BANCO_MS, JANELA_PIX_MS);
 
 /**
  * O que aconteceu com a captura, para o log, sem texto nem valor. O `carteira` é o id da captura da

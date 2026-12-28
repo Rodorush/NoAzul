@@ -16,6 +16,11 @@ export interface Banco {
   propaganda?: string[];
   /** Os canais que só trazem aviso sem dinheiro movido, como o lembrete de pagamento. */
   informativos?: string[];
+  /**
+   * Como a Carteira do Google chama o cartão do banco, depois do valor. Só para o nome visto numa captura
+   * real. Sem ele, o aviso dela não diz de que banco é.
+   */
+  naCarteira?: RegExp;
   /** O parser dos avisos do banco. Sem ele, a captura com valor fica para a caixa de entrada. */
   parser?: Parser;
 }
@@ -29,10 +34,13 @@ export const BANCOS: Record<string, Banco> = {
     banco: 'nubank',
     propaganda: ['NUBANK_NOTIFICATION_CHANNEL_PROMOTIONS', 'NUBANK_NOTIFICATION_CHANNEL_DEFAULT'],
     informativos: ['NUBANK_NOTIFICATION_CHANNEL_TRANSACTION_REMINDERS'],
+    naCarteira: / com Nubank\b/,
     parser: nubank,
   },
   'br.com.intermedium': { banco: 'inter', propaganda: ['sales_force_channel'], parser: inter },
-  'com.mercadopago.wallet': { banco: 'mercadopago', propaganda: ['500', '700'], parser: mercadoPago },
+  'com.mercadopago.wallet': {
+    banco: 'mercadopago', propaganda: ['500', '700'], naCarteira: / com Cartão Mercado Pago\b/, parser: mercadoPago,
+  },
   'com.bradesco': { banco: 'bradesco', propaganda: ['crm_notifications'], parser: bradesco },
   'br.com.xp.carteira': { banco: 'xp', propaganda: ['AJOPushChannel'], parser: xp },
   'br.com.bb.android': { banco: 'bb' },

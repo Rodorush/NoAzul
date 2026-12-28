@@ -7,9 +7,16 @@ export const JANELA_DUPLICATA_MS = 10_000;
 
 /**
  * Quanto o aviso da Carteira do Google pode vir antes do aviso do banco da mesma operação. Nas capturas
- * reais, o maior adianto visto é de 6 s.
+ * reais, o maior adianto visto é de 59 s.
  */
 export const CARTEIRA_ANTES_MS = 60_000;
+
+/**
+ * O mesmo adianto quando a Carteira cita o cartão do banco que avisou. Além de [CARTEIRA_ANTES_MS], é só o
+ * cartão que separa a compra que o banco demorou a avisar da tentativa que não seguiu e foi paga em outro banco
+ * logo depois.
+ */
+export const CARTEIRA_ANTES_NO_MESMO_BANCO_MS = 5 * 60_000;
 
 /**
  * Quanto o aviso da Carteira do Google pode vir depois do aviso do banco da mesma operação. O celular às
@@ -85,7 +92,8 @@ export function valorDoAviso(c: Vizinha): number | null {
 /** Se a captura da Carteira [carteira] veio perto o bastante do aviso do banco [aviso] para ser da mesma operação. */
 function naJanela(carteira: Vizinha, aviso: Vizinha): boolean {
   const atraso = carteira.postedAtMs - aviso.postedAtMs;
-  return atraso >= -CARTEIRA_ANTES_MS && atraso <= CARTEIRA_DEPOIS_MS;
+  const adianto = BANCOS[aviso.pacote]?.naCarteira?.test(carteira.texto) ? CARTEIRA_ANTES_NO_MESMO_BANCO_MS : CARTEIRA_ANTES_MS;
+  return atraso >= -adianto && atraso <= CARTEIRA_DEPOIS_MS;
 }
 
 /** Se o aviso de banco [idBanco] já tem a sua captura da Carteira, sem contar a [exceto]. */
