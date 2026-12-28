@@ -64,4 +64,5 @@ Ficaram para depois:
 ## Como ler estes números
 
 - As horas são só as do usuário, informadas por ele. O tempo do Claude não é medido, então as horas por ponto ficam baixas.
+- As 5 horas são as dos dez cartões. A revisão e o fechamento levaram mais 0,5 h, registrada no cartão do ciclo, que fica fora das métricas.
 - O tempo de ciclo da maioria dos cartões foi de 21 minutos a 2 horas, porque cada um foi feito de uma vez. O das recorrências passou de 12 horas, com a noite no meio. Não serve para prever cartão que dependa de espera.
