@@ -426,6 +426,8 @@ test.describe('quando aceitar falha', () => {
     await expect(page.getByRole('button', { name: 'Aceitando…' })).toBeDisabled();
     await expect(barra(page)).toContainText('Sem conexão. Nada foi salvo.', { timeout: 15_000 });
     await expect(aceitarTodas(page)).toBeEnabled();
+    // Os dois de "Aceitar todas" saíram depois, e o prazo deles acaba depois.
+    await expect(sugerida(page, 'PADARIA')).toBeEnabled({ timeout: 15_000 });
     await expect(sugerida(page, 'Caronas')).toBeEnabled();
     await presas.soltar();
     await page.waitForTimeout(2_000);
