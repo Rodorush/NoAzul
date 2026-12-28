@@ -641,6 +641,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `projecao`: as faturas no dia de hoje, com a média por dia e os dias que ela conta.
   - `menor`: o menor saldo do total, com o dia, e o aviso de quando ele fica no vermelho.
   - `conferencia`: o saldo esperado hoje no banco, com o dia da conferência, em `[conta, saldo, dia]` e no `total`.
+  - `foraDoFluxo`: o mesmo `[conta, saldo, dia]`, em cada conta fora do fluxo de caixa.
   - `aConferir`: a parte do total que não está em conta nenhuma, em `semConta`, e os `lancamentos` sem conta que a última conferência de todas não cobriu.
   - `conferir`: para os `saldos` digitados, as `diferencas`, a `diferencaTotal` e as âncoras que se gravam, em `[conta, data, valor]`. Com `conta`, só a dela.
   - `feriados`, `proximoUtil` e `enesimoUtil`, o dia em que cai cada N-ésimo dia útil do mês.
@@ -662,6 +663,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `tocar`: o que fica nos campos do formulário depois de tocar em cada um dos lugares de `toques`, um depois do outro.
   - `avisos`: cada aviso da caixa de entrada como chegou, com o `dia`, a `descricao`, o `lancamento` que ele vira e o `expiraEm` do descartado.
   - `finaisDigitados`: os finais que saem de cada texto digitado, ou nenhum quando ele não vale.
+  - `nomesDasContas`: o nome que cada conta leva nas telas, na ordem delas, com o da mãe na subconta.
   - `resumos`: quantas contas e cartões ativos cada pessoa tem, e se ela já entrou no app.
   - `statusPendentes`, `motivos`, `bancos` e `bancosDoCadastro`: as listas inteiras, iguais nos dois lados.
 
