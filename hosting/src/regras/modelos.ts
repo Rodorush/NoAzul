@@ -17,6 +17,8 @@ export type Pessoa = { id: string; nome: string; nomeCompleto: string | null; en
  * @property banco `null` quando não foi dito. A conta corrente sem banco é a do dinheiro em espécie, e é nela que a
  * Cloud Function põe o saque.
  * @property fluxoDeCaixa se o saldo dela entra no fluxo de caixa. Não depende do tipo.
+ * @property mae id da conta corrente de que esta é subconta, como a caixinha dentro da conta do banco, ou `null`. Só o
+ * investimento é subconta. O saldo e a marca do fluxo de caixa continuam os dela, à parte dos da mãe.
  */
 export type Conta = {
   id: string;
@@ -26,6 +28,7 @@ export type Conta = {
   banco: Banco | null;
   arquivada: boolean;
   fluxoDeCaixa: boolean;
+  mae: string | null;
 };
 
 /**

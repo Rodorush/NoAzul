@@ -25,6 +25,7 @@ import {
   camposDe,
   camposNovos,
   contasDeDebito,
+  contasMaes,
   diaDigitado,
   maes,
   mudaOsDias,
@@ -155,12 +156,24 @@ function CamposDaPessoa({ campos, mudar }: PropsDaParte) {
 }
 
 function CamposDaConta({ campos, casa, aoAbrir, criado, mudar }: PropsDaParte) {
+  const contas = contasMaes(casa, aoAbrir?.parte === 'contas' ? aoAbrir.valor.mae : null);
   return (
     <>
       <div className="campo">
         <Escolha rotulo="Tipo" valor={campos.tipo} opcoes={TEXTO_DO_TIPO} disabled={criado} aoMudar={(tipo) => mudar({ tipo })} />
         {criado && <small>O tipo não muda depois de criada.</small>}
       </div>
+      {campos.tipo === 'investimento' && contas.length > 0 && (
+        <Selecao
+          rotulo="Subconta de"
+          valor={campos.contaMae}
+          opcoes={contas}
+          vazio="Nenhuma"
+          opcional
+          dica="A conta corrente em que ela fica, como a caixinha dentro da conta do banco. O saldo continua à parte."
+          aoMudar={(contaMae) => mudar({ contaMae })}
+        />
+      )}
       <Marca
         rotulo="Fluxo de caixa"
         valor={noFluxo(campos)}

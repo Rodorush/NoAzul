@@ -168,7 +168,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
 
   return (
     <section className="tela fluxo" aria-label="Fluxo de caixa">
-      <Contas conferencia={conferencia} escolhida={conta} aoEscolher={escolher} aoConferir={abrirConferencia} />
+      <Contas conferencia={conferencia} nomes={nomes} escolhida={conta} aoEscolher={escolher} aoConferir={abrirConferencia} />
       {pendentes.length > 0 && (
         <button type="button" className="aviso daCaixa" aria-haspopup="dialog" onClick={() => abrir({ tipo: 'caixa' })}>
           <span>{textoDosPendentes(pendentes.length)}</span>

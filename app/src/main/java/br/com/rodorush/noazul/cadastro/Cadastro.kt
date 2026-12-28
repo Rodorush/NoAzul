@@ -71,6 +71,8 @@ enum class Banco(val valor: String, val nome: String) {
  * @property banco onde a conta fica, ou `null` quando não foi dito. Sem ele, o aviso do push não acha
  * a conta. A conta corrente sem banco é a do dinheiro em espécie, e é nela que a Cloud Function põe o
  * saque.
+ * @property mae id da conta corrente de que esta é subconta, como a caixinha dentro da conta do banco, ou `null`.
+ * Só o investimento é subconta. O saldo e a marca do fluxo de caixa continuam os dela, à parte dos da mãe.
  */
 data class Conta(
     override val id: String,
@@ -80,6 +82,7 @@ data class Conta(
     override val arquivada: Boolean = false,
     val fluxoDeCaixa: Boolean = tipo == TipoConta.CAIXA,
     val banco: Banco? = null,
+    val mae: String? = null,
 ) : Cadastro
 
 /**

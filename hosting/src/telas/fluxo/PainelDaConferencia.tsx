@@ -16,6 +16,7 @@ import type { Conta, Lancamento } from '../../regras/modelos.ts';
 import type { Movimento } from '../../regras/saldoProjetado.ts';
 import { CampoDeTexto } from '../comum/campos.tsx';
 import { type Alvo, textoSumiu } from '../comum/mensagens.ts';
+import type { Nomes } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
 import { diaEMes, reais } from '../formatos.ts';
@@ -27,6 +28,7 @@ type Props = {
   /** A conta que se confere, ou `null` para todas. */
   conta: Conta | null;
   conferencia: Conferencia;
+  nomes: Nomes;
   movimento: Movimento;
   gravacao: Gravacao;
   avisar: (erro: string) => void;
@@ -43,7 +45,7 @@ type Props = {
  * campos preenchidos: a conta que nunca foi conferida vem vazia. A de uma só deixa as outras como estão e mostra os realizados sem conta: o que é dela já está no
  * saldo do banco e segue no total até ganhar a conta. Essa lista avisa e não trava o Salvar.
  */
-export function PainelDaConferencia({ conta, conferencia, movimento, gravacao, avisar, aoAbrir, aoFechar, children }: Props) {
+export function PainelDaConferencia({ conta, conferencia, nomes, movimento, gravacao, avisar, aoAbrir, aoFechar, children }: Props) {
   // O texto digitado em cada conta, pelo id. A que não está aqui segue o que se espera, mesmo que mude.
   const [textos, setTextos] = useState<Textos>({});
   const { enviando, erro, enviar } = useEnvio(avisar, aoFechar);
@@ -71,7 +73,7 @@ export function PainelDaConferencia({ conta, conferencia, movimento, gravacao, a
 
   return (
     <Painel
-      titulo={conta === null ? 'Conferir os saldos' : `Conferir ${conta.nome}`}
+      titulo={conta === null ? 'Conferir os saldos' : `Conferir ${nomes.conta(conta.id)}`}
       ocupado={enviando !== null}
       foraFecha={contas.every((c) => textoNoCampo(c, textos).trim() === textoNoCampo(c, {}))}
       aoFechar={aoFechar}
@@ -83,6 +85,7 @@ export function PainelDaConferencia({ conta, conferencia, movimento, gravacao, a
           <CampoDoSaldo
             key={c.conta.id}
             conta={c}
+            nome={nomes.conta(c.conta.id)}
             texto={textoNoCampo(c, textos)}
             foco={i === 0}
             aoMudar={(texto) => setTextos((atuais) => ({ ...atuais, [c.conta.id]: texto }))}
@@ -139,13 +142,13 @@ export function PainelDaConferencia({ conta, conferencia, movimento, gravacao, a
   );
 }
 
-type PropsDoSaldo = { conta: ContaNaConferencia; texto: string; foco: boolean; aoMudar: (texto: string) => void };
+type PropsDoSaldo = { conta: ContaNaConferencia; nome: string; texto: string; foco: boolean; aoMudar: (texto: string) => void };
 
 /**
  * O saldo de uma conta no banco. Embaixo, a diferença para o que se espera, só quando há uma. Ao ganhar o foco, o
  * valor fica todo marcado, e digitar o troca.
  */
-function CampoDoSaldo({ conta, texto, foco, aoMudar }: PropsDoSaldo) {
+function CampoDoSaldo({ conta, nome, texto, foco, aoMudar }: PropsDoSaldo) {
   const saldo = centavosComSinalDe(texto);
   const invalido = texto.trim() !== '' && saldo === null;
   const sobra = textoDaDiferenca(saldo === null ? null : diferenca(conta, saldo));
@@ -157,7 +160,7 @@ function CampoDoSaldo({ conta, texto, foco, aoMudar }: PropsDoSaldo) {
       : sobra && <span className="negativo">{sobra}</span>;
   return (
     <CampoDeTexto
-      rotulo={conta.conta.nome}
+      rotulo={nome}
       inputMode="decimal"
       valor={texto}
       invalido={invalido}
@@ -171,7 +174,7 @@ function CampoDoSaldo({ conta, texto, foco, aoMudar }: PropsDoSaldo) {
           type="button"
           className="discreto"
           tabIndex={-1}
-          aria-label={`Trocar o sinal do saldo: ${conta.conta.nome}`}
+          aria-label={`Trocar o sinal do saldo: ${nome}`}
           // O campo não perde o foco, e o teclado continua aberto.
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => aoMudar(trocarSinal(texto))}

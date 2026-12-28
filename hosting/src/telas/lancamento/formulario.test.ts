@@ -24,6 +24,7 @@ const conta = (id: string, resto: Partial<Conta> = {}): Conta => ({
   banco: null,
   arquivada: false,
   fluxoDeCaixa: true,
+  mae: null,
   ...resto,
 });
 const CONTAS = [
@@ -170,6 +171,8 @@ describe('as opções', () => {
   test('a transferência tem todas as ativas, e diz qual está fora do fluxo', () => {
     expect(nomes(opcoesDeTransferencia(CONTAS, null))).toEqual(['banco', 'carteira', 'reserva (fora do fluxo)']);
     expect(nomes(opcoesDeTransferencia(CONTAS, 'antiga'))).toContain('antiga');
+    const cofre = conta('cofre', { tipo: 'investimento', fluxoDeCaixa: false, mae: 'banco' });
+    expect(nomes(opcoesDeTransferencia([...CONTAS, cofre], null))).toContain('banco › cofre (fora do fluxo)');
   });
 
   test('o cartão é ativo, ou o que a compra já tem', () => {

@@ -70,6 +70,7 @@ import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.TipoConta
+import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.Fatura
@@ -270,7 +271,7 @@ fun LancamentosScreen(
                 EstadoLancamentos.Erro -> Mensagem(stringResource(R.string.lancamentos_erro), onTentarDeNovo)
                 is EstadoLancamentos.Pronto -> {
                     val topo: @Composable () -> Unit = {
-                        FaixaContas(estado.conferencia, estado.fluxo.conta, onEscolherConta)
+                        FaixaContas(estado.conferencia, nomesDasContas(estado.cadastros.contas), estado.fluxo.conta, onEscolherConta)
                         FaixaConferencia(
                             estado.conferencia,
                             estado.fluxo.conta,
@@ -302,9 +303,11 @@ fun LancamentosScreen(
     val idConferida = conferindo
     if (pronto != null && idConferida != null) {
         val fechar = { conferindo = null }
+        val nomes = nomesDasContas(pronto.cadastros.contas)
         if (idConferida.isEmpty()) {
             DialogoConferencia(
                 pronto.conferencia,
+                nomes,
                 onConferir = {
                     onConferir(it)
                     fechar()
@@ -316,6 +319,7 @@ fun LancamentosScreen(
             pronto.conferencia.contas.firstOrNull { it.conta.id == idConferida }?.let {
                 DialogoConferenciaDaConta(
                     it,
+                    nomes.getValue(idConferida),
                     semConta = pronto.conferencia.realizadosSemConta,
                     onAbrir = { lancamento -> editando = lancamento },
                     onConferir = { saldo ->
@@ -399,9 +403,11 @@ private fun novoEm(mes: YearMonth, hoje: LocalDate): LocalDate =
 /**
  * "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o que o app espera no banco
  * hoje, o mesmo número da conferência. A [escolhida] é a que a lista mostra, ou `null` no total.
+ *
+ * @param nomes o de cada conta da casa, pelo id.
  */
 @Composable
-private fun FaixaContas(conferencia: Conferencia, escolhida: String?, onEscolher: (String?) -> Unit) {
+private fun FaixaContas(conferencia: Conferencia, nomes: Map<String, String>, escolhida: String?, onEscolher: (String?) -> Unit) {
     LazyRow(
         Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp),
@@ -418,7 +424,7 @@ private fun FaixaContas(conferencia: Conferencia, escolhida: String?, onEscolher
             FilterChip(
                 selected = escolhida == c.conta.id,
                 onClick = { onEscolher(c.conta.id) },
-                label = { NomeESaldo(c.conta.nome, c.esperadoNoBanco) },
+                label = { NomeESaldo(nomes.getValue(c.conta.id), c.esperadoNoBanco) },
             )
         }
     }
@@ -557,7 +563,12 @@ private fun FaixaCaixaDeEntrada(pendentes: Int, onAbrir: () -> Unit) {
  * @param onConferir recebe o saldo de cada conta, pelo id, em centavos, com sinal.
  */
 @Composable
-private fun DialogoConferencia(conferencia: Conferencia, onConferir: (Map<String, Long>) -> Unit, onFechar: () -> Unit) {
+private fun DialogoConferencia(
+    conferencia: Conferencia,
+    nomes: Map<String, String>,
+    onConferir: (Map<String, Long>) -> Unit,
+    onFechar: () -> Unit,
+) {
     // O texto digitado em cada conta, pelo id. A que não está aqui segue o que o app espera, mesmo que mude.
     var textos by rememberSaveable { mutableStateOf(mapOf<String, String>()) }
     val saldos = conferencia.contas
@@ -586,6 +597,7 @@ private fun DialogoConferencia(conferencia: Conferencia, onConferir: (Map<String
                 conferencia.contas.forEachIndexed { i, c ->
                     CampoDaConta(
                         c,
+                        nome = nomes.getValue(c.conta.id),
                         digitado = textos[c.conta.id],
                         ultimo = i == conferencia.contas.lastIndex,
                         onTexto = { textos = textos + (c.conta.id to it) },
@@ -632,6 +644,7 @@ private fun DialogoConferencia(conferencia: Conferencia, onConferir: (Map<String
 @Composable
 private fun DialogoConferenciaDaConta(
     conta: ContaNaConferencia,
+    nome: String,
     semConta: List<Lancamento>,
     onAbrir: (String) -> Unit,
     onConferir: (Long) -> Unit,
@@ -645,14 +658,14 @@ private fun DialogoConferenciaDaConta(
     AlertDialog(
         onDismissRequest = onFechar,
         modifier = Modifier.ignorarToqueNoQueMudou(),
-        title = { Text(stringResource(R.string.conferencia_titulo_conta, conta.conta.nome)) },
+        title = { Text(stringResource(R.string.conferencia_titulo_conta, nome)) },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(stringResource(R.string.conferencia_instrucao_conta))
-                CampoDaConta(conta, texto, ultimo = true, onTexto = { texto = it })
+                CampoDaConta(conta, nome, texto, ultimo = true, onTexto = { texto = it })
                 if (diferenca != null && diferenca != 0L) DicaDaConferencia(R.string.conferencia_dica)
                 if (semConta.isNotEmpty()) {
                     Rotulo(stringResource(R.string.conferencia_realizados_sem_conta))
@@ -694,14 +707,14 @@ private fun textoNoCampo(conta: ContaNaConferencia, digitado: String?): String =
     digitado ?: conta.esperadoNoBanco?.let(Dinheiro::paraEditarSaldo).orEmpty()
 
 /**
- * O campo do saldo de uma conta na conferência, com o nome dela. Embaixo, a diferença para o que o app espera,
+ * O campo do saldo de uma conta na conferência, com o [nome] dela. Embaixo, a diferença para o que o app espera,
  * só quando há uma. Ao ganhar o foco, o valor fica todo marcado, e digitar o troca.
  *
  * @param digitado o que o casal digitou, ou `null` se ele ainda não mexeu no campo.
  * @param ultimo se é o último campo: o teclado fecha em vez de passar ao próximo.
  */
 @Composable
-private fun CampoDaConta(conta: ContaNaConferencia, digitado: String?, ultimo: Boolean, onTexto: (String) -> Unit) {
+private fun CampoDaConta(conta: ContaNaConferencia, nome: String, digitado: String?, ultimo: Boolean, onTexto: (String) -> Unit) {
     val texto = textoNoCampo(conta, digitado)
     val saldo = Dinheiro.centavosComSinalDe(texto)
     val invalido = texto.isNotBlank() && saldo == null
@@ -722,7 +735,7 @@ private fun CampoDaConta(conta: ContaNaConferencia, digitado: String?, ultimo: B
             editado = it
             if (it.text != texto) onTexto(it.text)
         },
-        label = { Text(conta.conta.nome) },
+        label = { Text(nome) },
         singleLine = true,
         isError = invalido,
         // Nem todo teclado de número tem o "-", e sem ele a conta no negativo travaria a conferência.
@@ -792,9 +805,8 @@ private fun ListaLancamentos(
     val desconhecido = stringResource(R.string.lancamentos_desconhecido)
     val dePara = stringResource(R.string.lancamentos_de_para)
     val nomes = nomesDasCategorias(pronto.cadastros.categorias)
-    val nomeDaConta = { id: String? ->
-        if (id == null) semConta else pronto.cadastros.contas.firstOrNull { it.id == id }?.nome ?: desconhecido
-    }
+    val contas = nomesDasContas(pronto.cadastros.contas)
+    val nomeDaConta = { id: String? -> if (id == null) semConta else contas[id] ?: desconhecido }
     val fundoPrevisto = corDoPrevisto()
     val toque = LocalToqueDuplo.current
     // Cada mês abre no topo: a rolagem do mês anterior não passa para o seguinte.

@@ -24,9 +24,10 @@ const conta = (id: string, nome: string, fluxoDeCaixa: boolean): Conta => ({
   banco: null,
   arquivada: false,
   fluxoDeCaixa,
+  mae: null,
 });
 const CASA = {
-  contas: [conta('c1', 'Corrente', true), conta('c2', 'Paralela', false)],
+  contas: [conta('c1', 'Corrente', true), conta('c2', 'Paralela', false), { ...conta('c3', 'Cofre', true), tipo: 'investimento' as const, mae: 'c1' }],
   categorias: [
     { id: 'm', nome: 'Moradia', mae: null, arquivada: false },
     { id: 'a', nome: 'Aluguel', mae: 'm', arquivada: false },
@@ -35,7 +36,7 @@ const CASA = {
     recorrencia('Aluguel', { conta: 'c1', categoria: 'a', valorConfirmado: true }),
     recorrencia('Antiga', { conta: 'c2', arquivada: true }),
     recorrencia('Academia', { conta: 'c2' }),
-    recorrencia('Salário', { regra: 'util', dia: 5 }),
+    recorrencia('Salário', { regra: 'util', dia: 5, conta: 'c3' }),
   ],
 };
 
@@ -46,7 +47,7 @@ test('a linha diz o dia, a conta e a categoria, e se a conta saiu do fluxo de ca
   expect(linhas(false)).toEqual([
     'Aluguel: todo dia 10 · valor confirmado · Corrente · Moradia › Aluguel',
     'Academia: todo dia 10 · Paralela !',
-    'Salário: 5º dia útil',
+    'Salário: 5º dia útil · Corrente › Cofre',
   ]);
 });
 

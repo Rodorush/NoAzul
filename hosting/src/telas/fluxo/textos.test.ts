@@ -36,6 +36,7 @@ const conta = (id: string, nome: string, tipo: Conta['tipo'] = 'caixa'): Conta =
   banco: null,
   arquivada: false,
   fluxoDeCaixa: tipo === 'caixa',
+  mae: null,
 });
 
 const lancamento = (id: string, valorCentavos: number, resto: Partial<Lancamento> = {}): Lancamento => ({

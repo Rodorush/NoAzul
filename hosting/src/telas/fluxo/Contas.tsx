@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react';
 import type { Conferencia } from '../../regras/conferencia.ts';
+import type { Nomes } from '../comum/opcoes.ts';
 import { corDoSaldo, reais } from '../formatos.ts';
 import { textoDaConferencia, textoSemConferencia } from './textos.ts';
 
 type Props = {
   conferencia: Conferencia;
+  nomes: Nomes;
   escolhida: string | null;
   aoEscolher: (conta: string | null) => void;
   /** Confere a conta escolhida ou, no total, todas. */
@@ -15,7 +17,7 @@ type Props = {
  * O saldo de hoje no banco, no total e em cada conta, e de quando ele é, com o botão que o confere. O botão de
  * cada conta escolhe o que a lista mostra.
  */
-export function Contas({ conferencia, escolhida, aoEscolher, aoConferir }: Props) {
+export function Contas({ conferencia, nomes, escolhida, aoEscolher, aoConferir }: Props) {
   const semConferencia = escolhida === null ? textoSemConferencia(conferencia) : null;
   return (
     <>
@@ -24,7 +26,7 @@ export function Contas({ conferencia, escolhida, aoEscolher, aoConferir }: Props
         {conferencia.contas.map(({ conta, esperadoNoBanco }) => (
           <Conta
             key={conta.id}
-            nome={conta.nome}
+            nome={nomes.conta(conta.id)}
             saldo={esperadoNoBanco}
             escolhida={escolhida === conta.id}
             aoEscolher={() => aoEscolher(conta.id)}

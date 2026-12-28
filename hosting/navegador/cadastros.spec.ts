@@ -177,6 +177,40 @@ test.describe('criar', () => {
     await expect(banco).toHaveValue('xp');
   });
 
+  test('a subconta vem embaixo da conta corrente, leva o nome dela para as outras telas e sai dela depois', async ({ page }) => {
+    await abrirCadastros(page);
+    await abrir(page, 'Contas');
+    const subcontaDe = painel(page).getByLabel('Subconta de');
+    await expect(subcontaDe).toHaveCount(0);
+    await painel(page).getByLabel('Investimento').check();
+    await expect(subcontaDe.getByRole('option')).toHaveText(['Nenhuma', 'Banco da Ana', 'Carteira']);
+    await painel(page).getByLabel('Fluxo de caixa').check();
+    await preencher(page, { Nome: 'Um cofre', Titular: 'Ana', 'Subconta de': 'Banco da Ana' });
+    await clicarEFechar(page, 'Salvar');
+    const cofre = await oNovo('accounts');
+    const campos = { nome: 'Um cofre', tipo: 'investimento', titular: 'ana', fluxoDeCaixa: true, arquivada: false };
+    expect(cofre.campos).toEqual({ ...campos, mae: 'corrente' });
+    await expect(itens(page)).toContainText(['Banco da Ana', 'Um cofre', 'Carteira', 'Reserva']);
+    await expect(item(page, 'Um cofre')).toContainText('Subconta de Banco da Ana · Investimento · Ana · no fluxo de caixa');
+
+    // A mãe arquivada continua à vista por causa dela.
+    await gravar(`${CASA}/accounts/corrente`, { ...ANTES.accounts.corrente, arquivada: true });
+    await expect(item(page, 'Banco da Ana')).toContainText('Arquivado');
+
+    await menu(page, 'Fluxo de caixa').click();
+    await expect(page.getByRole('group', { name: 'Contas' })).toContainText('Banco da Ana › Um cofre');
+    await adicionar(page).click();
+    await expect(painel(page).getByLabel('Conta', { exact: true }).getByRole('option')).toHaveText(['Sem conta', 'Banco da Ana › Um cofre', 'Carteira']);
+    await clicarEFechar(page, 'Cancelar');
+
+    await menu(page, 'Cadastros').click();
+    await abrir(page, 'Contas', 'Um cofre');
+    await expect(painel(page).getByLabel('Subconta de').getByRole('option')).toHaveText(['Nenhuma', 'Banco da Ana', 'Carteira']);
+    await preencher(page, { 'Subconta de': 'Nenhuma' });
+    await clicarEFechar(page, 'Salvar');
+    expect((await oNovo('accounts')).campos).toEqual(campos);
+  });
+
   test('com uma pessoa e uma conta só, elas já vêm escolhidas', async ({ page }) => {
     await gravar(`${CASA}/people/bia`, { ...ANTES.people.bia, arquivada: true });
     await gravar(`${CASA}/accounts/carteira`, { ...ANTES.accounts.carteira, arquivada: true });

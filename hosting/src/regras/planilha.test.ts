@@ -35,6 +35,7 @@ const conta = (id: string, tipo: Conta['tipo']): Conta => ({
   banco: null,
   arquivada: false,
   fluxoDeCaixa: tipo === 'caixa',
+  mae: null,
 });
 const CONTAS = [conta('investimento', 'investimento'), conta('outra-caixa', 'caixa')];
 

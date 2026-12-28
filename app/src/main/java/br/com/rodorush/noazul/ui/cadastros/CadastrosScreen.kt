@@ -210,7 +210,7 @@ private fun <T : Cadastro> ComOriginal(id: String, lista: List<T>, formulario: @
     }
 }
 
-/** Linha da lista. A subcategoria vem recuada, logo abaixo da categoria. */
+/** Linha da lista. A subcategoria e a subconta vêm recuadas, logo abaixo da mãe. */
 private data class Linha(
     val id: String,
     val titulo: String,
@@ -251,10 +251,18 @@ private fun linhas(aba: AbaCadastros, c: Cadastros, mostrarArquivados: Boolean):
             val investimento = stringResource(R.string.cadastros_tipo_investimento)
             val detalhe = stringResource(R.string.cadastros_conta_detalhe)
             val noFluxo = stringResource(R.string.cadastros_conta_no_fluxo)
-            c.contas.filter(visivel).map {
-                val tipo = if (it.tipo == TipoConta.CAIXA) caixa else investimento
-                val partes = listOfNotNull(detalhe.format(tipo, nomePessoa(it.titular)), it.banco?.nome, if (it.fluxoDeCaixa) noFluxo else null)
-                Linha(it.id, it.nome, partes.joinToString(" · "), it.arquivada)
+            val sub = stringResource(R.string.cadastros_conta_sub)
+            // A mãe arquivada fica na lista enquanto tiver subconta ativa.
+            val comSubconta = c.contas.filter(visivel).mapNotNull { it.mae }.toSet()
+            c.contas.filter { visivel(it) || it.id in comSubconta }.map { conta ->
+                val tipo = if (conta.tipo == TipoConta.CAIXA) caixa else investimento
+                val partes = listOfNotNull(
+                    conta.mae?.let { mae -> sub.format(c.contas.firstOrNull { it.id == mae }?.nome ?: desconhecido) },
+                    detalhe.format(tipo, nomePessoa(conta.titular)),
+                    conta.banco?.nome,
+                    noFluxo.takeIf { conta.fluxoDeCaixa },
+                )
+                Linha(conta.id, conta.nome, partes.joinToString(" · "), conta.arquivada, sub = conta.mae != null)
             }
         }
         AbaCadastros.CARTOES -> {
@@ -461,6 +469,9 @@ private fun DialogoConta(
     var titular by rememberSaveable { mutableStateOf(original?.titular ?: titulares.singleOrNull()?.id) }
     // Vazio quando não há banco.
     var banco by rememberSaveable { mutableStateOf(original?.banco?.valor.orEmpty()) }
+    // Vazio quando não é subconta.
+    var mae by rememberSaveable { mutableStateOf(original?.mae.orEmpty()) }
+    val maes = cadastros.contas.filter { it.tipo == TipoConta.CAIXA && (!it.arquivada || it.id == original?.mae) }
     var erro by remember { mutableStateOf<ErroCadastro?>(null) }
     DialogoCadastro(
         titulo = original?.nome ?: stringResource(R.string.cadastros_nova_conta),
@@ -468,7 +479,17 @@ private fun DialogoConta(
         podeSalvar = ValidacaoCadastro.nome(nome.trim()) == null && titular != null,
         erro = erro,
         onSalvar = {
-            val conta = Conta(original?.id.orEmpty(), nome, tipo, titular.orEmpty(), original?.arquivada ?: false, noFluxo, Banco.de(banco))
+            val conta = Conta(
+                id = original?.id.orEmpty(),
+                nome = nome,
+                tipo = tipo,
+                titular = titular.orEmpty(),
+                arquivada = original?.arquivada ?: false,
+                fluxoDeCaixa = noFluxo,
+                banco = Banco.de(banco),
+                // A conta nova pode ter escolhido a mãe antes de voltar a conta corrente.
+                mae = mae.takeIf { it.isNotEmpty() && tipo == TipoConta.INVESTIMENTO },
+            )
             erro = gravar(conta, onSalvar, onFechar)
         },
         onArquivar = { original?.let { erro = gravar(it.copy(arquivada = !it.arquivada), onSalvar, onFechar) } },
@@ -498,6 +519,16 @@ private fun DialogoConta(
                 }
             }
             if (original != null) Rotulo(stringResource(R.string.cadastros_tipo_fixo))
+        }
+        if (tipo == TipoConta.INVESTIMENTO && maes.isNotEmpty()) {
+            Column {
+                Seletor(
+                    stringResource(R.string.cadastros_subconta_de),
+                    listOf("" to stringResource(R.string.cadastros_subconta_nenhuma)) + maes.map { it.id to it.nome },
+                    mae,
+                ) { mae = it }
+                Rotulo(stringResource(R.string.cadastros_subconta_dica))
+            }
         }
         Row(
             Modifier
@@ -738,6 +769,7 @@ private fun mensagem(erro: ErroCadastro): String = when (erro) {
     ErroCadastro.FINAIS_INVALIDOS -> stringResource(R.string.cadastros_erro_finais_max, ValidacaoCadastro.FINAIS_MAX)
     ErroCadastro.FINAL_REPETIDO -> stringResource(R.string.cadastros_erro_final_repetido)
     ErroCadastro.MAE_INVALIDA -> stringResource(R.string.cadastros_erro_mae)
+    ErroCadastro.SUBCONTA_INVALIDA -> stringResource(R.string.cadastros_erro_subconta)
     ErroCadastro.TIPO_IMUTAVEL -> stringResource(R.string.cadastros_erro_tipo)
     ErroCadastro.NIVEL_IMUTAVEL -> stringResource(R.string.cadastros_erro_nivel)
     ErroCadastro.INDISPONIVEL -> stringResource(R.string.cadastros_erro_indisponivel)

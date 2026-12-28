@@ -89,12 +89,14 @@ service cloud.firestore {
     function contaValida(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa'])
-        && d.keys().hasOnly(['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa', 'banco'])
+        && d.keys().hasOnly(['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa', 'banco', 'mae'])
         && cadastroValido(d)
         && d.tipo in ['caixa', 'investimento']
         && d.fluxoDeCaixa is bool
         && bancoValido(d)
-        && pessoaDaCasa(hid, d.titular);
+        && pessoaDaCasa(hid, d.titular)
+        && (!('mae' in d) || (d.tipo == 'investimento' && idValido(d.mae)
+          && get(doc(hid, 'accounts', d.mae)).data.tipo == 'caixa'));
     }
 
     function diaDoMes(v) {

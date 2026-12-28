@@ -74,6 +74,47 @@
       }
     },
     {
+      "nome": "a subconta é um investimento dentro de uma conta corrente, no fluxo ou não, e se tira e se põe depois",
+      "conta": { "id": "nova", "nome": "Nova", "tipo": "investimento", "titular": "ana" },
+      "esperado": {
+        "validarConta": [
+          { "com": { "mae": "corrente" } },
+          { "com": { "mae": "corrente", "fluxoDeCaixa": true } },
+          { "com": { "mae": "paralela" } },
+          { "com": { "mae": "antiga" } },
+          { "com": { "mae": "corrente", "titular": "bia" } },
+          { "com": { "tipo": "caixa", "mae": "corrente" }, "erro": "subcontaInvalida" },
+          { "com": { "mae": "reserva" }, "erro": "subcontaInvalida" },
+          { "com": { "mae": "nao-existe" }, "erro": "subcontaInvalida" },
+          { "com": { "mae": "" }, "erro": "subcontaInvalida" },
+          { "com": { "id": "reserva", "mae": "corrente" } },
+          { "com": { "id": "reserva", "mae": "reserva" }, "erro": "subcontaInvalida" },
+          { "com": { "id": "caixinha", "fluxoDeCaixa": true } }
+        ]
+      }
+    },
+    {
+      "nome": "a subconta vem logo depois da mãe, com o nome dela na frente, e o resto fica na ordem em que veio",
+      "contas": [
+        { "id": "cofre", "nome": "Cofre", "tipo": "investimento", "mae": "nu" },
+        { "id": "carteira", "nome": "Carteira", "tipo": "caixa" },
+        { "id": "nu", "nome": "Nubank", "tipo": "caixa", "arquivada": true },
+        { "id": "orfa", "nome": "Órfã", "tipo": "investimento", "mae": "sumiu" },
+        { "id": "reserva", "nome": "Reserva", "tipo": "investimento", "mae": "nu", "arquivada": true },
+        { "id": "solta", "nome": "Tesouro", "tipo": "investimento" }
+      ],
+      "esperado": {
+        "nomesDasContas": [
+          ["carteira", "Carteira"],
+          ["nu", "Nubank"],
+          ["cofre", "Nubank › Cofre"],
+          ["reserva", "Nubank › Reserva"],
+          ["orfa", "Órfã"],
+          ["solta", "Tesouro"]
+        ]
+      }
+    },
+    {
       "nome": "o cartão debita só em conta corrente do fluxo de caixa, com os dias de 1 a 31",
       "cartao": { "id": "novo", "nome": "Novo", "titular": "ana", "contaDebito": "corrente", "diaFechamento": 3, "diaVencimento": 10 },
       "esperado": {

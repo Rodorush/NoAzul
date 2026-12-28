@@ -1,4 +1,5 @@
 import { collection, type Firestore, onSnapshot, query, type Unsubscribe, where } from 'firebase/firestore';
+import { subcontasDepoisDaMae } from '../regras/cadastros.ts';
 import type { Casa } from '../regras/modelos.ts';
 import { type Pendente, STATUS_PENDENTES } from '../regras/pendente.ts';
 import { FalhaDeRede } from '../sessao/rede.ts';
@@ -105,14 +106,16 @@ function pendentesDe(documentos: readonly Documento[]): Pendente[] {
   return documentos.flatMap(({ id, campos }) => pendenteDe(id, campos) ?? []).sort((a, b) => b.postedAt - a.postedAt);
 }
 
-/** A casa a partir dos documentos de cada coleção, na ordem do id. Os cadastros e as recorrências vêm em ordem de nome. */
+/** A casa a partir dos documentos de cada coleção, na ordem do id. Os cadastros e as recorrências vêm em ordem de nome, e a
+ * subconta, logo depois da mãe.
+ */
 export function montarCasa(documentos: (parte: keyof Casa) => readonly Documento[]): Casa {
   const ler = <T>(parte: keyof Casa, de: (id: string, campos: Campos) => T | null): T[] =>
     documentos(parte).flatMap(({ id, campos }) => de(id, campos) ?? []);
   const porNome = <T extends { nome: string }>(cadastros: T[]) => cadastros.sort((a, b) => ordem.compare(a.nome, b.nome));
   return {
     pessoas: porNome(ler('pessoas', pessoaDe)),
-    contas: porNome(ler('contas', contaDe)),
+    contas: subcontasDepoisDaMae(porNome(ler('contas', contaDe))),
     cartoes: porNome(ler('cartoes', cartaoDe)),
     categorias: porNome(ler('categorias', categoriaDe)),
     lancamentos: ler('lancamentos', lancamentoDe),

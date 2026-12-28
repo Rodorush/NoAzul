@@ -623,6 +623,21 @@ describe('contas', () => {
     await assertFails(gravar('ana', `${CASA}/accounts/c6`, conta({ finais: '1234' })));
   });
 
+  test('a subconta é um investimento dentro de uma conta corrente da casa, e se põe e se tira depois', async () => {
+    const investimento = (resto) => conta({ tipo: 'investimento', fluxoDeCaixa: false, ...resto });
+    await assertSucceeds(gravar('ana', `${CASA}/accounts/c1`, investimento({ mae: 'corrente' })));
+    await assertSucceeds(gravar('ana', `${CASA}/accounts/c2`, investimento({ mae: 'paralela', titular: 'p-bia', fluxoDeCaixa: true })));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/accounts/reserva`), { mae: 'corrente' }));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/accounts/reserva`), { mae: deleteField() }));
+    // A conta corrente não é subconta, e a subconta não tem subconta.
+    await assertFails(gravar('ana', `${CASA}/accounts/c3`, conta({ mae: 'corrente' })));
+    await assertFails(gravar('ana', `${CASA}/accounts/c4`, investimento({ mae: 'reserva' })));
+    await assertFails(updateDoc(doc(db('ana'), `${CASA}/accounts/reserva`), { mae: 'reserva' }));
+    for (const mae of ['nao-existe', '', null, 1, 'corrente/sub/falsa', '../../casa2/accounts/x']) {
+      await assertFails(gravar('ana', `${CASA}/accounts/c5`, investimento({ mae })));
+    }
+  });
+
   test('a conta sem campo obrigatório ou com campo a mais é negada', async () => {
     for (const campo of ['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa']) {
       const dados = conta();

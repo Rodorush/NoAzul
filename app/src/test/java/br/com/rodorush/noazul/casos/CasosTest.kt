@@ -9,6 +9,8 @@ import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.Pessoa
 import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
+import br.com.rodorush.noazul.cadastro.nomesDasContas
+import br.com.rodorush.noazul.cadastro.subcontasDepoisDaMae
 import br.com.rodorush.noazul.caixadeentrada.MotivoSemCadastro
 import br.com.rodorush.noazul.caixadeentrada.Pendente
 import br.com.rodorush.noazul.caixadeentrada.StatusPendente
@@ -161,6 +163,9 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             for (texto in campos(esperado as JSONObject)) put(texto, ValidacaoCadastro.finais(texto)?.let { JSONArray(it) } ?: JSONObject.NULL)
         }
         "resumos" -> JSONObject().apply { for (id in campos(esperado as JSONObject)) put(id, resumo(id)) }
+        "nomesDasContas" -> nomesDasContas(contas).let { nomes ->
+            JSONArray(subcontasDepoisDaMae(contas).map { JSONArray(listOf(it.id, nomes.getValue(it.id))) })
+        }
         "bancosDoCadastro" -> JSONArray(Banco.entries.map { JSONArray(listOf(it.valor, it.nome)) })
         else -> error("o caso espera \"$parte\", que o teste não conhece")
     }
@@ -197,7 +202,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     }
 
     private fun conta(json: JSONObject): Conta {
-        soComOsCampos(json, setOf("id", "nome", "tipo", "titular", "banco", "fluxoDeCaixa", "arquivada"))
+        soComOsCampos(json, setOf("id", "nome", "tipo", "titular", "banco", "fluxoDeCaixa", "arquivada", "mae"))
         val tipo = requireNotNull(TipoConta.de(json.getString("tipo")))
         return Conta(
             id = json.getString("id"),
@@ -207,6 +212,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             arquivada = json.optBoolean("arquivada"),
             fluxoDeCaixa = json.optBoolean("fluxoDeCaixa", tipo == TipoConta.CAIXA),
             banco = json.banco(),
+            mae = json.textoOuNull("mae"),
         )
     }
 

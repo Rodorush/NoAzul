@@ -1,3 +1,4 @@
+import { nomesDasContas } from '../../regras/cadastros.ts';
 import type { Casa, Categoria, Conta } from '../../regras/modelos.ts';
 import type { Opcao } from './campos.tsx';
 
@@ -19,7 +20,7 @@ export type Nomes = {
 };
 
 export function nomesDe({ contas, cartoes, categorias }: Pick<Casa, 'contas' | 'cartoes' | 'categorias'>): Nomes {
-  const porConta = new Map(contas.map((c) => [c.id, c.nome]));
+  const porConta = nomesDasContas(contas);
   const porCartao = new Map(cartoes.map((c) => [c.id, c.nome]));
   const porCategoria = nomesDasCategorias(categorias);
   return {
@@ -31,7 +32,10 @@ export function nomesDe({ contas, cartoes, categorias }: Pick<Casa, 'contas' | '
 
 /** As contas ativas do fluxo de caixa, de qualquer tipo, mais a [atual] se foi arquivada ou saiu do fluxo. */
 export function opcoesDeConta(contas: readonly Conta[], atual: string | null): Opcao[] {
-  return contas.filter((c) => c.id === atual || (c.fluxoDeCaixa && !c.arquivada));
+  const nomes = nomesDasContas(contas);
+  return contas
+    .filter((c) => c.id === atual || (c.fluxoDeCaixa && !c.arquivada))
+    .map((c) => ({ id: c.id, nome: nomes.get(c.id) ?? c.nome }));
 }
 
 /** Cada categoria ativa seguida das subcategorias ativas dela, mais a [atual] se foi arquivada. */

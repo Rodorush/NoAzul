@@ -24,7 +24,7 @@ export const LISTA_VAZIA: Record<Parte, string> = {
   categorias: 'Nenhuma categoria cadastrada.',
 };
 
-/** @property sub a subcategoria, que vem recuada logo abaixo da categoria dela. */
+/** @property sub a subcategoria e a subconta, que vêm recuadas logo abaixo da mãe. */
 export type LinhaDoCadastro = { cadastro: Cadastro; detalhe: string; sub: boolean };
 
 /** As linhas da aba, em ordem de nome, sem as arquivadas a não ser que [comArquivados]. */
@@ -34,11 +34,14 @@ export function linhasDe(parte: Parte, casa: Cadastros, comArquivados: boolean):
     if (parte === 'pessoas') return textoDaPessoa(valor, casa);
     return parte === 'contas' ? textoDaConta(valor, casa) : textoDoCartao(valor, casa);
   };
+  const aVista = (c: { arquivada: boolean }) => comArquivados || !c.arquivada;
+  // A conta arquivada continua à vista enquanto tiver subconta ativa.
+  const comSubconta = parte === 'contas' ? casa.contas.filter(aVista).map((c) => c.mae) : [];
   return casa[parte]
-    .filter((c) => comArquivados || !c.arquivada)
+    .filter((c) => aVista(c) || comSubconta.includes(c.id))
     .map((valor) => {
       const cadastro = { parte, valor } as Exclude<Cadastro, { parte: 'categorias' }>;
-      return linha(cadastro, detalhe(cadastro));
+      return linha(cadastro, detalhe(cadastro), cadastro.parte === 'contas' && cadastro.valor.mae !== null);
     });
 }
 
@@ -74,8 +77,14 @@ function textoDaPessoa(pessoa: Pessoa, casa: Cadastros): string {
   ]);
 }
 
-function textoDaConta({ tipo, titular, banco, fluxoDeCaixa }: Conta, { pessoas }: Cadastros): string {
-  return juntas([TEXTO_DO_TIPO[tipo], nomeEm(pessoas, titular), banco && NOME_DO_BANCO[banco], fluxoDeCaixa && 'no fluxo de caixa']);
+function textoDaConta({ tipo, titular, banco, fluxoDeCaixa, mae }: Conta, { pessoas, contas }: Cadastros): string {
+  return juntas([
+    mae !== null && `Subconta de ${nomeEm(contas, mae)}`,
+    TEXTO_DO_TIPO[tipo],
+    nomeEm(pessoas, titular),
+    banco && NOME_DO_BANCO[banco],
+    fluxoDeCaixa && 'no fluxo de caixa',
+  ]);
 }
 
 function textoDoCartao(cartao: Cartao, { pessoas, contas }: Cadastros): string {

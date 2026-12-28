@@ -13,6 +13,7 @@ test('a conta é do fluxo de caixa e ativa, ou a que o item já tem', () => {
     banco: null,
     arquivada: false,
     fluxoDeCaixa: true,
+    mae: null,
     ...resto,
   });
   const contas = [
@@ -24,6 +25,8 @@ test('a conta é do fluxo de caixa e ativa, ou a que o item já tem', () => {
   expect(nomes(opcoesDeConta(contas, null))).toEqual(['banco', 'carteira']);
   expect(nomes(opcoesDeConta(contas, 'antiga'))).toEqual(['banco', 'carteira', 'antiga']);
   expect(nomes(opcoesDeConta(contas, 'reserva'))).toEqual(['banco', 'carteira', 'reserva']);
+  const caixinha = conta('caixinha', { tipo: 'investimento', mae: 'banco' });
+  expect(nomes(opcoesDeConta([...contas, caixinha], null))).toEqual(['banco', 'carteira', 'banco › caixinha']);
 });
 
 test('a categoria vem seguida das subcategorias, sem as arquivadas', () => {

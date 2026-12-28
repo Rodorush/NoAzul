@@ -1,7 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { baixas, comBaixa } from './baixa.ts';
-import { BANCOS_DO_CADASTRO, type Cadastro, finaisDigitados, NOME_DO_BANCO, resumoDaPessoa, validarCadastro } from './cadastros.ts';
+import {
+  BANCOS_DO_CADASTRO,
+  type Cadastro,
+  finaisDigitados,
+  NOME_DO_BANCO,
+  nomesDasContas,
+  resumoDaPessoa,
+  subcontasDepoisDaMae,
+  validarCadastro,
+} from './cadastros.ts';
 import { casaNoDia, movimentoDe } from './casaNoDia.ts';
 import { type Conferencia, diferenca, diferencaTotal, novaAncora, novasAncoras } from './conferencia.ts';
 import type { Dia, Mes } from './dias.ts';
@@ -54,7 +63,7 @@ const lista = (caso: Json, campo: string) => (caso[campo] ?? []) as Json[];
 const pessoaDe = (p: Json) => lido<Pessoa>(p, ['id', 'nome'], { nomeCompleto: null, entrouNoApp: false, arquivada: false });
 
 const contaDe = (c: Json) =>
-  lido<Conta>(c, ['id', 'tipo'], { nome: c.id, titular: 'p1', banco: null, arquivada: false, fluxoDeCaixa: c.tipo === 'caixa' });
+  lido<Conta>(c, ['id', 'tipo'], { nome: c.id, titular: 'p1', banco: null, arquivada: false, fluxoDeCaixa: c.tipo === 'caixa', mae: null });
 
 const cartaoDe = (c: Json) =>
   lido<Cartao>(c, ['id', 'nome', 'contaDebito', 'diaFechamento', 'diaVencimento'], {
@@ -251,6 +260,10 @@ function resultado(caso: Json, esperado: Json): Json {
     finaisDigitados: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, finaisDigitados(texto)])),
     resumos: (ids: Json) =>
       Object.fromEntries(Object.keys(ids).map((id) => [id, resumoDaPessoa(casa.pessoas.find((p) => p.id === id)!, casa)])),
+    nomesDasContas: () => {
+      const nomes = nomesDasContas(casa.contas);
+      return subcontasDepoisDaMae(casa.contas).map(({ id }) => [id, nomes.get(id)]);
+    },
     bancosDoCadastro: () => BANCOS_DO_CADASTRO.map((banco) => [banco, NOME_DO_BANCO[banco]]),
   };
   soComOsCampos(esperado, Object.keys(partes));

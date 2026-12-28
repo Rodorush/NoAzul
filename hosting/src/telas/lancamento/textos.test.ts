@@ -37,6 +37,7 @@ const conta = (id: string, nome: string): Conta => ({
   banco: null,
   arquivada: false,
   fluxoDeCaixa: true,
+  mae: null,
 });
 
 const nomes = nomesDe({

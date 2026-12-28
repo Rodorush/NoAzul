@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Categoria
+import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.lancamento.Dinheiro
@@ -537,7 +538,7 @@ private fun detalheDoItem(item: ItemDoRelatorio, cadastros: Cadastros): String {
         when (item) {
             is ItemDoRelatorio.DoLancamento -> listOfNotNull(
                 stringResource(R.string.lancamentos_recorrente).takeIf { item.lancamento.recorrencia != null },
-                item.lancamento.conta?.let { id -> cadastros.contas.firstOrNull { it.id == id }?.nome ?: desconhecido },
+                item.lancamento.conta?.let { nomesDasContas(cadastros.contas)[it] ?: desconhecido },
             ).joinToString(" · ").ifEmpty { null }
             is ItemDoRelatorio.DaCompra -> cadastros.cartoes.firstOrNull { it.id == item.compra.cartao }?.nome ?: desconhecido
             is ItemDoRelatorio.DaFatura -> if (item.comprasCentavos == 0L) {

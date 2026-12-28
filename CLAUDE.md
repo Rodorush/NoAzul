@@ -26,6 +26,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - Patrimônio = todas as contas.
    - O dinheiro entra no fluxo de caixa ou sai dele só por transferência entre uma conta marcada e uma desmarcada. O aporte é saída, e o resgate é entrada.
    - Pix entre contas marcadas do próprio casal é transferência interna, não despesa nem receita, e não muda o total. Em "Todas", a linha dela vai sem sinal.
+   - A subconta é um investimento dentro de uma conta corrente, como a caixinha na conta do banco. Toda tela diz o nome das duas, "Nubank › Caixa". O saldo e a marca são dela, e o saldo da mãe não a soma.
    - O dinheiro em espécie é uma conta corrente sem banco. O saque é transferência para ela, e não despesa: a despesa é o que se gasta dela, lançada à mão.
    - O cartão só debita a fatura em conta corrente marcada.
    - Toda conta e todo cartão têm um titular, que é uma das pessoas da casa. A pessoa existe antes de ter conta no app, e o uid dela se liga quando ela entra.

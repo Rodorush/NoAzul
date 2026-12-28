@@ -12,6 +12,7 @@ import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.ErroCadastro
 import br.com.rodorush.noazul.cadastro.Pessoa
 import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
+import br.com.rodorush.noazul.cadastro.subcontasDepoisDaMae
 import br.com.rodorush.noazul.casa.CasaRepository
 import java.text.Collator
 import java.util.Locale
@@ -112,7 +113,7 @@ class CadastrosViewModel(
                     hid,
                     Cadastros(
                         pessoas.sortedWith(compareBy(ordem) { it.nome }),
-                        contas.sortedWith(compareBy(ordem) { it.nome }),
+                        subcontasDepoisDaMae(contas.sortedWith(compareBy(ordem) { it.nome })),
                         cartoes.sortedWith(compareBy(ordem) { it.nome }),
                         categorias.sortedWith(compareBy(ordem) { it.nome }),
                     ),

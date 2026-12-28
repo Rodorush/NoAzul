@@ -47,7 +47,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         contas = listOf(
             Conta(ITAU, "Itaú", TipoConta.CAIXA, ANA, banco = Banco.ITAU),
             Conta(PICPAY, "PicPay", TipoConta.CAIXA, BRUNO, banco = Banco.PICPAY),
-            Conta(RESERVA, "Reserva de emergência", TipoConta.INVESTIMENTO, ANA, banco = Banco.ITAU),
+            Conta(RESERVA, "Reserva de emergência", TipoConta.INVESTIMENTO, ANA, banco = Banco.ITAU, mae = ITAU),
         ),
         cartoes = listOf(
             Cartao(CARTAO, "Itaú", ANA, ITAU, diaFechamento = 28, diaVencimento = 5, banco = Banco.ITAU, finais = listOf("1234", "5678")),

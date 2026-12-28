@@ -27,7 +27,8 @@ export function contaDe(id: string, d: Campos): Conta | null {
   if (nome === null || tipo === null || titular === null) return null;
   // A conta gravada antes da marca segue o tipo, como a conta nova.
   const fluxoDeCaixa = typeof d.fluxoDeCaixa === 'boolean' ? d.fluxoDeCaixa : tipo === 'caixa';
-  return { id, nome, tipo, titular, banco: umDe(d.banco, BANCOS_DO_CADASTRO), arquivada: d.arquivada === true, fluxoDeCaixa };
+  const banco = umDe(d.banco, BANCOS_DO_CADASTRO);
+  return { id, nome, tipo, titular, banco, arquivada: d.arquivada === true, fluxoDeCaixa, mae: texto(d.mae) };
 }
 
 export function cartaoDe(id: string, d: Campos): Cartao | null {

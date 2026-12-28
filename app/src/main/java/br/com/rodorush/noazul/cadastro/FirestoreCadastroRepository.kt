@@ -10,6 +10,7 @@ import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.map
 
 /**
  * [CadastroRepository] em `households/{hid}/people`, `accounts`, `cards` e `categories`, com os
@@ -38,8 +39,9 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
             // A conta gravada antes da marca segue o tipo, como a conta nova.
             fluxoDeCaixa = d.getBoolean("fluxoDeCaixa") ?: (tipo == TipoConta.CAIXA),
             banco = Banco.de(d.getString("banco")),
+            mae = d.getString("mae"),
         )
-    }
+    }.map(::subcontasDepoisDaMae)
 
     override fun cartoes(hid: String): Flow<List<Cartao>> = observar(hid, CARTOES) { d ->
         Cartao(
@@ -62,7 +64,7 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
     override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit) {
         val (colecao, dados) = when (cadastro) {
             // Sem o uid: só o admin o grava, e o merge mantém o que já está lá.
-            // O nome completo, o banco e os finais vazios saem do documento, e não ficam como texto
+            // O nome completo, o banco, a mãe da conta e os finais vazios saem do documento, e não ficam como texto
             // vazio, que a regra recusa.
             is Pessoa -> PESSOAS to mapOf(
                 "nome" to cadastro.nome,
@@ -76,6 +78,7 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
                 "arquivada" to cadastro.arquivada,
                 "fluxoDeCaixa" to cadastro.fluxoDeCaixa,
                 "banco" to (cadastro.banco?.valor ?: FieldValue.delete()),
+                "mae" to (cadastro.mae ?: FieldValue.delete()),
             )
             is Cartao -> CARTOES to mapOf(
                 "nome" to cadastro.nome,

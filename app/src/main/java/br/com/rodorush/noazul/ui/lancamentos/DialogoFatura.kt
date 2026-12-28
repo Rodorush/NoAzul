@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Cartao
+import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.Fatura
@@ -116,7 +117,7 @@ internal fun DialogoFatura(
     // O valor trocado já grava a fatura, e a gravada já tem o do banco.
     val confirma = fatura.gravada == null && status == StatusLancamento.PREVISTO && centavos != null && centavos > 0 &&
         -centavos == atual.valorCentavos
-    val nomeDaConta = cadastros.contas.firstOrNull { it.id == atual.conta }?.nome ?: stringResource(R.string.lancamentos_desconhecido)
+    val nomeDaConta = nomesDasContas(cadastros.contas)[atual.conta] ?: stringResource(R.string.lancamentos_desconhecido)
 
     AlertDialog(
         onDismissRequest = onFechar,

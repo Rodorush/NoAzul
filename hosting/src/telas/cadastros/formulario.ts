@@ -21,6 +21,8 @@ export type Parte = Cadastro['parte'];
  *
  * @property fluxoDeCaixa `null` até ser tocada, na conta nova: ela segue o tipo.
  * @property banco `null` até ser tocado, no cartão novo: ele é o da conta de débito.
+ * @property mae a categoria de cima, na subcategoria.
+ * @property contaMae a conta corrente de cima, na subconta.
  */
 export type Campos = {
   nome: string;
@@ -34,6 +36,7 @@ export type Campos = {
   diaVencimento: string;
   finais: string;
   mae: string;
+  contaMae: string;
 };
 
 const VAZIOS: Campos = {
@@ -48,6 +51,7 @@ const VAZIOS: Campos = {
   diaVencimento: '',
   finais: '',
   mae: '',
+  contaMae: '',
 };
 
 /** Os campos de um cadastro novo. O titular e a conta de débito já vêm escolhidos quando só há um. */
@@ -61,7 +65,15 @@ export function camposDe({ parte, valor: v }: Cadastro): Campos {
     case 'pessoas':
       return { ...VAZIOS, nome: v.nome, nomeCompleto: v.nomeCompleto ?? '' };
     case 'contas':
-      return { ...VAZIOS, nome: v.nome, tipo: v.tipo, fluxoDeCaixa: v.fluxoDeCaixa, titular: v.titular, banco: v.banco ?? '' };
+      return {
+        ...VAZIOS,
+        nome: v.nome,
+        tipo: v.tipo,
+        fluxoDeCaixa: v.fluxoDeCaixa,
+        titular: v.titular,
+        banco: v.banco ?? '',
+        contaMae: v.mae ?? '',
+      };
     case 'cartoes':
       return {
         ...VAZIOS,
@@ -128,8 +140,12 @@ export function cadastroDe(parte: Parte, campos: Campos, id: string, gravado: Ca
       const entrouNoApp = gravado?.parte === 'pessoas' && gravado.valor.entrouNoApp;
       return { parte, valor: { ...comuns, nomeCompleto: campos.nomeCompleto.trim() || null, entrouNoApp } };
     }
-    case 'contas':
-      return { parte, valor: { ...comuns, tipo: campos.tipo, titular: campos.titular, banco, fluxoDeCaixa: noFluxo(campos) } };
+    case 'contas': {
+      const { tipo, titular } = campos;
+      // A conta nova pode ter escolhido a mãe antes de voltar a conta corrente.
+      const mae = (tipo === 'investimento' && campos.contaMae) || null;
+      return { parte, valor: { ...comuns, tipo, titular, banco, fluxoDeCaixa: noFluxo(campos), mae } };
+    }
     case 'cartoes': {
       const { titular, contaDebito } = campos;
       const dias = {
@@ -165,6 +181,11 @@ export function titulares({ pessoas }: Cadastros, atual: string | null): Opcao[]
 /** As contas ativas em que a fatura pode ser debitada, mais a [atual] se foi arquivada. */
 export function contasDeDebito({ contas }: Cadastros, atual: string | null): Opcao[] {
   return contas.filter((c) => debitaFatura(c) && (c.id === atual || !c.arquivada));
+}
+
+/** As contas correntes ativas, que podem ter subconta, mais a [atual] se foi arquivada. */
+export function contasMaes({ contas }: Cadastros, atual: string | null): Opcao[] {
+  return contas.filter((c) => c.tipo === 'caixa' && (c.id === atual || !c.arquivada));
 }
 
 /** As categorias de primeiro nível ativas, mais a [atual] se foi arquivada. */
