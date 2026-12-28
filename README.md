@@ -365,6 +365,8 @@ node scripts/casa.mjs ligar <hid> <pessoaId> <uid>    # liga a pessoa da casa ao
 
 O `ligar` vem depois de a pessoa ser cadastrada, no app ou na página, e o id dela está em `households/{hid}/people`, no console do Firebase. O uid tem de ser membro da casa. Um uid se liga a uma pessoa só, e a pessoa ligada não troca de uid.
 
+**Fechar o cadastro de contas.** Sem isso, qualquer conta Google que faz login cria um usuário no Authentication, sem acesso a nada. Depois que os membros entrarem, ligar `client.permissions.disabledUserSignup` na [configuração do projeto](https://docs.cloud.google.com/identity-platform/docs/reference/rest/v2/projects/updateConfig), que vale também sem o Identity Platform. Quem já tem conta continua entrando. Para pôr outro membro, desligar, ele entra uma vez, e ligar de novo.
+
 ### 4. Ler e importar a planilha
 
 A planilha de fluxo de caixa do casal é importada no fim da construção, com ajuste, antes de sair de cena (C7). O script lê uma cópia dela em `dados-reais/`, que o git ignora, confere as abas e grava o histórico na casa.
@@ -695,7 +697,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
   - Os scripts usam a sessão de dono da Firebase CLI, sem chave de conta de serviço. O `casa.mjs` cria a casa, põe membros e liga a pessoa ao uid, o `planilha.mjs` grava o histórico da planilha, e o `capturas.mjs` volta capturas a `nova` e, no `relancar`, apaga o que veio delas.
 - **Captura mínima.** O coletor lê só os pacotes da allowlist e guarda o pacote, o título, o texto, a hora e o uid de quem capturou.
 - **Página web.** O endereço é público, e a página não traz dado nenhum: tudo vem do Firestore, depois do login, pelas mesmas regras do app.
-  - Qualquer conta Google consegue entrar, e isso cria um usuário no Authentication. Sem ser membro da casa, ela não lê nada.
+  - O cadastro de contas novas fica fechado no Authentication: só entra a conta Google que já entrou antes de ele fechar ([Criar a casa do casal](#3-criar-a-casa-do-casal)). Quem não é membro da casa não lê nada, mesmo com o cadastro aberto.
   - Nenhum dado da casa fica no navegador: o cache do Firestore é só em memória, e sair recarrega a página. O mês e a conta à vista não vão para o endereço nem para o histórico. O navegador guarda só a sessão do login.
   - O `Content-Security-Policy` aceita só o código da página e o do login do Google, e só o Firebase como destino. A página não abre dentro de outro site e pede para não ser indexada.
   - O console recebe só o lugar e o código do erro.
@@ -752,7 +754,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 | C1 Coletor | Notificações reais no Firestore e o histórico da planilha lido e conferido |
 | C2 MVP Android | Fluxo de caixa sólido no app, conta a conta, com as categorias |
 | C3 Sugestões e projeção | A categoria vem sugerida, a fatura aberta é projetada, e o app avisa o menor saldo do período |
-| C5 Web | O casal usa o No Azul no navegador, e o MVP fica completo |
+| C5 Web | O No Azul inteiro no navegador, menos a coleta dos avisos, e o MVP fica completo |
 | C4 Open Finance | O Meu Pluggy confere e completa o que o push captou |
 | C6 Investimentos | O patrimônio soma todas as contas, dentro e fora do fluxo de caixa |
 | C7 Aprovação | A planilha é importada com ajuste, o No Azul é aprovado em uso diário, e a planilha sai de cena |

@@ -6,13 +6,13 @@ Retrato de 28/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 - **Repositório:** público em https://github.com/Rodorush/NoAzul, sob Apache-2.0.
 - **Firebase:** projeto `no-azul-rodorush` no plano Blaze, com alerta de orçamento.
-  - Login Google ativo.
+  - Login Google ativo, com o cadastro de contas novas fechado. O Authentication tem 1 conta, a do usuário.
   - App Android `br.com.rodorush.noazul` com o SHA-1 da chave de debug desta máquina.
   - Firestore `(default)` em `southamerica-east1`. Só os membros leem a casa, o cliente cria captura, o membro resolve a pendente na caixa de entrada, e o membro cria e altera os cadastros, as recorrências, os lançamentos manuais, transferência e fatura do cartão incluídas, as compras manuais no cartão e as âncoras, uma por conta por dia e a do caixa todo. No que veio do push ou da planilha, o cliente muda só a categoria e, na compra, o estorno.
   - As regras publicadas são as do `firestore.rules`, com o TTL das capturas do `firestore.indexes.json`.
   - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`, na versão do repositório. O Artifact Registry da região apaga as imagens com mais de 1 dia.
-  - A casa do casal existe, por enquanto só com o uid do usuário. O segundo membro entra pelo `scripts/casa.mjs adicionar`.
-  - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. No fluxo de caixa estão as 5 contas correntes, com a Dinheiro, e 1 das 4 caixinhas, que o casal marcou no app (medido em 27/12/2026). A pessoa do usuário está ligada ao uid dele, e a do segundo membro espera ele entrar no app.
+  - A casa do casal existe, com o usuário como único membro.
+  - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. No fluxo de caixa estão as 5 contas correntes, com a Dinheiro, e 1 das 4 caixinhas, que o casal marcou no app (medido em 27/12/2026). A pessoa do usuário está ligada ao uid dele. A outra pessoa da casa não tem login, e os avisos de todos os bancos chegam pelo celular do usuário.
   - A casa não tem recorrência nem lançamento à mão. Os 46 lançamentos e as 52 compras no cartão vieram do push. 8 dos lançamentos são transferências entre contas da casa, uma delas o saque, e 1 das compras está estornada. Só 2 compras têm categoria, e há 4 categorias cadastradas (medido em 27/12/2026).
   - As 4 contas correntes de banco (Bradesco, Inter, Mercado Pago e Nubank) e os 3 cartões (Inter, Mercado Pago e Nubank) têm o banco, e os cartões do Inter e do Nubank, os finais.
   - A casa tem 214 capturas reais, de 13/12 a 27/12: 99 lançadas, uma delas o estorno, que só marca a compra, 83 ignoradas, 32 duplicadas e nenhuma na caixa de entrada (medido em 27/12/2026). Das duplicadas, 31 são da Carteira do Google: 29 apontam cada uma um aviso de banco diferente, e 2 repetem outra captura da Carteira. A outra é o aviso do segundo banco sobre um Pix entre contas da casa.
@@ -58,17 +58,9 @@ Retrato de 28/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-O C5, a versão web, está aberto na branch `feat/c5-web`, com 11 cartões e 38 pontos. O C0, o C1, o C2 e o C3 estão fechados, e o C4 vem depois do C5.
+Nenhum ciclo está aberto. O C0, o C1, o C2, o C3 e o C5 estão fechados, e o MVP está completo. O C4 vem depois de algumas semanas de uso diário.
 
-- **O que entra:** tudo o que o app faz, menos a coleta dos avisos, e mais os relatórios por categoria.
-- **Quem usa:** os dois membros da casa. O outro membro entra pela web, sem instalar o app, no último cartão do ciclo.
-- **Onde:** no computador e no celular, numa página só, que se ajusta à largura.
-- **Dados no navegador:** nenhuma cópia fica gravada, só o login. Por isso salvar espera a confirmação do servidor.
-- **Ordem:** esqueleto com login, regras do saldo em TypeScript, fluxo de caixa, lançamento manual, caixa de entrada, conferência, sugestões, cadastros, recorrências, relatórios e a entrada do outro membro.
-
-O MVP fica completo com o C5. O uso diário só começa com o MVP.
-
-O app no celular do outro membro não tem previsão, e nenhum ciclo depende dele.
+O projeto fecha só com o uso do usuário. A entrada do outro membro da casa é a ideia https://trello.com/c/ZTIy05Lr, e nenhum ciclo depende dela.
 
 A conferência contra o saldo do banco começa com o uso diário, e até lá os saldos do app servem para testar telas e regras, não para decidir pagamento. A casa tem uma conferência gravada, de 18/12/2026, com 4 das contas, e os saldos de hoje partem dela. **[SUPOSIÇÃO]** Ela veio do teste da tela, porque o cartão da conferência conta a conta fechou nesse dia. Só o usuário confirma. A primeira conferência do uso diário toma o lugar dela. A planilha segue em uso como referência aproximada.
 
@@ -76,8 +68,12 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Planejar o último cartão do C5, a [entrada do outro membro](https://trello.com/c/ZTIy05Lr) pela versão web.
-2. Com o MVP pronto, começar o uso diário por uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
+1. Pôr o uso diário de pé:
+   - uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos;
+   - as recorrências e as categorias cadastradas na página;
+   - as faturas abertas comparadas com o app de cada banco.
+2. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
+3. Depois de algumas semanas, abrir o C4 ou o que mais incomodar no uso.
 
 ## Em aberto
 

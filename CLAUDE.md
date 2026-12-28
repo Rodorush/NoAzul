@@ -5,8 +5,9 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
 ## Regras de produto
 
 1. **O app se constrói pelo modelo dele, conta a conta, e não pelo da planilha.** A planilha do casal continua em uso durante a construção, como referência aproximada. A referência dos números é o saldo de cada conta no banco, pela conferência.
-   - Com o fluxo de caixa, as contas e as categorias sólidos, o casal usa o app e a planilha em paralelo.
-   - A planilha é importada no fim, com o casal ajustando o que falta nela, e sai de cena quando o C7 aprovar o No Azul em uso diário.
+   - Com o fluxo de caixa, as contas e as categorias sólidos, o usuário usa o app e a planilha em paralelo.
+   - O projeto fecha só com o uso do usuário. Nenhum ciclo nem critério depende do segundo membro da casa.
+   - A planilha é importada no fim, com o usuário ajustando o que falta nela, e sai de cena quando o C7 aprovar o No Azul em uso diário.
 2. **O fluxo de caixa trabalha com faturas de cartão, não compra a compra.** A compra capturada alimenta a fatura prevista sem pedir confirmação.
    - A compra cai na fatura que fecha depois dela, e a do dia do fechamento já vai para a seguinte. A compra parcelada põe uma parcela em cada fatura seguida.
    - A fatura vence no dia do cartão, ou no dia útil seguinte, e sai da conta de débito dele.
