@@ -33,13 +33,13 @@ class FirestoreCompraRepository(private val db: FirebaseFirestore) : CompraRepos
         awaitClose { registro.remove() }
     }
 
-    override fun salvar(hid: String, compra: Compra, aoFalhar: () -> Unit) {
+    override fun salvar(hid: String, compra: Compra, manterEstorno: Boolean, aoFalhar: () -> Unit) {
         val compras = colecao(hid)
         val ref = if (compra.id.isEmpty()) compras.document() else compras.document(compra.id)
-        val tarefa = if (compra.origem == Origem.CAPTURA) {
+        val tarefa = if (compra.origem == Origem.CAPTURA || manterEstorno) {
             // A do push muda só a categoria e o estorno. Com merge, a mesma gravação os troca na que existe
             // e recria a apagada, no desfazer.
-            ref.set(camposDoPush(camposDaCompra(compra), OPCIONAIS_DO_PUSH), SetOptions.merge())
+            ref.set(camposParaJuntar(compra, manterEstorno), SetOptions.merge())
         } else {
             // Sem merge: o documento inteiro é trocado, e tirar a categoria funciona.
             ref.set(camposDaCompra(compra))
@@ -64,7 +64,6 @@ class FirestoreCompraRepository(private val db: FirebaseFirestore) : CompraRepos
 
     private companion object {
         const val TAG = "FirestoreCompraRepo"
-        val OPCIONAIS_DO_PUSH = setOf("categoria", ESTORNADA_EM)
     }
 }
 
@@ -109,6 +108,16 @@ internal fun camposDaCompra(c: Compra): Map<String, Any> = buildMap {
     c.categoria?.let { put("categoria", it) }
     c.captura?.let { put("captura", it) }
     c.estornadaEm?.let { put(ESTORNADA_EM, it.toString()) }
+}
+
+/**
+ * Os campos da compra para gravar com merge: a categoria e o estorno que ela não tem saem do documento.
+ *
+ * @param manterEstorno se o estorno fica de fora, e o do servidor continua como está.
+ */
+internal fun camposParaJuntar(compra: Compra, manterEstorno: Boolean): Map<String, Any> {
+    val campos = camposDaCompra(compra)
+    return if (manterEstorno) camposDoPush(campos - ESTORNADA_EM) else camposDoPush(campos, setOf("categoria", ESTORNADA_EM))
 }
 
 /** `households/{hid}/purchases`, onde ficam as compras no cartão da casa [hid]. */

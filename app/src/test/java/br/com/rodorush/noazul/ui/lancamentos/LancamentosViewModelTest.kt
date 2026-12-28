@@ -898,6 +898,10 @@ class LancamentosViewModelTest {
         val estornada = doPush.copy(estornadaEm = LocalDate.of(2026, 12, 18))
         assertNull(viewModel.salvarCompra(estornada))
         assertEquals(listOf("casa1" to estornada), compras.salvas)
+        assertTrue(compras.comOEstornoDoServidor.isEmpty())
+        // Sem mexer no estorno, fica o que está no servidor.
+        assertNull(viewModel.salvarCompra(doPush, manterEstorno = true))
+        assertEquals(listOf("cap-x2"), compras.comOEstornoDoServidor)
 
         compras.lista.value = listOf(estornada, farmacia)
         val linha = pronto().fluxo.linhas.single()
@@ -956,6 +960,7 @@ class LancamentosViewModelTest {
 
         viewModel.aceitarSugestoesDasCompras(listOf(manual, doPush, farmacia, antiga))
         assertEquals(listOf("casa1" to manual.copy(categoria = "taxi"), "casa1" to doPush.copy(categoria = "taxi")), compras.salvas)
+        assertEquals(listOf("c5", "cap-x2"), compras.comOEstornoDoServidor)
     }
 
     @Test
@@ -1113,12 +1118,16 @@ class LancamentosViewModelTest {
         val lista = MutableStateFlow<List<Compra>>(emptyList())
         val salvas = mutableListOf<Pair<String, Compra>>()
         val apagadas = mutableListOf<Pair<String, String>>()
+        /** Os ids das salvas sem mexer no estorno do servidor. */
+        val comOEstornoDoServidor = mutableListOf<String>()
         var recusar = false
 
         override fun todas(hid: String): Flow<List<Compra>> = lista
 
-        override fun salvar(hid: String, compra: Compra, aoFalhar: () -> Unit) {
-            if (recusar) aoFalhar() else salvas += hid to compra
+        override fun salvar(hid: String, compra: Compra, manterEstorno: Boolean, aoFalhar: () -> Unit) {
+            if (recusar) return aoFalhar()
+            salvas += hid to compra
+            if (manterEstorno) comOEstornoDoServidor += compra.id
         }
 
         override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) {

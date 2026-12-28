@@ -220,16 +220,17 @@ class LancamentosViewModel(
     /**
      * Valida e grava [compra], com a descrição sem espaço nas pontas. A fatura do cartão segue sozinha.
      *
+     * @param manterEstorno se o estorno não foi mexido, e fica o que está no servidor.
      * @return o erro que impediu a gravação, ou `null` se ela foi feita. A recusa do servidor chega
      * depois, em [aviso].
      */
-    fun salvarCompra(compra: Compra): ErroCompra? {
+    fun salvarCompra(compra: Compra, manterEstorno: Boolean = false): ErroCompra? {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return ErroCompra.INDISPONIVEL
         val limpa = compra.copy(descricao = compra.descricao.trim())
         val original = pronto.compras.firstOrNull { it.id == limpa.id && limpa.id.isNotEmpty() }
         if (limpa.id.isNotEmpty() && original == null) return ErroCompra.INDISPONIVEL
         ValidacaoCompra.validar(limpa, pronto.cadastros, original)?.let { return it }
-        compras.salvar(pronto.hid, limpa) { _aviso.value = AvisoLancamentos.FalhaAoSalvar }
+        compras.salvar(pronto.hid, limpa, manterEstorno) { _aviso.value = AvisoLancamentos.FalhaAoSalvar }
         return null
     }
 
@@ -245,7 +246,7 @@ class LancamentosViewModel(
     /** Como [aceitarSugestoes], para as [compras] no cartão. */
     fun aceitarSugestoesDasCompras(compras: List<Compra>) {
         val sugestao = (estado.value as? EstadoLancamentos.Pronto)?.sugestao ?: return
-        compras.forEach { c -> sugestao.para(c)?.let { salvarCompra(c.copy(categoria = it)) } }
+        compras.forEach { c -> sugestao.para(c)?.let { salvarCompra(c.copy(categoria = it), manterEstorno = true) } }
     }
 
     /** Apaga a compra manual ou a do push e avisa com a opção de desfazer. */

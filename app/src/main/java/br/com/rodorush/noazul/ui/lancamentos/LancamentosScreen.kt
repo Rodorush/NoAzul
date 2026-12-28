@@ -172,7 +172,8 @@ fun LancamentosRota(
  * @param onConferirConta grava só a âncora da conta do id, para o saldo dela no banco, em centavos, com
  * sinal.
  * @param onAbrirNoDia mostra o total no mês do dia.
- * @param onSalvarCompra grava a compra e devolve o erro que impediu a gravação, ou `null`.
+ * @param onSalvarCompra grava a compra e devolve o erro que impediu a gravação, ou `null`. O `true` mantém o
+ * estorno que está no servidor.
  * @param onAceitarSugestoes grava em cada lançamento a categoria que o app sugere para ele.
  * @param onAceitarSugestoesDasCompras grava em cada compra a categoria que o app sugere para ela.
  * @param onVoltarAsCompras apaga o valor gravado da fatura, que volta à soma das compras.
@@ -195,7 +196,7 @@ fun LancamentosScreen(
     onConferir: (Map<String, Long>) -> Unit,
     onConferirConta: (String, Long) -> Unit,
     onApagar: (Lancamento) -> Unit,
-    onSalvarCompra: (Compra) -> ErroCompra?,
+    onSalvarCompra: (Compra, Boolean) -> ErroCompra?,
     onAceitarSugestoes: (List<Lancamento>) -> Unit,
     onAceitarSugestoesDasCompras: (List<Compra>) -> Unit,
     onApagarCompra: (Compra) -> Unit,
@@ -982,7 +983,7 @@ private fun LancamentosScreenPreview() {
             onConferir = {},
             onConferirConta = { _, _ -> },
             onApagar = {},
-            onSalvarCompra = { null },
+            onSalvarCompra = { _, _ -> null },
             onAceitarSugestoes = {},
             onAceitarSugestoesDasCompras = {},
             onApagarCompra = {},

@@ -174,7 +174,7 @@ fun CaixaDeEntradaScreen(
                 onSalvar = { onLancar(pendente, it) },
                 onApagar = {},
                 onFechar = { lancando = null },
-                onSalvarCompra = { onLancarCompra(pendente, it) },
+                onSalvarCompra = { compra, _ -> onLancarCompra(pendente, compra) },
                 descricaoInicial = pendente.descricaoSugerida,
                 aviso = textoCompleto(pendente),
             )
