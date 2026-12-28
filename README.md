@@ -148,6 +148,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - Parecido é o da mesma conta e do mesmo tipo, receita ou despesa, até 10 dias antes ou depois, com o valor até 30% diferente. O previsto confirmado só aceita o valor igual (`lancamento/Baixa.kt` e, na página, `regras/baixa.ts`).
   - Cada previsto aparece numa linha só: na de valor igual e, sem ela, na do dia mais perto.
   - A categoria é a do previsto. Sem ela, fica a do lançamento do push.
+  - A baixa precisa de rede. Sem conexão, ou com o previsto já pago em outro aparelho, nada é gravado, e o app e a página avisam.
 - **Apagar:** o lançamento feito à mão ou vindo do push se apaga, e o aviso oferece Desfazer.
 - **Previsto da recorrência:** nasce das [Recorrências](#recorrências), com a marca "recorrente", e se realiza, se edita e se apaga como o lançado à mão. O botão de repetir, na barra, leva às recorrências.
 - **Lançamento do push:** vem do aviso do banco ([Lançamento pelo push](#lançamento-pelo-push)), realizado, com a marca "push". Aqui muda só a categoria: valor, data e descrição são os do aviso. Ele se apaga, com Desfazer.
@@ -190,7 +191,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - Se já tinha, o banco cobra a compra nessa fatura: ela continua lá, com o dia do estorno, e a fatura aberta no dia do estorno ganha a linha "Estorno" e o nome da loja, com o valor positivo.
   - Na parcelada, a regra vale para cada parcela, e o crédito junta as já cobradas.
   - A fatura que os estornos zeram fica no fluxo de caixa, sem o ✓.
-- **Valor do banco:** trocar o valor da fatura e salvar grava a fatura com ele. Daí em diante, a compra nova, o estorno do ciclo e a projeção não mudam mais a fatura, e o formulário mostra quanto as compras somam. "Voltar às compras" apaga o valor gravado e oferece Desfazer. Se a soma das compras já é o valor do banco, a chave "É o valor do banco" grava a fatura com ela.
+- **Valor do banco:** trocar o valor da fatura e salvar grava a fatura com ele. Daí em diante, a compra nova, o estorno do ciclo e a projeção não mudam mais a fatura, e o formulário mostra quanto as compras somam. "Voltar às compras" apaga o valor gravado e oferece Desfazer. Se a soma das compras já é o valor do banco, a chave "É o valor do banco" grava a fatura com ela. Mudar só a data também pede o valor do banco ou a chave, porque a fatura gravada fica confirmada.
 - O cartão arquivado continua com as faturas das compras dele.
 
 ### Saldo conferido
@@ -227,7 +228,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - O salário, o aluguel e as contas de todo mês, com valor, descrição e, opcionais, conta do fluxo de caixa e categoria, como no lançamento. Só receita e despesa se repetem, com valor fixo.
 - **O valor do previsto:** "Confirmado" é o que não muda, como o aluguel, e "Pode mudar" é o que ainda se acerta, como a conta de luz. O previsto nasce com a escolha da recorrência.
 - **O dia:** um dia fixo do mês, de 1 a 31, que no mês mais curto cai no último dia, ou o N-ésimo dia útil, de 1 a 23, como o salário do 5º dia útil. Dia útil é de segunda a sexta, fora os feriados nacionais e os dias sem expediente bancário (a segunda e a terça de Carnaval, a Sexta-feira Santa e Corpus Christi), como no calendário da ANBIMA. No mês com menos dias úteis, vale o último.
-- **O previsto nasce sozinho:** com o fluxo de caixa aberto no app, ou a página aberta em qualquer tela, cada recorrência ativa grava o previsto até o fim do mês seguinte, só com data de hoje em diante, porque o que já passou está no saldo do banco. O mês que já nasceu não nasce de novo, nem depois de o previsto dele ser apagado.
+- **O previsto nasce sozinho:** com o fluxo de caixa ou os relatórios abertos no app, ou a página aberta em qualquer tela, cada recorrência ativa grava o previsto até o fim do mês seguinte, só com data de hoje em diante, porque o que já passou está no saldo do banco. O mês que já nasceu não nasce de novo, nem depois de o previsto dele ser apagado.
 - **Mudar a recorrência** leva junto o previsto de data futura que ninguém editou. Se o dia novo já passou no mês, o previsto fica no dia dele e recebe o resto da mudança. O previsto editado, o realizado e o de data passada ficam como estão. Salvar precisa de rede: sem conexão, a tela avisa, e nada é gravado.
 - **Arquivar** apaga o previsto de data futura que ninguém editou, e **reativar** o devolve. Junto volta o previsto do mês corrente e do seguinte que tinha sido apagado à mão.
 - A recorrência numa conta que saiu do fluxo de caixa não gera e aparece na lista com aviso.
@@ -587,7 +588,7 @@ O banco sai do pacote da notificação (`functions/src/bancos.ts`), com o mesmo 
 | Bradesco | | | compra no débito | Pix e TED recebidos | Pix enviado e saque |
 | XP | | | | Pix recebido | |
 
-São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do canal geral do Mercado Pago, a compra negada do Nubank e a tentativa de compra que o Inter pede para reconhecer. A transferência do Nubank que traz o CNPJ é da conta de uma empresa: ela é receita, mesmo com o nome de uma pessoa da casa. O Pix da XP também é, porque o aviso traz o CPF ou o CNPJ junto do nome. Os outros bancos da allowlist ainda não têm parser.
+São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do canal geral do Mercado Pago, a compra negada do Nubank e a tentativa de compra que o Inter pede para reconhecer. A transferência do Nubank que traz o CNPJ é da conta de uma empresa: ela é receita, mesmo com o nome de uma pessoa da casa. O Pix da XP com CNPJ também é. Com CPF, ele pode ser de uma pessoa da casa, como nos outros bancos. Os outros bancos da allowlist ainda não têm parser.
 
 **O status da captura:** `lancada`, `ignorada` (com o `motivo`: `propaganda`, `informativo` ou `teste`), `duplicada` (com o `duplicadaDe`: a captura repetida, o aviso do banco, na da Carteira do Google, ou o do outro banco, no Pix da casa), `semCadastro` (com o `motivo`: `semCartao`, `cartaoAmbiguo`, `semConta`, `contaAmbigua`, `contaForaDoFluxo`, `contraContaAmbigua`, `semContaDinheiro`, `semCompra` ou `falhaNaLeitura`) e `naoEntendida`. A Function grava também o `processadaEm`. A cada leitura, a captura fica só com os campos do resultado novo: a reprocessada perde o motivo, a origem da duplicata, o lançamento e o `expiraEm` do resultado anterior.
 
@@ -757,7 +758,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O Pix entre contas da casa avisado por um banco só supõe que o dinheiro saiu da conta corrente que a outra pessoa tem no app. Se ele saiu de uma conta fora do app, o saldo dela fica errado: apagar a transferência e lançar a receita à mão. O Nubank não avisa o Pix enviado, e o Bradesco avisa os dois lados.
 - O Pix da casa cujos dois avisos chegam com mais de 5 min entre eles pode contar duas vezes, quando cada pessoa tem uma conta corrente só. Com mais de uma, o segundo aviso vai para a caixa de entrada.
 - A recorrência tem valor fixo, e só receita e despesa se repetem. O valor pela média e a detecção da recorrência no histórico ficam para depois de alguns meses de uso.
-- O previsto das recorrências nasce só até o fim do mês seguinte, e só com o fluxo de caixa aberto no app, ou a página aberta, e com rede: sem conexão, ele espera a próxima abertura do app ou, na página, a conexão voltar. Salvar a recorrência também precisa de rede.
+- O previsto das recorrências nasce só até o fim do mês seguinte, e só com o fluxo de caixa ou os relatórios abertos no app, ou a página aberta, e com rede: sem conexão, ele espera a próxima abertura do app ou, na página, a conexão voltar. Salvar a recorrência também precisa de rede.
 - O dia útil não conhece feriado estadual nem municipal: o previsto que cai num deles se corrige à mão.
 - A conta arquivada que continua marcada com "Fluxo de caixa" sai da conferência, mas a última âncora dela fica no total. Ao encerrar uma conta, desmarcar a marca.
 - Que a conta que debita um cartão ativo fique no fluxo de caixa, só o app e a página conferem. A regra do Firestore não consulta os cartões.

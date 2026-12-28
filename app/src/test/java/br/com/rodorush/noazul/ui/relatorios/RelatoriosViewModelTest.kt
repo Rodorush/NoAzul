@@ -5,6 +5,7 @@ import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.TipoConta
+import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fluxo.Ancora
@@ -13,17 +14,23 @@ import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.SaldoDoMes
 import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.recorrencia.Recorrencia
+import br.com.rodorush.noazul.recorrencia.RegraDoDia
 import br.com.rodorush.noazul.ui.AncoraRepositoryFalso
 import br.com.rodorush.noazul.ui.AuthRepositoryFalso
 import br.com.rodorush.noazul.ui.CadastroRepositoryFalso
 import br.com.rodorush.noazul.ui.CasaRepositoryFalso
 import br.com.rodorush.noazul.ui.CompraRepositoryFalso
 import br.com.rodorush.noazul.ui.LancamentoRepositoryFalso
+import br.com.rodorush.noazul.ui.RecorrenciaRepositoryFalso
 import br.com.rodorush.noazul.ui.lancamentos.AvisoLancamentos
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -48,8 +55,10 @@ class RelatoriosViewModelTest {
     private val repositorio = LancamentoRepositoryFalso()
     private val ancoras = AncoraRepositoryFalso()
     private val compras = CompraRepositoryFalso()
+    private val auth = AuthRepositoryFalso(Usuario("ana", null))
+    private val recorrencias = RecorrenciaRepositoryFalso()
     private val viewModel by lazy {
-        RelatoriosViewModel(AuthRepositoryFalso(Usuario("ana", null)), casas, cadastros, repositorio, ancoras, compras) { hoje }
+        RelatoriosViewModel(auth, casas, cadastros, repositorio, ancoras, compras, recorrencias) { hoje }
     }
 
     private val aluguel = Lancamento(
@@ -95,6 +104,41 @@ class RelatoriosViewModelTest {
         viewModel.proximoMes()
         viewModel.proximoMes()
         assertEquals(YearMonth.of(2027, 4), pronto().relatorio.mes)
+    }
+
+    @Test
+    fun `a volta a tela mantem o relatorio a vista, e a outra conta nao o ve`() = runTest(despachante) {
+        val casaDaBia = CompletableDeferred<String?>()
+        val casas = object : CasaRepository {
+            override suspend fun casaDe(uid: String) = if (uid == "ana") "casa1" else casaDaBia.await()
+        }
+        val viewModel = RelatoriosViewModel(auth, casas, cadastros, repositorio, ancoras, compras, recorrencias) { hoje }
+        suspend fun sairDaTela(coleta: Job) {
+            coleta.cancelAndJoin()
+            testScheduler.advanceTimeBy(6_000)
+        }
+        val vistos = mutableListOf<EstadoRelatorios>()
+        sairDaTela(launch { viewModel.estado.collect { vistos += it } })
+        assertEquals("casa1", (vistos.last() as EstadoRelatorios.Pronto).hid)
+
+        vistos.clear()
+        sairDaTela(launch { viewModel.estado.collect { vistos += it } })
+        assertTrue(vistos.none { it == EstadoRelatorios.Carregando })
+
+        auth.usuario.value = Usuario("bia", null)
+        val daBia = launch { viewModel.estado.collect {} }
+        assertEquals(EstadoRelatorios.Carregando, viewModel.estado.value)
+        assertEquals(ErroLancamento.INDISPONIVEL, viewModel.salvar(luz))
+        casaDaBia.complete("casa2")
+        assertEquals("casa2", (viewModel.estado.value as EstadoRelatorios.Pronto).hid)
+        daBia.cancel()
+    }
+
+    @Test
+    fun `o relatorio aberto sem passar pelo fluxo de caixa tambem faz nascer o previsto`() = runTest(despachante) {
+        recorrencias.lista.value = listOf(Recorrencia("salario", "Salário", 500_000, Natureza.RECEITA, RegraDoDia.DIA_FIXO, 5))
+        observar()
+        assertEquals(listOf("casa1" to "salario"), recorrencias.geracoes.map { it.hid to it.id })
     }
 
     @Test

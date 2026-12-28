@@ -9,26 +9,26 @@ import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
 import br.com.rodorush.noazul.casa.CasaRepository
-import br.com.rodorush.noazul.fluxo.Ancora
-import br.com.rodorush.noazul.fluxo.AncoraRepository
-import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.CompraRepository
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.fatura.Faturas
 import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
+import br.com.rodorush.noazul.fluxo.Ancora
+import br.com.rodorush.noazul.fluxo.AncoraRepository
+import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.FalhaNaBaixa
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.baixas
 import br.com.rodorush.noazul.lancamento.realizado
-import br.com.rodorush.noazul.recorrencia.Recorrencia
+import br.com.rodorush.noazul.recorrencia.GeracaoDoPrevisto
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
-import br.com.rodorush.noazul.recorrencia.Recorrencias
 import br.com.rodorush.noazul.sugestao.LugaresConhecidos
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import java.time.LocalDate
@@ -117,6 +117,9 @@ sealed interface AvisoLancamentos {
     /** O [previsto] foi pago com o dia e o valor do aviso do banco, e o aviso oferece desfazer. */
     data class BaixaDada(val previsto: Lancamento) : AvisoLancamentos
 
+    /** A baixa não foi dada, pela [falha], e nada foi gravado. */
+    data class BaixaNaoDada(val falha: FalhaNaBaixa) : AvisoLancamentos
+
     /** O ✓ não marcou o lançamento como realizado, pelo [erro]. */
     data class NaoRealizado(val erro: ErroLancamento) : AvisoLancamentos
 }
@@ -127,7 +130,7 @@ sealed interface AvisoLancamentos {
  * quem está logado: o ViewModel sobrevive à troca de conta, e a casa é da conta.
  *
  * Enquanto o fluxo de caixa está à vista, o previsto das recorrências nasce até o fim do mês seguinte
- * ([Recorrencias.aGerar]). A fatura de cada cartão nasce das compras dele ([Faturas]) e entra no fluxo
+ * ([GeracaoDoPrevisto]). A fatura de cada cartão nasce das compras dele ([Faturas]) e entra no fluxo
  * sem ser gravada, até o casal pagá-la ou corrigi-la com o valor do banco. A que recebe compras hoje e a
  * seguinte entram com o que devem somar no fechamento ([ProjecaoDaFatura]).
  *
@@ -140,7 +143,7 @@ class LancamentosViewModel(
     private val cadastros: CadastroRepository,
     private val repositorio: LancamentoRepository,
     private val ancoras: AncoraRepository,
-    private val recorrencias: RecorrenciaRepository,
+    recorrencias: RecorrenciaRepository,
     private val compras: CompraRepository,
     private val caixa: CaixaDeEntradaRepository,
     private val hoje: () -> LocalDate = LocalDate::now,
@@ -163,8 +166,7 @@ class LancamentosViewModel(
     /** A conta do último [EstadoLancamentos.Pronto] emitido. */
     private var uidDoPronto: String? = null
 
-    /** As recorrências com a geração em andamento, pelo id, para a mesma não ir duas vezes ao servidor. */
-    private val gerando = mutableSetOf<String>()
+    private val geracao = GeracaoDoPrevisto(recorrencias, hoje)
 
     /** Lê de novo a casa e os lançamentos, depois de a casa não ser achada ou de a leitura falhar. */
     fun tentarDeNovo() {
@@ -195,7 +197,8 @@ class LancamentosViewModel(
      * categoria.
      *
      * A fatura do cartão é gravada com o id dela, e daí em diante ocupa o lugar da soma das compras. A
-     * fatura que ainda é a soma das compras e chega sem mudança não é gravada.
+     * fatura que ainda é a soma das compras e chega sem mudança não é gravada, e a que chega só com a data trocada
+     * pede o valor do banco.
      *
      * @param valorDoBanco se a soma das compras já é o valor do banco. A fatura é gravada com ela, mesmo sem mudança.
      * @return o erro que impediu a gravação, ou `null` se ela foi feita. A recusa do servidor chega
@@ -206,7 +209,12 @@ class LancamentosViewModel(
         val limpo = lancamento.copy(descricao = lancamento.descricao.trim())
         val original = if (ehFatura(limpo)) {
             val fatura = pronto.faturas.firstOrNull { it.id == limpo.id } ?: return ErroLancamento.INDISPONIVEL
-            if (fatura.gravada == null && !valorDoBanco && limpo == fatura.derivada) return null
+            if (fatura.gravada == null && !valorDoBanco) {
+                if (limpo == fatura.derivada) return null
+                // Gravada, ela fica confirmada e deixa de seguir as compras: a data sozinha não basta para isso.
+                val soADataMudou = limpo.status == StatusLancamento.PREVISTO && limpo.valorCentavos == fatura.derivada.valorCentavos
+                if (soADataMudou) return ErroLancamento.FATURA_SEM_VALOR_DO_BANCO
+            }
             fatura.gravada
         } else {
             if (limpo.id.isEmpty()) null else pronto.lancamento(limpo.id) ?: return ErroLancamento.INDISPONIVEL
@@ -277,8 +285,8 @@ class LancamentosViewModel(
     }
 
     /**
-     * Dá baixa no previsto que o app aponta para [doBanco], o lançamento do aviso do banco, e avisa com a opção de
-     * desfazer. Sem previsto para ele, nada muda.
+     * Dá baixa no previsto que o app aponta para [doBanco], o lançamento do aviso do banco. Sem previsto para ele, nada
+     * muda. O resultado chega depois, em [aviso], com a opção de desfazer.
      */
     fun darBaixa(doBanco: Lancamento) {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return
@@ -333,12 +341,7 @@ class LancamentosViewModel(
         }
         val doMes = mes.flatMapLatest { m -> repositorio.doMes(hid, m).map { m to it } }
         val contasDaCasa = cadastros.contas(hid)
-        launch {
-            combine(recorrencias.todas(hid), contasDaCasa) { lista, contas -> lista to contas }
-                // O repositório registra a falha. Sem a geração, o fluxo de caixa continua.
-                .catch { }
-                .collect { (lista, contas) -> gerarPendentes(hid, lista, contas) }
-        }
+        launch { geracao.manter(hid, contasDaCasa) }
         val categoriasDaCasa = cadastros.categorias(hid)
         // O repositório registra a falha. Sem os lançamentos, a sugestão aprende só com as compras.
         val historico = repositorio.comCategoria(hid).catch { emit(emptyList()) }
@@ -393,16 +396,6 @@ class LancamentosViewModel(
             )
         }.collect { send(it) }
     }.catch { emit(EstadoLancamentos.Erro) }
-
-    /** Pede a geração de cada recorrência com previsto por nascer que ainda não está em andamento. */
-    private fun gerarPendentes(hid: String, lista: List<Recorrencia>, contas: List<Conta>) {
-        val dia = hoje()
-        for (r in lista) {
-            if (r.id in gerando || Recorrencias.aGerar(r, contas, dia) == null) continue
-            gerando += r.id
-            recorrencias.gerar(hid, r.id, contas, dia) { gerando -= r.id }
-        }
-    }
 
     /**
      * Os cartões da casa, as compras neles, as faturas que nascem delas, os lançamentos com categoria, a

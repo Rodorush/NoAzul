@@ -181,6 +181,8 @@ internal fun DialogoFatura(
                         stringResource(if (it == StatusLancamento.PREVISTO) R.string.lancamentos_previsto else R.string.lancamentos_realizado)
                     },
                 ) { statusEscolhido = it }
+                // Antes das compras: embaixo de uma lista longa, o erro fica fora da vista.
+                erro?.let { Text(mensagem(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 Rotulo(stringResource(R.string.faturas_compras))
                 if (fatura.itens.isEmpty()) {
                     Text(stringResource(R.string.faturas_sem_compras), style = MaterialTheme.typography.bodyMedium)
@@ -224,7 +226,6 @@ internal fun DialogoFatura(
                         modifier = Modifier.clickable { onAbrirCompra(compra.id) },
                     )
                 }
-                erro?.let { Text(mensagem(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {

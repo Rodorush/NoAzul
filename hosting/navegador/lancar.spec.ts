@@ -371,6 +371,18 @@ test.describe('a fatura', () => {
     await expect(marca).toHaveCount(0);
   });
 
+  test('a data sozinha não grava a fatura, que ficaria confirmada sem o valor do banco', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await abrir(page, 'Fatura Azul');
+    await preencher(page, { Data: '2026-12-29' });
+    await botao(page, 'Salvar').click();
+    await expect(painel(page)).toContainText('Para mudar a data, ponha o valor do banco.');
+    expect(Object.keys(await lancamentos())).toHaveLength(2);
+    await painel(page).getByLabel('É o valor do banco').check();
+    await salvar(page);
+    expect((await lancamentos())['fatura-azul-2026-12']).toEqual({ ...gravada, valorCentavos: -9000, data: '2026-12-29' });
+  });
+
   test('marcada como realizada antes do vencimento, sai hoje', async ({ page }) => {
     await entrar(page, 'Ana');
     await abrir(page, 'Fatura Azul');

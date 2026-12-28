@@ -11,7 +11,6 @@ import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
-import br.com.rodorush.noazul.lancamento.comBaixa
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +32,9 @@ internal class EdicaoDeLancamentos(
 
     /** Devolve o último apagado, ou o previsto e o lançamento da última baixa, na casa de onde saiu. */
     private var desfazerUltimo: (() -> Unit)? = null
+
+    /** Os ids dos lançamentos do aviso com a baixa a caminho do servidor. */
+    private val emBaixa = mutableSetOf<String>()
 
     fun avisar(aviso: AvisoLancamentos) {
         _aviso.value = aviso
@@ -101,13 +103,20 @@ internal class EdicaoDeLancamentos(
 
     /**
      * Dá baixa no [previsto] com o lançamento [doBanco], que veio do aviso: o previsto fica pago, com o dia e o valor
-     * dele, e ele sai. Avisa com a opção de desfazer, que devolve os dois.
+     * dele, e ele sai. O resultado chega depois, em [aviso]: a baixa dada oferece desfazer, que devolve os dois. O
+     * segundo pedido da mesma baixa, com o primeiro a caminho, não vale.
      */
     fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento) {
-        val aoFalhar = { avisar(AvisoLancamentos.FalhaAoSalvar) }
-        desfazerUltimo = { repositorio.trocar(hid, gravar = listOf(previsto, doBanco), apagar = emptyList(), aoFalhar) }
-        avisar(AvisoLancamentos.BaixaDada(previsto))
-        repositorio.trocar(hid, gravar = listOf(comBaixa(previsto, doBanco)), apagar = listOf(doBanco.id), aoFalhar)
+        if (!emBaixa.add(doBanco.id)) return
+        repositorio.darBaixa(hid, previsto, doBanco) { falha ->
+            emBaixa -= doBanco.id
+            if (falha == null) {
+                desfazerUltimo = { repositorio.desfazerBaixa(hid, previsto, doBanco) { avisar(AvisoLancamentos.FalhaAoSalvar) } }
+                avisar(AvisoLancamentos.BaixaDada(previsto))
+            } else {
+                avisar(AvisoLancamentos.BaixaNaoDada(falha))
+            }
+        }
     }
 
     /**

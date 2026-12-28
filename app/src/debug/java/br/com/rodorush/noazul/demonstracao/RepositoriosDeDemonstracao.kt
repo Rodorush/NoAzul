@@ -13,10 +13,12 @@ import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.CompraRepository
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.AncoraRepository
+import br.com.rodorush.noazul.lancamento.FalhaNaBaixa
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.lancamento.comBaixa
 import br.com.rodorush.noazul.recorrencia.FalhaAoSalvar
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
@@ -90,10 +92,16 @@ private class LancamentosDeDemonstracao(casa: CasaDeDemonstracao) : LancamentoRe
     override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) =
         lancamentos.update { lista -> lista.filter { it.id != id } }
 
-    override fun trocar(hid: String, gravar: List<Lancamento>, apagar: List<String>, aoFalhar: () -> Unit) {
-        val saem = apagar + gravar.map { it.id }
-        lancamentos.update { lista -> lista.filter { it.id !in saem } + gravar }
+    override fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoTerminar: (FalhaNaBaixa?) -> Unit) {
+        trocar(listOf(previsto.id, doBanco.id), listOf(comBaixa(previsto, doBanco)))
+        aoTerminar(null)
     }
+
+    override fun desfazerBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoFalhar: () -> Unit) =
+        trocar(listOf(previsto.id), listOf(previsto, doBanco))
+
+    private fun trocar(saem: List<String>, entram: List<Lancamento>) =
+        lancamentos.update { lista -> lista.filter { it.id !in saem } + entram }
 
     private fun filtrados(quais: (Lancamento) -> Boolean) = lancamentos.map { lista -> lista.filter(quais).sortedBy { it.data } }
 }

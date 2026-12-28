@@ -92,13 +92,33 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
         }
     }
 
-    override fun trocar(hid: String, gravar: List<Lancamento>, apagar: List<String>, aoFalhar: () -> Unit) {
-        val documentos = colecao(hid)
+    override fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoTerminar: (FalhaNaBaixa?) -> Unit) {
+        val refDoPrevisto = colecao(hid).document(previsto.id)
+        val refDoAviso = colecao(hid).document(doBanco.id)
+        val pago = comBaixa(previsto, doBanco)
+        db.runTransaction<Boolean> { t ->
+            // Na transação, toda leitura vem antes da primeira escrita.
+            val gravado = lancamentoDe(t.get(refDoPrevisto))
+            // Sem o do aviso, a tentativa anterior pode ter gravado sem a resposta chegar aqui.
+            if (!t.get(refDoAviso).exists()) return@runTransaction gravado == pago
+            if (gravado?.status != StatusLancamento.PREVISTO) return@runTransaction false
+            t.set(refDoPrevisto, camposDoLancamento(pago))
+            t.delete(refDoAviso)
+            true
+        }.addOnSuccessListener { feita ->
+            aoTerminar(if (feita) null else FalhaNaBaixa.MUDOU)
+        }.addOnFailureListener { e ->
+            Log.w(TAG, "darBaixa: falhou (${e::class.java.simpleName}, ${codigo(e)})")
+            val semConexao = (e as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.UNAVAILABLE
+            aoTerminar(if (semConexao) FalhaNaBaixa.SEM_CONEXAO else FalhaNaBaixa.RECUSADA)
+        }
+    }
+
+    override fun desfazerBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoFalhar: () -> Unit) {
         val lote = db.batch()
-        gravar.forEach { lote.set(documentos.document(it.id), camposDoLancamento(it)) }
-        apagar.forEach { lote.delete(documentos.document(it)) }
+        listOf(previsto, doBanco).forEach { lote.set(colecao(hid).document(it.id), camposDoLancamento(it)) }
         lote.commit().addOnFailureListener { e ->
-            Log.w(TAG, "trocar: falhou (${e::class.java.simpleName}, ${codigo(e)})")
+            Log.w(TAG, "desfazerBaixa: falhou (${e::class.java.simpleName}, ${codigo(e)})")
             aoFalhar()
         }
     }

@@ -1,34 +1,34 @@
 package br.com.rodorush.noazul.ui.lancamentos
 
 import br.com.rodorush.noazul.auth.Usuario
-import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
-import br.com.rodorush.noazul.caixadeentrada.Pendente
-import br.com.rodorush.noazul.caixadeentrada.StatusPendente
 import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.TipoConta
+import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
+import br.com.rodorush.noazul.caixadeentrada.Pendente
+import br.com.rodorush.noazul.caixadeentrada.StatusPendente
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.fluxo.SaldoDoDia
 import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.FalhaNaBaixa
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.recorrencia.Recorrencia
-import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
-import br.com.rodorush.noazul.sugestao.LugarConhecido
 import br.com.rodorush.noazul.recorrencia.RegraDoDia
-import br.com.rodorush.noazul.recorrencia.FalhaAoSalvar
+import br.com.rodorush.noazul.sugestao.LugarConhecido
 import br.com.rodorush.noazul.ui.AncoraRepositoryFalso
 import br.com.rodorush.noazul.ui.AuthRepositoryFalso
 import br.com.rodorush.noazul.ui.CadastroRepositoryFalso
 import br.com.rodorush.noazul.ui.CasaRepositoryFalso
 import br.com.rodorush.noazul.ui.CompraRepositoryFalso
 import br.com.rodorush.noazul.ui.LancamentoRepositoryFalso
+import br.com.rodorush.noazul.ui.RecorrenciaRepositoryFalso
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -40,8 +40,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -355,35 +355,37 @@ class LancamentosViewModelTest {
     )
 
     @Test
-    fun `a baixa paga o previsto com o aviso, e o desfazer devolve os dois`() = runTest(despachante) {
+    fun `a baixa espera o servidor, uma vez so, e o desfazer devolve os dois`() = runTest(despachante) {
         repositorio.lancamentos.value = listOf(luzDeJaneiro, avisoDaLuz)
         observar()
         assertEquals(mapOf("cap-x9" to luzDeJaneiro), pronto().baixas)
 
         viewModel.darBaixa(avisoDaLuz)
-        val paga = luzDeJaneiro.copy(
-            data = hoje, valorCentavos = -21_000, status = StatusLancamento.REALIZADO, categoria = "casa",
-        )
-        assertEquals(listOf(Triple("casa1", listOf(paga), listOf("cap-x9"))), repositorio.trocas)
+        viewModel.darBaixa(avisoDaLuz)
+        assertEquals(listOf(Triple("casa1", luzDeJaneiro, avisoDaLuz)), repositorio.baixas)
+        assertNull(viewModel.aviso.value)
+        repositorio.respostasDasBaixas.single()(null)
         assertEquals(AvisoLancamentos.BaixaDada(luzDeJaneiro), viewModel.aviso.value)
 
         viewModel.desfazer()
-        assertEquals(Triple("casa1", listOf(luzDeJaneiro, avisoDaLuz), emptyList<String>()), repositorio.trocas.last())
         viewModel.desfazer()
-        assertEquals(2, repositorio.trocas.size)
+        assertEquals(listOf(Triple("casa1", luzDeJaneiro, avisoDaLuz)), repositorio.baixasDesfeitas)
     }
 
     @Test
-    fun `a baixa recusada pelo servidor avisa, e o lancamento sem previsto nao muda nada`() = runTest(despachante) {
+    fun `a baixa que nao foi dada diz por que, nao tem desfazer e se pede de novo`() = runTest(despachante) {
         repositorio.lancamentos.value = listOf(luzDeJaneiro, avisoDaLuz)
         observar()
         viewModel.darBaixa(luzDeJaneiro)
-        assertNull(viewModel.aviso.value)
+        assertTrue(repositorio.baixas.isEmpty())
 
-        repositorio.recusar = true
-        viewModel.darBaixa(avisoDaLuz)
-        assertEquals(AvisoLancamentos.FalhaAoSalvar, viewModel.aviso.value)
-        assertTrue(repositorio.trocas.isEmpty())
+        FalhaNaBaixa.entries.forEachIndexed { i, falha ->
+            viewModel.darBaixa(avisoDaLuz)
+            repositorio.respostasDasBaixas[i](falha)
+            assertEquals(AvisoLancamentos.BaixaNaoDada(falha), viewModel.aviso.value)
+        }
+        viewModel.desfazer()
+        assertTrue(repositorio.baixasDesfeitas.isEmpty())
     }
 
     @Test
@@ -842,6 +844,25 @@ class LancamentosViewModelTest {
         assertEquals(listOf("casa1" to derivada), repositorio.salvos)
     }
 
+    @Test
+    fun `a data sozinha nao grava a fatura, que ficaria confirmada sem o valor do banco`() = runTest(despachante) {
+        comCompras(feira)
+        observar()
+        val adiada = faturaDeDezembro().derivada.let { it.copy(data = it.data.plusDays(1)) }
+
+        assertEquals(ErroLancamento.FATURA_SEM_VALOR_DO_BANCO, viewModel.salvar(adiada))
+        assertTrue(repositorio.salvos.isEmpty())
+
+        assertNull(viewModel.salvar(adiada, valorDoBanco = true))
+        val gravada = adiada.copy(valorCentavos = -12_500)
+        assertNull(viewModel.salvar(gravada))
+        repositorio.lancamentos.value = listOf(gravada)
+        // A gravada já tem o valor do banco, e a data dela muda à vontade.
+        val antes = gravada.copy(data = gravada.data.minusDays(2))
+        assertNull(viewModel.salvar(antes))
+        assertEquals(listOf(adiada, gravada, antes), repositorio.salvos.map { it.second })
+    }
+
     /** 20 dias de compras até hoje, 16/12: R$ 200,00, ou R$ 10,00 por dia. Faltam 3 dias, de 17 a 19/12. */
     private val doCicloAberto = Compra("c0", "nu", LocalDate.of(2026, 11, 27), "Mercado", -20_000)
 
@@ -1084,26 +1105,6 @@ class LancamentosViewModelTest {
         assertEquals(listOf("m1"), pronto().lancamentos.map { it.id })
         assertEquals(1, pronto().lugares.para(feira.descricao).size)
         assertTrue(pronto().lugares.para(mercado.descricao).isEmpty())
-    }
-
-    /** As recorrências, as mesmas para todas as casas. A geração fica pendente até o teste terminá-la. */
-    private class RecorrenciaRepositoryFalso : RecorrenciaRepository {
-        data class Geracao(val hid: String, val id: String, val contas: List<Conta>, val hoje: LocalDate, val aoTerminar: () -> Unit)
-
-        val lista = MutableStateFlow<List<Recorrencia>>(emptyList())
-        val geracoes = mutableListOf<Geracao>()
-        var falharLeitura = false
-
-        override fun todas(hid: String): Flow<List<Recorrencia>> = flow {
-            if (falharLeitura) throw IllegalStateException("leitura falhou")
-            lista.collect { emit(it) }
-        }
-
-        override fun salvar(hid: String, recorrencia: Recorrencia, hoje: LocalDate, aoFalhar: (FalhaAoSalvar) -> Unit) = Unit
-
-        override fun gerar(hid: String, id: String, contas: List<Conta>, hoje: LocalDate, aoTerminar: () -> Unit) {
-            geracoes += Geracao(hid, id, contas, hoje, aoTerminar)
-        }
     }
 
     /** As capturas pendentes, as mesmas para todas as casas. O fluxo de caixa só as conta. */

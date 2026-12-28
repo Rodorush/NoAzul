@@ -417,4 +417,5 @@ internal fun mensagem(erro: ErroLancamento): String = when (erro) {
     ErroLancamento.RECORRENCIA_IMUTAVEL -> stringResource(R.string.lancamentos_erro_recorrencia)
     ErroLancamento.INDISPONIVEL -> stringResource(R.string.lancamentos_erro_indisponivel)
     ErroLancamento.CARTAO_INVALIDO -> stringResource(R.string.lancamentos_erro_cartao)
+    ErroLancamento.FATURA_SEM_VALOR_DO_BANCO -> stringResource(R.string.faturas_erro_so_a_data)
 }

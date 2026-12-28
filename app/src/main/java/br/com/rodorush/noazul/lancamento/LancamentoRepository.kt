@@ -4,6 +4,18 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 
+/** Por que a baixa no previsto não foi dada. */
+enum class FalhaNaBaixa {
+    /** Sem rede: a baixa precisa do servidor. */
+    SEM_CONEXAO,
+
+    /** O previsto já foi pago ou apagado, ou o lançamento do aviso já saiu. */
+    MUDOU,
+
+    /** O servidor recusou a gravação. */
+    RECUSADA,
+}
+
 /** Os lançamentos da casa. */
 interface LancamentoRepository {
 
@@ -55,10 +67,19 @@ interface LancamentoRepository {
     fun apagar(hid: String, id: String, aoFalhar: () -> Unit)
 
     /**
-     * Grava inteiros os lançamentos [gravar] da casa [hid], que já têm id, e apaga os de id [apagar], tudo ou nada.
-     * Serve à baixa do previsto e ao desfazer dela. Não espera o servidor, como [salvar].
+     * Dá baixa no [previsto] da casa [hid] com o lançamento [doBanco], que veio do aviso ([comBaixa]), numa transação:
+     * relê os dois no servidor, grava o previsto pago e apaga o do aviso, tudo ou nada. Assim o previsto que outro
+     * aparelho ou outro aviso já pagou não é pago de novo por cima. Sem rede, a transação falha, e nada é gravado.
+     *
+     * @param aoTerminar chamado com o motivo se nada foi gravado, ou com `null` se a baixa foi dada.
+     */
+    fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoTerminar: (FalhaNaBaixa?) -> Unit)
+
+    /**
+     * Desfaz a baixa: o [previsto] volta a ser como era, e o lançamento [doBanco] volta à lista, tudo ou nada. Não
+     * espera o servidor, como [salvar].
      *
      * @param aoFalhar chamado se o servidor recusar. A lista então volta ao que era.
      */
-    fun trocar(hid: String, gravar: List<Lancamento>, apagar: List<String>, aoFalhar: () -> Unit)
+    fun desfazerBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoFalhar: () -> Unit)
 }

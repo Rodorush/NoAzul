@@ -63,7 +63,7 @@ val appModule = module {
     viewModelOf(::CadastrosViewModel)
     // Sem o viewModelOf: o dia de hoje fica no valor padrão do construtor.
     viewModel { LancamentosViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
-    viewModel { RelatoriosViewModel(get(), get(), get(), get(), get(), get()) }
+    viewModel { RelatoriosViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel { RecorrenciasViewModel(get(), get(), get(), get()) }
     viewModel { CaixaDeEntradaViewModel(get(), get(), get(), get()) }
 }

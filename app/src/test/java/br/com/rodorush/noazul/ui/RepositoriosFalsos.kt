@@ -13,10 +13,14 @@ import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.CompraRepository
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.AncoraRepository
+import br.com.rodorush.noazul.lancamento.FalhaNaBaixa
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.recorrencia.FalhaAoSalvar
+import br.com.rodorush.noazul.recorrencia.Recorrencia
+import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
@@ -57,7 +61,13 @@ internal class LancamentoRepositoryFalso : LancamentoRepository {
     val salvos = mutableListOf<Pair<String, Lancamento>>()
     val apagados = mutableListOf<Pair<String, String>>()
     /** O que cada troca gravou e apagou, na ordem. */
-    val trocas = mutableListOf<Triple<String, List<Lancamento>, List<String>>>()
+
+    /** As baixas pedidas e as desfeitas: a casa, o previsto e o lançamento do aviso. */
+    val baixas = mutableListOf<Triple<String, Lancamento, Lancamento>>()
+    val baixasDesfeitas = mutableListOf<Triple<String, Lancamento, Lancamento>>()
+
+    /** Responde às baixas pedidas, na ordem delas. A baixa fica a caminho até o teste chamá-la. */
+    val respostasDasBaixas = mutableListOf<(FalhaNaBaixa?) -> Unit>()
     var falharLeitura = false
     var falharHistorico = false
 
@@ -101,8 +111,13 @@ internal class LancamentoRepositoryFalso : LancamentoRepository {
         if (recusar) aoFalhar() else apagados += hid to id
     }
 
-    override fun trocar(hid: String, gravar: List<Lancamento>, apagar: List<String>, aoFalhar: () -> Unit) {
-        if (recusar) aoFalhar() else trocas += Triple(hid, gravar, apagar)
+    override fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoTerminar: (FalhaNaBaixa?) -> Unit) {
+        baixas += Triple(hid, previsto, doBanco)
+        respostasDasBaixas += aoTerminar
+    }
+
+    override fun desfazerBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoFalhar: () -> Unit) {
+        if (recusar) aoFalhar() else baixasDesfeitas += Triple(hid, previsto, doBanco)
     }
 }
 
@@ -138,5 +153,25 @@ internal class AncoraRepositoryFalso : AncoraRepository {
 
     override fun gravar(hid: String, ancoras: List<Ancora>, aoFalhar: () -> Unit) {
         if (recusar) aoFalhar() else gravadas += hid to ancoras
+    }
+}
+
+/** As recorrências, as mesmas para todas as casas. A geração fica pendente até o teste terminá-la. */
+internal class RecorrenciaRepositoryFalso : RecorrenciaRepository {
+    data class Geracao(val hid: String, val id: String, val contas: List<Conta>, val hoje: LocalDate, val aoTerminar: () -> Unit)
+
+    val lista = MutableStateFlow<List<Recorrencia>>(emptyList())
+    val geracoes = mutableListOf<Geracao>()
+    var falharLeitura = false
+
+    override fun todas(hid: String): Flow<List<Recorrencia>> = flow {
+        if (falharLeitura) throw IllegalStateException("leitura falhou")
+        lista.collect { emit(it) }
+    }
+
+    override fun salvar(hid: String, recorrencia: Recorrencia, hoje: LocalDate, aoFalhar: (FalhaAoSalvar) -> Unit) = Unit
+
+    override fun gerar(hid: String, id: String, contas: List<Conta>, hoje: LocalDate, aoTerminar: () -> Unit) {
+        geracoes += Geracao(hid, id, contas, hoje, aoTerminar)
     }
 }

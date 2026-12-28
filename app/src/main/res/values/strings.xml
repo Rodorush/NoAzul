@@ -176,6 +176,8 @@
     <!-- O previsto e o dia dele. -->
     <string name="baixa_sugerida">Dar baixa em %1$s de %2$s?</string>
     <string name="baixa_dada">Baixa dada em %1$s.</string>
+    <string name="baixa_mudou">O previsto ou o lançamento do aviso mudou em outro aparelho. Nada foi salvo.</string>
+    <string name="baixa_sem_conexao">Sem conexão, a baixa não foi dada. Ela precisa de rede, para não pagar duas vezes o mesmo previsto.</string>
     <string name="lancamentos_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui muda só a categoria.</string>
     <string name="compras_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui mudam só a categoria e o estorno.</string>
     <string name="lancamentos_importado">Veio da planilha. Data, valor e status se corrigem nela, e aqui muda só a categoria.</string>
@@ -224,6 +226,7 @@
         <item quantity="other">Projetada em %1$s até fechar: %2$s por dia nos %3$d dias do ciclo.</item>
     </plurals>
     <string name="faturas_valor_do_banco">É o valor do banco</string>
+    <string name="faturas_erro_so_a_data">Para mudar a data, ponha o valor do banco. Se ele é esta soma, marque \"É o valor do banco\".</string>
     <string name="faturas_valor_do_banco_dica">Confirma a fatura com esta soma, e a compra nova não a muda mais.</string>
     <string name="faturas_valor_gravado">Valor gravado: a compra nova e o estorno deste ciclo não mudam mais a fatura. As compras somam %1$s.</string>
     <string name="faturas_compras">Compras</string>

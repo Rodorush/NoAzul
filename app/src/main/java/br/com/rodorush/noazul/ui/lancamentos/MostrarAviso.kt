@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import br.com.rodorush.noazul.R
+import br.com.rodorush.noazul.lancamento.FalhaNaBaixa
 import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
 
 /** Mostra o [aviso] na barra de baixo, com o Desfazer no que apagou alguma coisa e na baixa. */
@@ -21,6 +22,11 @@ internal fun MostrarAviso(aviso: AvisoLancamentos?, barra: SnackbarHostState, on
         is AvisoLancamentos.CompraApagada -> stringResource(R.string.lancamentos_compra_apagada)
         is AvisoLancamentos.VoltouAsCompras -> stringResource(R.string.faturas_voltou_as_compras)
         is AvisoLancamentos.BaixaDada -> stringResource(R.string.baixa_dada, aviso.previsto.descricao)
+        is AvisoLancamentos.BaixaNaoDada -> when (aviso.falha) {
+            FalhaNaBaixa.SEM_CONEXAO -> stringResource(R.string.baixa_sem_conexao)
+            FalhaNaBaixa.MUDOU -> stringResource(R.string.baixa_mudou)
+            FalhaNaBaixa.RECUSADA -> stringResource(R.string.lancamentos_falha_ao_salvar)
+        }
         is AvisoLancamentos.NaoRealizado -> mensagem(aviso.erro)
         null -> null
     }

@@ -16,7 +16,7 @@ import { useEnvio } from '../comum/useEnvio.ts';
 import { reais } from '../formatos.ts';
 import { type SugestaoNaTela, sugestoesPara } from './sugestoes.ts';
 import { FaixaDeSugestoes } from './Sugestoes.tsx';
-import { textoDaProjecao, textoDasDatas, textoDoItem, textoDoValor } from './textos.ts';
+import { SO_A_DATA_DA_FATURA, textoDaProjecao, textoDasDatas, textoDoItem, textoDoValor } from './textos.ts';
 
 type Props = {
   fatura: Fatura;
@@ -73,6 +73,8 @@ export function PainelDaFatura(props: Props) {
     const nova: Lancamento = { ...atual, valorCentavos: 0 - centavos, data, status };
     // Sem mudança, a fatura continua a soma das compras, em vez de ficar gravada com ela.
     if (iguais(nova, atual) && !(confirma && doBanco)) return aoFechar();
+    // Gravada, ela fica confirmada e deixa de seguir as compras: a data sozinha não basta para isso.
+    if (confirma && !doBanco) return recusar(SO_A_DATA_DA_FATURA);
     const impedimento = validarLancamento(nova, casa, gravada, hojeNoAparelho());
     if (impedimento !== null) return recusar(textoDoErro(impedimento));
     const item: Item = { parte: 'lancamentos', valor: nova };

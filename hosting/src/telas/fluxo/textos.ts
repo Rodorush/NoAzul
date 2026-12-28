@@ -116,6 +116,9 @@ export function textoDoValor(fatura: Fatura): string {
   return `Valor gravado: a compra nova e o estorno deste ciclo não mudam mais a fatura. As compras somam ${soma}.`;
 }
 
+/** O que impede de salvar a fatura que é a soma das compras só com a data trocada. */
+export const SO_A_DATA_DA_FATURA = 'Para mudar a data, ponha o valor do banco. Se ele é esta soma, marque "É o valor do banco".';
+
 /** Quanto a fatura deve somar no fechamento, ou `null` se ela não tem projeção. */
 export function textoDaProjecao({ projecao }: Fatura): string | null {
   if (projecao === null) return null;

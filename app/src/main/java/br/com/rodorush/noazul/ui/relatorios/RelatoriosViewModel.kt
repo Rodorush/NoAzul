@@ -16,6 +16,8 @@ import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.SaldoDoMes
+import br.com.rodorush.noazul.recorrencia.GeracaoDoPrevisto
+import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
 import br.com.rodorush.noazul.relatorio.Relatorio
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import br.com.rodorush.noazul.ui.lancamentos.AvisoLancamentos
@@ -28,14 +30,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 sealed interface EstadoRelatorios {
     data object Carregando : EstadoRelatorios
@@ -62,7 +64,8 @@ sealed interface EstadoRelatorios {
 
 /**
  * O relatório de um mês da casa de quem está logado, a partir do mês de hoje, e o que se categoriza por ele. Lê
- * todos os lançamentos da casa, e só enquanto a tela está à vista.
+ * todos os lançamentos da casa, e só enquanto a tela está à vista. Nesse tempo, nasce também o previsto das recorrências
+ * ([GeracaoDoPrevisto]).
  *
  * @param hoje o dia de hoje, trocado nos testes.
  */
@@ -74,12 +77,17 @@ class RelatoriosViewModel(
     private val repositorio: LancamentoRepository,
     private val ancoras: AncoraRepository,
     private val compras: CompraRepository,
+    recorrencias: RecorrenciaRepository,
     private val hoje: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
 
     private val tentativas = MutableStateFlow(0)
     private val mes = MutableStateFlow(YearMonth.from(hoje()))
     private val edicao = EdicaoDeLancamentos(repositorio, compras, hoje)
+    private val geracao = GeracaoDoPrevisto(recorrencias, hoje)
+
+    /** A conta do último [EstadoRelatorios.Pronto] emitido. */
+    private var uidDoPronto: String? = null
 
     val aviso: StateFlow<AvisoLancamentos?> = edicao.aviso
 
@@ -130,13 +138,17 @@ class RelatoriosViewModel(
 
     fun avisoVisto() = edicao.avisoVisto()
 
-    private fun daConta(uid: String): Flow<EstadoRelatorios> = flow<EstadoRelatorios> {
+    private fun daConta(uid: String): Flow<EstadoRelatorios> = channelFlow {
+        // Na volta à tela, o relatório lido continua à vista até o novo. O da outra conta não: ele é de outra casa.
+        if (uidDoPronto != uid || estado.value !is EstadoRelatorios.Pronto) send(EstadoRelatorios.Carregando)
         val hid = casas.casaDe(uid)
         if (hid == null) {
-            emit(EstadoRelatorios.SemCasa)
-            return@flow
+            send(EstadoRelatorios.SemCasa)
+            return@channelFlow
         }
-        val doCadastro = combine(cadastros.contas(hid), cadastros.cartoes(hid), cadastros.categorias(hid)) { contas, cartoes, categorias ->
+        val contasDaCasa = cadastros.contas(hid)
+        launch { geracao.manter(hid, contasDaCasa) }
+        val doCadastro = combine(contasDaCasa, cadastros.cartoes(hid), cadastros.categorias(hid)) { contas, cartoes, categorias ->
             Cadastros(contas = contas, cartoes = cartoes, categorias = categorias)
         }
         val lidos = combine(repositorio.todos(hid), compras.todas(hid), ancoras.todas(hid), doCadastro) { lancamentos, lista, a, c ->
@@ -157,7 +169,10 @@ class RelatoriosViewModel(
                 )
             }
         }
-        emitAll(combine(lidos, mes) { prontoEm, m -> prontoEm(m) })
+        combine(lidos, mes) { prontoEm, m -> prontoEm(m) }.collect {
+            uidDoPronto = uid
+            send(it)
+        }
     }.catch { emit(EstadoRelatorios.Erro) }
 
     private companion object {
