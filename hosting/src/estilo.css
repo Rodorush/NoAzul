@@ -637,6 +637,11 @@ tbody tr {
     min-width: 7em;
     overflow-wrap: anywhere;
   }
+
+  /* Cabe "a receber" numa linha. O "entre contas" quebra em duas quando a tabela aperta. */
+  .situacao {
+    min-width: 5.5em;
+  }
 }
 
 /* Cada linha como a do app: a descrição e o detalhe à esquerda, o valor e o saldo à direita. */

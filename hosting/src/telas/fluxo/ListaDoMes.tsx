@@ -136,7 +136,7 @@ function Linha({ linha, sugestao, baixa, gravando, aoAbrir, aoRealizar, aoAceita
       <td role="cell" className="larga media">
         {linha.conta}
       </td>
-      <td role="cell" className="larga curta">
+      <td role="cell" className="larga situacao">
         {linha.situacao}
       </td>
       <td role="cell" className="numero valor">

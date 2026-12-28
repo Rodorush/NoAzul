@@ -58,7 +58,13 @@ async function abrirOMes(page: Page, mes: string) {
 
 /** Confere cada linha da tabela: a descrição, a situação, o valor e o saldo. */
 async function conferirOFluxo(page: Page, { anterior, linhas: esperadas }: Fluxo) {
-  const situacoes: Record<string, string> = { aReceber: 'a receber', recebido: 'recebido', aPagar: 'a pagar', pago: 'pago' };
+  const situacoes: Record<string, string> = {
+    aReceber: 'a receber',
+    recebido: 'recebido',
+    aPagar: 'a pagar',
+    pago: 'pago',
+    entreContas: 'entre contas',
+  };
   await expect(linhas(page)).toHaveCount(esperadas.length + 1);
   await expect(linhas(page).first()).toHaveText(`Saldo anterior${reais(anterior)}`);
   for (const [i, [id, valor, saldo, coluna]] of esperadas.entries()) {
