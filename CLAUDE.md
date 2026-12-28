@@ -33,12 +33,17 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - O lançamento aponta para uma subcategoria ou só para a categoria.
    - Relatórios, médias e orçamento por categoria somam as subcategorias dela.
    - A sugestão automática propõe o nível mais fundo que o histórico sustenta.
+8. **O relatório do mês soma as receitas e as despesas por categoria, com o previsto junto**, e cada coisa conta uma vez. Ele existe só na página web.
+   - A compra no cartão conta no mês em que foi feita, e a parcelada, uma parcela por mês a partir dele. A estornada não conta.
+   - A fatura não conta. Da que tem o valor do banco, entra a diferença para as compras, no mês em que é paga.
+   - A transferência não conta. A estimativa da fatura aberta também não, porque não tem categoria.
+   - A média é a dos meses encerrados, até 6, sem o primeiro mês da casa, que começou no meio.
 
 ## Convenções
 
 - **Dinheiro em centavos, `Long`**, com sinal. Nunca `Double` ou `Float` para valor. Na página web, `number` inteiro, e divisão só pela `dividir` (`hosting/src/regras/centavos.ts`), que corta a fração como o `Long`.
 - **Dia sem hora.** Na página web, o dia é o texto "AAAA-MM-DD" do Firestore, com a conta em `hosting/src/regras/dias.ts`. Nunca um `Date` no fuso do navegador, com uma exceção: o "hoje" sai do relógio do aparelho, pela `hojeNoAparelho` do mesmo arquivo.
-- **Regra que existe no app e na página** (`hosting/src/regras/`) muda nos dois lados e em `casos/` na mesma mudança. O caso vem primeiro, numa casa inventada, com o resultado calculado à parte. Regra que nenhum caso exercita pode divergir sem aviso.
+- **Regra que existe no app e na página** (`hosting/src/regras/`) muda nos dois lados e em `casos/` na mesma mudança. O caso vem primeiro, numa casa inventada, com o resultado calculado à parte. Regra que nenhum caso exercita pode divergir sem aviso. A que existe só na página, como a do relatório, tem os casos no `.test.ts` dela: o app lê tudo o que está em `casos/`.
 - **Dado financeiro real nunca entra no repositório**: planilha, notificações capturadas, extratos, nomes e valores da família.
   - Fixtures de teste são sintéticas ou anonimizadas.
   - Captura de tela que entra no repositório sai da demonstração do build debug (`app/src/debug/`), nunca da casa do casal.

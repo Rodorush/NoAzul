@@ -35,7 +35,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento. Por enquanto, o app Android faz login com Google e coleta as notificações dos apps de banco, e uma Cloud Function as lança: a compra no crédito vai para a fatura do cartão, e o débito e o Pix, para a conta. O app também lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. A versão web, em construção, mostra o fluxo de caixa do mês, lança, edita e apaga à mão, resolve a caixa de entrada, confere os saldos, sugere a categoria, completa a descrição com os lugares já usados e tem os cadastros e as recorrências. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento. Por enquanto, o app Android faz login com Google e coleta as notificações dos apps de banco, e uma Cloud Function as lança: a compra no crédito vai para a fatura do cartão, e o débito e o Pix, para a conta. O app também lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. A versão web, em construção, mostra o fluxo de caixa do mês, lança, edita e apaga à mão, resolve a caixa de entrada, confere os saldos, sugere a categoria, completa a descrição com os lugares já usados, soma as receitas e as despesas por categoria e tem os cadastros e as recorrências. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -146,7 +146,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Lançamento da planilha:** vem do import ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)), com a marca "planilha". Ele espelha a planilha. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
 - O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas. A transferência é gravada na conta do lado do fluxo de caixa, com a outra em `contraConta`, e o valor leva o sinal dessa conta: o aporte é negativo, e o resgate, positivo (`lancamento/Transferencia.kt`).
 - Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
-- **No navegador:** a mesma tela, com os mesmos números, ao lado das [Recorrências](#recorrências) e dos [Cadastros](#cadastros) no menu do topo: as contas com o saldo de hoje no banco, os avisos, o mês e a fatura. O que muda no celular aparece sem recarregar.
+- **No navegador:** a mesma tela, com os mesmos números, ao lado dos [Relatórios](#relatórios), das [Recorrências](#recorrências) e dos [Cadastros](#cadastros) no menu do topo: as contas com o saldo de hoje no banco, os avisos, o mês e a fatura. O que muda no celular aparece sem recarregar.
   - O botão Adicionar, o clique na linha, o ✓ e o Desfazer fazem o mesmo que no app, com as mesmas regras para o que veio do push e da planilha. O lançamento novo vem com a data de hoje ou, noutro mês, com o dia 1 dele.
   - Na tela larga, a lista é uma tabela, e o formulário e a fatura abrem num painel ao lado. Na estreita, a linha é como a do app, o painel ocupa a tela, e o Voltar do aparelho fecha um por vez.
   - O clique fora do painel não fecha o formulário, para não perder o que foi digitado. Fecham o Cancelar, o Esc e o Voltar.
@@ -191,6 +191,17 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - O clique fora fecha o painel só enquanto nada foi digitado.
   - Os saldos são gravados todos juntos, ou nenhum. Se a gravação falha, a tela diz por quê, e o que foi digitado continua lá.
   - Se a conta que se confere sai do fluxo de caixa em outro aparelho, a tela diz isso e não salva.
+
+### Relatórios
+- Só no navegador, na tela Relatórios do menu: as receitas, as despesas e a sobra de um mês, e uma linha por categoria, da maior para a menor, com a média dos meses anteriores ao lado. O mês é o mesmo do fluxo de caixa.
+- **O que conta, uma vez só** (`hosting/src/regras/relatorio.ts`):
+  - A receita e a despesa, no mês da data. O previsto soma junto, também o atrasado, e a tela diz quanto dele há na soma.
+  - A compra no cartão, no mês em que foi feita. A parcelada conta uma parcela por mês a partir dele, com o resto dos centavos na primeira. A estornada não conta em mês nenhum.
+  - A fatura não conta, porque as compras dela já contam. Da que tem o valor do banco, entra só a diferença para as compras, na linha "Fatura sem compra lançada", no mês em que é paga. Quando o banco cobra menos que as compras, a diferença é negativa.
+  - A transferência, com o aporte, o resgate e o saque, não conta: não é gasto nem ganho.
+- **A média** é a dos meses que já acabaram, até 6. O primeiro mês da casa, que é o da primeira captura ou do primeiro lançamento da planilha, fica de fora, porque começou no meio.
+- **Tocar numa categoria** mostra quanto ela somou no mês e em cada um dos 6 anteriores, as subcategorias e os lançamentos e compras de cada uma. Tocar num deles abre o formulário, e a categoria escolhida ali muda o relatório na hora. Tocar num total mostra o mês a mês dele.
+- A categoria sem nada no mês aparece com zero, se teve algo num dos 6 anteriores. A arquivada continua com o que já tem.
 
 ### Recorrências
 - O salário, o aluguel e as contas de todo mês, com valor, descrição e, opcionais, conta do fluxo de caixa e categoria, como no lançamento. Só receita e despesa se repetem, com valor fixo.
@@ -470,8 +481,8 @@ NoAzul/
 │   │   ├── firebase.ts           A configuração, o cache só em memória e os emuladores
 │   │   ├── sessao/               Login, busca da casa e a escolha da tela
 │   │   ├── casa/                 Leitura da casa ao vivo, uma escuta por coleção, a gravação e a geração do previsto
-│   │   ├── regras/               Saldo, faturas, menor saldo, saldo no banco, lançamento, recorrências e cadastros, com os mesmos resultados do app
-│   │   ├── telas/                Uma tela por situação, com `fluxo/`, `recorrencias/`, `cadastros/` e o que elas usam em `comum/`
+│   │   ├── regras/               Saldo, faturas, menor saldo, saldo no banco, lançamento, recorrências e cadastros, com os mesmos resultados do app, e o relatório, só daqui
+│   │   ├── telas/                Uma tela por situação, com `fluxo/`, `relatorios/`, `recorrencias/`, `cadastros/`, o formulário em `lancamento/` e o que elas usam em `comum/`
 │   │   └── estilo.css            As cores do app, no claro e no escuro
 │   ├── navegador/                Testes com navegador, nos emuladores
 │   └── public/                   Ícone e robots.txt
@@ -574,7 +585,7 @@ O teste de aceitação do saldo projetado confere, em cada aba da planilha real,
 node scripts/planilha.mjs dados-reais/planilha.xlsx --json dados-reais/planilha.json
 ```
 
-O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar outra vez. O `npm test` do `hosting/` faz a mesma conferência com as regras da página.
+O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar outra vez. O `npm test` do `hosting/` faz a mesma conferência com as regras da página, e confere também as receitas e as despesas do relatório de cada aba.
 
 ### Casos do app e da página
 
@@ -718,6 +729,8 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
 - O realizado sem conta que a conferência de todas já descontou, por ser do dia dela, deixa o total errado pelo valor dele se depois ganhar uma conta e ela for conferida sozinha. O saldo da conta fica certo, e a conferência seguinte de todas acerta o total. A conferência de uma conta não o lista, mas ele pode voltar à lista quando os sem conta daquele dia mudam depois da de todas, como um que ganha a conta ou outro que entra: o app compara só a soma deles.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
+- Os relatórios existem só na página. A compra que ainda vai ser feita não entra neles, nem como estimativa, e por isso o mês corrente cresce até acabar.
+- O relatório e o fluxo de caixa do mesmo mês não dão o mesmo total: um conta a compra no mês em que foi feita, e o outro, a fatura no mês em que vence.
 - A página web precisa de internet: sem cópia dos dados no navegador, ela não abre a casa nem grava sem rede. Se a conexão cai com ela aberta, os números ficam, com o aviso de que são de antes.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.
