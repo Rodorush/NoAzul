@@ -7,10 +7,11 @@ import type { Casa } from '../../regras/modelos.ts';
 import type { Pendente } from '../../regras/pendente.ts';
 import { type Sugestao, sugerida } from '../../regras/sugestaoDeCategoria.ts';
 import { PARCELAS_MAX, validarCompra, validarLancamento } from '../../regras/validacao.ts';
+import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
 import { CampoDaDescricao, CampoDeData, CampoDeTexto, CampoDoValor, Escolha, Marca, Selecao, STATUS } from '../comum/campos.tsx';
 import { dataValida } from '../comum/datas.ts';
 import { type Alvo, textoDoErro, textoDoErroDaCompra, textoSumiu } from '../comum/mensagens.ts';
-import { opcoesDeCategoria, opcoesDeConta } from '../comum/opcoes.ts';
+import { type Nomes, opcoesDeCategoria, opcoesDeConta } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
 import {
@@ -25,8 +26,7 @@ import {
   soCategoria,
   statusDe,
 } from './formulario.ts';
-import { BotaoDaSugestao } from './Sugestoes.tsx';
-import { type Nomes, TEXTO_DO_TIPO, textoDasParcelas, textoDoEstorno, textoDoLugar } from './textos.ts';
+import { TEXTO_DO_TIPO, textoDasParcelas, textoDoEstorno, textoDoLugar } from './textos.ts';
 
 type Props = {
   /** O id do documento. O novo já nasce com ele, para salvar de novo não criar outro. */

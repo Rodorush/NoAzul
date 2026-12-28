@@ -1,4 +1,4 @@
-import type { Categoria, Conta } from '../../regras/modelos.ts';
+import type { Casa, Categoria, Conta } from '../../regras/modelos.ts';
 import type { Opcao } from './campos.tsx';
 
 /* As contas e as categorias da casa como os formulários as oferecem, e os nomes delas. */
@@ -9,6 +9,24 @@ export const DESCONHECIDO = '(não encontrado)';
 export function nomesDasCategorias(categorias: readonly Categoria[]): Map<string, string> {
   const porId = new Map(categorias.map((c) => [c.id, c.nome]));
   return new Map(categorias.map((c) => [c.id, c.mae === null ? c.nome : `${porId.get(c.mae) ?? DESCONHECIDO} › ${c.nome}`]));
+}
+
+/** O nome das contas, dos cartões e das categorias pelo id. */
+export type Nomes = {
+  conta: (id: string | null) => string;
+  cartao: (id: string | null) => string | null;
+  categoria: (id: string | null) => string | null;
+};
+
+export function nomesDe({ contas, cartoes, categorias }: Pick<Casa, 'contas' | 'cartoes' | 'categorias'>): Nomes {
+  const porConta = new Map(contas.map((c) => [c.id, c.nome]));
+  const porCartao = new Map(cartoes.map((c) => [c.id, c.nome]));
+  const porCategoria = nomesDasCategorias(categorias);
+  return {
+    conta: (id) => (id === null ? 'Sem conta' : (porConta.get(id) ?? DESCONHECIDO)),
+    cartao: (id) => (id === null ? null : (porCartao.get(id) ?? null)),
+    categoria: (id) => (id === null ? null : (porCategoria.get(id) ?? null)),
+  };
 }
 
 /** As contas ativas do fluxo de caixa, de qualquer tipo, mais a [atual] se foi arquivada ou saiu do fluxo. */

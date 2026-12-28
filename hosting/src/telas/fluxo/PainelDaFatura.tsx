@@ -6,15 +6,17 @@ import type { Fatura } from '../../regras/faturas.ts';
 import type { Casa, Compra, Lancamento } from '../../regras/modelos.ts';
 import type { Sugestao } from '../../regras/sugestaoDeCategoria.ts';
 import { iguais, validarLancamento } from '../../regras/validacao.ts';
+import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
 import { CampoDeData, CampoDoValor, Escolha, STATUS } from '../comum/campos.tsx';
 import { dataValida } from '../comum/datas.ts';
 import { textoDoErro } from '../comum/mensagens.ts';
+import type { Nomes } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
 import { reais } from '../formatos.ts';
 import { type SugestaoNaTela, sugestoesPara } from './sugestoes.ts';
-import { BotaoDaSugestao, FaixaDeSugestoes } from './Sugestoes.tsx';
-import { type Nomes, textoDaProjecao, textoDasDatas, textoDoItem, textoDoValor } from './textos.ts';
+import { FaixaDeSugestoes } from './Sugestoes.tsx';
+import { textoDaProjecao, textoDasDatas, textoDoItem, textoDoValor } from './textos.ts';
 
 type Props = {
   fatura: Fatura;

@@ -178,18 +178,20 @@ export function itensDe(compra: Compra, cartao: Cartao): ItemNoMes[] {
   ];
 }
 
-/**
- * As parcelas da [compra], cada uma com o mês da fatura dela. O valor de cada uma é a compra dividida pelas
- * parcelas, e o resto dos centavos vai na primeira.
- */
+/** O valor de cada parcela da compra: ela dividida pelas parcelas, com o resto dos centavos na primeira. */
+export function valoresDasParcelas({ valorCentavos, parcelas }: Pick<Compra, 'valorCentavos' | 'parcelas'>): number[] {
+  const n = Math.max(parcelas, 1);
+  const base = dividir(valorCentavos, n);
+  const resto = valorCentavos - base * n;
+  return Array.from({ length: n }, (_, i) => (i === 0 ? base + resto : base));
+}
+
+/** As parcelas da [compra], cada uma com o mês da fatura dela. */
 function parcelasDe(compra: Compra, cartao: Cartao): ItemNoMes[] {
-  const n = Math.max(compra.parcelas, 1);
-  const base = dividir(compra.valorCentavos, n);
-  const resto = compra.valorCentavos - base * n;
   const primeira = mesDaCompra(cartao, compra.data);
-  return Array.from({ length: n }, (_, i) => ({
+  return valoresDasParcelas(compra).map((valorCentavos, i) => ({
     mes: maisMeses(primeira, i),
-    item: { compra, parcela: i + 1, valorCentavos: i === 0 ? base + resto : base, situacao: 'cobrado', data: compra.data },
+    item: { compra, parcela: i + 1, valorCentavos, situacao: 'cobrado', data: compra.data },
   }));
 }
 

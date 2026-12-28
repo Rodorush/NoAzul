@@ -1,6 +1,6 @@
 import type { Item } from '../../casa/gravacao.ts';
 import { type Sugestao, sugerida } from '../../regras/sugestaoDeCategoria.ts';
-import type { Nomes } from './textos.ts';
+import type { Nomes } from '../comum/opcoes.ts';
 
 /** Uma sugestão à vista: o que ainda não tem categoria, o id da sugerida e o nome dela. */
 export type SugestaoNaTela = { item: Item; categoria: string; nome: string };

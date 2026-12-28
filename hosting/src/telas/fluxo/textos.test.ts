@@ -4,23 +4,19 @@ import type { Conferencia } from '../../regras/conferencia.ts';
 import type { ItemDaFatura } from '../../regras/faturas.ts';
 import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
 import type { MenorSaldo } from '../../regras/menorSaldo.ts';
-import type { LugarConhecido } from '../../regras/lugaresConhecidos.ts';
 import type { Cartao, Casa, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
 import { MOTIVOS } from '../../regras/pendente.ts';
+import { nomesDe } from '../comum/opcoes.ts';
 import {
   linhaNaTela,
-  nomesDe,
   textoDaConferencia,
   textoDaDiferenca,
   textoDaDiferencaTotal,
   textoDaProjecao,
   textoDasDatas,
-  textoDasParcelas,
   textoDasSugestoes,
   textoDoEsperado,
-  textoDoEstorno,
   textoDoItem,
-  textoDoLugar,
   textoDoMenorSaldo,
   textoDoMotivo,
   textoDosPendentes,
@@ -217,26 +213,8 @@ describe('a fatura', () => {
   });
 });
 
-describe('o lugar já usado', () => {
-  const texto = (lugar: Partial<LugarConhecido>) =>
-    textoDoLugar({ nome: 'x', natureza: null, conta: null, para: null, cartao: null, categoria: null, ...lugar }, nomes);
-
-  test('diz o tipo, a conta ou o cartão e a categoria', () => {
-    expect(texto({ natureza: 'despesa', conta: 'c2', categoria: 'u' })).toBe('Despesa · Carteira · Transporte › Uber');
-    expect(texto({ natureza: 'receita', conta: 'c1' })).toBe('Receita · Corrente');
-    expect(texto({ cartao: 'azul', categoria: 't' })).toBe('Cartão · Azul · Transporte');
-    expect(texto({ natureza: 'transferencia', conta: 'c1', para: 'r' })).toBe('Transferência · Corrente → Reserva');
-  });
-
-  test('o que ele não preenche não aparece', () => {
-    expect(texto({ natureza: 'despesa' })).toBe('Despesa');
-    expect(texto({ categoria: 't' })).toBe('Cartão · Transporte');
-    expect(texto({ natureza: 'transferencia' })).toBe('Transferência');
-  });
-
-  test('a contagem das sugestões tem singular', () => {
-    expect([1, 2].map(textoDasSugestoes)).toEqual(['1 categoria sugerida', '2 categorias sugeridas']);
-  });
+test('a contagem das sugestões tem singular', () => {
+  expect([1, 2].map(textoDasSugestoes)).toEqual(['1 categoria sugerida', '2 categorias sugeridas']);
 });
 
 describe('a conferência', () => {
@@ -337,27 +315,6 @@ test('o ✓ aparece no previsto lançado à mão que tem o que pagar', () => {
   expect(comOV(casa({ compras, cartoes }))).toEqual(['fatura-azul-2026-12']);
   expect(comOV(casa({ compras: [compra('a', '2026-11-10', -10000, { estornadaEm: '2026-11-11' })], cartoes }))).toEqual([]);
   expect(comOV(casa({ compras }))).toEqual([]);
-});
-
-describe('no formulário da compra', () => {
-  const [azul] = casa().cartoes;
-
-  test('a dica diz em que fatura ela cai', () => {
-    expect(textoDasParcelas(azul, '2026-12-19', 1)).toBe('Entra na fatura que vence em 28/12/2026.');
-    expect(textoDasParcelas(azul, '2026-12-20', 1)).toBe('Entra na fatura que vence em 28/01/2027.');
-    // 28/02/2027 é domingo.
-    expect(textoDasParcelas(azul, '2026-12-19', 3)).toBe('Uma parcela em cada fatura, de 28/12/2026 a 01/03/2027.');
-  });
-
-  test('o estorno risca a compra, ou vira crédito quando a fatura já fechou', () => {
-    const estornada = (estornadaEm: string | null) => comum(textoDoEstorno(compra('a', '2026-12-10', -9000, { estornadaEm }), azul));
-    expect(estornada('2026-12-19')).toBe('A compra fica riscada e sai da soma da fatura.');
-    expect(estornada('2026-12-20')).toBe(
-      'A fatura da compra já tinha fechado nesse dia: o crédito de R$ 90,00 entra na que vence em 28/01/2027.',
-    );
-    expect(estornada('2026-12-09')).toBeNull();
-    expect(estornada(null)).toBeNull();
-  });
 });
 
 describe('a caixa de entrada', () => {
