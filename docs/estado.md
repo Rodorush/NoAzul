@@ -25,7 +25,7 @@ Retrato de 28/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
     - No topo, "Todas" e cada conta ativa do fluxo, com o saldo de hoje no banco. Tocar numa conta filtra a lista e o saldo.
     - Lança, marca o previsto como realizado e apaga o manual, com desfazer. O ✓ do previsto com data futura realiza com a data de hoje.
     - Cada mês parte das conferências de até o fim dele, e o mês que acabou antes da primeira fica sem saldo.
-  - O motor do saldo projetado (`fluxo/SaldoProjetado.kt`), no total e por conta, e o fluxo do mês linha a linha (`fluxo/FluxoDoMes.kt`). O teste de aceitação confere o saldo final, a última linha do fluxo e o menor saldo, com a data, nas 13 abas da planilha real.
+  - O motor do saldo projetado (`fluxo/SaldoProjetado.kt`), no total e por conta, e o fluxo do mês linha a linha (`fluxo/FluxoDoMes.kt`). O teste de aceitação confere o saldo final, a última linha do fluxo e o menor saldo, com a data, nas 14 abas da planilha real.
   - A marca "Fluxo de caixa" em cada conta, que decide o que entra no saldo projetado, na conferência e no campo de conta do lançamento, qualquer que seja o tipo.
   - As recorrências (`recorrencia/`), numa tela aberta pelo botão de repetir do fluxo de caixa. O previsto nasce até o fim do mês seguinte, num dia fixo ou no N-ésimo dia útil do calendário bancário. Salvar leva a mudança ao previsto futuro intocado e precisa de rede.
   - A transferência no formulário do lançamento, com De e Para (`lancamento/Transferencia.kt`). É um lançamento só, gravado na conta do lado do fluxo de caixa. O Pix entre contas do fluxo não muda o total, o aporte tira dele e o resgate põe.
@@ -46,7 +46,7 @@ Retrato de 28/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - As regras do saldo, do fluxo do mês, do menor saldo, da conferência, das faturas, da projeção delas, do lançamento à mão, da caixa de entrada, da categoria sugerida, dos lugares já usados, das recorrências, dos cadastros e do relatório estão em `hosting/src/regras/`. Os casos de `casos/`, lidos pelos testes do app e da página, mantêm os dois lados iguais. A do relatório existe só na página.
   - Os testes com navegador rodam no WSL, com o Chromium do Playwright, contra os emuladores de Auth, Firestore e Hosting.
   - O `firebase` da página é o 13, que tem a correção de segurança do `grpc-js`. Ele pede Node 24, o que não a afeta, porque roda no navegador.
-- **Leitor e import da planilha:** `scripts/planilha.mjs` lê a cópia da planilha do casal em `dados-reais/` e confere as 13 abas mensais, de 12/2025 a 12/2026, contra as somas e o saldo acumulado da própria planilha. Com `--casa`, mostra o que mudaria nos importados da casa; com `--gravar`, grava, sem duplicar no reimport. É a base da importação final, no C7.
+- **Leitor e import da planilha:** `scripts/planilha.mjs` lê a cópia da planilha do casal em `dados-reais/` e confere as 14 abas mensais, de 12/2025 a 01/2027, contra as somas e o saldo acumulado da própria planilha. Com `--casa`, mostra o que mudaria nos importados da casa; com `--gravar`, grava, sem duplicar no reimport. O histórico realizado, de 12/2025 a 12/2026, está na casa, sem conta e sem categoria. Não rodar o `--gravar` de novo: o que se lança no app contaria duas vezes.
 - **Cloud Function:** a `interpretarCaptura`, em TypeScript, com os parsers de Nubank, Inter, Mercado Pago, Bradesco e XP, o pareamento da Carteira do Google com o aviso do banco (`functions/src/vizinhas.ts`), o Pix entre contas da casa como uma transferência só, o saque como transferência para a conta Dinheiro (os dois em `functions/src/transferencia.ts`) e o estorno do Mercado Pago, que marca a compra (`functions/src/estorno.ts`). Nas 214 capturas reais, todo aviso de dinheiro movido tem parser, e os 29 avisos da Carteira que não são repetição nem compra recusada acham o do banco (medido em 27/12/2026). O `scripts/capturas.mjs` exporta as capturas para `dados-reais/`, as reprocessa e relança a que a Function passou a ler de outro jeito.
 - **Testes das regras:** em `firestore-tests/`, no emulador. O `@firebase/rules-unit-testing` fica na 5, com o `firebase` 12, porque a 6 exige Node 24.12 e o WSL tem o 22.
 - **Proteções:** as mesmas do ChartPatternTracker.
@@ -62,7 +62,7 @@ Nenhum ciclo está aberto. O C0, o C1, o C2, o C3 e o C5 estão fechados, e o MV
 
 O projeto fecha só com o uso do usuário. A entrada do outro membro da casa é a ideia https://trello.com/c/ZTIy05Lr, e nenhum ciclo depende dela.
 
-A conferência contra o saldo do banco começa com o uso diário, e até lá os saldos do app servem para testar telas e regras, não para decidir pagamento. A casa tem uma conferência gravada, de 18/12/2026, com 4 das contas, e os saldos de hoje partem dela. **[SUPOSIÇÃO]** Ela veio do teste da tela, porque o cartão da conferência conta a conta fechou nesse dia. Só o usuário confirma. A primeira conferência do uso diário toma o lugar dela. A planilha segue em uso como referência aproximada.
+O usuário lança no app desde 28/12/2026, e a planilha serve só para conferir. A casa tem o histórico da planilha, as recorrências do mês e as compras das faturas abertas. Ela está sem conferência, e sem ela o app não mostra saldo.
 
 Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
@@ -70,7 +70,8 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 1. Pôr o uso diário de pé:
    - uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos;
-   - as recorrências e as categorias cadastradas na página;
+   - a conta da recorrência que está sem conta, porque o banco dela não está cadastrado;
+   - as categorias, no histórico e nas recorrências;
    - as faturas abertas comparadas com o app de cada banco.
 2. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
 3. Depois de algumas semanas, abrir o C4 ou o que mais incomodar no uso.

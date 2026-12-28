@@ -51,7 +51,7 @@ Apps de finanças costumam exigir que tudo seja lançado à mão. Aqui, o objeti
 - o previsto do mês seguinte nasce das recorrências;
 - a categoria vem sugerida e nunca é obrigatória.
 
-O app não copia o formato da planilha: ele trabalha conta a conta, e a referência dos números é o saldo de cada conta no banco. A planilha segue em uso durante a construção, como referência aproximada, e é importada no fim, com ajuste, antes de sair de cena.
+O app não copia o formato da planilha: ele trabalha conta a conta, e a referência dos números é o saldo de cada conta no banco. O histórico da planilha entra uma vez, no começo do uso diário. Dali em diante ela serve só para conferir, até sair de cena.
 
 ---
 
@@ -369,7 +369,7 @@ O `ligar` vem depois de a pessoa ser cadastrada, no app ou na página, e o id de
 
 ### 4. Ler e importar a planilha
 
-A planilha de fluxo de caixa do casal é importada no fim da construção, com ajuste, antes de sair de cena (C7). O script lê uma cópia dela em `dados-reais/`, que o git ignora, confere as abas e grava o histórico na casa.
+A planilha de fluxo de caixa do casal é importada uma vez, no começo do uso diário, e traz o histórico. O script lê uma cópia dela em `dados-reais/`, que o git ignora, confere as abas e grava o histórico na casa.
 
 ```bash
 node scripts/planilha.mjs dados-reais/planilha.xlsx [--regras <json>] [--json <saída>] [--hoje AAAA-MM-DD]
@@ -398,6 +398,7 @@ O `--json` grava o resultado completo, com dado real: o destino é `dados-reais/
 **Import para a casa.** Com `--casa`, o script compara os lançamentos das abas com os importados da casa e imprime, por mês, quantos são novos, quantos mudam, quantos ficam iguais e quantos saem. Nada é gravado sem `--gravar`. Ele grava com a sessão da Firebase CLI, como o script da casa ([Criar a casa do casal](#3-criar-a-casa-do-casal)), em `households/{hid}/transactions`.
 
 - **Meses:** os das abas até o `--ate`, que por padrão é o mês de `--hoje`. A aba de mês futuro fica de fora. O mês que o casal fechar no app em paralelo com a planilha também fica de fora: passe no `--ate` o mês anterior a ele. O import avisa quando um mês importado já tem lançamento feito à mão, que é o sinal desse mês.
+- **Só o que já aconteceu:** o previsto importado não se marca como realizado no app. O que ainda vai acontecer se cadastra como recorrência ou se lança à mão. Depois que o uso diário começa, importar de novo contaria duas vezes o que está no app.
 - **Sem duplicar:** o id do importado sai do mês, da data e da descrição. Mudar na planilha o valor ou o status de uma linha atualiza o mesmo lançamento e mantém a categoria posta no app. Mudar a data ou a descrição troca o lançamento por outro. A linha apagada da planilha sai da casa, mas só nos meses importados.
 - **Transferência:** a linha do arquivo de regras vira transferência para a conta da casa cujo nome e tipo são os do `destino` e do `tipo`. Ela precisa existir, ativa e única, antes do import.
 - **Erros:** com erro em alguma aba do intervalo, ou sem a conta de uma transferência, nada é gravado.
@@ -757,7 +758,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 | C5 Web | O No Azul inteiro no navegador, menos a coleta dos avisos, e o MVP fica completo |
 | C4 Open Finance | O Meu Pluggy confere e completa o que o push captou |
 | C6 Investimentos | O patrimônio soma todas as contas, dentro e fora do fluxo de caixa |
-| C7 Aprovação | A planilha é importada com ajuste, o No Azul é aprovado em uso diário, e a planilha sai de cena |
+| C7 Aprovação | O No Azul é aprovado em uso diário, conferido com a planilha, e a planilha sai de cena |
 
 A tabela está na ordem de execução. O uso diário começa com o MVP completo, depois do C5. O ciclo em andamento está em [`docs/estado.md`](docs/estado.md).
 
