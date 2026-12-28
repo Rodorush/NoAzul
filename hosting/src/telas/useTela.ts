@@ -2,7 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { passoAtual, voltar } from './comum/historico.ts';
 
 /** As telas da casa, na ordem do menu. */
-export const TELAS = { fluxo: 'Fluxo de caixa', recorrencias: 'Recorrências', cadastros: 'Cadastros' } as const;
+export const TELAS = {
+  fluxo: 'Fluxo de caixa',
+  relatorios: 'Relatórios',
+  recorrencias: 'Recorrências',
+  cadastros: 'Cadastros',
+} as const;
 
 export type Tela = keyof typeof TELAS;
 

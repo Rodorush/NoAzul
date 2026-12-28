@@ -1,7 +1,6 @@
 import type { FluxoDoMes } from '../../regras/fluxoDoMes.ts';
 import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
-import { mesPorExtenso, reais } from '../formatos.ts';
-import { corDoSaldo } from './Contas.tsx';
+import { corDoSaldo, mesPorExtenso, reais } from '../formatos.ts';
 import type { SugestaoNaTela } from './sugestoes.ts';
 import type { LinhaNaTela } from './textos.ts';
 

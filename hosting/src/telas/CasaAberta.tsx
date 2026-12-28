@@ -11,19 +11,22 @@ import { useVista } from './fluxo/useVista.ts';
 import { Menu } from './Menu.tsx';
 import { Moldura } from './Moldura.tsx';
 import { Recorrencias } from './recorrencias/Recorrencias.tsx';
+import { Relatorios } from './relatorios/Relatorios.tsx';
 import { type Tela, useTela } from './useTela.ts';
 
 type Props = { db: Firestore; hid: string; usuario: Usuario; aoSair: () => void; aoFalhar: (erro: unknown) => void };
 
 const SEM_CONEXAO: Record<Tela, string> = {
   fluxo: 'Sem conexão. Estes números são de antes de ela cair.',
+  relatorios: 'Sem conexão. Estes relatórios são de antes de ela cair.',
   recorrencias: 'Sem conexão. Estas recorrências são de antes de ela cair.',
   cadastros: 'Sem conexão. Estes cadastros são de antes de ela cair.',
 };
 
 /**
- * A casa ao vivo, lida uma vez para todas as telas. O que passa de uma tela para outra fica aqui: o mês e a conta do
- * fluxo de caixa, e os avisos, para a falha de uma gravação aparecer mesmo depois da troca.
+ * A casa ao vivo, lida uma vez para todas as telas. O que passa de uma tela para outra fica aqui: o mês, que é o
+ * mesmo no fluxo de caixa e nos relatórios, a conta escolhida e os avisos, para a falha de uma gravação aparecer mesmo
+ * depois da troca.
  */
 export function CasaAberta({ db, hid, usuario, aoSair, aoFalhar }: Props) {
   const lida = useCasa(db, hid, aoFalhar);
@@ -42,6 +45,7 @@ export function CasaAberta({ db, hid, usuario, aoSair, aoFalhar }: Props) {
           {!aoVivo && SEM_CONEXAO[tela]}
         </p>
         {tela === 'fluxo' && <FluxoDeCaixa casa={casa} pendentes={pendentes} gravacao={gravacao} avisos={avisos} vista={vista} />}
+        {tela === 'relatorios' && <Relatorios casa={casa} gravacao={gravacao} avisos={avisos} vista={vista} />}
         {tela === 'recorrencias' && <Recorrencias casa={casa} gravacao={gravacao} avisos={avisos} />}
         {tela === 'cadastros' && <Cadastros casa={casa} gravacao={gravacao} avisos={avisos} />}
       </>

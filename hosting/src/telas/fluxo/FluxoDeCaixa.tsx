@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Gravacao, Item, Resultado } from '../../casa/gravacao.ts';
 import { useHoje } from '../../casa/useHoje.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
-import { type Dia, hojeNoAparelho, maisMeses, mesDe } from '../../regras/dias.ts';
+import { type Dia, hojeNoAparelho, mesDe } from '../../regras/dias.ts';
 import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
 import { lugaresConhecidos } from '../../regras/lugaresConhecidos.ts';
 import type { Casa, Conta, Lancamento } from '../../regras/modelos.ts';
@@ -13,8 +13,8 @@ import { validarLancamento } from '../../regras/validacao.ts';
 import { type Avisos, BarraDeAviso } from '../comum/BarraDeAviso.tsx';
 import { type Acao, type Alvo, textoDaFalha, textoDasNaoAceitas, textoDoErro } from '../comum/mensagens.ts';
 import { nomesDe } from '../comum/opcoes.ts';
+import { SeletorDeMes } from '../comum/SeletorDeMes.tsx';
 import { usePaineis } from '../comum/usePaineis.ts';
-import { mesPorExtenso } from '../formatos.ts';
 import { type Campos, camposNovos, diaDoNovo } from '../lancamento/formulario.ts';
 import { Formulario } from '../lancamento/Formulario.tsx';
 import { AvisosDeSaldo } from './AvisosDeSaldo.tsx';
@@ -160,18 +160,11 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
         </button>
       )}
       <AvisosDeSaldo menores={menores} conferencia={conferencia} escolhida={conta} hoje={hoje} aoAbrir={abrirNoDia} />
-      <div className="mes">
-        <button type="button" className="seta" aria-label="Mês anterior" onClick={() => mudarMes(maisMeses(mes, -1))}>
-          ‹
-        </button>
-        <h2 aria-live="polite">{mesPorExtenso(mes)}</h2>
-        <button type="button" className="seta" aria-label="Próximo mês" onClick={() => mudarMes(maisMeses(mes, 1))}>
-          ›
-        </button>
+      <SeletorDeMes mes={mes} aoMudar={mudarMes}>
         <button type="button" className="adicionar" onClick={adicionar}>
           Adicionar
         </button>
-      </div>
+      </SeletorDeMes>
       <FaixaDeSugestoes sugestoes={sugestoes} gravando={gravando} aoAceitar={aceitar} />
       <ListaDoMes
         fluxo={fluxo}

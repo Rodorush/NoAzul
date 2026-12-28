@@ -19,6 +19,11 @@ export function reais(centavos: number): string {
   return REAIS.format(`${sinal}${digitos.slice(0, -2)}.${digitos.slice(-2)}` as `${number}`);
 }
 
+/** O saldo negativo em vermelho: é quando o dinheiro sai do azul. */
+export function corDoSaldo(centavos: number): string | undefined {
+  return centavos < 0 ? 'negativo' : undefined;
+}
+
 /** "05/12". */
 export function diaEMes(dia: Dia): string {
   return `${dia.slice(8)}/${dia.slice(5, 7)}`;

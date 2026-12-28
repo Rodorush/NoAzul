@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Conferencia } from '../../regras/conferencia.ts';
-import { reais } from '../formatos.ts';
+import { corDoSaldo, reais } from '../formatos.ts';
 import { textoDaConferencia, textoSemConferencia } from './textos.ts';
 
 type Props = {
@@ -58,9 +58,4 @@ function Conta({ nome, saldo, escolhida, aoEscolher }: PropsDaConta) {
       {saldo === null ? <span className="fraco">sem conferência</span> : <strong className={corDoSaldo(saldo)}>{reais(saldo)}</strong>}
     </button>
   );
-}
-
-/** O saldo negativo em vermelho: é quando o dinheiro sai do azul. */
-export function corDoSaldo(centavos: number): string | undefined {
-  return centavos < 0 ? 'negativo' : undefined;
 }

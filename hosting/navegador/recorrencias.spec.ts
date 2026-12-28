@@ -651,9 +651,9 @@ test.describe('duas páginas abertas juntas', () => {
   });
 });
 
-test('o menu, o Voltar e o recarregar passam pelas três telas', async ({ page }) => {
+test('o menu, o Voltar e o recarregar passam pelas telas', async ({ page }) => {
   await entrar(page, 'Ana');
-  await expect(page.getByRole('navigation', { name: 'Telas' }).getByRole('button')).toHaveText(['Fluxo de caixa', 'Recorrências', 'Cadastros']);
+  await expect(page.getByRole('navigation', { name: 'Telas' }).getByRole('button')).toHaveText(['Fluxo de caixa', 'Relatórios', 'Recorrências', 'Cadastros']);
   await page.getByRole('button', { name: 'Próximo mês' }).click();
   const janeiro = page.getByRole('heading', { name: mesPorExtenso('2027-01') });
   await menu(page, 'Recorrências').click();

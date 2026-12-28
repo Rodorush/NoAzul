@@ -307,6 +307,136 @@ small {
   outline-offset: -3px;
 }
 
+/* Os relatórios: os totais, e uma linha por categoria com a barra dela. */
+.relatorios {
+  max-width: 960px;
+}
+
+.totais {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.relatorios .total {
+  display: grid;
+  align-content: start;
+  min-height: 56px;
+  padding: 8px 16px;
+  border-color: var(--borda);
+  background: var(--cartao);
+}
+
+.total strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Um total por linha: três lado a lado não caberiam com os milhões. */
+@media (width < 800px) {
+  .totais {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .relatorios .total {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    align-items: baseline;
+    gap: 0 12px;
+  }
+
+  :is(.total strong, .total small) {
+    grid-column: 2;
+    text-align: right;
+  }
+}
+
+/* O nome, a barra, o valor e a média. As colunas são da lista, e não de cada linha: as barras têm todas a mesma escala. */
+.relatorios .linhas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto auto;
+  column-gap: 16px;
+}
+
+.relatorios .linhas li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.tela.relatorios .linhas button {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+/* O valor em azul, e a média num risco por cima. */
+.medida {
+  position: relative;
+  height: 12px;
+}
+
+.medida span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--azul);
+}
+
+.medida i {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--texto);
+  box-shadow: 0 0 0 1px var(--cartao);
+}
+
+/* O mês, a barra e o valor, também com as colunas da lista. */
+.mesAMes {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mesAMes li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.mesAMes.semBarras {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.mesAMes small {
+  display: block;
+}
+
+.daMedia {
+  text-align: right;
+}
+
+/* Uma subcategoria, com o valor e a média no alto e os lançamentos embaixo. */
+.daParte {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  margin: 8px 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.daParte small {
+  grid-column: 1 / -1;
+  text-align: right;
+}
+
 .avisos {
   display: grid;
   gap: 8px;
@@ -347,7 +477,7 @@ small {
   text-align: center;
 }
 
-.fluxo .seta {
+.tela .seta {
   width: 48px;
   height: 48px;
   font-size: 1.75rem;
@@ -441,7 +571,7 @@ tbody tr {
   white-space: nowrap;
 }
 
-.fluxo .abrir {
+.tela .abrir {
   border-radius: 4px;
   color: var(--azul);
   text-decoration: underline;
@@ -606,6 +736,20 @@ tbody tr {
     padding-bottom: 72px;
   }
 
+  /* O nome e o valor em cima, e a barra e a média embaixo. */
+  .relatorios .linhas {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+
+  .tela.relatorios .linhas button {
+    row-gap: 4px;
+  }
+
+  .relatorios .linhas .medida {
+    grid-area: 2 / 1;
+  }
+
   .contas {
     flex-wrap: nowrap;
     margin: 0 -16px;
@@ -724,6 +868,10 @@ tbody tr {
 
   .pendentes li {
     padding: 12px;
+  }
+
+  .mesAMes {
+    column-gap: 8px;
   }
 
   .botoes button {
