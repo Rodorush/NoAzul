@@ -911,6 +911,22 @@ describe('lançamentos', () => {
     await assertSucceeds(gravar('ana', `${T}/cap-c1`, lancadoPeloPush({ categoria: 'lazer' })));
   });
 
+  test('o lançado pelo push dá baixa num previsto num lote só, e o desfazer devolve os dois', async () => {
+    const ana = db('ana');
+    const luz = lancamento({ descricao: 'Luz', valorCentavos: 4800, natureza: 'receita', conta: 'corrente' });
+    await assertSucceeds(gravar('ana', `${T}/luz`, { ...luz, valorConfirmado: true }));
+
+    const baixa = writeBatch(ana);
+    baixa.set(doc(ana, `${T}/luz`), { ...luz, data: '2026-11-18', valorCentavos: 5000, status: 'realizado' });
+    baixa.delete(doc(ana, `${T}/cap-c1`));
+    await assertSucceeds(baixa.commit());
+
+    const volta = writeBatch(ana);
+    volta.set(doc(ana, `${T}/luz`), { ...luz, valorConfirmado: true });
+    volta.set(doc(ana, `${T}/cap-c1`), lancadoPeloPush());
+    await assertSucceeds(volta.commit());
+  });
+
   test('o lançado pelo push só se recria com o id cap- de uma captura da casa', async () => {
     await assertFails(gravar('ana', `${T}/outro`, lancadoPeloPush()));
     await assertFails(gravar('ana', `${T}/cap-c9`, lancadoPeloPush({ captura: 'c9' })));

@@ -1,0 +1,157 @@
+{
+  "sobre": "Em que previsto o aviso do banco pode dar baixa: o da mesma conta e da mesma natureza, até 10 dias antes ou depois, com o valor igual ou, se ele ainda pode mudar, até 30% diferente. Cada previsto serve a um aviso só. O previsto fica com o dia e o valor do aviso.",
+  "casos": [
+    {
+      "nome": "o valor que pode mudar aceita até 30% de diferença, para mais ou para menos",
+      "lancamentos": [
+        { "id": "luz", "data": "2027-01-10", "valorCentavos": -20000, "status": "previsto", "conta": "a", "categoria": "moradia", "recorrencia": "r-luz" },
+        { "id": "cap-luz", "data": "2027-01-08", "descricao": "Companhia Exemplo", "valorCentavos": -23000, "status": "realizado", "origem": "captura", "captura": "luz", "conta": "a", "categoria": "lazer" },
+        { "id": "agua", "data": "2027-01-10", "valorCentavos": -10000, "status": "previsto", "conta": "b" },
+        { "id": "cap-agua", "data": "2027-01-10", "valorCentavos": -13000, "status": "realizado", "origem": "captura", "captura": "agua", "conta": "b", "categoria": "moradia" },
+        { "id": "gas", "data": "2027-01-10", "valorCentavos": -10000, "status": "previsto", "conta": "c" },
+        { "id": "cap-gas", "data": "2027-01-10", "valorCentavos": -13001, "status": "realizado", "origem": "captura", "captura": "gas", "conta": "c" },
+        { "id": "freela", "data": "2027-01-10", "valorCentavos": 100000, "status": "previsto", "conta": "d" },
+        { "id": "cap-freela", "data": "2027-01-10", "valorCentavos": 70000, "status": "realizado", "origem": "captura", "captura": "freela", "conta": "d" },
+        { "id": "aulas", "data": "2027-01-10", "valorCentavos": 100000, "status": "previsto", "conta": "e" },
+        { "id": "cap-aulas", "data": "2027-01-10", "valorCentavos": 69999, "status": "realizado", "origem": "captura", "captura": "aulas", "conta": "e" }
+      ],
+      "esperado": {
+        "baixas": {
+          "cap-luz": {
+            "previsto": "luz",
+            "grava": { "data": "2027-01-08", "descricao": "luz", "valorCentavos": -23000, "status": "realizado", "natureza": "despesa", "origem": "manual", "conta": "a", "categoria": "moradia", "recorrencia": "r-luz" }
+          },
+          "cap-agua": {
+            "previsto": "agua",
+            "grava": { "data": "2027-01-10", "descricao": "agua", "valorCentavos": -13000, "status": "realizado", "natureza": "despesa", "origem": "manual", "conta": "b", "categoria": "moradia" }
+          },
+          "cap-gas": null,
+          "cap-freela": {
+            "previsto": "freela",
+            "grava": { "data": "2027-01-10", "descricao": "freela", "valorCentavos": 70000, "status": "realizado", "natureza": "receita", "origem": "manual", "conta": "d" }
+          },
+          "cap-aulas": null
+        }
+      }
+    },
+    {
+      "nome": "o valor confirmado só aceita o igual, e a marca sai com a baixa",
+      "lancamentos": [
+        { "id": "aluguel", "data": "2027-01-05", "valorCentavos": -200000, "status": "previsto", "conta": "a", "valorConfirmado": true },
+        { "id": "cap-aluguel", "data": "2027-01-05", "valorCentavos": -200001, "status": "realizado", "origem": "captura", "captura": "aluguel", "conta": "a" },
+        { "id": "salario", "data": "2027-01-08", "valorCentavos": 500000, "status": "previsto", "conta": "b", "valorConfirmado": true },
+        { "id": "cap-salario", "data": "2027-01-07", "valorCentavos": 500000, "status": "realizado", "origem": "captura", "captura": "salario", "conta": "b" }
+      ],
+      "esperado": {
+        "baixas": {
+          "cap-aluguel": null,
+          "cap-salario": {
+            "previsto": "salario",
+            "grava": { "data": "2027-01-07", "descricao": "salario", "valorCentavos": 500000, "status": "realizado", "natureza": "receita", "origem": "manual", "conta": "b" }
+          }
+        }
+      }
+    },
+    {
+      "nome": "o aviso vem até 10 dias antes ou depois do previsto",
+      "lancamentos": [
+        { "id": "a10", "data": "2027-01-10", "valorCentavos": -100, "status": "previsto", "conta": "a" },
+        { "id": "cap-a10", "data": "2026-12-31", "valorCentavos": -100, "status": "realizado", "origem": "captura", "captura": "a10", "conta": "a" },
+        { "id": "a11", "data": "2027-01-10", "valorCentavos": -100, "status": "previsto", "conta": "b" },
+        { "id": "cap-a11", "data": "2026-12-30", "valorCentavos": -100, "status": "realizado", "origem": "captura", "captura": "a11", "conta": "b" },
+        { "id": "d10", "data": "2027-01-10", "valorCentavos": -100, "status": "previsto", "conta": "c" },
+        { "id": "cap-d10", "data": "2027-01-20", "valorCentavos": -100, "status": "realizado", "origem": "captura", "captura": "d10", "conta": "c" },
+        { "id": "d11", "data": "2027-01-10", "valorCentavos": -100, "status": "previsto", "conta": "d" },
+        { "id": "cap-d11", "data": "2027-01-21", "valorCentavos": -100, "status": "realizado", "origem": "captura", "captura": "d11", "conta": "d" }
+      ],
+      "esperado": {
+        "baixas": {
+          "cap-a10": {
+            "previsto": "a10",
+            "grava": { "data": "2026-12-31", "descricao": "a10", "valorCentavos": -100, "status": "realizado", "natureza": "despesa", "origem": "manual", "conta": "a" }
+          },
+          "cap-a11": null,
+          "cap-d10": {
+            "previsto": "d10",
+            "grava": { "data": "2027-01-20", "descricao": "d10", "valorCentavos": -100, "status": "realizado", "natureza": "despesa", "origem": "manual", "conta": "c" }
+          },
+          "cap-d11": null
+        }
+      }
+    },
+    {
+      "nome": "outra conta, outra natureza, a planilha, a fatura, a transferência e o lançado à mão ficam de fora",
+      "lancamentos": [
+        { "id": "da a", "data": "2027-01-10", "valorCentavos": -100, "status": "previsto", "conta": "a" },
+        { "id": "cap-da b", "data": "2027-01-10", "valorCentavos": -100, "status": "realizado", "origem": "captura", "captura": "1", "conta": "b" },
+        { "id": "à mão", "data": "2027-01-10", "valorCentavos": -100, "status": "realizado", "conta": "a" },
+        { "id": "sem conta", "data": "2027-01-10", "valorCentavos": -200, "status": "previsto" },
+        { "id": "cap-com conta", "data": "2027-01-10", "valorCentavos": -200, "status": "realizado", "origem": "captura", "captura": "2", "conta": "a" },
+        { "id": "da planilha", "data": "2027-01-10", "valorCentavos": -100, "status": "previsto", "origem": "import", "conta": "d" },
+        { "id": "cap-planilha", "data": "2027-01-10", "valorCentavos": -100, "status": "realizado", "origem": "captura", "captura": "3", "conta": "d" },
+        { "id": "aporte", "data": "2027-01-10", "valorCentavos": -100, "status": "previsto", "natureza": "transferencia", "conta": "e", "contraConta": "f" },
+        { "id": "cap-aporte", "data": "2027-01-10", "valorCentavos": -100, "status": "realizado", "natureza": "transferencia", "origem": "captura", "captura": "4", "conta": "e", "contraConta": "f" },
+        { "id": "cap-despesa", "data": "2027-01-10", "valorCentavos": -100, "status": "realizado", "origem": "captura", "captura": "5", "conta": "e" },
+        { "id": "fatura-azul-2027-01", "data": "2027-01-10", "valorCentavos": -100, "status": "previsto", "natureza": "fatura", "conta": "g", "cartao": "azul" },
+        { "id": "cap-fatura", "data": "2027-01-10", "valorCentavos": -100, "status": "realizado", "origem": "captura", "captura": "6", "conta": "g" },
+        { "id": "a receber", "data": "2027-01-10", "valorCentavos": 100, "status": "previsto", "conta": "h" },
+        { "id": "cap-a pagar", "data": "2027-01-10", "valorCentavos": -100, "status": "realizado", "origem": "captura", "captura": "7", "conta": "h" }
+      ],
+      "esperado": {
+        "baixas": {
+          "cap-da b": null,
+          "à mão": null,
+          "cap-com conta": null,
+          "cap-planilha": null,
+          "cap-aporte": null,
+          "cap-despesa": null,
+          "cap-fatura": null,
+          "cap-a pagar": null
+        }
+      }
+    },
+    {
+      "nome": "cada previsto serve a um aviso só: o de valor igual, depois o mais perto no dia, depois no valor, depois o de menor id",
+      "lancamentos": [
+        { "id": "a longe", "data": "2027-01-10", "valorCentavos": -10000, "status": "previsto", "conta": "a" },
+        { "id": "a perto", "data": "2027-01-05", "valorCentavos": -11000, "status": "previsto", "conta": "a" },
+        { "id": "cap-a igual", "data": "2027-01-05", "valorCentavos": -10000, "status": "realizado", "origem": "captura", "captura": "1", "conta": "a" },
+        { "id": "cap-a outro", "data": "2027-01-05", "valorCentavos": -10500, "status": "realizado", "origem": "captura", "captura": "2", "conta": "a" },
+        { "id": "b2", "data": "2027-01-10", "valorCentavos": -5000, "status": "previsto", "conta": "b" },
+        { "id": "b1", "data": "2027-01-10", "valorCentavos": -5000, "status": "previsto", "conta": "b" },
+        { "id": "cap-b", "data": "2027-01-10", "valorCentavos": -5000, "status": "realizado", "origem": "captura", "captura": "3", "conta": "b" },
+        { "id": "c", "data": "2027-01-10", "valorCentavos": -10000, "status": "previsto", "conta": "c" },
+        { "id": "cap-c 200", "data": "2027-01-10", "valorCentavos": -10200, "status": "realizado", "origem": "captura", "captura": "4", "conta": "c" },
+        { "id": "cap-c 100", "data": "2027-01-10", "valorCentavos": -9900, "status": "realizado", "origem": "captura", "captura": "5", "conta": "c" },
+        { "id": "d 1 dia", "data": "2027-01-10", "valorCentavos": -10000, "status": "previsto", "conta": "d" },
+        { "id": "d 3 dias", "data": "2027-01-12", "valorCentavos": -10400, "status": "previsto", "conta": "d" },
+        { "id": "cap-d", "data": "2027-01-09", "valorCentavos": -10500, "status": "realizado", "origem": "captura", "captura": "6", "conta": "d" }
+      ],
+      "esperado": {
+        "baixas": {
+          "cap-a igual": {
+            "previsto": "a longe",
+            "grava": { "data": "2027-01-05", "descricao": "a longe", "valorCentavos": -10000, "status": "realizado", "natureza": "despesa", "origem": "manual", "conta": "a" }
+          },
+          "cap-a outro": {
+            "previsto": "a perto",
+            "grava": { "data": "2027-01-05", "descricao": "a perto", "valorCentavos": -10500, "status": "realizado", "natureza": "despesa", "origem": "manual", "conta": "a" }
+          },
+          "cap-b": {
+            "previsto": "b1",
+            "grava": { "data": "2027-01-10", "descricao": "b1", "valorCentavos": -5000, "status": "realizado", "natureza": "despesa", "origem": "manual", "conta": "b" }
+          },
+          "cap-c 200": null,
+          "cap-c 100": {
+            "previsto": "c",
+            "grava": { "data": "2027-01-10", "descricao": "c", "valorCentavos": -9900, "status": "realizado", "natureza": "despesa", "origem": "manual", "conta": "c" }
+          },
+          "cap-d": {
+            "previsto": "d 1 dia",
+            "grava": { "data": "2027-01-09", "descricao": "d 1 dia", "valorCentavos": -10500, "status": "realizado", "natureza": "despesa", "origem": "manual", "conta": "d" }
+          }
+        }
+      }
+    }
+  ]
+}

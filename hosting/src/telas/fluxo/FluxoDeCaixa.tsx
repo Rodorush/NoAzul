@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Gravacao, Item, Resultado } from '../../casa/gravacao.ts';
 import { useHoje } from '../../casa/useHoje.ts';
+import { baixas as baixasDe } from '../../regras/baixa.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
 import { type Dia, hojeNoAparelho, mesDe } from '../../regras/dias.ts';
 import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
@@ -29,6 +30,7 @@ import { type LinhaNaTela, linhaNaTela, textoDosPendentes } from './textos.ts';
 import type { Vista } from './useVista.ts';
 
 const DO_AVISO: Alvo = { parte: 'aviso' };
+const DA_BAIXA: Alvo = { parte: 'baixa' };
 
 /**
  * A fatura do id, a caixa de entrada, a conferência de uma conta ou de todas, ou o formulário de um lançamento ou
@@ -47,7 +49,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
   const hoje = useHoje();
   const { mes, mudarMes, escolhida, escolher } = vista;
   const { pilha, abrir, fechar } = usePaineis<PainelAberto>();
-  // O que tem um pedido a caminho do servidor, fora dos formulários: o ✓, a categoria aceita e os botões da caixa de entrada.
+  // O que tem um pedido a caminho do servidor, fora dos formulários: o ✓, a baixa, a categoria aceita e os botões da caixa de entrada.
   const [gravando, setGravando] = useState<ReadonlySet<string>>(new Set());
 
   const { faturas, movimento, conferencia, menor } = useMemo(() => casaNoDia(casa, hoje), [casa, hoje]);
@@ -65,6 +67,8 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
     const itens = fluxo.linhas.map((linha): Item => ({ parte: 'lancamentos', valor: linha.lancamento }));
     return sugestoesPara(itens, sugestao, nomes);
   }, [fluxo, sugestao, nomes]);
+
+  const baixas = useMemo(() => baixasDe(casa.lancamentos), [casa]);
 
   // A fatura que some com a tela aberta, como a da última compra apagada, fecha o painel e o que há por cima.
   const semFatura = pilha.findIndex((p) => p.tipo === 'fatura' && !faturas.some((f) => f.id === p.id));
@@ -115,6 +119,17 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
     const item: Item = { parte: 'lancamentos', valor };
     // A fatura que ainda é a soma das compras não tem documento.
     pedir(id, 'salvar', item, () => gravacao.salvar(item, valor.cartao !== null));
+  };
+
+  /** Dá baixa no previsto do lançamento [id], que veio do aviso do banco. */
+  const darBaixa = (id: string) => {
+    const doBanco = casa.lancamentos.find((l) => l.id === id);
+    const previsto = baixas.get(id);
+    if (doBanco === undefined || previsto === undefined) return;
+    const desfazer = () => gravacao.desfazerBaixa(previsto, doBanco);
+    pedir(id, 'salvar', DA_BAIXA, () => gravacao.darBaixa(previsto, doBanco), () =>
+      avisos.informar(`Baixa dada em ${previsto.descricao}.`, { alvo: DA_BAIXA, desfazer }),
+    );
   };
 
   /** Grava as categorias aceitas, cada uma por si: a que falha não segura as outras. */
@@ -170,10 +185,12 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
         fluxo={fluxo}
         linhas={linhas}
         sugestoes={sugestoes}
+        baixas={baixas}
         gravando={gravando}
         aoAbrir={abrirLinha}
         aoRealizar={realizar}
         aoAceitar={(aceita) => aceitar([aceita])}
+        aoDarBaixa={darBaixa}
       />
       {pilha.map((painel, i) => {
         const comuns = { casa, nomes, hoje, gravacao, avisar: avisos.avisar, aoFechar: () => fechar(i) };

@@ -8,6 +8,7 @@ import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.lancamento.baixas
 import br.com.rodorush.noazul.recorrencia.Recorrencias
 import br.com.rodorush.noazul.recorrencia.ValidacaoRecorrencia
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
@@ -72,6 +73,11 @@ class CasaDeDemonstracaoTest {
             mapOf("posto" to "combustivel", "mercado" to "mercado"),
             casa.compras.mapNotNull { c -> sugestao.para(c)?.let { c.id to it } }.toMap(),
         )
+    }
+
+    @Test
+    fun `so o aviso da oficina pode dar baixa num previsto`() = emCadaDia { hoje, casa ->
+        assertEquals("$hoje", mapOf("cap-oficina" to "revisao"), baixas(casa.lancamentos).mapValues { it.value.id })
     }
 
     @Test

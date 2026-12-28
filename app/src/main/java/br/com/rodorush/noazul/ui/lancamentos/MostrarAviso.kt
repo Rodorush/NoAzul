@@ -9,7 +9,7 @@ import androidx.compose.ui.res.stringResource
 import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
 
-/** Mostra o [aviso] na barra de baixo, com o Desfazer no que apagou alguma coisa. */
+/** Mostra o [aviso] na barra de baixo, com o Desfazer no que apagou alguma coisa e na baixa. */
 @Composable
 internal fun MostrarAviso(aviso: AvisoLancamentos?, barra: SnackbarHostState, onDesfazer: () -> Unit, onAvisoVisto: () -> Unit) {
     val toque = LocalToqueDuplo.current
@@ -20,6 +20,7 @@ internal fun MostrarAviso(aviso: AvisoLancamentos?, barra: SnackbarHostState, on
         is AvisoLancamentos.Apagado -> stringResource(R.string.lancamentos_apagado)
         is AvisoLancamentos.CompraApagada -> stringResource(R.string.lancamentos_compra_apagada)
         is AvisoLancamentos.VoltouAsCompras -> stringResource(R.string.faturas_voltou_as_compras)
+        is AvisoLancamentos.BaixaDada -> stringResource(R.string.baixa_dada, aviso.previsto.descricao)
         is AvisoLancamentos.NaoRealizado -> mensagem(aviso.erro)
         null -> null
     }
@@ -27,7 +28,7 @@ internal fun MostrarAviso(aviso: AvisoLancamentos?, barra: SnackbarHostState, on
     LaunchedEffect(aviso) {
         if (texto == null) return@LaunchedEffect
         val desfazivel = aviso is AvisoLancamentos.Apagado || aviso is AvisoLancamentos.CompraApagada ||
-            aviso is AvisoLancamentos.VoltouAsCompras
+            aviso is AvisoLancamentos.VoltouAsCompras || aviso is AvisoLancamentos.BaixaDada
         val resultado = if (desfazivel) {
             barra.showSnackbar(texto, actionLabel = desfazer, duration = SnackbarDuration.Long)
         } else {

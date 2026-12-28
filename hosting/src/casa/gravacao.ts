@@ -9,6 +9,7 @@ import {
   Timestamp,
   type Transaction,
 } from 'firebase/firestore';
+import { comBaixa } from '../regras/baixa.ts';
 import type { Cadastro } from '../regras/cadastros.ts';
 import {
   camposDoCadastro,
@@ -38,7 +39,8 @@ export type Item = { parte: 'lancamentos'; valor: Lancamento } | { parte: 'compr
  * Como a gravação terminou.
  *
  * - `feito`: o servidor confirmou.
- * - `sumiu`: o item foi apagado em outro aparelho, ou o aviso já saiu da caixa de entrada, e nada foi gravado.
+ * - `sumiu`: o item foi apagado em outro aparelho, o previsto já foi pago nele ou o aviso já saiu da caixa de entrada,
+ *   e nada foi gravado.
  * - `recusado`: o servidor recusou, e nada foi gravado.
  * - `semConexao`: a gravação não chegou a sair daqui, e nada foi gravado.
  * - `semResposta`: a gravação saiu, e a resposta não voltou. Não dá para saber se ela valeu.
@@ -66,6 +68,13 @@ export type Gravacao = {
   apagar: (item: Item) => Promise<Resultado>;
   /** Recria o [item] apagado, com o mesmo id. O que já voltou por outro aparelho fica como está. */
   devolver: (item: Item) => Promise<Resultado>;
+  /**
+   * Dá baixa no [previsto] com o lançamento [doBanco], que veio do aviso: o previsto fica pago, com o dia e o valor
+   * dele, e ele sai, as duas coisas ou nenhuma.
+   */
+  darBaixa: (previsto: Lancamento, doBanco: Lancamento) => Promise<Resultado>;
+  /** Desfaz a baixa: o [previsto] volta a ser como era, e o lançamento [doBanco] volta à lista. */
+  desfazerBaixa: (previsto: Lancamento, doBanco: Lancamento) => Promise<Resultado>;
   /**
    * Grava o [item] que resolve o aviso [id] e tira o aviso da caixa de entrada, as duas coisas ou nenhuma. O id
    * do item é o `idDoLancamento` do aviso.
@@ -142,7 +151,7 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
     }
   };
 
-  const refDoPrevisto = (id: string) => doc(colecao('lancamentos'), id);
+  const refDoLancamento = (id: string) => doc(colecao('lancamentos'), id);
 
   /** Grava a versão da recorrência que [mudar] dá a partir da do servidor, com o previsto já gerado que a segue. */
   const mudarRecorrencia = (id: string, hoje: Dia, mudar: (gravada: Recorrencia | null, existe: boolean) => Recorrencia | null) =>
@@ -150,13 +159,13 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
       const antiga = recorrenciaNo(gravado);
       const nova = mudar(antiga, gravado.exists());
       if (nova === null) return 'sumiu';
-      const gerados = antiga === null ? [] : mesesGerados(antiga, hoje).map((mes) => refDoPrevisto(ocorrencia(antiga, mes).id));
+      const gerados = antiga === null ? [] : mesesGerados(antiga, hoje).map((mes) => refDoLancamento(ocorrencia(antiga, mes).id));
       const lidos = await Promise.all(gerados.map(ler));
       const previstos = lidos.flatMap((lido) => (lido.exists() ? (lancamentoDe(lido.id, lido.data()) ?? []) : []));
       const { recorrencia, trocar, apagar } = aoSalvar(antiga, nova, previstos, hoje);
       t.set(gravado.ref, documentoDaRecorrencia(recorrencia));
-      for (const previsto of trocar) t.set(refDoPrevisto(previsto.id), documentoDoLancamento(previsto));
-      for (const previsto of apagar) t.delete(refDoPrevisto(previsto));
+      for (const previsto of trocar) t.set(refDoLancamento(previsto.id), documentoDoLancamento(previsto));
+      for (const previsto of apagar) t.delete(refDoLancamento(previsto));
       return 'feito';
     });
 
@@ -186,6 +195,24 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
     devolver: (item) =>
       transacao(refDe(item), (t, gravado) => {
         if (!gravado.exists()) t.set(gravado.ref, documentoDe(item));
+        return 'feito';
+      }),
+    darBaixa: (previsto, doBanco) =>
+      transacao(refDoLancamento(previsto.id), async (t, gravado, ler) => {
+        const pago = documentoDoLancamento(comBaixa(previsto, doBanco));
+        const aviso = await ler(refDoLancamento(doBanco.id));
+        // Sem o do aviso, a tentativa anterior pode ter gravado sem a resposta chegar aqui.
+        if (!aviso.exists()) return mesmosCampos(gravado.data(), pago) ? 'feito' : 'sumiu';
+        if (gravado.get('status') !== 'previsto') return 'sumiu';
+        t.set(gravado.ref, pago);
+        t.delete(aviso.ref);
+        return 'feito';
+      }),
+    desfazerBaixa: (previsto, doBanco) =>
+      transacao(refDoLancamento(doBanco.id), (t, aviso) => {
+        if (aviso.exists()) return 'feito';
+        t.set(refDoLancamento(previsto.id), documentoDoLancamento(previsto));
+        t.set(aviso.ref, documentoDoLancamento(doBanco));
         return 'feito';
       }),
     lancarAviso: (id, item) =>
@@ -260,7 +287,7 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
         if (recorrencia === null) return 'sumiu';
         const geracao = aGerar(recorrencia, contas, hoje);
         if (geracao === null) return 'feito';
-        const lidos = await Promise.all(geracao.lancamentos.map((l) => ler(refDoPrevisto(l.id))));
+        const lidos = await Promise.all(geracao.lancamentos.map((l) => ler(refDoLancamento(l.id))));
         lidos.forEach((lido, i) => {
           if (!lido.exists()) t.set(lido.ref, documentoDoLancamento(geracao.lancamentos[i]));
         });

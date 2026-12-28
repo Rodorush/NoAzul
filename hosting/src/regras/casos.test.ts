@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { baixas, comBaixa } from './baixa.ts';
 import { BANCOS_DO_CADASTRO, type Cadastro, finaisDigitados, NOME_DO_BANCO, resumoDaPessoa, validarCadastro } from './cadastros.ts';
 import { casaNoDia, movimentoDe } from './casaNoDia.ts';
 import { type Conferencia, diferenca, diferencaTotal, novaAncora, novasAncoras } from './conferencia.ts';
@@ -184,6 +185,10 @@ function resultado(caso: Json, esperado: Json): Json {
       perguntas.map(({ id }) => ({ id, grava: documentoDoLancamento(realizado(naLista(id), comHoje().faturas, comHoje().hoje)) })),
     podeMudar: (ids: Json) =>
       Object.fromEntries(Object.keys(ids).map((id) => [id, podeMudar(naLista(id), semProjecao.find((f) => f.id === id))])),
+    baixas: (ids: Json) => {
+      const achadas = baixas(casa.lancamentos);
+      return Object.fromEntries(Object.keys(ids).map((id) => [id, baixa(achadas.get(id), naLista(id))]));
+    },
     saldoDoMes: (perguntas: { mes: Mes }[]) =>
       perguntas.map(({ mes }) => {
         const saldo = saldoDoMes({ faturas: noDia?.faturas ?? semProjecao, movimento }, mes);
@@ -374,6 +379,9 @@ function projetada(f: Fatura, hoje: Dia) {
     ...(f.projecao?.cicloInteiro && { cicloInteiro: true }),
   };
 }
+
+const baixa = (previsto: Lancamento | undefined, doBanco: Lancamento) =>
+  previsto === undefined ? null : { previsto: previsto.id, grava: documentoDoLancamento(comBaixa(previsto, doBanco)) };
 
 type PerguntaDeSaldo = { inicio: Dia; fim: Dia; conta?: string };
 

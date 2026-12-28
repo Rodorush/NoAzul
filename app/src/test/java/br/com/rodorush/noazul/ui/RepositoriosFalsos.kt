@@ -56,6 +56,8 @@ internal class LancamentoRepositoryFalso : LancamentoRepository {
     val cortes = mutableListOf<Pair<String, LocalDate>>()
     val salvos = mutableListOf<Pair<String, Lancamento>>()
     val apagados = mutableListOf<Pair<String, String>>()
+    /** O que cada troca gravou e apagou, na ordem. */
+    val trocas = mutableListOf<Triple<String, List<Lancamento>, List<String>>>()
     var falharLeitura = false
     var falharHistorico = false
 
@@ -97,6 +99,10 @@ internal class LancamentoRepositoryFalso : LancamentoRepository {
 
     override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) {
         if (recusar) aoFalhar() else apagados += hid to id
+    }
+
+    override fun trocar(hid: String, gravar: List<Lancamento>, apagar: List<String>, aoFalhar: () -> Unit) {
+        if (recusar) aoFalhar() else trocas += Triple(hid, gravar, apagar)
     }
 }
 

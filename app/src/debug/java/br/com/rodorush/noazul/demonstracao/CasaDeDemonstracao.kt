@@ -106,7 +106,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
     /** As faturas como o fluxo de caixa as vê: pagas, a pagar e, na aberta, projetada até o fechamento. */
     val faturas = ProjecaoDaFatura.projetar(Faturas.de(compras, cadastros.cartoes, faturasPagas), compras, cadastros.cartoes, hoje)
 
-    val lancamentos: List<Lancamento> = doMesAnteriorAteHoje() + previstos() + entreContas() + doPush() + faturasPagas
+    val lancamentos: List<Lancamento> = doMesAnteriorAteHoje() + previstos() + revisaoDoCarro() + entreContas() + doPush() + faturasPagas
 
     /**
      * Uma conferência de cada conta do fluxo de caixa, cinco dias antes de hoje. O saldo dela é o que faz
@@ -197,6 +197,18 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         Recorrencias.aGerar(it.copy(geradoAte = null), cadastros.contas, hoje)?.lancamentos.orEmpty()
     }
 
+    /** O previsto lançado à mão, de valor estimado, que o aviso da oficina pode pagar. */
+    private fun revisaoDoCarro() = Lancamento(
+        id = "revisao",
+        data = hoje,
+        descricao = "Revisão do carro",
+        valorCentavos = -380_00,
+        status = StatusLancamento.PREVISTO,
+        natureza = Natureza.DESPESA,
+        conta = PICPAY,
+        categoria = "transporte",
+    )
+
     /** O aporte na reserva, no dia 10, e o Pix de uma conta do casal para a outra, no dia 16. */
     private fun entreContas() = listOf(mes.minusMonths(1), mes, mes.plusMonths(1)).flatMap { m ->
         listOf(
@@ -220,6 +232,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
     /** A feira e a padaria de agora não têm categoria: a feira de antes e a compra na padaria a sugerem. */
     private fun doPush() = listOf(
         doPush("pix-recebido", 1, "Pix recebido de Carla", 120_00, PICPAY, categoria = null),
+        doPush("oficina", 1, "Oficina Modelo", -412_50, PICPAY, categoria = null),
         doPush("feira", 3, "Feira Livre", -58_40, ITAU, categoria = null),
         doPush("padaria-debito", 5, "PADARIA DO BAIRRO", -18_90, ITAU, categoria = null),
         doPush("feira-anterior", 10, "Feira Livre", -61_20, ITAU, "alimentacao"),

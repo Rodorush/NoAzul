@@ -11,6 +11,7 @@ import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.lancamento.comBaixa
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * O que o formulário do lançamento e da compra grava e apaga, com o [aviso] do que falhou depois e o desfazer do
- * último apagado. O fluxo de caixa e os relatórios abrem o mesmo formulário.
+ * último apagado ou da última baixa. O fluxo de caixa e os relatórios abrem o mesmo formulário.
  *
  * @param hoje o dia de hoje.
  */
@@ -30,8 +31,8 @@ internal class EdicaoDeLancamentos(
     private val _aviso = MutableStateFlow<AvisoLancamentos?>(null)
     val aviso: StateFlow<AvisoLancamentos?> = _aviso.asStateFlow()
 
-    /** Devolve o último lançamento, compra ou valor de fatura apagado, na casa de onde saiu. */
-    private var desfazerApagado: (() -> Unit)? = null
+    /** Devolve o último apagado, ou o previsto e o lançamento da última baixa, na casa de onde saiu. */
+    private var desfazerUltimo: (() -> Unit)? = null
 
     fun avisar(aviso: AvisoLancamentos) {
         _aviso.value = aviso
@@ -84,7 +85,7 @@ internal class EdicaoDeLancamentos(
         apagarLancamento(hid, gravada, AvisoLancamentos.VoltouAsCompras(gravada))
 
     private fun apagarLancamento(hid: String, lancamento: Lancamento, aviso: AvisoLancamentos) {
-        desfazerApagado = { repositorio.salvar(hid, lancamento) { avisar(AvisoLancamentos.FalhaAoSalvar) } }
+        desfazerUltimo = { repositorio.salvar(hid, lancamento) { avisar(AvisoLancamentos.FalhaAoSalvar) } }
         // O aviso vem antes: a recusa do servidor chega depois e toma o lugar dele.
         avisar(aviso)
         repositorio.apagar(hid, lancamento.id) { avisar(AvisoLancamentos.FalhaAoApagar) }
@@ -93,15 +94,29 @@ internal class EdicaoDeLancamentos(
     /** Apaga a compra manual ou a do push e avisa com a opção de desfazer. */
     fun apagarCompra(hid: String, compra: Compra) {
         if (compra.origem !in APAGAVEIS || compra.id.isEmpty()) return
-        desfazerApagado = { compras.salvar(hid, compra) { avisar(AvisoLancamentos.FalhaAoSalvar) } }
+        desfazerUltimo = { compras.salvar(hid, compra) { avisar(AvisoLancamentos.FalhaAoSalvar) } }
         avisar(AvisoLancamentos.CompraApagada(compra))
         compras.apagar(hid, compra.id) { avisar(AvisoLancamentos.FalhaAoApagar) }
     }
 
-    /** Devolve o último lançamento, compra ou valor de fatura apagado, com o mesmo id, na casa de onde saiu. */
+    /**
+     * Dá baixa no [previsto] com o lançamento [doBanco], que veio do aviso: o previsto fica pago, com o dia e o valor
+     * dele, e ele sai. Avisa com a opção de desfazer, que devolve os dois.
+     */
+    fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento) {
+        val aoFalhar = { avisar(AvisoLancamentos.FalhaAoSalvar) }
+        desfazerUltimo = { repositorio.trocar(hid, gravar = listOf(previsto, doBanco), apagar = emptyList(), aoFalhar) }
+        avisar(AvisoLancamentos.BaixaDada(previsto))
+        repositorio.trocar(hid, gravar = listOf(comBaixa(previsto, doBanco)), apagar = listOf(doBanco.id), aoFalhar)
+    }
+
+    /**
+     * Devolve o último lançamento, compra ou valor de fatura apagado, com o mesmo id, ou desfaz a última baixa, na casa
+     * de onde saiu.
+     */
     fun desfazer() {
-        val acao = desfazerApagado ?: return
-        desfazerApagado = null
+        val acao = desfazerUltimo ?: return
+        desfazerUltimo = null
         acao()
     }
 

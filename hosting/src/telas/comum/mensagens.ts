@@ -89,10 +89,10 @@ export type Acao =
   | 'reativar';
 
 /**
- * Em que se mexe: um lançamento, uma compra, um aviso da caixa de entrada, o saldo conferido de uma conta, um cadastro
- * ou uma recorrência.
+ * Em que se mexe: um lançamento, uma compra, um aviso da caixa de entrada, a baixa de um previsto, o saldo conferido de
+ * uma conta, um cadastro ou uma recorrência.
  */
-export type Alvo = { parte: Item['parte'] | 'aviso' | 'saldo' | 'cadastro' | 'recorrencia' };
+export type Alvo = { parte: Item['parte'] | 'aviso' | 'baixa' | 'saldo' | 'cadastro' | 'recorrencia' };
 
 const NADA_MUDOU: Record<Acao, string> = {
   salvar: 'Nada foi salvo.',
@@ -149,6 +149,7 @@ const SUMIU: Record<Alvo['parte'], string> = {
   lancamentos: 'Este lançamento foi apagado em outro aparelho.',
   compras: 'Esta compra foi apagada em outro aparelho.',
   aviso: 'Este aviso já saiu da caixa de entrada. Se foi lançado, está na lista.',
+  baixa: 'O previsto ou o lançamento do aviso mudou em outro aparelho. Nada foi salvo.',
   saldo: 'Esta conta saiu do fluxo de caixa em outro aparelho.',
   cadastro: 'Este cadastro não existe mais.',
   recorrencia: 'Esta recorrência não existe mais.',

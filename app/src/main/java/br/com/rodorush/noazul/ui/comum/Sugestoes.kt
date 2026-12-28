@@ -34,7 +34,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cadastros
+import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.sugestao.LugarConhecido
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+internal val FORMATO_DIA: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM", Locale.forLanguageTag("pt-BR"))
 
 /** A partir de quantas sugestões à vista aparece a [FaixaSugestoes]: com uma só, basta o botão dela. */
 internal const val SUGESTOES_PARA_ACEITAR_TODAS = 2
@@ -43,15 +48,25 @@ internal const val SUGESTOES_PARA_ACEITAR_TODAS = 2
 @Composable
 internal fun BotaoSugestao(categoria: String, onAceitar: () -> Unit) {
     val descricao = stringResource(R.string.sugestao_aceitar, categoria)
+    Chip(stringResource(R.string.sugestao_categoria, categoria), Modifier.semantics { contentDescription = descricao }, onAceitar)
+}
+
+/** O [previsto] em que o lançamento do aviso do banco pode dar baixa, "Dar baixa em Luz de 12/01?", num botão que a dá. */
+@Composable
+internal fun BotaoBaixa(previsto: Lancamento, onDarBaixa: () -> Unit) =
+    Chip(stringResource(R.string.baixa_sugerida, previsto.descricao, previsto.data.format(FORMATO_DIA)), onClick = onDarBaixa)
+
+@Composable
+private fun Chip(texto: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val toque = LocalToqueDuplo.current
     SuggestionChip(
         onClick = {
             toque.mudou()
-            onAceitar()
+            onClick()
         },
-        // A margem afasta da borda o nome que quebra em duas linhas, como nas compras da fatura.
-        label = { Text(stringResource(R.string.sugestao_categoria, categoria), Modifier.padding(vertical = 4.dp)) },
-        modifier = Modifier.semantics { contentDescription = descricao },
+        // A margem afasta da borda o texto que quebra em duas linhas, como nas compras da fatura.
+        label = { Text(texto, Modifier.padding(vertical = 4.dp)) },
+        modifier = modifier,
     )
 }
 

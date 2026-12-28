@@ -32,7 +32,9 @@ import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.lancamento.baixas
 import br.com.rodorush.noazul.lancamento.camposDoLancamento
+import br.com.rodorush.noazul.lancamento.comBaixa
 import br.com.rodorush.noazul.lancamento.SaldoDoMes
 import br.com.rodorush.noazul.lancamento.podeMudar
 import br.com.rodorush.noazul.lancamento.realizado
@@ -127,6 +129,10 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "podeMudar" -> JSONObject().apply {
             val faturas = Faturas.de(compras, cartoes, lancamentos)
             for (id in campos(esperado as JSONObject)) put(id, podeMudar(comFaturas.single { it.id == id }, faturas.firstOrNull { it.id == id }))
+        }
+        "baixas" -> JSONObject().apply {
+            val achadas = baixas(lancamentos)
+            for (id in campos(esperado as JSONObject)) put(id, achadas[id]?.let { baixa(it, lancamentos.single { l -> l.id == id }) } ?: JSONObject.NULL)
         }
         "documento" -> JSONArray(objetos(esperado as JSONArray).map(::documento))
         "avisos" -> JSONArray(objetos(esperado as JSONArray).map(::aviso))
@@ -432,6 +438,10 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         val naLista = comFaturas.single { it.id == pergunta.getString("id") }
         return copia(pergunta, "id").put("grava", JSONObject(camposDoLancamento(realizado(naLista, projetadas(dia), dia))))
     }
+
+    private fun baixa(previsto: Lancamento, doBanco: Lancamento) = JSONObject()
+        .put("previsto", previsto.id)
+        .put("grava", JSONObject(camposDoLancamento(comBaixa(previsto, doBanco))))
 
     private fun saldoDoMes(pergunta: JSONObject): JSONObject {
         val faturas = hoje?.let(::projetadas) ?: Faturas.de(compras, cartoes, lancamentos)

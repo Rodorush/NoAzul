@@ -88,7 +88,9 @@ import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.lancamento.podeMudar
+import br.com.rodorush.noazul.ui.comum.BotaoBaixa
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
+import br.com.rodorush.noazul.ui.comum.FORMATO_DIA
 import br.com.rodorush.noazul.ui.comum.FaixaSugestoes
 import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
 import br.com.rodorush.noazul.ui.comum.Mensagem
@@ -103,15 +105,10 @@ import br.com.rodorush.noazul.ui.theme.corDoSaldo
 import br.com.rodorush.noazul.ui.theme.corDoValor
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import org.koin.compose.viewmodel.koinViewModel
-
-private val BRASIL: Locale = Locale.forLanguageTag("pt-BR")
 
 /** Abaixo desta altura, a de um celular deitado, o topo do fluxo de caixa rola com a lista. */
 private const val ALTURA_DO_TOPO_FIXO_DP = 480
-internal val FORMATO_DIA: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM", BRASIL)
 
 /** A tela de lançamentos ligada ao [LancamentosViewModel]. */
 @Composable
@@ -138,6 +135,7 @@ fun LancamentosRota(
         onAbrirNoDia = viewModel::abrirNoDia,
         onSalvar = viewModel::salvar,
         onRealizar = { viewModel.realizar(it) },
+        onDarBaixa = viewModel::darBaixa,
         onConferir = { viewModel.conferir(it) },
         onConferirConta = { conta, saldo -> viewModel.conferirConta(conta, saldo) },
         onApagar = viewModel::apagar,
@@ -165,12 +163,14 @@ fun LancamentosRota(
  * cartão, que soma as compras do ciclo. Tocar na fatura mostra as compras e deixa pôr o valor do banco.
  *
  * A linha sem categoria, de um lugar que já teve uma, mostra a que o app sugere, num botão que a aceita.
- * Com duas ou mais, o topo da lista aceita todas de uma vez.
+ * Com duas ou mais, o topo da lista aceita todas de uma vez. A linha do aviso do banco perto de um previsto parecido
+ * mostra o botão que dá baixa nele.
  *
  * Os nomes seguem "Lancamentos" porque a tela nasceu como a lista de lançamentos do mês.
  *
  * @param onEscolherConta mostra só a conta do id, ou o total, com `null`.
  * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
+ * @param onDarBaixa paga com o lançamento do aviso do banco o previsto que o app aponta para ele.
  * @param onConferir grava as âncoras para o saldo de cada conta no banco, pelo id, em centavos, com
  * sinal.
  * @param onConferirConta grava só a âncora da conta do id, para o saldo dela no banco, em centavos, com
@@ -200,6 +200,7 @@ fun LancamentosScreen(
     onAbrirNoDia: (LocalDate) -> Unit,
     onSalvar: (Lancamento) -> ErroLancamento?,
     onRealizar: (Lancamento) -> Unit,
+    onDarBaixa: (Lancamento) -> Unit,
     onConferir: (Map<String, Long>) -> Unit,
     onConferirConta: (String, Long) -> Unit,
     onApagar: (Lancamento) -> Unit,
@@ -285,6 +286,7 @@ fun LancamentosScreen(
                         onEditar = { editando = it },
                         onFatura = { faturaAberta = it },
                         onRealizar = onRealizar,
+                        onDarBaixa = onDarBaixa,
                         onAceitarSugestoes = onAceitarSugestoes,
                     )
                 }
@@ -769,6 +771,7 @@ private fun ListaLancamentos(
     onEditar: (String) -> Unit,
     onFatura: (String) -> Unit,
     onRealizar: (Lancamento) -> Unit,
+    onDarBaixa: (Lancamento) -> Unit,
     onAceitarSugestoes: (List<Lancamento>) -> Unit,
 ) {
     val fluxo = pronto.fluxo
@@ -836,6 +839,7 @@ private fun ListaLancamentos(
                 supportingContent = {
                     Column {
                         Text(detalhe)
+                        pronto.baixas[l.id]?.let { BotaoBaixa(it) { onDarBaixa(l) } }
                         sugerida?.let { BotaoSugestao(it) { onAceitarSugestoes(listOf(l)) } }
                     }
                 },
@@ -955,6 +959,7 @@ private fun LancamentosScreenPreview() {
             onAbrirNoDia = {},
             onSalvar = { null },
             onRealizar = {},
+            onDarBaixa = {},
             onConferir = {},
             onConferirConta = { _, _ -> },
             onApagar = {},

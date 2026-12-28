@@ -53,4 +53,12 @@ interface LancamentoRepository {
      * @param aoFalhar chamado se o servidor recusar. O lançamento então volta à lista.
      */
     fun apagar(hid: String, id: String, aoFalhar: () -> Unit)
+
+    /**
+     * Grava inteiros os lançamentos [gravar] da casa [hid], que já têm id, e apaga os de id [apagar], tudo ou nada.
+     * Serve à baixa do previsto e ao desfazer dela. Não espera o servidor, como [salvar].
+     *
+     * @param aoFalhar chamado se o servidor recusar. A lista então volta ao que era.
+     */
+    fun trocar(hid: String, gravar: List<Lancamento>, apagar: List<String>, aoFalhar: () -> Unit)
 }

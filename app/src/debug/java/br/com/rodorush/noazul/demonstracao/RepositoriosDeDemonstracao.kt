@@ -90,6 +90,11 @@ private class LancamentosDeDemonstracao(casa: CasaDeDemonstracao) : LancamentoRe
     override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) =
         lancamentos.update { lista -> lista.filter { it.id != id } }
 
+    override fun trocar(hid: String, gravar: List<Lancamento>, apagar: List<String>, aoFalhar: () -> Unit) {
+        val saem = apagar + gravar.map { it.id }
+        lancamentos.update { lista -> lista.filter { it.id !in saem } + gravar }
+    }
+
     private fun filtrados(quais: (Lancamento) -> Boolean) = lancamentos.map { lista -> lista.filter(quais).sortedBy { it.data } }
 }
 

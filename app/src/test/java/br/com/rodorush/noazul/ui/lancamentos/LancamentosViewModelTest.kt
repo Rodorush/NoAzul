@@ -345,6 +345,60 @@ class LancamentosViewModelTest {
         assertNull(viewModel.aviso.value)
     }
 
+    /** O previsto de janeiro e o aviso de hoje que pode pagá-lo, de valor 5% maior. */
+    private val luzDeJaneiro = mercado.copy(
+        id = "luz", data = LocalDate.of(2026, 12, 20), descricao = "Luz", valorCentavos = -20_000, conta = "corrente", recorrencia = "luz",
+    )
+    private val avisoDaLuz = luzDeJaneiro.copy(
+        id = "cap-x9", data = hoje, descricao = "Companhia Exemplo", valorCentavos = -21_000, status = StatusLancamento.REALIZADO,
+        origem = Origem.CAPTURA, captura = "x9", recorrencia = null, categoria = "casa",
+    )
+
+    @Test
+    fun `a baixa paga o previsto com o aviso, e o desfazer devolve os dois`() = runTest(despachante) {
+        repositorio.lancamentos.value = listOf(luzDeJaneiro, avisoDaLuz)
+        observar()
+        assertEquals(mapOf("cap-x9" to luzDeJaneiro), pronto().baixas)
+
+        viewModel.darBaixa(avisoDaLuz)
+        val paga = luzDeJaneiro.copy(
+            data = hoje, valorCentavos = -21_000, status = StatusLancamento.REALIZADO, categoria = "casa",
+        )
+        assertEquals(listOf(Triple("casa1", listOf(paga), listOf("cap-x9"))), repositorio.trocas)
+        assertEquals(AvisoLancamentos.BaixaDada(luzDeJaneiro), viewModel.aviso.value)
+
+        viewModel.desfazer()
+        assertEquals(Triple("casa1", listOf(luzDeJaneiro, avisoDaLuz), emptyList<String>()), repositorio.trocas.last())
+        viewModel.desfazer()
+        assertEquals(2, repositorio.trocas.size)
+    }
+
+    @Test
+    fun `a baixa recusada pelo servidor avisa, e o lancamento sem previsto nao muda nada`() = runTest(despachante) {
+        repositorio.lancamentos.value = listOf(luzDeJaneiro, avisoDaLuz)
+        observar()
+        viewModel.darBaixa(luzDeJaneiro)
+        assertNull(viewModel.aviso.value)
+
+        repositorio.recusar = true
+        viewModel.darBaixa(avisoDaLuz)
+        assertEquals(AvisoLancamentos.FalhaAoSalvar, viewModel.aviso.value)
+        assertTrue(repositorio.trocas.isEmpty())
+    }
+
+    @Test
+    fun `o previsto e do aviso mais perto, mesmo com o outro noutro mes`() = runTest(despachante) {
+        val doMesVizinho = luzDeJaneiro.copy(id = "luz", data = LocalDate.of(2027, 1, 2))
+        val maisPerto = avisoDaLuz.copy(id = "cap-y1", data = LocalDate.of(2026, 12, 30), captura = "y1")
+        val outro = avisoDaLuz.copy(id = "cap-y2", data = LocalDate.of(2027, 1, 7), captura = "y2")
+        repositorio.lancamentos.value = listOf(doMesVizinho, maisPerto, outro)
+        observar()
+        viewModel.proximoMes()
+
+        assertEquals(listOf("luz", "cap-y2"), pronto().lancamentos.map { it.id })
+        assertEquals(mapOf("cap-y1" to doMesVizinho), pronto().baixas)
+    }
+
     @Test
     fun `o do push muda so a categoria, se apaga e o desfazer o devolve`() = runTest(despachante) {
         val pix = mercado.copy(

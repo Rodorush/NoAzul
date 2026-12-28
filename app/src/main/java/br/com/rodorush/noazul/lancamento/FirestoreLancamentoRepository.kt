@@ -92,6 +92,17 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
         }
     }
 
+    override fun trocar(hid: String, gravar: List<Lancamento>, apagar: List<String>, aoFalhar: () -> Unit) {
+        val documentos = colecao(hid)
+        val lote = db.batch()
+        gravar.forEach { lote.set(documentos.document(it.id), camposDoLancamento(it)) }
+        apagar.forEach { lote.delete(documentos.document(it)) }
+        lote.commit().addOnFailureListener { e ->
+            Log.w(TAG, "trocar: falhou (${e::class.java.simpleName}, ${codigo(e)})")
+            aoFalhar()
+        }
+    }
+
     private fun colecao(hid: String): CollectionReference = colecaoDeLancamentos(db, hid)
 
     private fun codigo(e: Exception) = (e as? FirebaseFirestoreException)?.code?.name ?: "-"

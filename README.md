@@ -91,6 +91,10 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - A [Cloud Function](#cloud-function) lê cada captura nova. A compra no cartão de crédito vira compra na fatura do cartão, à vista, e o débito, o Pix, a TED e o cashback viram lançamento realizado na conta corrente do banco.
 - O cartão é o do banco do aviso com o final dele entre os finais do cartão. Sem final no aviso, como no Mercado Pago, é o único cartão ativo do banco. A conta é a conta corrente ativa do banco, no fluxo de caixa ([Banco e finais](#cadastros)).
 - A propaganda, o lembrete e o aviso sem dinheiro movido, como o da compra recusada, não lançam nada. O mesmo aviso do mesmo app em até 10 s é a repetição dele e também não lança.
+- **Baixa no previsto:** o débito, o Pix e a TED com o valor de um previsto da mesma conta, até 10 dias antes ou depois, não viram outro lançamento. Eles pagam o previsto, que fica realizado no dia do aviso e mantém a descrição e a categoria.
+  - De dois previstos assim, vale o mais perto. Com os dois à mesma distância, o aviso lança, e o casal escolhe no [Fluxo de caixa](#fluxo-de-caixa).
+  - Com outro valor, o aviso também lança, e o fluxo de caixa oferece a baixa.
+  - Se o aviso era de outra coisa, abrir o lançamento, voltar a Previsto e lançar o do aviso à mão.
 - **Pix entre contas da casa:** vira uma transferência só, com De e Para, e não receita nem despesa. A pessoa é reconhecida pelo nome completo do cadastro ([Cadastros](#cadastros)).
   - Quando os dois bancos avisam, com até 5 min entre um e outro, o segundo aviso fica como duplicado do primeiro.
   - Quando só um avisa, a outra conta é a única conta corrente ativa da outra pessoa. Se ela tem mais de uma, o aviso vai para a [Caixa de entrada](#caixa-de-entrada) e sai de lá se o do outro banco chegar.
@@ -140,6 +144,10 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - Na lista, a linha mostra "De → Para". Numa conta, ela aparece com o lado dela: "a pagar" ou "pago" na conta de onde o dinheiro sai, e "a receber" ou "recebido" na conta onde ele entra.
   - Com uma conta escolhida no topo, o De da transferência nova já vem nela.
 - **Realizar:** o ✓ marca o previsto como realizado, sem abrir o formulário. O previsto de data futura foi pago adiantado e passa para hoje. O atrasado mantém a data, porque o caso comum é marcar depois o que foi pago no dia.
+- **Dar baixa:** a linha do push perto de um previsto parecido mostra um botão, como "Dar baixa em Luz de 12/01?". Um toque paga o previsto com o dia e o valor do aviso, e a linha do push sai. O aviso oferece Desfazer, que devolve os dois.
+  - Parecido é o da mesma conta e do mesmo tipo, receita ou despesa, até 10 dias antes ou depois, com o valor até 30% diferente. O previsto confirmado só aceita o valor igual (`lancamento/Baixa.kt` e, na página, `regras/baixa.ts`).
+  - Cada previsto aparece numa linha só: na de valor igual e, sem ela, na do dia mais perto.
+  - A categoria é a do previsto. Sem ela, fica a do lançamento do push.
 - **Apagar:** o lançamento feito à mão ou vindo do push se apaga, e o aviso oferece Desfazer.
 - **Previsto da recorrência:** nasce das [Recorrências](#recorrências), com a marca "recorrente", e se realiza, se edita e se apaga como o lançado à mão. O botão de repetir, na barra, leva às recorrências.
 - **Lançamento do push:** vem do aviso do banco ([Lançamento pelo push](#lançamento-pelo-push)), realizado, com a marca "push". Aqui muda só a categoria: valor, data e descrição são os do aviso. Ele se apaga, com Desfazer.
@@ -154,7 +162,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
 - O segundo toque de um toque duplo não vale se o primeiro mudou o que está debaixo do dedo, no app e no navegador, para não gravar o que ninguém escolheu.
 - **No navegador:** a mesma tela, com os mesmos números, ao lado dos [Relatórios](#relatórios), das [Recorrências](#recorrências) e dos [Cadastros](#cadastros) no menu do topo: as contas com o saldo de hoje no banco, os avisos, o mês e a fatura. O que muda no celular aparece sem recarregar.
-  - O botão Adicionar, o clique na linha, o ✓ e o Desfazer fazem o mesmo que no app, com as mesmas regras para o que veio do push e da planilha. O lançamento novo vem com a data de hoje ou, noutro mês, com o dia 1 dele.
+  - O botão Adicionar, o clique na linha, o ✓, a baixa e o Desfazer fazem o mesmo que no app, com as mesmas regras para o que veio do push e da planilha. O lançamento novo vem com a data de hoje ou, noutro mês, com o dia 1 dele.
   - Na tela larga, a lista é uma tabela, e o formulário e a fatura abrem num painel ao lado. Na estreita, a linha é como a do app, o painel ocupa a tela, e o Voltar do aparelho fecha um por vez.
   - O clique fora do painel não fecha o formulário, para não perder o que foi digitado. Fecham o Cancelar, o Esc e o Voltar.
   - Salvar espera a resposta do servidor, e o formulário só fecha com ela. Sem internet, nada é gravado, nem depois que ela volta: a tela diz isso, e o que foi digitado continua lá. Se a resposta não chega em 10 s, a tela diz que não dá para saber se salvou, e salvar de novo não duplica.
@@ -438,7 +446,7 @@ node scripts/capturas.mjs relancar <hid> --id <captura>[,<captura>] [--gravar]
 node scripts/capturas.mjs exportar <hid> [--saida <json>]
 ```
 
-O `reprocessar` mostra quantas capturas voltariam a `nova`, e nada muda sem `--gravar`. A captura lançada fica fora do padrão: voltando a `nova`, ela recria o que o casal apagou. A Function não troca o que já lançou. Para a captura lançada que ela passou a ler de outro jeito, o `relancar` apaga o que veio do push e volta a captura a `nova`, num lote só. Ele recusa a que o casal lançou à mão ou apagou e a do estorno, e avisa quando o lançamento tem categoria ou estorno, que se perdem. O `exportar` grava as capturas em `dados-reais/capturas.json`, a entrada do teste dos parsers com o dado real.
+O `reprocessar` mostra quantas capturas voltariam a `nova`, e nada muda sem `--gravar`. A captura lançada fica fora do padrão: voltando a `nova`, ela recria o que o casal apagou. A Function não troca o que já lançou. Para a captura lançada que ela passou a ler de outro jeito, o `relancar` apaga o que veio do push e volta a captura a `nova`, num lote só. Ele recusa a que o casal lançou à mão ou apagou, a do estorno e a que pagou um previsto, e avisa quando o lançamento tem categoria ou estorno, que se perdem. O `exportar` grava as capturas em `dados-reais/capturas.json`, a entrada do teste dos parsers com o dado real.
 
 ### 6. Rodar e publicar a página web
 
@@ -489,6 +497,7 @@ NoAzul/
 │       ├── processar.ts          A transação: duplicata, leitura e gravação
 │       ├── classificar.ts        Canal, parser e valor: o que a captura é
 │       ├── lancar.ts             O cartão ou a conta e o documento gravado
+│       ├── baixa.ts              O previsto que o aviso paga
 │       ├── vizinhas.ts           A repetição do aviso e o par da Carteira do Google
 │       ├── transferencia.ts      O Pix entre contas da casa e o saque
 │       ├── bancos.ts             Pacote, banco, canais de propaganda e parser
@@ -555,7 +564,7 @@ Roda a cada escrita numa captura e só segue quando a captura fica com o status 
    - O aviso do banco que chega depois, lançado, `semCadastro` ou `naoEntendida`, absorve na mesma transação a Carteira da janela que ficou sem par ou que ainda está `nova`, menos a que repete outra captura da Carteira. Ela vira `duplicada` dele e sai da caixa de entrada. No Pix entre contas da casa, a entrada que absorve o Pix enviado absorve também a Carteira dele.
 5. **Estorno** (`functions/src/estorno.ts`): grava o dia dele em `estornadaEm`, na compra do cartão do banco com o mesmo valor e a mesma loja, sem diferença de caixa nem de acento, de até o dia do estorno e ainda não estornada. Vale a mais recente. A captura fica `lancada`, com o `lancamento` apontando para a compra, e não segue adiante.
    - Sem a compra, ela fica `semCadastro`, com o motivo `semCompra`.
-   - A captura que já aponta para uma compra não marca de novo, nem outra: o estorno que o casal desmarcou no app não volta no reprocessamento.
+   - A captura que já aponta para uma compra não marca de novo, nem outra: o estorno que o casal desmarcou no app não volta no reprocessamento. O mesmo vale para a que aponta para o previsto que pagou.
 6. **Pix entre contas da casa** (`functions/src/transferencia.ts`): vale para a entrada e a saída cujo outro lado é uma pessoa da casa, pelo `nomeCompleto` dela ou porque o aviso diz que é o próprio titular. O nome seguido do CPF ou do CNPJ é o da conta de empresa, que não está no app, e não conta.
    - Procura o par: o aviso de outro banco no sentido contrário, com o mesmo valor, de até 5 min antes ou depois, com os titulares das duas contas batendo com os nomes. Vale o mais próximo, e cada aviso tem um par só.
    - Com o par já lançado, a captura fica `duplicada` dele. Com o par ainda `nova` ou `semCadastro`, ela lança a transferência, e o par vira `duplicada` dela na mesma transação.
@@ -563,7 +572,8 @@ Roda a cada escrita numa captura e só segue quando a captura fica com o status 
    - A transferência é gravada como a do app: a `conta` é o lado do fluxo de caixa, a `contraConta` é o outro, e o valor leva o sinal da `conta`.
 7. **Saque** (`functions/src/transferencia.ts`): vira uma transferência da conta corrente do banco para a conta corrente ativa sem banco. Com mais de uma, vale a do titular da conta do banco, se ele tem uma só. Sem ela, a captura fica `semCadastro`, com o motivo `semContaDinheiro`.
 8. **Destino** (`functions/src/lancar.ts`): a compra no crédito vai para o cartão ativo do banco com o final do aviso entre os finais dele, ou, sem final, para o único cartão ativo do banco. O resto vai para a conta corrente ativa do banco no fluxo de caixa. Sem um deles, ou com mais de um, a captura fica `semCadastro`, com o motivo.
-9. **Gravação:** a compra vai para `purchases/cap-{id}`, à vista, e o resto para `transactions/cap-{id}`, realizado, com a data do aviso no fuso de Brasília. Os dois têm `origem: 'captura'` e `captura` com o id dela. O documento nasce só se ainda não existe: o reprocessamento não troca a categoria posta no app. A captura fica `lancada`, com o caminho do documento em `lancamento`. A `lancada` que volta a `nova` recria o documento que o casal apagou, e por isso o `reprocessar` a deixa de fora, a não ser que o `--status` a peça.
+9. **Baixa no previsto** (`functions/src/baixa.ts`): a receita ou a despesa que ainda não foi lançada procura o previsto com o mesmo valor, a mesma conta e a mesma natureza, até 10 dias antes ou depois. O da planilha não conta. Achando um só mais perto, ele fica `realizado`, no dia do aviso e sem o `valorConfirmado`, e a captura fica `lancada`, com o `lancamento` apontando para ele. Sem nenhum, ou com dois à mesma distância, segue a gravação. O valor diferente é com o app e a página, que perguntam.
+10. **Gravação:** a compra vai para `purchases/cap-{id}`, à vista, e o resto para `transactions/cap-{id}`, realizado, com a data do aviso no fuso de Brasília. Os dois têm `origem: 'captura'` e `captura` com o id dela. O documento nasce só se ainda não existe: o reprocessamento não troca a categoria posta no app. A captura fica `lancada`, com o caminho do documento em `lancamento`. A `lancada` que volta a `nova` recria o documento que o casal apagou, e por isso o `reprocessar` a deixa de fora, a não ser que o `--status` a peça.
 
 **Falha na leitura** (`functions/src/tentativa.ts`): o gatilho tem `retry`, e o erro, como o Firestore fora do ar, repete a chamada. A leitura que passa de 30 s também conta como falha. A captura que ainda falha 1 hora depois de gravada vai para a caixa de entrada como `semCadastro`, com o motivo `falhaNaLeitura`. O log leva o id, o tipo e o código do erro, nunca a mensagem.
 
@@ -607,7 +617,7 @@ O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar o
 
 ### Casos do app e da página
 
-O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a categoria sugerida, os lugares já usados, o que a caixa de entrada tira do aviso, o previsto das recorrências, as recusas delas e dos cadastros e o relatório, com o saldo real e o projetado, existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
+O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a baixa no previsto pelo que veio do push, a categoria sugerida, os lugares já usados, o que a caixa de entrada tira do aviso, o previsto das recorrências, as recusas delas e dos cadastros e o relatório, com o saldo real e o projetado, existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
 
 Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso traz o `nome`, os dados que faltam ou trocam os da `casa` e o `esperado`:
 
@@ -626,6 +636,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `transferencia`, a conta, a contraConta e o valor gravados para um De e um Para, e `deEPara`, o caminho de volta.
   - `validarLancamento`, `validarCompra`, `validarPessoa`, `validarConta`, `validarCartao`, `validarCategoria` e `validarRecorrencia`: em cada pergunta, `com` tem os campos trocados, `gravado`, o que já existia, e `erro`, o que impede de salvar.
   - `realizar`: o que o ✓ grava, com o id do lançamento.
+  - `baixas`: para cada lançamento do push, pelo id, o `previsto` em que ele pode dar baixa e o que ela `grava`, ou nenhum.
   - `documento`: os campos exatos que vão para o Firestore.
   - `podeMudar`: se o valor de cada lançamento ainda pode mudar.
   - `saldoDoMes`: o saldo no fim de cada `mes`, `real` e `projetado`, os dois de fora sem conferência até lá.
@@ -671,7 +682,7 @@ npm test                 # parsers, leitura e destino, com fixtures sintéticas
 npm run test:emulador    # a Function no emulador, com o Firestore do emulador
 ```
 
-As fixtures seguem o formato dos avisos reais, com nome, valor e final inventados. O teste com o dado real lê `dados-reais/capturas.json`, que o `scripts/capturas.mjs exportar` grava, e é pulado sem ele. Ele confere que todo aviso de dinheiro movido é reconhecido e imprime a contagem por resultado e o maior intervalo entre os dois bancos que avisam o mesmo Pix, sem texto nem valor. O teste no emulador sobe com o projeto `demo-noazul` e confere a compra, a transferência, a propaganda, a repetição em 5 s e em 30 s, a Carteira do Google, o Pix entre contas da casa, o estorno e o reprocessamento.
+As fixtures seguem o formato dos avisos reais, com nome, valor e final inventados. O teste com o dado real lê `dados-reais/capturas.json`, que o `scripts/capturas.mjs exportar` grava, e é pulado sem ele. Ele confere que todo aviso de dinheiro movido é reconhecido e imprime a contagem por resultado e o maior intervalo entre os dois bancos que avisam o mesmo Pix, sem texto nem valor. O teste no emulador sobe com o projeto `demo-noazul` e confere a compra, a transferência, a propaganda, a repetição em 5 s e em 30 s, a Carteira do Google, o Pix entre contas da casa, o estorno, a baixa no previsto e o reprocessamento.
 
 ### Página web
 
@@ -697,7 +708,7 @@ adb shell am start -n br.com.rodorush.noazul/.demonstracao.DemonstracaoActivity
 
 A `.demonstracao.DemonstracaoEscuraActivity` abre a mesma casa no tema escuro.
 
-As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Os dois cartões fecham em dias diferentes, para sempre haver uma fatura projetada. Os lançamentos, as compras e as conferências mudam só na memória, até a demonstração fechar. O resto é só de leitura: salvar e apagar não mudam nada.
+As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Os dois cartões fecham em dias diferentes, para sempre haver uma fatura projetada, e o aviso de uma oficina pode dar baixa num previsto. Os lançamentos, as compras e as conferências mudam só na memória, até a demonstração fechar. O resto é só de leitura: salvar e apagar não mudam nada.
 
 ---
 
@@ -760,6 +771,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.
 - A Carteira do Google não lança: o aviso dela sem o do banco, de até 30 min antes ou 60 s depois (5 min, se ela cita o cartão dele), vai para a caixa de entrada, onde se lança à mão, no crédito ou no débito. Lançado à mão antes de o aviso do banco chegar, ele não é absorvido, e a compra conta duas vezes até um dos dois ser apagado.
 - A conta corrente sem banco é tomada como a do dinheiro em espécie, e o saque cai nela. A conta de um banco que o app não lista também fica sem banco: enquanto ela for a única assim, o saque cai nela, e não na caixa de entrada. Criar a conta Dinheiro com o mesmo titular da conta do saque evita o caso.
+- O aviso só dá baixa no previsto da mesma conta. O previsto sem conta e o de transferência, como o aporte, se marcam com o ✓, e o que veio do push se apaga à mão. Dois pagamentos do mesmo valor na mesma conta, com até 10 dias entre eles, podem trocar de previsto: o total fica certo, e a descrição, não.
 - O par da Carteira do Google sai só do valor e da hora. Se o banco não avisa uma compra, a Carteira dela pode ficar como duplicada de outra compra de mesmo valor, ou de um aviso de mesmo valor que o parser não entendeu, de até 30 min antes, e a compra não aparece no app. A conferência do saldo mostra a diferença.
 - O parser conhece só os formatos de aviso que já chegaram. O de formato novo, como o da compra parcelada, fica `naoEntendida` e vai para a caixa de entrada, onde se lança à mão.
 - O aviso lança na conta corrente do banco no fluxo de caixa. Com duas do mesmo banco, como uma de cada pessoa, ele fica `semCadastro` e vai para a caixa de entrada, onde se lança à mão na conta certa.

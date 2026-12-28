@@ -173,6 +173,9 @@
         <item quantity="other">%d categorias sugeridas</item>
     </plurals>
     <string name="sugestao_aceitar_todas">Aceitar todas</string>
+    <!-- O previsto e o dia dele. -->
+    <string name="baixa_sugerida">Dar baixa em %1$s de %2$s?</string>
+    <string name="baixa_dada">Baixa dada em %1$s.</string>
     <string name="lancamentos_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui muda só a categoria.</string>
     <string name="compras_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui mudam só a categoria e o estorno.</string>
     <string name="lancamentos_importado">Veio da planilha. Data, valor e status se corrigem nela, e aqui muda só a categoria.</string>

@@ -24,6 +24,7 @@ import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.lancamento.baixas
 import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
@@ -68,6 +69,7 @@ sealed interface EstadoLancamentos {
      * @property menorSaldo o menor saldo do total, de hoje ao fim do mês seguinte, qualquer que seja o [mes] ou a
      * conta escolhida. `null` sem nenhuma conferência.
      * @property lugares os lugares que o casal já usou, para completar a descrição do lançamento novo.
+     * @property baixas o previsto em que o lançamento do aviso do banco pode dar baixa, pelo id do lançamento.
      */
     data class Pronto(
         val hid: String,
@@ -82,6 +84,7 @@ sealed interface EstadoLancamentos {
         val sugestao: SugestaoDeCategoria = SugestaoDeCategoria(),
         val menorSaldo: MenorSaldo? = null,
         val lugares: LugaresConhecidos = LugaresConhecidos(),
+        val baixas: Map<String, Lancamento> = emptyMap(),
     ) : EstadoLancamentos {
 
         /**
@@ -110,6 +113,9 @@ sealed interface AvisoLancamentos {
 
     /** A fatura gravada saiu e voltou à soma das compras, e o aviso oferece desfazer. */
     data class VoltouAsCompras(val fatura: Lancamento) : AvisoLancamentos
+
+    /** O [previsto] foi pago com o dia e o valor do aviso do banco, e o aviso oferece desfazer. */
+    data class BaixaDada(val previsto: Lancamento) : AvisoLancamentos
 
     /** O ✓ não marcou o lançamento como realizado, pelo [erro]. */
     data class NaoRealizado(val erro: ErroLancamento) : AvisoLancamentos
@@ -270,7 +276,16 @@ class LancamentosViewModel(
         edicao.apagar(pronto.hid, lancamento)
     }
 
-    /** Devolve o último lançamento, compra ou valor de fatura apagado, com o mesmo id, na casa de onde saiu. */
+    /**
+     * Dá baixa no previsto que o app aponta para [doBanco], o lançamento do aviso do banco, e avisa com a opção de
+     * desfazer. Sem previsto para ele, nada muda.
+     */
+    fun darBaixa(doBanco: Lancamento) {
+        val pronto = estado.value as? EstadoLancamentos.Pronto ?: return
+        edicao.darBaixa(pronto.hid, pronto.baixas[doBanco.id] ?: return, doBanco)
+    }
+
+    /** Devolve o último apagado, com o mesmo id, ou desfaz a última baixa, na casa de onde saiu. */
     fun desfazer() = edicao.desfazer()
 
     /**
@@ -332,11 +347,12 @@ class LancamentosViewModel(
             val faturas = ProjecaoDaFatura.projetar(Faturas.de(lista, cartoes, gravadas), lista, cartoes, hoje())
             DoCartao(cartoes, lista, faturas, comCategoria, SugestaoDeCategoria.de(comCategoria, lista, categorias))
         }
-        // O lugar que ainda não tem categoria também completa a descrição. Sem esta leitura, valem os outros.
+        // O lugar que ainda não tem categoria também completa a descrição, e o aviso do banco do mês vizinho disputa a
+        // baixa do previsto. Sem esta leitura, valem os outros.
         val recentes = repositorio.depoisDe(hid, hoje().minusDays(LugaresConhecidos.JANELA_DIAS)).catch { emit(emptyList()) }
         val doCartao = combine(semLugares, recentes, contasDaCasa) { d, doPeriodo, contas ->
             val lancados = (d.comCategoria + doPeriodo).distinctBy { it.id }
-            d.copy(lugares = LugaresConhecidos.de(lancados, d.compras, contas, d.cartoes, d.sugestao))
+            d.copy(lugares = LugaresConhecidos.de(lancados, d.compras, contas, d.cartoes, d.sugestao), recentes = doPeriodo)
         }
         val ancorasDaCasa = ancoras.todas(hid)
         // A conferência lê os lançamentos depois da âncora vigente mais antiga, e os de hoje mesmo
@@ -373,6 +389,7 @@ class LancamentosViewModel(
                 sugestao = d.sugestao,
                 menorSaldo = MenorSaldo.de(l.ancoras, todos, contas, hoje()),
                 lugares = d.lugares,
+                baixas = baixas((lista + l.previstos + d.recentes).distinctBy { it.id }),
             )
         }.collect { send(it) }
     }.catch { emit(EstadoLancamentos.Erro) }
@@ -389,7 +406,7 @@ class LancamentosViewModel(
 
     /**
      * Os cartões da casa, as compras neles, as faturas que nascem delas, os lançamentos com categoria, a
-     * sugestão, que aprende com as compras e com eles, e os lugares já usados.
+     * sugestão, que aprende com as compras e com eles, os lugares já usados e os lançamentos recentes, de qualquer mês.
      */
     private data class DoCartao(
         val cartoes: List<Cartao>,
@@ -398,6 +415,7 @@ class LancamentosViewModel(
         val comCategoria: List<Lancamento>,
         val sugestao: SugestaoDeCategoria,
         val lugares: LugaresConhecidos = LugaresConhecidos(),
+        val recentes: List<Lancamento> = emptyList(),
     )
 
     /** O que a conferência e o saldo do mês leem além do mês: as âncoras e os lançamentos que movem o saldo. */
