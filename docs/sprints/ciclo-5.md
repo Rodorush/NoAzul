@@ -54,7 +54,7 @@ O ciclo abriu com 11 cartões e 36 pontos e fechou com 10 e 37.
 
 ## Revisão antes do PR
 
-Um defeito corrigido na página: o aviso de estorno que chegava com o formulário da compra aberto se perdia ao salvar só a categoria.
+Um defeito corrigido na página: o aviso de estorno que chegava com o formulário da compra aberto se perdia ao salvar só a categoria. O teste do prazo das sugestões, que falhava com a máquina lenta, também foi corrigido.
 
 Ficaram para depois:
 
