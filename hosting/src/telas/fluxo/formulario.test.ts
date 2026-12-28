@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Item } from '../../casa/gravacao.ts';
-import type { Categoria, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
+import type { Compra, Conta, Lancamento } from '../../regras/modelos.ts';
 import {
   type Campos,
   camposDe,
@@ -9,8 +9,6 @@ import {
   diaDoNovo,
   itemDe,
   opcoesDeCartao,
-  opcoesDeCategoria,
-  opcoesDeConta,
   opcoesDeTransferencia,
   podeSalvar,
   statusDe,
@@ -159,11 +157,6 @@ describe('o Salvar', () => {
 describe('as opções', () => {
   const nomes = (opcoes: { nome: string }[]) => opcoes.map((o) => o.nome);
 
-  test('a conta é do fluxo de caixa e ativa, ou a que o lançamento já tem', () => {
-    expect(nomes(opcoesDeConta(CONTAS, null))).toEqual(['banco', 'carteira']);
-    expect(nomes(opcoesDeConta(CONTAS, 'antiga'))).toEqual(['banco', 'carteira', 'antiga']);
-  });
-
   test('a transferência tem todas as ativas, e diz qual está fora do fluxo', () => {
     expect(nomes(opcoesDeTransferencia(CONTAS, null))).toEqual(['banco', 'carteira', 'reserva (fora do fluxo)']);
     expect(nomes(opcoesDeTransferencia(CONTAS, 'antiga'))).toContain('antiga');
@@ -175,15 +168,5 @@ describe('as opções', () => {
     const cartoes = [cartao('azul', false), cartao('velho', true)];
     expect(nomes(opcoesDeCartao(cartoes, null))).toEqual(['azul']);
     expect(nomes(opcoesDeCartao(cartoes, 'velho'))).toEqual(['azul', 'velho']);
-  });
-
-  test('a categoria vem seguida das subcategorias, sem as arquivadas', () => {
-    const categoria = (id: string, mae: string | null = null, arquivada = false): Categoria => ({ id, nome: id, mae, arquivada });
-    const todas = [
-      categoria('Casa'), categoria('Luz', 'Casa'), categoria('Solta', 'sumiu'), categoria('Transporte'),
-      categoria('Uber', 'Transporte'), categoria('Velha', null, true), categoria('Água', 'Casa', true),
-    ];
-    expect(nomes(opcoesDeCategoria(todas, null))).toEqual(['Casa', 'Casa › Luz', 'Transporte', 'Transporte › Uber', '(não encontrado) › Solta']);
-    expect(nomes(opcoesDeCategoria(todas, 'Velha'))).toContain('Velha');
   });
 });

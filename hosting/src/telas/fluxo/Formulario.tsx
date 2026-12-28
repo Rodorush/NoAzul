@@ -10,6 +10,7 @@ import { PARCELAS_MAX, validarCompra, validarLancamento } from '../../regras/val
 import { CampoDaDescricao, CampoDeData, CampoDeTexto, CampoDoValor, Escolha, Marca, Selecao, STATUS } from '../comum/campos.tsx';
 import { dataValida } from '../comum/datas.ts';
 import { type Alvo, textoDoErro, textoDoErroDaCompra, textoSumiu } from '../comum/mensagens.ts';
+import { opcoesDeCategoria, opcoesDeConta } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
 import {
@@ -18,8 +19,6 @@ import {
   comTipo,
   itemDe,
   opcoesDeCartao,
-  opcoesDeCategoria,
-  opcoesDeConta,
   opcoesDeTransferencia,
   parcelasDe,
   podeSalvar,

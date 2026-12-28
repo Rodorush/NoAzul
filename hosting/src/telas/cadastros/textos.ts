@@ -1,5 +1,6 @@
 import { type Cadastro, type Cadastros, debitaFatura, NOME_DO_BANCO, resumoDaPessoa } from '../../regras/cadastros.ts';
 import type { Cartao, Categoria, Conta, Pessoa } from '../../regras/modelos.ts';
+import { DESCONHECIDO } from '../comum/opcoes.ts';
 import type { Parte } from './formulario.ts';
 
 /* As listas dos cadastros como a tela as mostra, com as palavras do app (`strings.xml`). */
@@ -22,8 +23,6 @@ export const LISTA_VAZIA: Record<Parte, string> = {
   cartoes: 'Nenhum cartão cadastrado.',
   categorias: 'Nenhuma categoria cadastrada.',
 };
-
-const DESCONHECIDO = '(não encontrado)';
 
 /** @property sub a subcategoria, que vem recuada logo abaixo da categoria dela. */
 export type LinhaDoCadastro = { cadastro: Cadastro; detalhe: string; sub: boolean };

@@ -4,14 +4,13 @@ import { aberta, type Fatura, type ItemDaFatura, itensDe, mesDaCompra, venciment
 import type { Coluna, LinhaDoFluxo } from '../../regras/fluxoDoMes.ts';
 import { avisoNoVermelho, type MenorSaldo } from '../../regras/menorSaldo.ts';
 import type { LugarConhecido } from '../../regras/lugaresConhecidos.ts';
-import type { Cartao, Casa, Categoria, Compra } from '../../regras/modelos.ts';
+import type { Cartao, Casa, Compra } from '../../regras/modelos.ts';
 import type { Motivo, Pendente } from '../../regras/pendente.ts';
 import { deEPara } from '../../regras/transferencia.ts';
+import { DESCONHECIDO, nomesDasCategorias } from '../comum/opcoes.ts';
 import { diaEMes, diaMesEAno, reais } from '../formatos.ts';
 
 /* Os textos do fluxo de caixa, com as palavras do app (`strings.xml`). */
-
-const DESCONHECIDO = '(não encontrado)';
 
 const TEXTO_DA_COLUNA: Record<Coluna, string> = {
   aReceber: 'a receber',
@@ -36,12 +35,6 @@ export function nomesDe({ contas, cartoes, categorias }: Pick<Casa, 'contas' | '
     cartao: (id) => (id === null ? null : (porCartao.get(id) ?? null)),
     categoria: (id) => (id === null ? null : (porCategoria.get(id) ?? null)),
   };
-}
-
-/** A subcategoria vem com a categoria: "Transporte › Uber". */
-export function nomesDasCategorias(categorias: readonly Categoria[]): Map<string, string> {
-  const porId = new Map(categorias.map((c) => [c.id, c.nome]));
-  return new Map(categorias.map((c) => [c.id, c.mae === null ? c.nome : `${porId.get(c.mae) ?? DESCONHECIDO} › ${c.nome}`]));
 }
 
 /**

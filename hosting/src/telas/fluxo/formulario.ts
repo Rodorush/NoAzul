@@ -1,12 +1,11 @@
 import type { Item } from '../../casa/gravacao.ts';
 import { type Dia, type Mes, mesDe } from '../../regras/dias.ts';
 import { centavosDe, paraEditar } from '../../regras/dinheiro.ts';
-import type { Cartao, Categoria, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
+import type { Cartao, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
 import { deEPara, transferencia } from '../../regras/transferencia.ts';
 import { parcelasValidas } from '../../regras/validacao.ts';
 import type { Opcao } from '../comum/campos.tsx';
 import { dataValida } from '../comum/datas.ts';
-import { nomesDasCategorias } from './textos.ts';
 
 /* O formulário do lançamento e da compra no cartão, sem a tela: o que cada campo guarda e o que sai dele. */
 
@@ -152,25 +151,9 @@ export function opcoesDeCartao(cartoes: readonly Cartao[], atual: string | null)
   return cartoes.filter((c) => c.id === atual || !c.arquivada);
 }
 
-/** As contas ativas do fluxo de caixa, de qualquer tipo, mais a [atual] se foi arquivada ou saiu do fluxo. */
-export function opcoesDeConta(contas: readonly Conta[], atual: string | null): Opcao[] {
-  return contas.filter((c) => c.id === atual || (c.fluxoDeCaixa && !c.arquivada));
-}
-
 /** As contas ativas da casa, que são as pontas de uma transferência, mais a [atual] se foi arquivada. */
 export function opcoesDeTransferencia(contas: readonly Conta[], atual: string | null): Opcao[] {
   return contas
     .filter((c) => c.id === atual || !c.arquivada)
     .map(({ id, nome, fluxoDeCaixa }) => ({ id, nome: fluxoDeCaixa ? nome : `${nome} (fora do fluxo)` }));
-}
-
-/** Cada categoria ativa seguida das subcategorias ativas dela, mais a [atual] se foi arquivada. */
-export function opcoesDeCategoria(categorias: readonly Categoria[], atual: string | null): Opcao[] {
-  const nomes = nomesDasCategorias(categorias);
-  const ids = new Set(categorias.map((c) => c.id));
-  const naOrdem = [
-    ...categorias.filter((c) => c.mae === null).flatMap((mae) => [mae, ...categorias.filter((c) => c.mae === mae.id)]),
-    ...categorias.filter((c) => c.mae !== null && !ids.has(c.mae)),
-  ];
-  return naOrdem.filter((c) => !c.arquivada || c.id === atual).map((c) => ({ id: c.id, nome: nomes.get(c.id) ?? c.nome }));
 }
