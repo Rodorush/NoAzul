@@ -6,22 +6,28 @@ import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.abs
 
-/** A coluna da planilha em que a linha cai, pelo status e pelo sinal do valor. */
-enum class Coluna { A_RECEBER, RECEBIDO, A_PAGAR, PAGO }
+/**
+ * A coluna em que a linha cai: as quatro da planilha, pelo status e pelo sinal do valor, e a da transferência
+ * entre contas do fluxo de caixa, que no total nem entra nem sai.
+ */
+enum class Coluna { A_RECEBER, RECEBIDO, A_PAGAR, PAGO, ENTRE_CONTAS }
 
 /**
  * Uma linha do fluxo de caixa do mês.
  *
- * @property valor o que a linha mostra: no total, o valor do lançamento, e numa conta, o que ele
- * move nela. Na transferência que chega à conta, é o contrário do valor do lançamento.
+ * @property valor o que a linha mostra: no total, o que o lançamento põe no fluxo de caixa ou tira dele, e
+ * numa conta, o que ele move nela. Na [entreContas], é o valor sem sinal.
  * @property saldo o saldo projetado depois da linha, ou `null` sem âncora de onde partir.
+ * @property entreContas se a linha é, no total, uma transferência entre duas contas do fluxo de caixa.
  */
-data class LinhaDoFluxo(val lancamento: Lancamento, val valor: Long, val saldo: Long?) {
+data class LinhaDoFluxo(val lancamento: Lancamento, val valor: Long, val saldo: Long?, val entreContas: Boolean = false) {
 
     /** Só a fatura que os estornos zeraram tem valor zero, e ela continua entre as saídas. */
     val coluna: Coluna
         get() = when {
+            entreContas -> Coluna.ENTRE_CONTAS
             lancamento.status == StatusLancamento.PREVISTO -> if (valor <= 0) Coluna.A_PAGAR else Coluna.A_RECEBER
             else -> if (valor <= 0) Coluna.PAGO else Coluna.RECEBIDO
         }
@@ -45,7 +51,7 @@ data class LinhaDoFluxo(val lancamento: Lancamento, val valor: Long, val saldo: 
  * @property saldoAnterior o saldo projetado no fim do mês anterior. `null` sem âncora até o fim do
  * mês: no total, sem nenhuma, e numa conta, sem a dela.
  * @property linhas os lançamentos do mês, numa conta só os que mexem nela, em ordem de data. No
- * mesmo dia, as entradas vêm antes das saídas, para o saldo do meio do dia não ficar negativo à toa.
+ * mesmo dia, as saídas vêm por último, para o saldo do meio do dia não ficar negativo à toa.
  */
 data class FluxoDoMes(
     val mes: YearMonth,
@@ -85,11 +91,11 @@ data class FluxoDoMes(
             var saldo = anterior
             val linhas = lancamentos
                 .filter { YearMonth.from(it.data) == mes }
-                .mapNotNull { l -> valorNaVista(l, conta)?.let { l to it } }
-                .sortedWith(compareBy({ it.first.data }, { it.second <= 0 }))
-                .map { (l, valor) ->
-                    saldo = saldo?.plus(SaldoProjetado.movimento(l, vigentes, caixa, conta))
-                    LinhaDoFluxo(l, valor, saldo)
+                .mapNotNull { l -> (if (conta == null) noTotal(l, caixa) else naConta(l, conta)) }
+                .sortedWith(compareBy({ it.lancamento.data }, { it.valor <= 0 }))
+                .map { linha ->
+                    saldo = saldo?.plus(SaldoProjetado.movimento(linha.lancamento, vigentes, caixa, conta))
+                    linha.copy(saldo = saldo)
                 }
             return FluxoDoMes(mes, conta, anterior, linhas)
         }
@@ -106,16 +112,19 @@ data class FluxoDoMes(
             return ancoras.filter { !it.data.isAfter(fim) }
         }
 
-        /**
-         * O valor que [l] mostra: no total, o dele, e na [conta], o que ele move nela. `null` se ele
-         * não mexe na [conta].
-         */
-        private fun valorNaVista(l: Lancamento, conta: String?): Long? {
-            if (conta == null) return l.valorCentavos
-            val naConta = l.conta == conta
+        /** A linha de [l] no total, ainda sem o saldo. As duas pontas no fluxo se anulam, e o valor vai sem sinal. */
+        private fun noTotal(l: Lancamento, caixa: Set<String>): LinhaDoFluxo {
+            val efeitos = SaldoProjetado.efeitosNoCaixa(l, caixa)
+            if (efeitos.size == 2) return LinhaDoFluxo(l, abs(l.valorCentavos), saldo = null, entreContas = true)
+            return LinhaDoFluxo(l, efeitos.singleOrNull()?.second ?: l.valorCentavos, saldo = null)
+        }
+
+        /** A linha de [l] na [conta], com o que ele move nela e ainda sem o saldo, ou `null` se não mexe nela. */
+        private fun naConta(l: Lancamento, conta: String): LinhaDoFluxo? {
+            val sai = l.conta == conta
             val chega = l.natureza == Natureza.TRANSFERENCIA && l.contraConta == conta
-            if (!naConta && !chega) return null
-            return (if (naConta) l.valorCentavos else 0) - (if (chega) l.valorCentavos else 0)
+            if (!sai && !chega) return null
+            return LinhaDoFluxo(l, (if (sai) l.valorCentavos else 0) - (if (chega) l.valorCentavos else 0), saldo = null)
         }
     }
 }

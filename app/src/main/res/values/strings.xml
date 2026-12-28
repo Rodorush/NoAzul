@@ -208,6 +208,7 @@
     <string name="fluxo_recebido">recebido</string>
     <string name="fluxo_a_pagar">a pagar</string>
     <string name="fluxo_pago">pago</string>
+    <string name="fluxo_entre_contas">entre contas</string>
     <!-- A compra do dia do fechamento já vai para a fatura seguinte. -->
     <string name="fluxo_fatura_fecha">fecha em %1$s</string>
     <string name="fluxo_fatura_fechada">fechada em %1$s</string>

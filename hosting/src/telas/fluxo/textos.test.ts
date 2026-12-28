@@ -138,7 +138,15 @@ describe('a linha do fluxo de caixa', () => {
   test('na conta que recebe, a transferência entra com o mesmo sentido', () => {
     const pix = lancamento('a', -100, { natureza: 'transferencia', conta: 'c1', contraConta: 'c2' });
     const [linha] = linhas(casa({ lancamentos: [pix] }), 'c2');
-    expect(linha).toMatchObject({ valor: 100, detalhe: '12/12 · recebido · Corrente → Carteira' });
+    expect(linha).toMatchObject({ valor: 100, cor: 'entra', detalhe: '12/12 · recebido · Corrente → Carteira' });
+  });
+
+  test('em Todas, a transferência entre contas do fluxo não tem sinal nem cor, e o aporte tem', () => {
+    const t = { natureza: 'transferencia', conta: 'c1' } as const;
+    const lancamentos = [lancamento('a', -100, { ...t, contraConta: 'c2' }), lancamento('b', -100, { ...t, contraConta: 'r' })];
+    const [pix, aporte] = linhas(casa({ lancamentos }));
+    expect(pix).toMatchObject({ valor: 100, cor: undefined, detalhe: '12/12 · entre contas · Corrente → Carteira' });
+    expect(aporte).toMatchObject({ valor: -100, cor: 'negativo', detalhe: '12/12 · pago · Corrente → Reserva' });
   });
 
   test('a fatura diz quando fecha e o que dela é estimativa', () => {

@@ -853,7 +853,9 @@ private fun ListaLancamentos(
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(Dinheiro.formatar(linha.valor), style = MaterialTheme.typography.bodyLarge, color = corDoValor(linha.valor))
+                            // Entre contas do fluxo, nada entra nem sai: o valor fica na cor do texto em volta.
+                            val cor = if (linha.entreContas) Color.Unspecified else corDoValor(linha.valor)
+                            Text(Dinheiro.formatar(linha.valor), style = MaterialTheme.typography.bodyLarge, color = cor)
                             linha.saldo?.let {
                                 Text(Dinheiro.formatar(it), style = MaterialTheme.typography.bodySmall, color = corDoSaldo(it))
                             }
@@ -930,6 +932,7 @@ private fun textoColuna(coluna: Coluna): String = stringResource(
         Coluna.RECEBIDO -> R.string.fluxo_recebido
         Coluna.A_PAGAR -> R.string.fluxo_a_pagar
         Coluna.PAGO -> R.string.fluxo_pago
+        Coluna.ENTRE_CONTAS -> R.string.fluxo_entre_contas
     },
 )
 

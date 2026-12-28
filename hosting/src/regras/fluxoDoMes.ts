@@ -1,15 +1,18 @@
 import { type Dia, fimDoMes, maisDias, type Mes, mesDe } from './dias.ts';
 import type { Ancora, Conta, Lancamento } from './modelos.ts';
-import { ancorasVigentes, contasDoFluxo, type Movimento, moveNoSaldo, projetar } from './saldoProjetado.ts';
+import { ancorasVigentes, contasDoFluxo, efeitosNoCaixa, type Movimento, moveNoSaldo, projetar } from './saldoProjetado.ts';
 
-/** A coluna da planilha em que a linha cai, pelo status e pelo sinal do valor. */
-export type Coluna = 'aReceber' | 'recebido' | 'aPagar' | 'pago';
+/**
+ * A coluna em que a linha cai: as quatro da planilha, pelo status e pelo sinal do valor, e a da transferência
+ * entre contas do fluxo de caixa, que no total nem entra nem sai.
+ */
+export type Coluna = 'aReceber' | 'recebido' | 'aPagar' | 'pago' | 'entreContas';
 
 /**
  * Uma linha do fluxo de caixa do mês.
  *
- * @property valor o que a linha mostra: no total, o valor do lançamento, e numa conta, o que ele move nela.
- * Na transferência que chega à conta, é o contrário do valor do lançamento.
+ * @property valor o que a linha mostra: no total, o que o lançamento põe no fluxo de caixa ou tira dele, e numa
+ * conta, o que ele move nela. Na `entreContas`, é o valor sem sinal.
  * @property saldo o saldo projetado depois da linha, ou `null` sem âncora de onde partir.
  */
 export type LinhaDoFluxo = { lancamento: Lancamento; valor: number; saldo: number | null; coluna: Coluna };
@@ -26,8 +29,8 @@ export type LinhaDoFluxo = { lancamento: Lancamento; valor: number; saldo: numbe
  * já acabou, e o mês que acabou antes da primeira conferência fica sem saldo.
  *
  * @property conta a conta à vista, ou `null` para o total.
- * @property linhas em ordem de data. No mesmo dia, as entradas vêm antes das saídas, para o saldo do meio do
- * dia não ficar negativo à toa.
+ * @property linhas em ordem de data. No mesmo dia, as saídas vêm por último, para o saldo do meio do dia não
+ * ficar negativo à toa.
  */
 export type FluxoDoMes = {
   mes: Mes;
@@ -55,16 +58,16 @@ export function fluxoDoMes(movimento: Movimento, mes: Mes, conta: string | null 
   const linhas = movimento.lancamentos
     .filter((l) => mesDe(l.data) === mes)
     .flatMap((lancamento) => {
-      const valor = valorNaVista(lancamento, conta);
-      return valor === null ? [] : [{ lancamento, valor }];
+      const vista = conta === null ? noTotal(lancamento, caixa) : naConta(lancamento, conta);
+      return vista === null ? [] : [{ lancamento, ...vista }];
     })
     .sort((a, b) => {
       if (a.lancamento.data !== b.lancamento.data) return a.lancamento.data < b.lancamento.data ? -1 : 1;
       return Number(a.valor <= 0) - Number(b.valor <= 0);
     })
-    .map(({ lancamento, valor }) => {
-      if (saldo !== null) saldo += moveNoSaldo(lancamento, vigentes, caixa, conta);
-      return { lancamento, valor, saldo, coluna: colunaDe(lancamento, valor) };
+    .map((linha) => {
+      if (saldo !== null) saldo += moveNoSaldo(linha.lancamento, vigentes, caixa, conta);
+      return { ...linha, saldo };
     });
   return { mes, conta, saldoAnterior, linhas, saldoFinal: saldo };
 }
@@ -83,13 +86,23 @@ function ateOFim(ancoras: readonly Ancora[], mes: Mes): Ancora[] {
   return ancoras.filter((a) => a.data <= fim);
 }
 
-/** O valor que [l] mostra: no total, o dele, e na [conta], o que ele move nela. `null` se ele não mexe nela. */
-function valorNaVista(l: Lancamento, conta: string | null): number | null {
-  if (conta === null) return l.valorCentavos;
-  const naConta = l.conta === conta;
+type Vista = Pick<LinhaDoFluxo, 'valor' | 'coluna'>;
+
+/** O que [l] mostra no total. As duas pontas no fluxo se anulam, e o valor vai sem sinal. */
+function noTotal(l: Lancamento, caixa: ReadonlySet<string>): Vista {
+  const efeitos = efeitosNoCaixa(l, caixa);
+  if (efeitos.length === 2) return { valor: Math.abs(l.valorCentavos), coluna: 'entreContas' };
+  const valor = efeitos[0]?.valor ?? l.valorCentavos;
+  return { valor, coluna: colunaDe(l, valor) };
+}
+
+/** O que [l] mostra na [conta]: o que ele move nela. `null` se ele não mexe nela. */
+function naConta(l: Lancamento, conta: string): Vista | null {
+  const sai = l.conta === conta;
   const chega = l.natureza === 'transferencia' && l.contraConta === conta;
-  if (!naConta && !chega) return null;
-  return (naConta ? l.valorCentavos : 0) - (chega ? l.valorCentavos : 0);
+  if (!sai && !chega) return null;
+  const valor = (sai ? l.valorCentavos : 0) - (chega ? l.valorCentavos : 0);
+  return { valor, coluna: colunaDe(l, valor) };
 }
 
 /** Só a fatura que os estornos zeraram tem valor zero, e ela continua entre as saídas. */
