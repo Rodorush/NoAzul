@@ -1,0 +1,351 @@
+{
+  "sobre": "O documento que vai para o Firestore: o do ✓, pelo id do lançamento na lista, e os campos de um lançamento e de uma compra. O campo vazio não vai.",
+  "casa": {
+    "hoje": "2026-12-10",
+    "contas": [{ "id": "corrente", "tipo": "caixa" }, { "id": "reserva", "tipo": "investimento" }],
+    "cartoes": [{ "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28 }]
+  },
+  "casos": [
+    {
+      "nome": "o previsto futuro passa para hoje, e o atrasado e o de hoje mantêm a data",
+      "lancamentos": [
+        {
+          "id": "luz",
+          "data": "2026-12-20",
+          "descricao": "Luz",
+          "valorCentavos": -20000,
+          "status": "previsto",
+          "natureza": "despesa",
+          "conta": "corrente",
+          "categoria": "casa"
+        },
+        {
+          "id": "agua",
+          "data": "2026-12-05",
+          "descricao": "Luz",
+          "valorCentavos": -20000,
+          "status": "previsto",
+          "natureza": "despesa",
+          "conta": "corrente",
+          "categoria": "casa"
+        },
+        {
+          "id": "gas",
+          "data": "2026-12-10",
+          "descricao": "Luz",
+          "valorCentavos": -20000,
+          "status": "previsto",
+          "natureza": "despesa",
+          "conta": "corrente",
+          "categoria": "casa"
+        }
+      ],
+      "esperado": {
+        "realizar": [
+          {
+            "id": "luz",
+            "grava": {
+              "data": "2026-12-10",
+              "descricao": "Luz",
+              "valorCentavos": -20000,
+              "status": "realizado",
+              "natureza": "despesa",
+              "origem": "manual",
+              "conta": "corrente",
+              "categoria": "casa"
+            }
+          },
+          {
+            "id": "agua",
+            "grava": {
+              "data": "2026-12-05",
+              "descricao": "Luz",
+              "valorCentavos": -20000,
+              "status": "realizado",
+              "natureza": "despesa",
+              "origem": "manual",
+              "conta": "corrente",
+              "categoria": "casa"
+            }
+          },
+          {
+            "id": "gas",
+            "grava": {
+              "data": "2026-12-10",
+              "descricao": "Luz",
+              "valorCentavos": -20000,
+              "status": "realizado",
+              "natureza": "despesa",
+              "origem": "manual",
+              "conta": "corrente",
+              "categoria": "casa"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a transferência mantém as contas e o sinal, e a recorrência, o vínculo",
+      "lancamentos": [
+        {
+          "id": "resgate",
+          "data": "2026-12-20",
+          "descricao": "Resgate",
+          "valorCentavos": 10000,
+          "status": "previsto",
+          "natureza": "transferencia",
+          "conta": "corrente",
+          "contraConta": "reserva"
+        },
+        {
+          "id": "aluguel-2026-12",
+          "data": "2026-12-09",
+          "descricao": "Aluguel",
+          "valorCentavos": -150000,
+          "status": "previsto",
+          "natureza": "despesa",
+          "recorrencia": "aluguel"
+        }
+      ],
+      "esperado": {
+        "realizar": [
+          {
+            "id": "resgate",
+            "grava": {
+              "data": "2026-12-10",
+              "descricao": "Resgate",
+              "valorCentavos": 10000,
+              "status": "realizado",
+              "natureza": "transferencia",
+              "origem": "manual",
+              "conta": "corrente",
+              "contraConta": "reserva"
+            }
+          },
+          {
+            "id": "aluguel-2026-12",
+            "grava": {
+              "data": "2026-12-09",
+              "descricao": "Aluguel",
+              "valorCentavos": -150000,
+              "status": "realizado",
+              "natureza": "despesa",
+              "origem": "manual",
+              "recorrencia": "aluguel"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a fatura projetada é paga pela soma das compras, e nunca pela estimativa",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -15000 },
+        { "id": "b", "cartao": "azul", "data": "2026-12-08", "valorCentavos": -5000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-12", "soma": -20000, "noFluxo": -29000, "aberta": true, "porDia": -1000, "dias": 9 },
+          {
+            "id": "fatura-azul-2027-01",
+            "soma": 0,
+            "noFluxo": -31000,
+            "aberta": true,
+            "porDia": -1000,
+            "dias": 31,
+            "cicloInteiro": true
+          }
+        ],
+        "realizar": [
+          {
+            "id": "fatura-azul-2026-12",
+            "grava": {
+              "data": "2026-12-10",
+              "descricao": "Fatura Azul",
+              "valorCentavos": -20000,
+              "status": "realizado",
+              "natureza": "fatura",
+              "origem": "manual",
+              "conta": "corrente",
+              "cartao": "azul"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a fatura fechada é paga hoje antes do vencimento, e no dia dele depois",
+      "hoje": "2026-12-22",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-11-11", "valorCentavos": -30000 },
+        { "id": "b", "cartao": "azul", "data": "2026-12-08", "valorCentavos": -5000 }
+      ],
+      "esperado": {
+        "realizar": [
+          {
+            "id": "fatura-azul-2026-11",
+            "grava": {
+              "data": "2026-11-30",
+              "descricao": "Fatura Azul",
+              "valorCentavos": -30000,
+              "status": "realizado",
+              "natureza": "fatura",
+              "origem": "manual",
+              "conta": "corrente",
+              "cartao": "azul"
+            }
+          },
+          {
+            "id": "fatura-azul-2026-12",
+            "grava": {
+              "data": "2026-12-22",
+              "descricao": "Fatura Azul",
+              "valorCentavos": -5000,
+              "status": "realizado",
+              "natureza": "fatura",
+              "origem": "manual",
+              "conta": "corrente",
+              "cartao": "azul"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a fatura com o valor do banco é paga por ele",
+      "compras": [{ "id": "b", "cartao": "azul", "data": "2026-12-08", "valorCentavos": -5000 }],
+      "lancamentos": [
+        {
+          "id": "fatura-azul-2026-12",
+          "data": "2026-12-28",
+          "descricao": "Fatura Azul",
+          "valorCentavos": -25000,
+          "status": "previsto",
+          "natureza": "fatura",
+          "conta": "corrente",
+          "cartao": "azul"
+        }
+      ],
+      "esperado": {
+        "realizar": [
+          {
+            "id": "fatura-azul-2026-12",
+            "grava": {
+              "data": "2026-12-10",
+              "descricao": "Fatura Azul",
+              "valorCentavos": -25000,
+              "status": "realizado",
+              "natureza": "fatura",
+              "origem": "manual",
+              "conta": "corrente",
+              "cartao": "azul"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o lançamento leva só os campos que tem",
+      "lancamento": {
+        "id": "luz",
+        "data": "2026-12-20",
+        "descricao": "Luz",
+        "valorCentavos": -20000,
+        "status": "previsto",
+        "natureza": "despesa",
+        "conta": "corrente",
+        "categoria": "casa"
+      },
+      "esperado": {
+        "documento": [
+          {
+            "lancamento": { "conta": null, "categoria": null },
+            "campos": {
+              "data": "2026-12-20",
+              "descricao": "Luz",
+              "valorCentavos": -20000,
+              "status": "previsto",
+              "natureza": "despesa",
+              "origem": "manual"
+            }
+          },
+          {
+            "lancamento": { "natureza": "transferencia", "categoria": null, "contraConta": "reserva", "recorrencia": "r1" },
+            "campos": {
+              "data": "2026-12-20",
+              "descricao": "Luz",
+              "valorCentavos": -20000,
+              "status": "previsto",
+              "natureza": "transferencia",
+              "origem": "manual",
+              "conta": "corrente",
+              "contraConta": "reserva",
+              "recorrencia": "r1"
+            }
+          },
+          {
+            "lancamento": { "natureza": "fatura", "cartao": "azul" },
+            "campos": {
+              "data": "2026-12-20",
+              "descricao": "Luz",
+              "valorCentavos": -20000,
+              "status": "previsto",
+              "natureza": "fatura",
+              "origem": "manual",
+              "conta": "corrente",
+              "categoria": "casa",
+              "cartao": "azul"
+            }
+          },
+          {
+            "lancamento": { "origem": "captura", "captura": "x1" },
+            "campos": {
+              "data": "2026-12-20",
+              "descricao": "Luz",
+              "valorCentavos": -20000,
+              "status": "previsto",
+              "natureza": "despesa",
+              "origem": "captura",
+              "conta": "corrente",
+              "categoria": "casa",
+              "captura": "x1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a compra leva as parcelas sempre, e a categoria e o estorno só quando tem",
+      "compra": { "id": "c1", "cartao": "azul", "data": "2026-12-08", "descricao": "Loja", "valorCentavos": -9000 },
+      "esperado": {
+        "documento": [
+          {
+            "compra": {},
+            "campos": {
+              "cartao": "azul",
+              "data": "2026-12-08",
+              "descricao": "Loja",
+              "valorCentavos": -9000,
+              "parcelas": 1,
+              "origem": "manual"
+            }
+          },
+          {
+            "compra": { "parcelas": 3, "categoria": "casa", "estornadaEm": "2026-12-09", "origem": "captura", "captura": "x1" },
+            "campos": {
+              "cartao": "azul",
+              "data": "2026-12-08",
+              "descricao": "Loja",
+              "valorCentavos": -9000,
+              "parcelas": 3,
+              "origem": "captura",
+              "categoria": "casa",
+              "captura": "x1",
+              "estornadaEm": "2026-12-09"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

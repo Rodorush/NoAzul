@@ -1,0 +1,288 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+import { mesPorExtenso, reais } from '../src/telas/formatos.ts';
+import { apagar, criarContaGoogle, gravar, lerColecao, type Valor } from './emuladores.ts';
+import { barra, botao, cabe, cabeNoPainel, desfazer, entrar, paineis, painel, passarOToqueDuplo, preencher, test } from './pagina.ts';
+
+/*
+ * Os relatórios sobre uma casa inventada, com o que se categoriza lido de volta do servidor. O dia é 10/03/2027, e a
+ * média junta janeiro e fevereiro: a casa começou em dezembro.
+ */
+
+const CASA = 'households/casa1';
+type Campos = Record<string, Valor>;
+
+const lancamento = (data: string, descricao: string, valorCentavos: number, resto: Campos = {}): Campos => ({
+  data, descricao, valorCentavos, natureza: valorCentavos > 0 ? 'receita' : 'despesa', status: 'realizado', origem: 'manual', conta: 'corrente', ...resto,
+});
+const compra = (data: string, descricao: string, valorCentavos: number, resto: Campos = {}): Campos => ({
+  data, descricao, valorCentavos, cartao: 'azul', parcelas: 1, origem: 'captura', captura: 'aviso1', ...resto,
+});
+const farmacia = compra('2027-03-02', 'Farmácia', -8000);
+
+const DOCUMENTOS: Record<string, Campos> = {
+  'people/ana': { nome: 'Ana', arquivada: false },
+  'accounts/corrente': { nome: 'Banco da Ana', tipo: 'caixa', titular: 'ana', fluxoDeCaixa: true, arquivada: false },
+  // Fecha no dia 20 e vence no 28 do mesmo mês.
+  'cards/azul': { nome: 'Azul', titular: 'ana', contaDebito: 'corrente', diaFechamento: 20, diaVencimento: 28, arquivada: false },
+  'categories/moradia': { nome: 'Moradia', arquivada: false },
+  'categories/aluguel': { nome: 'Aluguel', mae: 'moradia', arquivada: false },
+  'categories/saude': { nome: 'Saúde', arquivada: false },
+  'categories/salario': { nome: 'Salário', arquivada: false },
+  'transactions/inicio': lancamento('2026-12-13', 'Cashback', 100, { origem: 'captura' }),
+  'transactions/salario1': lancamento('2027-01-08', 'Salário', 400000, { categoria: 'salario' }),
+  'transactions/salario2': lancamento('2027-02-05', 'Salário', 500000, { categoria: 'salario' }),
+  'transactions/salario3': lancamento('2027-03-05', 'Salário', 500000, { categoria: 'salario' }),
+  'transactions/aluguel1': lancamento('2027-01-15', 'Aluguel', -150000, { categoria: 'aluguel' }),
+  'transactions/aluguel2': lancamento('2027-02-15', 'Aluguel', -150000, { categoria: 'aluguel' }),
+  'transactions/aluguel3': lancamento('2027-03-15', 'Aluguel', -150000, { categoria: 'aluguel', status: 'previsto' }),
+  'transactions/reparo': lancamento('2027-03-08', 'Reparo', -20000, { categoria: 'moradia' }),
+  'transactions/dentista': lancamento('2027-01-12', 'Dentista', -30000, { categoria: 'saude' }),
+  'transactions/aporte': lancamento('2027-03-06', 'Aporte', -70000, { natureza: 'transferencia', contraConta: 'reserva' }),
+  // As compras do ciclo somam R$ 100,00, da loja.
+  'transactions/fatura-azul-2027-02': lancamento('2027-02-28', 'Fatura Azul', -12500, { natureza: 'fatura', cartao: 'azul' }),
+  'purchases/loja': compra('2027-02-10', 'Loja', -30000, { parcelas: 3, origem: 'manual' }),
+  'purchases/farmacia': farmacia,
+  'purchases/devolvida': compra('2027-03-03', 'Devolvida', -99900, { estornadaEm: '2027-03-04' }),
+};
+
+test.beforeEach(async ({ context }) => {
+  await context.clock.setFixedTime(new Date('2027-03-10T12:00:00Z'));
+  const ana = await criarContaGoogle('Ana');
+  await gravar(CASA, { memberIds: [ana] });
+  await Promise.all(Object.entries(DOCUMENTOS).map(([caminho, campos]) => gravar(`${CASA}/${caminho}`, campos)));
+});
+
+const menu = (page: Page, tela: string) => page.getByRole('navigation', { name: 'Telas' }).getByRole('button', { name: tela });
+const seta = (page: Page, nome: 'Mês anterior' | 'Próximo mês') => page.getByRole('button', { name: nome });
+const titulo = (page: Page, mes: string) => page.getByRole('heading', { level: 2, name: mesPorExtenso(mes) });
+const totais = (page: Page) => page.getByRole('group', { name: 'Totais' }).getByRole('button');
+const grupos = (page: Page, lado: 'Despesas' | 'Receitas') => page.getByRole('list', { name: `${lado} por categoria` }).getByRole('button');
+const grupo = (page: Page, nome: string) => page.getByRole('button', { name: new RegExp(`^${nome}\\s?-?R\\$`) });
+const meses = (page: Page) => painel(page).getByRole('list', { name: 'Mês a mês' }).getByRole('listitem');
+const itens = (page: Page, parte: string) => painel(page).getByRole('group', { name: parte }).getByRole('listitem');
+/** O tamanho de cada barra da lista, em relação ao da maior. */
+const barras = (lista: Locator) =>
+  lista.locator('.medida > span').evaluateAll((bs) => {
+    const larguras = bs.map((b) => b.getBoundingClientRect().width);
+    return larguras.map((l) => l / Math.max(...larguras));
+  });
+const linha = (nome: string, valor: number, media: number) => `${nome}${reais(valor)}média ${reais(media)}`;
+
+async function abrirRelatorios(page: Page) {
+  await entrar(page, 'Ana');
+  await menu(page, 'Relatórios').click();
+  await expect(totais(page)).toHaveCount(3);
+}
+
+test('o mês tem os totais e uma linha por categoria, da maior para a menor, com a média', async ({ page }) => {
+  await abrirRelatorios(page);
+  await expect(titulo(page, '2027-03')).toBeVisible();
+  // Aluguel 1.500, reparo 200, farmácia 80 e a 2ª parcela da loja. O aporte, a devolvida e as faturas ficam fora.
+  await expect(totais(page)).toHaveText([
+    `Receitas${reais(500000)}média ${reais(450000)}`,
+    `Despesas${reais(188000)}${reais(150000)} previstomédia ${reais(171250)}`,
+    `Sobra${reais(312000)}média ${reais(278750)}`,
+  ]);
+  await expect(page.getByText('A média é de 2 meses: de janeiro de 2027 a fevereiro de 2027.')).toBeVisible();
+  await expect(grupos(page, 'Despesas')).toHaveText([
+    linha('Moradia', 170000, 150000),
+    linha('Sem categoria', 18000, 5000),
+    linha('Saúde', 0, 15000),
+    linha('Fatura sem compra lançada', 0, 1250),
+  ]);
+  await expect(grupos(page, 'Receitas')).toHaveText([linha('Salário', 500000, 450000), linha('Sem categoria', 0, 0)]);
+});
+
+test('a categoria se abre no mês a mês, nas subcategorias e nos lançamentos delas', async ({ page }) => {
+  await abrirRelatorios(page);
+  await grupo(page, 'Moradia').click();
+  await expect(painel(page).getByRole('heading', { level: 2 })).toHaveText('Moradia');
+  await expect(meses(page)).toHaveText([
+    `março de 2027${reais(170000)}`,
+    `fevereiro de 2027${reais(150000)}`,
+    `janeiro de 2027${reais(150000)}`,
+    ...['2026-12', '2026-11', '2026-10', '2026-09'].map((mes) => mesPorExtenso(mes) + reais(0)),
+  ]);
+  await expect(painel(page)).toContainText(`Em março de 2027, ${reais(150000)} previsto.`);
+  await expect(painel(page).getByRole('group', { name: 'Aluguel' })).toContainText(`Aluguel${reais(150000)}média ${reais(150000)}`);
+  await expect(itens(page, 'Aluguel')).toHaveText([`Aluguel15/03/2027 · previsto · Banco da Ana${reais(150000)}`]);
+  await expect(itens(page, 'Sem subcategoria')).toHaveText([`Reparo08/03/2027 · Banco da Ana${reais(20000)}`]);
+  await botao(page, 'Fechar').click();
+  await expect(paineis(page)).toHaveCount(0);
+
+  // Em fevereiro, a diferença da fatura, que não se abre.
+  await passarOToqueDuplo(page);
+  await seta(page, 'Mês anterior').click();
+  await grupo(page, 'Fatura sem compra lançada').click();
+  await expect(painel(page)).toContainText('tarifa, juros ou compra que faltou lançar');
+  await expect(itens(page, 'Lançamentos')).toHaveText([
+    `Fatura Azul28/02/2027 · o banco cobrou ${reais(12500)}, e as compras somam ${reais(10000)}${reais(2500)}`,
+  ]);
+  await expect(itens(page, 'Lançamentos').getByRole('button')).toHaveCount(0);
+  await itens(page, 'Lançamentos').click();
+  await expect(paineis(page)).toHaveCount(1);
+});
+
+test('cada total se abre mês a mês', async ({ page }) => {
+  await abrirRelatorios(page);
+  const primeiros = { Receitas: [500000, 500000, 400000], Despesas: [188000, 162500, 180000], Sobra: [312000, 337500, 220000] };
+  for (const [nome, valores] of Object.entries(primeiros)) {
+    await totais(page).filter({ hasText: nome }).click();
+    await expect(painel(page).getByRole('heading', { level: 2 })).toHaveText(nome);
+    await expect(meses(page)).toHaveCount(7);
+    for (const [i, valor] of valores.entries()) await expect(meses(page).nth(i)).toContainText(reais(valor));
+    await page.keyboard.press('Escape');
+    await expect(paineis(page)).toHaveCount(0);
+  }
+  await totais(page).first().click();
+  // O primeiro mês da casa começou no meio.
+  await expect(meses(page).nth(3)).toHaveText(`dezembro de 2026fora da média${reais(100)}`);
+});
+
+test('a parcela do mês que não chegou é prevista, e o mês sem nada diz isso', async ({ page }) => {
+  await abrirRelatorios(page);
+  await seta(page, 'Próximo mês').click();
+  await expect(totais(page).nth(1)).toHaveText(`Despesas${reais(10000)}${reais(10000)} previstomédia ${reais(171250)}`);
+  await grupo(page, 'Sem categoria').first().click();
+  await expect(itens(page, 'Lançamentos')).toHaveText([`Loja 3/310/02/2027 · prevista · Azul${reais(10000)}`]);
+  await botao(page, 'Fechar').click();
+  await passarOToqueDuplo(page);
+  for (let i = 0; i < 9; i++) await seta(page, 'Próximo mês').click();
+  await expect(titulo(page, '2028-01')).toBeVisible();
+  await expect(page.getByText('Nenhuma despesa neste mês nem nos 6 anteriores.')).toBeVisible();
+  await expect(page.getByText('Nenhuma receita neste mês nem nos 6 anteriores.')).toBeVisible();
+});
+
+test('a compra ganha a categoria ali mesmo, e o valor muda de linha', async ({ page }) => {
+  await abrirRelatorios(page);
+  await grupo(page, 'Sem categoria').first().click();
+  await expect(itens(page, 'Lançamentos')).toHaveText([
+    `Loja 2/310/02/2027 · Azul${reais(10000)}`,
+    `Farmácia02/03/2027 · push · Azul${reais(8000)}`,
+  ]);
+  // O clique vale em qualquer lugar da linha.
+  await itens(page, 'Lançamentos').filter({ hasText: 'Farmácia' }).getByText(reais(8000)).click();
+  await expect(painel(page).getByRole('heading', { level: 2 })).toHaveText('Farmácia');
+  await preencher(page, { Categoria: 'saude' });
+  await botao(page, 'Salvar').click();
+  await expect(paineis(page)).toHaveCount(1);
+  await expect(itens(page, 'Lançamentos')).toHaveText([/^Loja 2\/3/]);
+  await expect(meses(page).first()).toContainText(reais(10000));
+  // Só a categoria mudou no documento.
+  expect((await lerColecao(`${CASA}/purchases`)).farmacia).toEqual({ ...farmacia, categoria: 'saude' });
+  await page.goBack();
+  await expect(paineis(page)).toHaveCount(0);
+  await expect(grupos(page, 'Despesas').filter({ hasText: 'Saúde' })).toHaveText(linha('Saúde', 8000, 15000));
+  await expect(totais(page).nth(1)).toContainText(reais(188000));
+});
+
+test('o lançamento apagado sai da soma, e o Desfazer o devolve', async ({ page }) => {
+  await abrirRelatorios(page);
+  await grupo(page, 'Moradia').click();
+  await painel(page).getByRole('button', { name: 'Reparo' }).click();
+  await botao(page, 'Apagar').click();
+  await expect(paineis(page)).toHaveCount(1);
+  await expect(barra(page)).toContainText('Lançamento apagado.');
+  await expect(meses(page).first()).toContainText(reais(150000));
+  await expect(painel(page).getByRole('group', { name: 'Sem subcategoria' })).toHaveCount(0);
+  await desfazer(page);
+  await expect(itens(page, 'Sem subcategoria')).toHaveText([/^Reparo/]);
+  expect((await lerColecao(`${CASA}/transactions`)).reparo).toEqual(DOCUMENTOS['transactions/reparo']);
+});
+
+test('o que muda em outro aparelho aparece com o painel aberto, até ele ficar vazio', async ({ page }) => {
+  await abrirRelatorios(page);
+  await grupo(page, 'Saúde').click();
+  await expect(painel(page)).toContainText('Nada neste mês.');
+  await gravar(`${CASA}/transactions/consulta`, lancamento('2027-03-09', 'Consulta', -25000, { categoria: 'saude' }));
+  await expect(itens(page, 'Lançamentos')).toHaveText([/^Consulta/]);
+  await expect(meses(page).first()).toContainText(reais(25000));
+  await apagar(`${CASA}/transactions/consulta`);
+  await apagar(`${CASA}/transactions/dentista`);
+  await expect(painel(page)).toContainText('Nada aqui neste mês nem nos 6 anteriores.');
+  await botao(page, 'Fechar').click();
+  await expect(grupos(page, 'Despesas').filter({ hasText: 'Saúde' })).toHaveCount(0);
+});
+
+test('o mês é o mesmo do fluxo de caixa, e o menu, o Voltar e o recarregar valem', async ({ page }) => {
+  await entrar(page, 'Ana');
+  const nomes = ['Fluxo de caixa', 'Relatórios', 'Recorrências', 'Cadastros'];
+  await expect(page.getByRole('navigation', { name: 'Telas' }).getByRole('button')).toHaveText(nomes);
+  await seta(page, 'Mês anterior').click();
+  await menu(page, 'Relatórios').click();
+  await expect(menu(page, 'Relatórios')).toHaveAttribute('aria-current', 'page');
+  await expect(titulo(page, '2027-02')).toBeVisible();
+  await seta(page, 'Mês anterior').click();
+  await grupo(page, 'Moradia').click();
+  await painel(page).getByRole('button', { name: 'Aluguel' }).click();
+  await expect(paineis(page)).toHaveCount(2);
+  await page.goBack();
+  await expect(paineis(page)).toHaveCount(1);
+  await page.goBack();
+  await expect(paineis(page)).toHaveCount(0);
+  await page.goBack();
+  await expect(menu(page, 'Fluxo de caixa')).toHaveAttribute('aria-current', 'page');
+  await expect(titulo(page, '2027-01')).toBeVisible();
+
+  await menu(page, 'Relatórios').click();
+  await grupo(page, 'Moradia').click();
+  await page.reload();
+  await expect(menu(page, 'Relatórios')).toHaveAttribute('aria-current', 'page');
+  await expect(totais(page)).toHaveCount(3);
+  await expect(paineis(page)).toHaveCount(0);
+  expect(page.url()).toBe('http://127.0.0.1:5000/');
+});
+
+test('sem internet, os números ficam com o aviso, e a categoria não se perde numa fila', async ({ page, context }) => {
+  await abrirRelatorios(page);
+  await grupo(page, 'Sem categoria').first().click();
+  await painel(page).getByRole('button', { name: 'Farmácia' }).click();
+  await preencher(page, { Categoria: 'saude' });
+  await context.setOffline(true);
+  await botao(page, 'Salvar').click();
+  await expect(painel(page).getByRole('alert')).not.toBeEmpty({ timeout: 20_000 });
+  await expect(page.getByText('Sem conexão. Estes relatórios são de antes de ela cair.')).toBeAttached({ timeout: 20_000 });
+  await expect(totais(page).nth(1)).toContainText(reais(188000));
+  await context.setOffline(false);
+  await expect(page.getByText('Sem conexão. Estes relatórios são de antes de ela cair.')).toHaveCount(0, { timeout: 20_000 });
+  expect((await lerColecao(`${CASA}/purchases`)).farmacia).toEqual(farmacia);
+});
+
+for (const largura of [1280, 1000, 999, 800, 600, 360]) {
+  for (const tema of ['light', 'dark'] as const) {
+    test(`os relatórios e os painéis cabem em ${largura} px, no tema ${tema}`, async ({ page }, info) => {
+      const comprido = 'Categoria de nome comprido, com SessentaLetrasSemEspaçoNenhumNoMeioDelasTodas';
+      await gravar(`${CASA}/categories/comprida`, { nome: comprido, arquivada: false });
+      await gravar(`${CASA}/categories/sub`, { nome: `Sub${comprido}`, mae: 'comprida', arquivada: false });
+      await gravar(`${CASA}/transactions/caro`, lancamento('2027-03-09', comprido, -123456789, { categoria: 'sub' }));
+      await gravar(`${CASA}/transactions/caro2`, lancamento('2027-02-09', comprido, -98765432, { categoria: 'sub' }));
+      const foto = (nome: string, fullPage: boolean) => page.screenshot({ path: info.outputPath(`${nome}-${largura}-${tema}.png`), fullPage });
+      await page.setViewportSize({ width: largura, height: 740 });
+      await page.emulateMedia({ colorScheme: tema });
+      await abrirRelatorios(page);
+      await expect(grupo(page, comprido)).toBeVisible();
+      expect(await cabe(page)).toBe(true);
+      // O quadro esconde o que passa dele, e a coluna cortada não apareceria na conta da página.
+      expect(await page.locator('.quadro').evaluateAll((qs) => qs.every((q) => q.scrollWidth <= q.clientWidth))).toBe(true);
+      expect(await totais(page).evaluateAll((ts) => ts.every((t) => t.scrollWidth <= t.clientWidth))).toBe(true);
+      await foto('relatorio', true);
+      // A barra cheia tem o mesmo tamanho em todas as linhas, seja qual for o texto ao lado.
+      const trilhos = await page.locator('.linhas .medida').evaluateAll((ms) => ms.map((m) => Math.round(m.getBoundingClientRect().width)));
+      expect(new Set(trilhos.slice(0, 5)).size).toBe(1);
+      expect(trilhos[0]).toBeGreaterThan(50);
+      for (const nome of [comprido, 'Moradia']) {
+        await grupo(page, nome).click();
+        expect(await cabeNoPainel(page)).toBe(true);
+        const [, fevereiro, janeiro] = await barras(painel(page).getByRole('list', { name: 'Mês a mês' }));
+        expect(fevereiro).toBeCloseTo(nome === comprido ? 98765432 / 123456789 : 150000 / 170000, 2);
+        expect(janeiro).toBeCloseTo(nome === comprido ? 0 : 150000 / 170000, 2);
+        await foto(nome === comprido ? 'comprida' : 'moradia', false);
+        await page.keyboard.press('Escape');
+        await expect(paineis(page)).toHaveCount(0);
+      }
+      await totais(page).last().click();
+      expect(await cabeNoPainel(page)).toBe(true);
+      await foto('sobra', false);
+    });
+  }
+}

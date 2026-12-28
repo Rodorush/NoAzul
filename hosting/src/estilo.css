@@ -1,0 +1,1061 @@
+/* As cores do app (ui/theme/Theme.kt), no claro e no escuro do sistema. */
+:root {
+  color-scheme: light dark;
+  --azul: light-dark(#1565c0, #9cc2ff);
+  --sobre-azul: light-dark(#ffffff, #00315f);
+  --fundo: light-dark(#f8f9ff, #111318);
+  --cartao: light-dark(#ffffff, #1d2024);
+  --texto: light-dark(#191c20, #e2e2e9);
+  --texto-fraco: light-dark(#43474e, #c4c6cf);
+  --borda: light-dark(#c4c6cf, #43474e);
+  --erro: light-dark(#ba1a1a, #ffb4ab);
+  /* O amarelo da célula prevista da planilha. */
+  --previsto: light-dark(#fff0b3, #4d3f00);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.375rem;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+h3 {
+  font-size: 1rem;
+}
+
+button {
+  min-height: 48px;
+  padding: 0 24px;
+  border: 1px solid transparent;
+  border-radius: 24px;
+  background: var(--azul);
+  color: var(--sobre-azul);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--azul);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.discreto {
+  border-color: var(--borda);
+  background: transparent;
+  color: var(--azul);
+}
+
+.cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--borda);
+}
+
+.cabecalho h1 {
+  color: var(--azul);
+}
+
+.menu {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.menu button {
+  padding: 0 16px;
+  background: none;
+  color: var(--texto-fraco);
+}
+
+.menu [aria-current] {
+  background: color-mix(in srgb, var(--azul) 16%, var(--fundo));
+  color: var(--azul);
+}
+
+.sessao {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: var(--texto-fraco);
+}
+
+.sessao span {
+  overflow-wrap: anywhere;
+}
+
+main {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+section {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+.login {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.login h1 {
+  font-size: 2.25rem;
+  line-height: 1.2;
+}
+
+.login button {
+  margin-top: 28px;
+}
+
+.login [role='status'] {
+  min-height: 1.5em;
+  color: var(--texto-fraco);
+}
+
+.erro {
+  max-width: 40ch;
+  color: var(--erro);
+}
+
+.fraco,
+small {
+  color: var(--texto-fraco);
+  font-size: 0.875rem;
+}
+
+.negativo {
+  color: var(--erro);
+}
+
+.numero {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.semConexao:not(:empty) {
+  margin-bottom: 16px;
+  padding: 8px 16px;
+  border: 1px solid var(--erro);
+  border-radius: 12px;
+  color: var(--erro);
+}
+
+/* As telas da casa. Quase todo botão delas é uma linha ou um cartão, e não o botão cheio da página. */
+.tela {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  gap: 12px;
+}
+
+.tela :where(button:not(.discreto, .adicionar, [type='submit'])) {
+  min-height: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  text-align: left;
+}
+
+.contas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fluxo .conta {
+  display: grid;
+  align-content: center;
+  min-height: 56px;
+  padding: 6px 16px;
+  border-color: var(--borda);
+  background: var(--cartao);
+}
+
+.conta strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fluxo .conta[aria-pressed='true'] {
+  border-color: var(--azul);
+  box-shadow: inset 0 0 0 1px var(--azul);
+}
+
+/* De quando é o saldo à vista, com o botão que o confere. */
+.conferido {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.conferido button {
+  flex-shrink: 0;
+}
+
+/* Os cadastros: as abas, com o Adicionar, e a lista. */
+:is(.cadastros, .recorrencias) {
+  max-width: 800px;
+}
+
+.topo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tela .aba {
+  min-height: 48px;
+  padding: 0 16px;
+  border-color: var(--borda);
+  background: var(--cartao);
+  text-align: center;
+}
+
+.tela .aba[aria-pressed='true'] {
+  border-color: var(--azul);
+  box-shadow: inset 0 0 0 1px var(--azul);
+}
+
+.linhas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linhas li + li {
+  border-top: 1px solid var(--borda);
+}
+
+.tela .linhas button {
+  display: grid;
+  align-content: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 16px;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+
+.tela .linhas .sub button {
+  padding-left: 40px;
+}
+
+.linhas button:hover {
+  background: color-mix(in srgb, var(--azul) 8%, var(--cartao));
+}
+
+/* O valor fica à direita da descrição, e o detalhe, embaixo dos dois. */
+.tela.recorrencias .linhas button {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+}
+
+.recorrencias .linhas small {
+  grid-column: 1 / -1;
+}
+
+/* O contorno do foco, por dentro: o quadro corta o que passa dele. */
+.linhas button:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Os relatórios: os totais, e uma linha por categoria com a barra dela. */
+.relatorios {
+  max-width: 960px;
+}
+
+.totais {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.relatorios .total {
+  display: grid;
+  align-content: start;
+  min-height: 56px;
+  padding: 8px 16px;
+  border-color: var(--borda);
+  background: var(--cartao);
+}
+
+.total strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Um total por linha: três lado a lado não caberiam com os milhões. */
+@media (width < 800px) {
+  .totais {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .relatorios .total {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    align-items: baseline;
+    gap: 0 12px;
+  }
+
+  :is(.total strong, .total small) {
+    grid-column: 2;
+    text-align: right;
+  }
+}
+
+/* O nome, a barra, o valor e a média. As colunas são da lista, e não de cada linha: as barras têm todas a mesma escala. */
+.relatorios .linhas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto auto;
+  column-gap: 16px;
+}
+
+.relatorios .linhas li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.tela.relatorios .linhas button {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+/* O valor em azul, e a média num risco por cima. */
+.medida {
+  position: relative;
+  height: 12px;
+}
+
+.medida span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--azul);
+}
+
+.medida i {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--texto);
+  box-shadow: 0 0 0 1px var(--cartao);
+}
+
+/* O mês, a barra e o valor, também com as colunas da lista. */
+.mesAMes {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mesAMes li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.mesAMes.semBarras {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.mesAMes small {
+  display: block;
+}
+
+.daMedia {
+  text-align: right;
+}
+
+/* Uma subcategoria, com o valor e a média no alto e os lançamentos embaixo. */
+.daParte {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  margin: 8px 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.daParte small {
+  grid-column: 1 / -1;
+  text-align: right;
+}
+
+.avisos {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fluxo .aviso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 16px;
+  border-color: var(--borda);
+}
+
+.fluxo .aviso.negativo {
+  border-color: currentcolor;
+  color: var(--erro);
+}
+
+.fluxo .daCaixa {
+  color: var(--azul);
+}
+
+.mes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.mes h2 {
+  min-width: 12em;
+  text-align: center;
+}
+
+.tela .seta {
+  width: 48px;
+  height: 48px;
+  font-size: 1.75rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.adicionar {
+  margin-left: auto;
+}
+
+/* Quantas categorias sugeridas há, com o botão que aceita todas. */
+.faixa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  color: var(--azul);
+}
+
+.faixa button {
+  flex-shrink: 0;
+}
+
+.sugestao {
+  min-height: 36px;
+  margin: 4px 0;
+  padding: 4px 12px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* Na coluna, o texto do botão fica na altura do texto da linha. */
+.media > .sugestao {
+  margin: -6px 0;
+}
+
+/* No toque, o botão é maior. */
+@media (pointer: coarse) {
+  .sugestao {
+    min-height: 48px;
+  }
+}
+
+.quadro {
+  overflow: hidden;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  background: var(--cartao);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 10px 8px;
+  overflow-wrap: break-word;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: var(--texto-fraco);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+tbody tr {
+  border-top: 1px solid var(--borda);
+}
+
+.previsto {
+  background: var(--previsto);
+}
+
+.descricao {
+  overflow-wrap: anywhere;
+}
+
+.descricao small {
+  display: block;
+}
+
+.curta {
+  white-space: nowrap;
+}
+
+.tela .abrir {
+  border-radius: 4px;
+  color: var(--azul);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+:is(tr, li):has(.abrir) {
+  cursor: pointer;
+}
+
+.marcar {
+  width: 56px;
+  padding: 0 4px;
+  vertical-align: middle;
+}
+
+.fluxo .realizar {
+  width: 48px;
+  height: 48px;
+  color: var(--azul);
+  font-size: 1.25rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.vazio {
+  padding: 16px;
+  border-top: 1px solid var(--borda);
+  color: var(--texto-fraco);
+}
+
+/* Com menos que isto, os saldos de milhões não caberiam nas oito colunas. */
+@media (width >= 1000px) {
+  .estreita {
+    display: none !important;
+  }
+
+  .descricao {
+    width: 40%;
+    min-width: 14em;
+  }
+
+  .media {
+    min-width: 7em;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Cada linha como a do app: a descrição e o detalhe à esquerda, o valor e o saldo à direita. */
+@media (width < 1000px) {
+  main {
+    padding: 12px 16px;
+  }
+
+  .cabecalho {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 8px 16px;
+  }
+
+  .sessao {
+    justify-self: end;
+    max-width: 100%;
+  }
+
+  .sessao span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Embaixo do nome da página e do Sair, na largura toda. */
+  .menu {
+    order: 1;
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  /* As telas numa linha só. O nome que não cabe quebra dentro do botão. */
+  .menu button {
+    flex: auto;
+    padding: 0 4px;
+    font-size: 0.875rem;
+    line-height: 1.2;
+  }
+
+  /* As quatro abas numa linha só. Com a letra maior do celular, elas quebram. */
+  .abas {
+    flex: 1;
+    gap: 4px;
+  }
+
+  .tela .aba {
+    flex: auto;
+    padding: 0 6px;
+    font-size: 0.875rem;
+  }
+
+
+  .larga,
+  thead {
+    display: none !important;
+  }
+
+  table,
+  tbody {
+    display: block;
+  }
+
+  tbody tr {
+    display: grid;
+    grid-template: auto 1fr / minmax(0, 1fr) auto auto;
+    padding: 10px 12px;
+  }
+
+  tbody tr:first-child {
+    border-top: 0;
+  }
+
+  td {
+    padding: 0;
+  }
+
+  .descricao {
+    grid-row: 1 / span 2;
+  }
+
+  .valor,
+  .saldo {
+    grid-column: 2;
+    padding-left: 12px;
+  }
+
+  .saldo {
+    font-size: 0.875rem;
+  }
+
+  .marcar {
+    grid-area: 1 / 3 / span 2;
+    align-self: center;
+    width: auto;
+    margin-right: -8px;
+  }
+
+  .acoes button {
+    padding: 0 16px;
+  }
+
+  /* Sempre à mão, por mais longa que seja a lista, sem tapar a última linha dela. */
+  .tela .adicionar {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+  }
+
+  .tela:has(.barra > *) .adicionar {
+    bottom: 96px;
+  }
+
+  .tela {
+    padding-bottom: 72px;
+  }
+
+  /* O nome e o valor em cima, e a barra e a média embaixo. */
+  .relatorios .linhas {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+
+  .tela.relatorios .linhas button {
+    row-gap: 4px;
+  }
+
+  .relatorios .linhas .medida {
+    grid-area: 2 / 1;
+  }
+
+  .contas {
+    flex-wrap: nowrap;
+    margin: 0 -16px;
+    padding: 0 16px 4px;
+    overflow-x: auto;
+  }
+
+  .conta {
+    flex-shrink: 0;
+    max-width: 70vw;
+  }
+
+  .conta span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.painel {
+  width: min(520px, 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: var(--fundo);
+  color: var(--texto);
+}
+
+.painel::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+  padding: 16px;
+}
+
+.conteudo h2 {
+  overflow-wrap: anywhere;
+}
+
+.compras {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compras li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--borda);
+}
+
+.compras li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.compras small {
+  display: block;
+}
+
+/* Os avisos da caixa de entrada, cada um num cartão. */
+.pendentes {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pendentes li,
+.doBanco {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  background: var(--cartao);
+}
+
+/* O texto do banco como chegou, com as quebras de linha dele. */
+:is(.pendentes, .doBanco) :is(h3, p) {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.doBanco h3 {
+  color: var(--texto-fraco);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+@media (width < 600px) {
+  .painel {
+    width: 100vw;
+  }
+
+  .pendentes li {
+    padding: 12px;
+  }
+
+  .mesAMes {
+    column-gap: 8px;
+  }
+
+  .botoes button {
+    padding: 0 8px;
+  }
+}
+
+/* Os campos dos formulários. */
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.campos {
+  display: grid;
+  gap: 16px;
+}
+
+.campo {
+  display: grid;
+  gap: 4px;
+}
+
+:is(.campo label, .escolha legend) {
+  padding: 0;
+  color: var(--texto-fraco);
+  font-size: 0.875rem;
+}
+
+/* Com menos de 16 px, o Safari do iPhone aumenta a página ao tocar no campo. */
+:is(input:not([type='radio'], [type='checkbox']), select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--cartao);
+  color: var(--texto);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+:is(input, select):disabled {
+  opacity: 0.7;
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--erro);
+}
+
+:is([type='radio'], [type='checkbox']) {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--azul);
+}
+
+.escolha label,
+.campo .marca,
+:is(.cadastros, .recorrencias) > .marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-right: 16px;
+  color: var(--texto);
+  font-size: 1rem;
+}
+
+/* O nome da conta é do casal, e pode ser uma palavra comprida. */
+:is(.conteudo h2, .campo label) {
+  overflow-wrap: anywhere;
+}
+
+:is(.projecao, .diferenca) {
+  display: block;
+}
+
+/* Os lugares já usados, embaixo da descrição. A margem os tira de baixo dos botões do painel. */
+.campo:has(.lugares) {
+  scroll-margin: 16px 0 96px;
+}
+
+.lugares {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--cartao);
+  list-style: none;
+  overflow: hidden;
+}
+
+.lugares li {
+  min-height: 48px;
+  padding: 6px 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.lugares li + li {
+  border-top: 1px solid var(--borda);
+}
+
+.lugares li:is(:hover, [aria-selected='true']) {
+  background: color-mix(in srgb, var(--azul) 16%, var(--cartao));
+}
+
+.lugares small {
+  display: block;
+}
+
+.entrada {
+  display: flex;
+  gap: 8px;
+}
+
+.entrada button {
+  flex-shrink: 0;
+  padding: 0 16px;
+}
+
+/* Os botões do painel, sempre à vista no fim dele. */
+.acoes {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: auto -16px -16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--borda);
+  background: var(--fundo);
+}
+
+.acoes .apagar {
+  margin-right: auto;
+}
+
+.painel:focus-visible {
+  outline: 0;
+}
+
+/* O que foi apagado, com o Desfazer, e o que falhou fora dos painéis. */
+.barra {
+  position: fixed;
+  z-index: 1;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  pointer-events: none;
+}
+
+.barra > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  background: var(--cartao);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+  pointer-events: auto;
+}
+
+.barra .negativo {
+  border-color: currentcolor;
+}
+
+/* No painel, por cima dos botões dele, e não da página de trás. */
+.painel .barra {
+  bottom: 88px;
+  left: auto;
+  width: min(488px, 100vw - 32px);
+}
+
+/* A rolagem leva os botões do último aviso para cima da barra. */
+.conteudo:has(.barra > *) .pendentes {
+  padding-bottom: 72px;
+}

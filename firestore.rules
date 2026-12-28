@@ -85,7 +85,7 @@ service cloud.firestore {
     // não pode virar investimento. A marca fluxoDeCaixa, que decide se o saldo
     // da conta entra no fluxo de caixa, não depende do tipo e muda quando o
     // casal quiser. Que a conta que debita um cartão ativo fique no fluxo, só
-    // o app confere: a regra não consulta os cartões.
+    // o app e a página conferem: a regra não consulta os cartões.
     function contaValida(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa'])
@@ -179,7 +179,7 @@ service cloud.firestore {
         || (d.natureza == 'transferencia' && 'conta' in d && d.contraConta != d.conta);
     }
 
-    // Captura que espera na caixa de entrada do app: a que o parser não
+    // Captura que espera na caixa de entrada: a que o parser não
     // entendeu e a reconhecida que não achou a conta ou o cartão.
     function pendente(c) {
       return c.status in ['naoEntendida', 'semCadastro'];

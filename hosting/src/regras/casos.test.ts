@@ -1,0 +1,430 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
+import { BANCOS_DO_CADASTRO, type Cadastro, finaisDigitados, NOME_DO_BANCO, resumoDaPessoa, validarCadastro } from './cadastros.ts';
+import { casaNoDia, movimentoDe } from './casaNoDia.ts';
+import { type Conferencia, diferenca, diferencaTotal, novaAncora, novasAncoras } from './conferencia.ts';
+import type { Dia, Mes } from './dias.ts';
+import { enesimoUtil, feriados, proximoUtil } from './diasUteis.ts';
+import { centavosComSinalDe, centavosDe, paraEditar, trocarSinal } from './dinheiro.ts';
+import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
+import { aberta, type Fatura, faturasDe } from './faturas.ts';
+import { desde, fluxoDoMes } from './fluxoDoMes.ts';
+import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
+import { avisoNoVermelho, type MenorSaldo, type MenoresSaldos } from './menorSaldo.ts';
+import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from './modelos.ts';
+import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
+import { realizado } from './realizar.ts';
+import { aGerar, aoSalvar, dataEm, ocorrencia, validarRecorrencia } from './recorrencias.ts';
+import { type Movimento, projetar } from './saldoProjetado.ts';
+import { lugarDe, nomeDoLugar, sugerida, sugestaoDe } from './sugestaoDeCategoria.ts';
+import { deEPara, transferencia } from './transferencia.ts';
+import { validarCompra, validarLancamento } from './validacao.ts';
+
+/*
+ * Os casos de `casos/`, na raiz do repositório: casas inventadas com o resultado esperado. O app lê os mesmos
+ * arquivos (`CasosTest.kt`), e é por eles que as regras escritas nos dois lados não se afastam. O formato
+ * está no README, em Testes.
+ */
+
+type Json = Record<string, unknown>;
+
+const PASTA = new URL('../../../casos/', import.meta.url);
+const DA_CASA = ['hoje', 'pessoas', 'contas', 'cartoes', 'categorias', 'ancoras', 'compras', 'lancamentos', 'noBanco'];
+/** O lançamento, a compra, a recorrência e o cadastro das perguntas de validação e de gravação. */
+const DAS_PERGUNTAS = ['lancamento', 'compra', 'recorrencia', 'pessoa', 'conta', 'cartao', 'categoria'];
+
+/** O campo escrito errado reprova, em vez de sumir da conta. */
+function soComOsCampos(json: Json, campos: readonly string[]): void {
+  const estranhos = Object.keys(json).filter((campo) => !campos.includes(campo));
+  if (estranhos.length > 0) throw new Error(`campo desconhecido: ${estranhos}`);
+}
+
+/** O [item] do caso com os [padroes] no que falta. O campo sem padrão é obrigatório. */
+function lido<T extends Json>(item: Json, obrigatorios: string[], padroes: Json): T {
+  soComOsCampos(item, [...obrigatorios, ...Object.keys(padroes)]);
+  for (const nome of obrigatorios) if (item[nome] === undefined) throw new Error(`falta ${nome} em ${item.id}`);
+  return { ...padroes, ...item } as T;
+}
+
+const lista = (caso: Json, campo: string) => (caso[campo] ?? []) as Json[];
+
+const pessoaDe = (p: Json) => lido<Pessoa>(p, ['id', 'nome'], { nomeCompleto: null, entrouNoApp: false, arquivada: false });
+
+const contaDe = (c: Json) =>
+  lido<Conta>(c, ['id', 'tipo'], { nome: c.id, titular: 'p1', banco: null, arquivada: false, fluxoDeCaixa: c.tipo === 'caixa' });
+
+const cartaoDe = (c: Json) =>
+  lido<Cartao>(c, ['id', 'nome', 'contaDebito', 'diaFechamento', 'diaVencimento'], {
+    titular: 'p1',
+    banco: null,
+    finais: [],
+    arquivada: false,
+  });
+
+const categoriaDe = (c: Json) => lido<Categoria>(c, ['id'], { nome: c.id, mae: null, arquivada: false });
+
+const ancoraDe = (a: Json) => lido<Ancora>(a, ['data', 'valorCentavos'], { conta: null });
+
+const compraDe = (c: Json) =>
+  lido<Compra>(c, ['id', 'cartao', 'data', 'valorCentavos'], {
+    descricao: c.id,
+    parcelas: 1,
+    categoria: null,
+    origem: 'manual',
+    captura: null,
+    estornadaEm: null,
+  });
+
+const lancamentoDe = (l: Json) =>
+  lido<Lancamento>(l, ['id', 'data', 'valorCentavos', 'status'], {
+    descricao: l.id,
+    natureza: (l.valorCentavos as number) > 0 ? 'receita' : 'despesa',
+    origem: 'manual',
+    conta: null,
+    categoria: null,
+    contraConta: null,
+    recorrencia: null,
+    cartao: null,
+    captura: null,
+  });
+
+const recorrenciaDe = (r: Json) =>
+  lido<Recorrencia>(r, ['id', 'descricao', 'valorCentavos', 'natureza', 'regra', 'dia'], {
+    conta: null,
+    categoria: null,
+    geradoAte: null,
+    arquivada: false,
+  });
+
+function ler(caso: Json) {
+  const casa: Casa = {
+    pessoas: lista(caso, 'pessoas').map(pessoaDe),
+    contas: lista(caso, 'contas').map(contaDe),
+    cartoes: lista(caso, 'cartoes').map(cartaoDe),
+    categorias: lista(caso, 'categorias').map(categoriaDe),
+    lancamentos: lista(caso, 'lancamentos').map(lancamentoDe),
+    compras: lista(caso, 'compras').map(compraDe),
+    // Nenhuma regra sobre a casa inteira as lê: a recorrência do caso vem nas perguntas.
+    recorrencias: [],
+    ancoras: lista(caso, 'ancoras').map(ancoraDe),
+  };
+  return { hoje: caso.hoje as Dia | undefined, casa };
+}
+
+/** O que as regras dão em cada parte do [esperado]. As perguntas, como o mês do fluxo, vêm dele mesmo. */
+function resultado(caso: Json, esperado: Json): Json {
+  const { hoje, casa } = ler(caso);
+  const semProjecao = faturasDe(casa.compras, casa.cartoes, casa.lancamentos);
+  // Com o dia, a mesma junção que a tela usa.
+  const noDia = hoje === undefined ? null : { hoje, ...casaNoDia(casa, hoje) };
+  const movimento = noDia?.movimento ?? movimentoDe(casa, semProjecao);
+  const comHoje = () => {
+    if (noDia === null) throw new Error('falta o hoje');
+    return noDia;
+  };
+
+  const validarNaCasa = (cadastroDe: (com: Json) => Cadastro) => (perguntas: PerguntaDeValidacao[]) =>
+    perguntas.map((p) => validada(p, validarCadastro(cadastroDe(p.com), casa)));
+
+  const daRecorrencia = (trocas: Json) => recorrenciaDe({ ...(caso.recorrencia as Json), ...trocas });
+
+  const partes: Record<string, (pedido: never) => unknown> = {
+    feriados: (anos: Json) => Object.fromEntries(Object.keys(anos).map((ano) => [ano, feriados(Number(ano))])),
+    proximoUtil: (dias: Json) => Object.fromEntries(Object.keys(dias).map((dia) => [dia, proximoUtil(dia)])),
+    enesimoUtil: (meses: Record<Mes, Json>) =>
+      Object.fromEntries(
+        Object.entries(meses).map(([mes, dias]) => [
+          mes,
+          Object.fromEntries(Object.keys(dias).map((n) => [n, enesimoUtil(mes, Number(n))])),
+        ]),
+      ),
+    faturas: () => semProjecao.map(fatura),
+    projecao: () => comHoje().faturas.map((f) => projetada(f, comHoje().hoje)),
+    saldo: (perguntas: PerguntaDeSaldo[]) => perguntas.map((p) => saldo(movimento, p)),
+    fluxo: (perguntas: { mes: Mes; conta?: string }[]) => perguntas.map((p) => fluxo(movimento, p.mes, p.conta ?? null)),
+    menores: () => menores(comHoje().menores, comHoje().hoje, (caso.noBanco ?? {}) as Record<string, number>),
+    conferencia: () => conferencia(comHoje().conferencia),
+    aConferir: () => {
+      const { semConta, realizadosSemConta } = comHoje().conferencia;
+      return { semConta, lancamentos: realizadosSemConta.map((l) => l.id) };
+    },
+    conferir: (perguntas: PerguntaDaConferencia[]) => perguntas.map((p) => conferir(comHoje().conferencia, p)),
+    saldoDigitado: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, centavosComSinalDe(texto)])),
+    trocarSinal: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, trocarSinal(texto)])),
+    valorDigitado: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, centavosDe(texto)])),
+    valorParaEditar: (valores: Json) => Object.fromEntries(Object.keys(valores).map((v) => [v, paraEditar(Number(v))])),
+    transferencia: (perguntas: PerguntaDeTransferencia[]) =>
+      perguntas.map(({ grava: _, ...p }) => {
+        const g = transferencia(p.de, p.para, p.valor, casa.contas, p.gravada === undefined ? null : daGravada(p.gravada));
+        return { ...p, grava: [g.conta, g.contraConta, g.valorCentavos] };
+      }),
+    deEPara: (perguntas: { gravada: Partes }[]) => perguntas.map(({ gravada }) => ({ gravada, ...deEPara(daGravada(gravada)) })),
+    validarLancamento: (perguntas: PerguntaDeValidacao[]) =>
+      perguntas.map((p) => {
+        const com = (trocas: Json) => lancamentoDe({ ...(caso.lancamento as Json), ...trocas });
+        return validada(p, validarLancamento(com(p.com), casa, p.gravado ? com(p.gravado) : null, comHoje().hoje));
+      }),
+    validarCompra: (perguntas: PerguntaDeValidacao[]) =>
+      perguntas.map((p) => {
+        const com = (trocas: Json) => compraDe({ ...(caso.compra as Json), ...trocas });
+        return validada(p, validarCompra(com(p.com), casa, p.gravado ? com(p.gravado) : null));
+      }),
+    realizar: (perguntas: { id: string }[]) =>
+      perguntas.map(({ id }) => {
+        const naLista = movimento.lancamentos.find((l) => l.id === id);
+        if (naLista === undefined) throw new Error(`falta ${id} na lista`);
+        return { id, grava: documentoDoLancamento(realizado(naLista, comHoje().faturas, comHoje().hoje)) };
+      }),
+    documento: (perguntas: { lancamento?: Json; compra?: Json }[]) =>
+      perguntas.map(({ lancamento, compra }) =>
+        compra === undefined
+          ? { lancamento, campos: documentoDoLancamento(lancamentoDe({ ...(caso.lancamento as Json), ...lancamento })) }
+          : { compra, campos: documentoDaCompra(compraDe({ ...(caso.compra as Json), ...compra })) },
+      ),
+    avisos: (perguntas: PerguntaDeAviso[]) => perguntas.map(aviso),
+    statusPendentes: () => [...STATUS_PENDENTES],
+    motivos: () => [...MOTIVOS],
+    bancos: () => ({ ...BANCOS }),
+    nomeDoLugar: (textos: Json) =>
+      Object.fromEntries(Object.keys(textos).map((texto) => [texto, [lugarDe(texto), nomeDoLugar(texto)]])),
+    sugeridaPara: (perguntas: PerguntaDeSugestao[]) => perguntas.map((p) => sugeridaPara(casa, p)),
+    sugeridas: (ids: Json) => Object.fromEntries(Object.keys(ids).map((id) => [id, sugeridaPeloId(casa, id)])),
+    lugares: (textos: Json) => {
+      const lugares = lugaresConhecidos(casa, comHoje().hoje, sugestaoDe(casa));
+      return Object.fromEntries(Object.keys(textos).map((texto) => [texto, lugaresPara(lugares, texto).map(semNulos)]));
+    },
+    tocar: (perguntas: PerguntaDeToque[]) => perguntas.map(tocar),
+    validarPessoa: validarNaCasa((com) => ({ parte: 'pessoas', valor: pessoaDe({ ...(caso.pessoa as Json), ...com }) })),
+    validarConta: validarNaCasa((com) => ({ parte: 'contas', valor: contaDe({ ...(caso.conta as Json), ...com }) })),
+    validarCartao: validarNaCasa((com) => ({ parte: 'cartoes', valor: cartaoDe({ ...(caso.cartao as Json), ...com }) })),
+    validarCategoria: validarNaCasa((com) => ({ parte: 'categorias', valor: categoriaDe({ ...(caso.categoria as Json), ...com }) })),
+    diasDaRecorrencia: (perguntas: { com: Json; dias: Record<Mes, Dia> }[]) =>
+      perguntas.map(({ com, dias }) => ({
+        com,
+        dias: Object.fromEntries(Object.keys(dias).map((mes) => [mes, dataEm(daRecorrencia(com), mes)])),
+      })),
+    previstoDaRecorrencia: (perguntas: { com: Json; mes: Mes }[]) =>
+      perguntas.map(({ com, mes }) => {
+        const previsto = ocorrencia(daRecorrencia(com), mes);
+        return { com, mes, id: previsto.id, campos: documentoDoLancamento(previsto) };
+      }),
+    gerar: (perguntas: { com: Json }[]) =>
+      perguntas.map(({ com }) => {
+        const geracao = aGerar(daRecorrencia(com), casa.contas, comHoje().hoje);
+        if (geracao === null) return { com };
+        return { com, nascem: geracao.lancamentos.map((l) => [l.id, l.data]), geradoAte: geracao.geradoAte };
+      }),
+    salvarRecorrencia: (perguntas: { gravada?: Json; com: Json }[]) =>
+      perguntas.map(({ gravada, com }) => {
+        const antiga = gravada === undefined ? null : daRecorrencia(gravada);
+        const s = aoSalvar(antiga, daRecorrencia(com), casa.lancamentos, comHoje().hoje);
+        return {
+          ...(gravada !== undefined && { gravada }),
+          com,
+          grava: documentoDaRecorrencia(s.recorrencia),
+          trocam: Object.fromEntries(s.trocar.map((l) => [l.id, documentoDoLancamento(l)])),
+          somem: s.apagar,
+        };
+      }),
+    validarRecorrencia: (perguntas: PerguntaDeValidacao[]) =>
+      perguntas.map((p) => validada(p, validarRecorrencia(daRecorrencia(p.com), casa, p.gravado ? daRecorrencia(p.gravado) : null))),
+    finaisDigitados: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, finaisDigitados(texto)])),
+    resumos: (ids: Json) =>
+      Object.fromEntries(Object.keys(ids).map((id) => [id, resumoDaPessoa(casa.pessoas.find((p) => p.id === id)!, casa)])),
+    bancosDoCadastro: () => BANCOS_DO_CADASTRO.map((banco) => [banco, NOME_DO_BANCO[banco]]),
+  };
+  soComOsCampos(esperado, Object.keys(partes));
+  return Object.fromEntries(Object.entries(esperado).map(([parte, pedido]) => [parte, partes[parte](pedido as never)]));
+}
+
+type Partes = [conta: string | null, contraConta: string, valorCentavos: number];
+type PerguntaDeTransferencia = { de: string; para: string; valor: number; gravada?: Partes; grava: unknown };
+type PerguntaDeValidacao = { com: Json; gravado?: Json; erro?: string };
+type PerguntaDeAviso = { id: string; titulo?: string; texto: string; postedAt: string };
+
+type PerguntaDeSugestao = { descricao: string; natureza?: Lancamento['natureza'] };
+
+/** Sem a [natureza], a pergunta é pela compra no cartão. */
+function sugeridaPara(casa: Casa, { descricao, natureza }: PerguntaDeSugestao) {
+  const novo = { descricao, categoria: null, recorrencia: null, status: 'realizado' } as const;
+  const sugestao = sugestaoDe(casa);
+  return natureza === undefined
+    ? { descricao, categoria: sugerida(sugestao, { parte: 'compras', valor: novo }) }
+    : { descricao, natureza, categoria: sugerida(sugestao, { parte: 'lancamentos', valor: { ...novo, natureza } }) };
+}
+
+function sugeridaPeloId(casa: Casa, id: string): string | null {
+  const lancamento = casa.lancamentos.find((l) => l.id === id);
+  if (lancamento) return sugerida(sugestaoDe(casa), { parte: 'lancamentos', valor: lancamento });
+  const compra = casa.compras.find((c) => c.id === id);
+  if (compra === undefined) throw new Error(`falta ${id} no caso`);
+  return sugerida(sugestaoDe(casa), { parte: 'compras', valor: compra });
+}
+
+type PerguntaDeToque = { campos: Json; contaInicial?: string; anterior?: Json; toques: Json[]; ficam: unknown };
+
+const lugarDoCaso = (json: Json) =>
+  lido<LugarConhecido>(json, ['nome'], { natureza: null, conta: null, para: null, cartao: null, categoria: null });
+
+function tocar({ ficam: _, ...pergunta }: PerguntaDeToque) {
+  let campos = lido<CamposDoLugar>(pergunta.campos, [], SEM_LUGAR);
+  let anterior = pergunta.anterior === undefined ? SEM_LUGAR : camposDoLugar(lugarDoCaso(pergunta.anterior));
+  for (const toque of pergunta.toques.map(lugarDoCaso)) {
+    campos = comOLugar(campos, toque, anterior, pergunta.contaInicial ?? '');
+    anterior = camposDoLugar(toque);
+  }
+  return { ...pergunta, ficam: Object.fromEntries(Object.entries(campos).filter(([, valor]) => valor !== '')) };
+}
+
+const semNulos = (json: Json) => Object.fromEntries(Object.entries(json).filter(([, valor]) => valor !== null));
+
+const daGravada = ([conta, contraConta, valorCentavos]: Partes) => ({ conta, contraConta, valorCentavos });
+
+const validada = ({ com, gravado }: PerguntaDeValidacao, erro: string | null) => ({
+  com,
+  ...(gravado !== undefined && { gravado }),
+  ...(erro !== null && { erro }),
+});
+
+function aviso({ id, titulo, texto, postedAt }: PerguntaDeAviso) {
+  const ms = Date.parse(postedAt);
+  return {
+    id,
+    ...(titulo !== undefined && { titulo }),
+    texto,
+    postedAt,
+    dia: diaDoAviso({ postedAt: ms }),
+    descricao: descricaoSugerida({ titulo: titulo ?? null, texto }),
+    lancamento: idDoLancamento({ id }),
+    expiraEm: new Date(expiraEm({ seconds: ms / 1000, nanoseconds: 0 }).seconds * 1000).toISOString().replace('.000Z', 'Z'),
+  };
+}
+
+function fatura(f: Fatura) {
+  const l = f.lancamento;
+  return {
+    id: f.id,
+    fecha: f.fechamento,
+    vence: f.vencimento,
+    itens: f.itens.map((i) => [i.compra.id, i.parcela, i.valorCentavos, i.situacao, i.data]),
+    soma: f.somaCentavos,
+    ...(f.gravada !== null && { gravada: true }),
+    lancamento: [l.data, l.descricao, l.valorCentavos, l.status, l.natureza, l.origem, l.conta, l.cartao],
+  };
+}
+
+function projetada(f: Fatura, hoje: Dia) {
+  return {
+    id: f.id,
+    soma: f.somaCentavos,
+    noFluxo: f.noFluxo.valorCentavos,
+    aberta: aberta(f, hoje),
+    ...(f.projecao !== null && { porDia: f.projecao.porDiaCentavos, dias: f.projecao.dias }),
+    ...(f.projecao?.cicloInteiro && { cicloInteiro: true }),
+  };
+}
+
+type PerguntaDeSaldo = { inicio: Dia; fim: Dia; conta?: string };
+
+function saldo(movimento: Movimento, { inicio, fim, conta }: PerguntaDeSaldo) {
+  const pergunta = { inicio, fim, ...(conta !== undefined && { conta }) };
+  let projecao: ReturnType<typeof projetar>;
+  try {
+    projecao = projetar(movimento, inicio, fim, conta);
+  } catch (e) {
+    if (e instanceof RangeError) return { ...pergunta, recusado: true };
+    throw e;
+  }
+  if (projecao === null) return { ...pergunta, semSaldo: true };
+  const { dias, menor, final } = projecao;
+  const muda = dias.filter((dia, i) => i === 0 || dia.saldoCentavos !== dias[i - 1].saldoCentavos);
+  return {
+    ...pergunta,
+    dias: dias.length,
+    muda: Object.fromEntries(muda.map((dia) => [dia.data, dia.saldoCentavos])),
+    menor: [menor.data, menor.saldoCentavos],
+    final: final.saldoCentavos,
+  };
+}
+
+function fluxo(movimento: Movimento, mes: Mes, conta: string | null) {
+  const f = fluxoDoMes(movimento, mes, conta);
+  const inicio = desde(movimento.ancoras, movimento.contas, mes);
+  return {
+    mes: f.mes,
+    ...(f.conta !== null && { conta: f.conta }),
+    ...(inicio !== null && { desde: inicio }),
+    ...(f.saldoAnterior !== null && { anterior: f.saldoAnterior }),
+    linhas: f.linhas.map((l) => [l.lancamento.id, l.valor, l.saldo, l.coluna]),
+    ...(f.saldoFinal !== null && { final: f.saldoFinal }),
+  };
+}
+
+function menores(m: MenoresSaldos, hoje: Dia, noBanco: Record<string, number>) {
+  const menor = ({ conta, menor, primeiroNegativo }: MenorSaldo) => ({
+    ...(conta !== null && { conta: conta.id }),
+    menor: [menor.data, menor.saldoCentavos],
+    ...(primeiroNegativo !== null && { negativoEm: primeiroNegativo }),
+  });
+  return {
+    ate: m.ate,
+    contas: m.contas.map(menor),
+    ...(m.total !== null && { total: menor(m.total) }),
+    noVermelho: m.noVermelho.map((v) => {
+      const conta = v.conta?.id ?? null;
+      return [conta, avisoNoVermelho(v, hoje, conta === null ? null : (noBanco[conta] ?? null))];
+    }),
+  };
+}
+
+function conferencia(c: Conferencia) {
+  return {
+    contas: c.contas.map((conta) => [conta.conta.id, conta.esperadoNoBanco, conta.conferidaEm]),
+    ...(c.total !== null && { total: c.total }),
+    ...(c.conferidaEm !== null && { conferidaEm: c.conferidaEm }),
+    ...(c.emDiasDiferentes && { emDiasDiferentes: true }),
+    ...(c.contasSemConferencia > 0 && { semConferencia: c.contasSemConferencia }),
+  };
+}
+
+type PerguntaDaConferencia = { conta?: string; saldos: Record<string, number> };
+
+/** Sem a [conta], a conferência é a de todas, que só grava com o saldo de cada uma. */
+function conferir(c: Conferencia, { conta, saldos: digitados }: PerguntaDaConferencia) {
+  const saldos = new Map(Object.entries(digitados));
+  const daConta = (id: string) => {
+    const achada = c.contas.find((outra) => outra.conta.id === id);
+    if (achada === undefined) throw new Error(`falta ${id} na conferência`);
+    return achada;
+  };
+  const doTotal = conta === undefined ? diferencaTotal(c, saldos) : null;
+  const novas = conta === undefined ? novasAncoras(c, saldos) : [novaAncora(c, daConta(conta), digitados[conta])];
+  return {
+    ...(conta !== undefined && { conta }),
+    saldos: digitados,
+    diferencas: Object.fromEntries([...saldos].map(([id, saldo]) => [id, diferenca(daConta(id), saldo)])),
+    ...(doTotal !== null && { diferencaTotal: doTotal }),
+    ...(novas !== null && { grava: novas.map((a) => [a.conta, a.data, a.valorCentavos]) }),
+  };
+}
+
+const arquivos = readdirSync(PASTA).filter((nome) => nome.endsWith('.json'));
+
+test('há casos para conferir', () => {
+  expect(arquivos.length).toBeGreaterThan(0);
+});
+
+describe.each(arquivos)('%s', (arquivo) => {
+  const raiz = JSON.parse(readFileSync(new URL(arquivo, PASTA), 'utf8')) as Json;
+  soComOsCampos(raiz, ['sobre', 'casa', 'casos']);
+  const casa = (raiz.casa ?? {}) as Json;
+  soComOsCampos(casa, DA_CASA);
+
+  // O que o caso não traz vem da casa do arquivo. O arquivo sem nenhum caso reprova, pelo próprio Vitest.
+  test.each((raiz.casos as Json[]).map((caso) => ({ nome: caso.nome, caso: { ...casa, ...caso } as Json })))('$nome', ({ caso }) => {
+    soComOsCampos(caso, [...DA_CASA, ...DAS_PERGUNTAS, 'nome', 'esperado']);
+    const esperado = caso.esperado as Json;
+    expect(Object.keys(esperado)).not.toHaveLength(0);
+    expect(resultado(caso, esperado)).toStrictEqual(esperado);
+  });
+});

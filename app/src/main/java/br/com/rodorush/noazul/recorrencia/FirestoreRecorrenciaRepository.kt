@@ -51,7 +51,7 @@ class FirestoreRecorrenciaRepository(private val db: FirebaseFirestore) : Recorr
             }.orEmpty()
             val s = Recorrencias.aoSalvar(antiga, recorrencia.copy(id = ref.id), gerados, hoje)
             // Sem merge: o documento inteiro é trocado, e tirar a conta ou a categoria funciona.
-            t.set(ref, campos(s.recorrencia))
+            t.set(ref, camposDaRecorrencia(s.recorrencia))
             s.trocar.forEach { t.set(lancamentos.document(it.id), camposDoLancamento(it)) }
             s.apagar.forEach { t.delete(lancamentos.document(it)) }
         }.addOnFailureListener { e ->
@@ -76,18 +76,6 @@ class FirestoreRecorrenciaRepository(private val db: FirebaseFirestore) : Recorr
             tarefa.exception?.let { e -> Log.w(TAG, "gerar: falhou (${e::class.java.simpleName}, ${codigo(e)})") }
             aoTerminar()
         }
-    }
-
-    private fun campos(r: Recorrencia): Map<String, Any> = buildMap {
-        put(DESCRICAO, r.descricao)
-        put(VALOR, r.valorCentavos)
-        put(NATUREZA, r.natureza.valor)
-        put(REGRA, r.regra.valor)
-        put(DIA, r.dia.toLong())
-        put(ARQUIVADA, r.arquivada)
-        r.conta?.let { put(CONTA, it) }
-        r.categoria?.let { put(CATEGORIA, it) }
-        r.geradoAte?.let { put(GERADO_ATE, it.toString()) }
     }
 
     /** A recorrência do documento, ou `null` se algum campo obrigatório falta ou não é reconhecido. */
@@ -122,14 +110,31 @@ class FirestoreRecorrenciaRepository(private val db: FirebaseFirestore) : Recorr
     private companion object {
         const val TAG = "FirestoreRecorrenciaRepo"
         const val RECORRENCIAS = "recurrences"
-        const val DESCRICAO = "descricao"
-        const val VALOR = "valorCentavos"
-        const val NATUREZA = "natureza"
-        const val REGRA = "regra"
-        const val DIA = "dia"
-        const val ARQUIVADA = "arquivada"
-        const val CONTA = "conta"
-        const val CATEGORIA = "categoria"
-        const val GERADO_ATE = "geradoAte"
     }
 }
+
+/**
+ * Os campos da recorrência, como `firestore.rules` aceita. Sem o id, que é o do documento, e sem os campos
+ * `null`: gravado sem merge, o documento perde a conta ou a categoria tirada.
+ */
+internal fun camposDaRecorrencia(r: Recorrencia): Map<String, Any> = buildMap {
+    put(DESCRICAO, r.descricao)
+    put(VALOR, r.valorCentavos)
+    put(NATUREZA, r.natureza.valor)
+    put(REGRA, r.regra.valor)
+    put(DIA, r.dia.toLong())
+    put(ARQUIVADA, r.arquivada)
+    r.conta?.let { put(CONTA, it) }
+    r.categoria?.let { put(CATEGORIA, it) }
+    r.geradoAte?.let { put(GERADO_ATE, it.toString()) }
+}
+
+private const val DESCRICAO = "descricao"
+private const val VALOR = "valorCentavos"
+private const val NATUREZA = "natureza"
+private const val REGRA = "regra"
+private const val DIA = "dia"
+private const val ARQUIVADA = "arquivada"
+private const val CONTA = "conta"
+private const val CATEGORIA = "categoria"
+private const val GERADO_ATE = "geradoAte"

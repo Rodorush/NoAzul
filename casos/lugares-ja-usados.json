@@ -1,0 +1,302 @@
+{
+  "sobre": "Os lugares já usados que completam a descrição do lançamento novo. \"lugares\" é, para cada texto digitado, as linhas que aparecem: sem a \"natureza\", é a compra no cartão. \"tocar\" é o que fica nos campos depois de tocar nas linhas, uma depois da outra. O \"anterior\" é a linha tocada antes, quando o casal mudou algo depois dela, e o campo vazio não aparece.",
+  "casa": {
+    "hoje": "2026-12-16",
+    "contas": [
+      { "id": "nu", "tipo": "caixa" },
+      { "id": "inter", "tipo": "caixa" },
+      { "id": "reserva", "tipo": "investimento" },
+      { "id": "poupanca", "tipo": "investimento" },
+      { "id": "velha", "tipo": "caixa", "arquivada": true }
+    ],
+    "cartoes": [
+      { "id": "visa", "nome": "Visa", "contaDebito": "nu", "diaFechamento": 20, "diaVencimento": 28 },
+      { "id": "antigo", "nome": "Antigo", "contaDebito": "nu", "diaFechamento": 20, "diaVencimento": 28, "arquivada": true }
+    ],
+    "categorias": [{ "id": "comida" }, { "id": "padaria", "mae": "comida" }, { "id": "antiga", "arquivada": true }]
+  },
+  "casos": [
+    {
+      "nome": "o lugar tem uma linha por forma de pagar, a usada há menos tempo primeiro",
+      "lancamentos": [
+        { "id": "l1", "descricao": "Padaria", "data": "2026-12-11", "valorCentavos": -1000, "status": "realizado", "conta": "nu" },
+        { "id": "l2", "descricao": "Padaria", "data": "2026-12-12", "valorCentavos": -1000, "status": "realizado", "conta": "inter" },
+        { "id": "l3", "descricao": "Padaria", "data": "2026-12-13", "valorCentavos": -1000, "status": "realizado", "conta": "nu" }
+      ],
+      "compras": [
+        { "id": "c1", "cartao": "visa", "descricao": "Padaria", "data": "2026-12-07", "valorCentavos": -1000 },
+        { "id": "c2", "cartao": "visa", "descricao": "Padaria", "data": "2026-12-15", "valorCentavos": -1000 }
+      ],
+      "esperado": {
+        "lugares": {
+          "pad": [
+            { "nome": "Padaria", "cartao": "visa" },
+            { "nome": "Padaria", "natureza": "despesa", "conta": "nu" },
+            { "nome": "Padaria", "natureza": "despesa", "conta": "inter" }
+          ]
+        }
+      }
+    },
+    {
+      "nome": "os nomes que os bancos dão ao lugar viram um só, o do uso mais recente, em todas as formas",
+      "lancamentos": [{ "id": "l1", "descricao": "CARONAS", "data": "2026-12-07", "valorCentavos": -1000, "status": "realizado", "conta": "nu" }],
+      "compras": [
+        { "id": "c1", "cartao": "visa", "descricao": "DL *caronas", "data": "2026-12-13", "valorCentavos": -1000 },
+        { "id": "c2", "cartao": "visa", "descricao": "CARONAS", "data": "2026-12-14", "valorCentavos": -1000 },
+        { "id": "c3", "cartao": "visa", "descricao": "Caronas CARONAS * PENDING", "data": "2026-12-15", "valorCentavos": -1000 }
+      ],
+      "esperado": {
+        "lugares": {
+          "car": [{ "nome": "Caronas", "cartao": "visa" }, { "nome": "Caronas", "natureza": "despesa", "conta": "nu" }]
+        }
+      }
+    },
+    {
+      "nome": "a busca acha o meio da palavra, sem diferença de acento nem de maiúscula, a partir de duas letras",
+      "lancamentos": [{ "id": "l1", "descricao": "CantinaSãoJoão", "data": "2026-12-15", "valorCentavos": -1000, "status": "realizado", "conta": "nu" }],
+      "esperado": {
+        "lugares": {
+          "sao": [{ "nome": "CantinaSãoJoão", "natureza": "despesa", "conta": "nu" }],
+          "SÃO": [{ "nome": "CantinaSãoJoão", "natureza": "despesa", "conta": "nu" }],
+          "  Cantina ": [{ "nome": "CantinaSãoJoão", "natureza": "despesa", "conta": "nu" }],
+          "ca": [{ "nome": "CantinaSãoJoão", "natureza": "despesa", "conta": "nu" }],
+          "mercado": [],
+          "": [],
+          "c": [],
+          " c ": []
+        }
+      }
+    },
+    {
+      "nome": "quem começa com o digitado vem antes, e a lista para em quatro",
+      "lancamentos": [
+        { "id": "l1", "descricao": "Auto Posto", "data": "2026-12-15", "valorCentavos": -1000, "status": "realizado", "conta": "nu" },
+        { "id": "l2", "descricao": "Posto Norte", "data": "2026-12-11", "valorCentavos": -1000, "status": "realizado", "conta": "nu" },
+        { "id": "l3", "descricao": "Posto Sul", "data": "2026-12-13", "valorCentavos": -1000, "status": "realizado", "conta": "nu" },
+        { "id": "l4", "descricao": "Lava Posto", "data": "2026-12-14", "valorCentavos": -1000, "status": "realizado", "conta": "nu" },
+        { "id": "l5", "descricao": "Super Posto", "data": "2026-12-12", "valorCentavos": -1000, "status": "realizado", "conta": "nu" }
+      ],
+      "esperado": {
+        "lugares": {
+          "posto": [
+            { "nome": "Posto Sul", "natureza": "despesa", "conta": "nu" },
+            { "nome": "Posto Norte", "natureza": "despesa", "conta": "nu" },
+            { "nome": "Auto Posto", "natureza": "despesa", "conta": "nu" },
+            { "nome": "Lava Posto", "natureza": "despesa", "conta": "nu" }
+          ]
+        }
+      }
+    },
+    {
+      "nome": "a transferência traz de onde e para onde, no aporte e no resgate",
+      "lancamentos": [
+        { "id": "t1", "descricao": "Reserva do mês", "data": "2026-12-14", "valorCentavos": -1000, "status": "realizado", "natureza": "transferencia", "conta": "nu", "contraConta": "reserva" },
+        { "id": "t2", "descricao": "Resgate da reserva", "data": "2026-12-15", "valorCentavos": 1000, "status": "realizado", "natureza": "transferencia", "conta": "nu", "contraConta": "reserva" }
+      ],
+      "esperado": {
+        "lugares": {
+          "reserva": [
+            { "nome": "Reserva do mês", "natureza": "transferencia", "conta": "nu", "para": "reserva" },
+            { "nome": "Resgate da reserva", "natureza": "transferencia", "conta": "reserva", "para": "nu" }
+          ]
+        }
+      }
+    },
+    {
+      "nome": "a transferência que não se repete mais aparece sem as contas",
+      "lancamentos": [
+        { "id": "t1", "descricao": "Pix para a velha", "data": "2026-12-15", "valorCentavos": -1000, "status": "realizado", "natureza": "transferencia", "conta": "nu", "contraConta": "velha" },
+        { "id": "t2", "descricao": "Pix sem origem", "data": "2026-12-14", "valorCentavos": -1000, "status": "realizado", "natureza": "transferencia", "contraConta": "inter" },
+        { "id": "t3", "descricao": "Pix fora do fluxo", "data": "2026-12-13", "valorCentavos": -1000, "status": "realizado", "natureza": "transferencia", "conta": "reserva", "contraConta": "poupanca" }
+      ],
+      "esperado": {
+        "lugares": {
+          "pix": [
+            { "nome": "Pix para a velha", "natureza": "transferencia" },
+            { "nome": "Pix sem origem", "natureza": "transferencia" },
+            { "nome": "Pix fora do fluxo", "natureza": "transferencia" }
+          ]
+        }
+      }
+    },
+    {
+      "nome": "a receita e a despesa do mesmo lugar são linhas diferentes",
+      "lancamentos": [
+        { "id": "l1", "descricao": "Brechó", "data": "2026-12-14", "valorCentavos": -1000, "status": "realizado", "conta": "nu" },
+        { "id": "l2", "descricao": "Brechó", "data": "2026-12-15", "valorCentavos": 1000, "status": "realizado", "conta": "nu" }
+      ],
+      "esperado": {
+        "lugares": {
+          "brecho": [
+            { "nome": "Brechó", "natureza": "receita", "conta": "nu" },
+            { "nome": "Brechó", "natureza": "despesa", "conta": "nu" }
+          ]
+        }
+      }
+    },
+    {
+      "nome": "a conta arquivada ou fora do fluxo e o cartão arquivado saem, e o lugar fica",
+      "lancamentos": [
+        { "id": "l1", "descricao": "Padaria", "data": "2026-12-15", "valorCentavos": -1000, "status": "realizado", "conta": "velha" },
+        { "id": "l2", "descricao": "Feira", "data": "2026-12-15", "valorCentavos": -1000, "status": "realizado", "conta": "reserva" }
+      ],
+      "compras": [{ "id": "c1", "cartao": "antigo", "descricao": "Livraria", "data": "2026-12-15", "valorCentavos": -1000 }],
+      "esperado": {
+        "lugares": {
+          "padaria": [{ "nome": "Padaria", "natureza": "despesa" }],
+          "feira": [{ "nome": "Feira", "natureza": "despesa" }],
+          "livraria": [{ "nome": "Livraria" }]
+        }
+      }
+    },
+    {
+      "nome": "a linha sem conta nem cartão some quando o lugar tem outra do mesmo tipo",
+      "lancamentos": [
+        { "id": "l1", "descricao": "Padaria", "data": "2026-12-15", "valorCentavos": -1000, "status": "realizado" },
+        { "id": "l2", "descricao": "Padaria", "data": "2026-12-14", "valorCentavos": -1000, "status": "realizado", "conta": "inter" }
+      ],
+      "compras": [{ "id": "c1", "cartao": "antigo", "descricao": "Padaria", "data": "2026-12-13", "valorCentavos": -1000 }],
+      "esperado": {
+        "lugares": { "pad": [{ "nome": "Padaria", "natureza": "despesa", "conta": "inter" }, { "nome": "Padaria" }] }
+      }
+    },
+    {
+      "nome": "a fatura e o que nasceu de uma recorrência ficam de fora",
+      "lancamentos": [
+        { "id": "f1", "descricao": "Fatura do banco", "data": "2026-12-15", "valorCentavos": -1000, "status": "realizado", "natureza": "fatura", "conta": "nu" },
+        { "id": "l1", "descricao": "Fatura da luz", "data": "2026-12-15", "valorCentavos": -1000, "status": "realizado", "conta": "nu", "recorrencia": "luz" }
+      ],
+      "esperado": { "lugares": { "fatura": [] } }
+    },
+    {
+      "nome": "a categoria da linha é a sugerida para o lugar, em todas as formas dele",
+      "lancamentos": [
+        { "id": "l1", "descricao": "Pão Quente", "data": "2026-12-14", "valorCentavos": -1000, "status": "realizado", "conta": "nu", "categoria": "padaria" },
+        { "id": "l2", "descricao": "Doceria", "data": "2026-12-14", "valorCentavos": -1000, "status": "realizado", "conta": "nu", "categoria": "antiga" },
+        { "id": "l3", "descricao": "Bolos", "data": "2026-12-13", "valorCentavos": -1000, "status": "realizado", "conta": "nu", "categoria": "padaria" },
+        { "id": "l4", "descricao": "Bolos", "data": "2026-12-14", "valorCentavos": -1000, "status": "realizado", "conta": "nu", "categoria": "comida" }
+      ],
+      "compras": [
+        { "id": "c1", "cartao": "visa", "descricao": "PAO QUENTE", "data": "2026-12-15", "valorCentavos": -1000 },
+        { "id": "c2", "cartao": "visa", "descricao": "Sorveteria", "data": "2026-12-12", "valorCentavos": -1000, "categoria": "comida" }
+      ],
+      "esperado": {
+        "lugares": {
+          "quente": [
+            { "nome": "PAO QUENTE", "cartao": "visa", "categoria": "padaria" },
+            { "nome": "PAO QUENTE", "natureza": "despesa", "conta": "nu", "categoria": "padaria" }
+          ],
+          "sorvete": [{ "nome": "Sorveteria", "cartao": "visa", "categoria": "comida" }],
+          "doce": [{ "nome": "Doceria", "natureza": "despesa", "conta": "nu" }],
+          "bolo": [{ "nome": "Bolos", "natureza": "despesa", "conta": "nu", "categoria": "comida" }]
+        }
+      }
+    },
+    {
+      "nome": "o lançamento sem categoria conta por 90 dias, e o com categoria e a compra, de qualquer data",
+      "lancamentos": [
+        { "id": "l1", "descricao": "Loja de setembro", "data": "2026-09-17", "valorCentavos": -1000, "status": "realizado", "conta": "nu" },
+        { "id": "l2", "descricao": "Loja da véspera", "data": "2026-09-18", "valorCentavos": -1000, "status": "realizado", "conta": "nu" },
+        { "id": "l3", "descricao": "Loja antiga", "data": "2025-01-05", "valorCentavos": -1000, "status": "realizado", "conta": "nu", "categoria": "comida" },
+        { "id": "l4", "descricao": "Loja futura", "data": "2027-01-10", "valorCentavos": -1000, "status": "previsto", "conta": "nu" }
+      ],
+      "compras": [{ "id": "c1", "cartao": "visa", "descricao": "Loja do cartão", "data": "2025-01-05", "valorCentavos": -1000 }],
+      "esperado": {
+        "lugares": {
+          "loja": [
+            { "nome": "Loja futura", "natureza": "despesa", "conta": "nu" },
+            { "nome": "Loja da véspera", "natureza": "despesa", "conta": "nu" },
+            { "nome": "Loja do cartão", "cartao": "visa" },
+            { "nome": "Loja antiga", "natureza": "despesa", "conta": "nu", "categoria": "comida" }
+          ],
+          "setembro": []
+        }
+      }
+    },
+    {
+      "nome": "o toque preenche o que a linha mostra, e o que ela não mostra fica como o casal escolheu",
+      "esperado": {
+        "tocar": [
+          {
+            "campos": { "conta": "nu", "categoria": "lazer" },
+            "toques": [{ "nome": "Padaria", "natureza": "despesa", "conta": "inter", "categoria": "comida" }],
+            "ficam": { "conta": "inter", "categoria": "comida" }
+          },
+          {
+            "campos": { "conta": "nu", "categoria": "lazer" },
+            "toques": [{ "nome": "Livraria", "cartao": "visa", "categoria": "livros" }],
+            "ficam": { "conta": "nu", "cartao": "visa", "categoria": "livros" }
+          },
+          {
+            "campos": { "conta": "nu", "categoria": "lazer" },
+            "contaInicial": "inter",
+            "toques": [{ "nome": "Feira", "natureza": "despesa" }],
+            "ficam": { "conta": "nu", "categoria": "lazer" }
+          },
+          { "campos": {}, "contaInicial": "nu", "toques": [{ "nome": "Feira", "natureza": "despesa" }], "ficam": {} }
+        ]
+      }
+    },
+    {
+      "nome": "o que veio da linha anterior não sobra na seguinte, e o que o casal mudou depois dela fica",
+      "esperado": {
+        "tocar": [
+          {
+            "campos": {},
+            "toques": [
+              { "nome": "Padaria", "natureza": "despesa", "conta": "inter", "categoria": "comida" },
+              { "nome": "Feira", "natureza": "despesa" }
+            ],
+            "ficam": {}
+          },
+          {
+            "campos": {},
+            "toques": [{ "nome": "Livraria", "cartao": "visa", "categoria": "livros" }, { "nome": "Feira", "natureza": "despesa" }],
+            "ficam": {}
+          },
+          {
+            "campos": { "conta": "nu" },
+            "contaInicial": "nu",
+            "toques": [
+              { "nome": "Padaria", "natureza": "despesa", "conta": "inter", "categoria": "comida" },
+              { "nome": "Feira", "natureza": "despesa" }
+            ],
+            "ficam": { "conta": "nu" }
+          },
+          {
+            "campos": { "conta": "inter", "categoria": "lazer" },
+            "anterior": { "nome": "Padaria", "natureza": "despesa", "conta": "inter", "categoria": "comida" },
+            "toques": [{ "nome": "Feira", "natureza": "despesa" }],
+            "ficam": { "categoria": "lazer" }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a transferência preenche as duas pontas, e sem elas parte da conta do formulário",
+      "esperado": {
+        "tocar": [
+          {
+            "campos": {},
+            "toques": [{ "nome": "Pix da casa", "natureza": "transferencia", "conta": "nu", "para": "inter" }],
+            "ficam": { "de": "nu", "para": "inter" }
+          },
+          {
+            "campos": {},
+            "toques": [
+              { "nome": "Pix da casa", "natureza": "transferencia", "conta": "nu", "para": "inter" },
+              { "nome": "Feira", "natureza": "despesa" }
+            ],
+            "ficam": {}
+          },
+          {
+            "campos": { "conta": "nu" },
+            "contaInicial": "nu",
+            "toques": [{ "nome": "Pix da casa", "natureza": "transferencia" }],
+            "ficam": { "conta": "nu", "de": "nu" }
+          }
+        ]
+      }
+    }
+  ]
+}

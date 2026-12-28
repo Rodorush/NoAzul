@@ -1,0 +1,206 @@
+{
+  "sobre": "Os cadastros da casa: o que cada um recusa e por quê, os finais digitados, o que cada pessoa tem e os bancos, com o id que a Cloud Function usa.",
+  "casa": {
+    "pessoas": [
+      { "id": "ana", "nome": "Ana", "entrouNoApp": true },
+      { "id": "bia", "nome": "Bia", "arquivada": true }
+    ],
+    "contas": [
+      { "id": "corrente", "tipo": "caixa", "titular": "ana", "banco": "nubank" },
+      { "id": "outra", "tipo": "caixa", "titular": "ana" },
+      { "id": "antiga", "tipo": "caixa", "titular": "ana", "arquivada": true },
+      { "id": "paralela", "tipo": "caixa", "titular": "ana", "fluxoDeCaixa": false },
+      { "id": "reserva", "tipo": "investimento", "titular": "ana" },
+      { "id": "caixinha", "tipo": "investimento", "titular": "ana", "fluxoDeCaixa": true }
+    ],
+    "cartoes": [
+      { "id": "nu", "nome": "Nubank", "titular": "ana", "contaDebito": "corrente", "diaFechamento": 3, "diaVencimento": 10, "banco": "nubank", "finais": ["0001", "5678"] },
+      { "id": "velho", "nome": "Velho", "titular": "ana", "contaDebito": "outra", "diaFechamento": 3, "diaVencimento": 10, "arquivada": true, "banco": "inter", "finais": ["0002"] },
+      { "id": "semBanco", "nome": "Sem banco", "titular": "bia", "contaDebito": "corrente", "diaFechamento": 3, "diaVencimento": 10, "finais": ["9999"] }
+    ],
+    "categorias": [
+      { "id": "transporte" },
+      { "id": "uber", "mae": "transporte" },
+      { "id": "lazer" },
+      { "id": "antigas", "arquivada": true }
+    ]
+  },
+  "casos": [
+    {
+      "nome": "a pessoa só precisa do nome, de 1 a 60 caracteres, e o nome completo vai até 100",
+      "pessoa": { "id": "nova", "nome": "Dani" },
+      "esperado": {
+        "validarPessoa": [
+          { "com": {} },
+          { "com": { "nome": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn" } },
+          { "com": { "nome": "çççççççççççççççççççççççççççççççççççççççççççççççççççççççççççç" } },
+          { "com": { "nome": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn" }, "erro": "nomeLongo" },
+          { "com": { "nome": "" }, "erro": "nomeVazio" },
+          { "com": { "nome": "   " }, "erro": "nomeVazio" },
+          { "com": { "nomeCompleto": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn" } },
+          { "com": { "nomeCompleto": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn" }, "erro": "nomeCompletoLongo" },
+          { "com": { "id": "ana", "arquivada": true } }
+        ]
+      }
+    },
+    {
+      "nome": "o titular da conta é uma pessoa da casa, arquivada ou não, e o tipo não muda depois de criado",
+      "conta": { "id": "nova", "nome": "Nova", "tipo": "caixa", "titular": "ana" },
+      "esperado": {
+        "validarConta": [
+          { "com": {} },
+          { "com": { "titular": "bia" } },
+          { "com": { "titular": "caio" }, "erro": "titularInvalido" },
+          { "com": { "titular": "" }, "erro": "titularInvalido" },
+          { "com": { "nome": "", "titular": "caio" }, "erro": "nomeVazio" },
+          { "com": { "id": "outra", "titular": "bia" } },
+          { "com": { "id": "outra", "tipo": "investimento" }, "erro": "tipoImutavel" }
+        ]
+      }
+    },
+    {
+      "nome": "a marca do fluxo de caixa não depende do tipo, e a conta que debita um cartão ativo não sai dele",
+      "conta": { "id": "nova", "nome": "Nova", "tipo": "caixa", "titular": "ana" },
+      "esperado": {
+        "validarConta": [
+          { "com": { "fluxoDeCaixa": false } },
+          { "com": { "tipo": "investimento", "fluxoDeCaixa": true } },
+          { "com": { "id": "reserva", "tipo": "investimento", "fluxoDeCaixa": true } },
+          { "com": { "id": "corrente", "fluxoDeCaixa": false }, "erro": "contaDebitaCartao" },
+          { "com": { "id": "corrente", "arquivada": true } },
+          { "com": { "id": "outra", "fluxoDeCaixa": false } },
+          { "com": { "id": "corrente", "tipo": "investimento" }, "erro": "tipoImutavel" }
+        ]
+      }
+    },
+    {
+      "nome": "o cartão debita só em conta corrente do fluxo de caixa, com os dias de 1 a 31",
+      "cartao": { "id": "novo", "nome": "Novo", "titular": "ana", "contaDebito": "corrente", "diaFechamento": 3, "diaVencimento": 10 },
+      "esperado": {
+        "validarCartao": [
+          { "com": {} },
+          { "com": { "titular": "caio" }, "erro": "titularInvalido" },
+          { "com": { "contaDebito": "antiga" } },
+          { "com": { "contaDebito": "paralela" }, "erro": "contaDebitoInvalida" },
+          { "com": { "contaDebito": "reserva" }, "erro": "contaDebitoInvalida" },
+          { "com": { "contaDebito": "caixinha" }, "erro": "contaDebitoInvalida" },
+          { "com": { "contaDebito": "nao-existe" }, "erro": "contaDebitoInvalida" },
+          { "com": { "nome": "", "contaDebito": "reserva" }, "erro": "nomeVazio" },
+          { "com": { "diaFechamento": 1, "diaVencimento": 31 } },
+          { "com": { "diaFechamento": 31, "diaVencimento": 1 } },
+          { "com": { "diaFechamento": 0 }, "erro": "diaInvalido" },
+          { "com": { "diaVencimento": 0 }, "erro": "diaInvalido" },
+          { "com": { "diaFechamento": 32 }, "erro": "diaInvalido" },
+          { "com": { "diaVencimento": 32 }, "erro": "diaInvalido" }
+        ]
+      }
+    },
+    {
+      "nome": "o cartão tem até 10 finais de 4 dígitos, e o final não se repete em dois cartões ativos do mesmo banco",
+      "cartao": { "id": "novo", "nome": "Novo", "titular": "ana", "contaDebito": "corrente", "diaFechamento": 3, "diaVencimento": 10, "banco": "nubank" },
+      "esperado": {
+        "validarCartao": [
+          { "com": { "finais": ["0011", "0012", "0013", "0014", "0015", "0016", "0017", "0018", "0019", "0020"] } },
+          { "com": { "finais": ["0011", "0012", "0013", "0014", "0015", "0016", "0017", "0018", "0019", "0020", "0021"] }, "erro": "finaisInvalidos" },
+          { "com": { "finais": ["123"] }, "erro": "finaisInvalidos" },
+          { "com": { "finais": ["12a4"] }, "erro": "finaisInvalidos" },
+          { "com": { "finais": ["0011", "0011"] }, "erro": "finaisInvalidos" },
+          { "com": { "finais": ["0011", "5678"] }, "erro": "finalRepetido" },
+          { "com": { "finais": ["5678"], "arquivada": true } },
+          { "com": { "banco": "inter", "finais": ["5678"] } },
+          { "com": { "banco": "inter", "finais": ["0002"] } },
+          { "com": { "finais": ["9999"] } },
+          { "com": { "id": "nu", "nome": "Gold", "finais": ["0001", "5678"] } },
+          { "com": { "id": "velho", "contaDebito": "outra", "banco": "inter", "finais": ["0002"] } }
+        ]
+      }
+    },
+    {
+      "nome": "dois cartões ativos sem banco também não dividem um final",
+      "cartao": { "id": "novo", "nome": "Novo", "titular": "ana", "contaDebito": "corrente", "diaFechamento": 3, "diaVencimento": 10 },
+      "esperado": {
+        "validarCartao": [
+          { "com": { "finais": ["9999"] }, "erro": "finalRepetido" },
+          { "com": { "finais": ["5678"] } },
+          { "com": { "id": "semBanco", "titular": "bia", "finais": ["9999"] } }
+        ]
+      }
+    },
+    {
+      "nome": "a subcategoria fica sob uma categoria de primeiro nível, troca de categoria e não troca de nível",
+      "categoria": { "id": "nova", "nome": "Nova" },
+      "esperado": {
+        "validarCategoria": [
+          { "com": {} },
+          { "com": { "nome": "" }, "erro": "nomeVazio" },
+          { "com": { "mae": "transporte" } },
+          { "com": { "mae": "antigas" } },
+          { "com": { "mae": "uber" }, "erro": "maeInvalida" },
+          { "com": { "mae": "nao-existe" }, "erro": "maeInvalida" },
+          { "com": { "id": "uber", "mae": "lazer" } },
+          { "com": { "id": "uber" }, "erro": "nivelImutavel" },
+          { "com": { "id": "lazer", "mae": "transporte" }, "erro": "nivelImutavel" }
+        ]
+      }
+    },
+    {
+      "nome": "os finais digitados saem na ordem, sem repetir, separados por vírgula, ponto e vírgula ou espaço",
+      "esperado": {
+        "finaisDigitados": {
+          "0001, 5678": ["0001", "5678"],
+          " 0001,5678 0001 ": ["0001", "5678"],
+          "5678;0001": ["5678", "0001"],
+          "0001": ["0001"],
+          "": [],
+          " , ": [],
+          "006": null,
+          "00061": null,
+          "0001, 56a8": null,
+          "0001-5678": null
+        }
+      }
+    },
+    {
+      "nome": "a pessoa mostra só as contas e os cartões ativos de que é titular, e se já entrou no app",
+      "pessoas": [
+        { "id": "ana", "nome": "Ana", "entrouNoApp": true },
+        { "id": "bia", "nome": "Bia" },
+        { "id": "dani", "nome": "Dani" }
+      ],
+      "contas": [
+        { "id": "c1", "tipo": "caixa", "titular": "ana" },
+        { "id": "c2", "tipo": "investimento", "titular": "ana" },
+        { "id": "c3", "tipo": "caixa", "titular": "ana", "arquivada": true },
+        { "id": "c4", "tipo": "caixa", "titular": "bia" }
+      ],
+      "cartoes": [
+        { "id": "k1", "nome": "Cartão", "titular": "ana", "contaDebito": "c1", "diaFechamento": 3, "diaVencimento": 10 },
+        { "id": "k2", "nome": "Antigo", "titular": "ana", "contaDebito": "c1", "diaFechamento": 3, "diaVencimento": 10, "arquivada": true }
+      ],
+      "esperado": {
+        "resumos": {
+          "ana": { "contas": 2, "cartoes": 1, "entrouNoApp": true },
+          "bia": { "contas": 1, "cartoes": 0, "entrouNoApp": false },
+          "dani": { "contas": 0, "cartoes": 0, "entrouNoApp": false }
+        }
+      }
+    },
+    {
+      "nome": "os bancos da conta e do cartão, na ordem da lista",
+      "esperado": {
+        "bancosDoCadastro": [
+          ["nubank", "Nubank"],
+          ["inter", "Inter"],
+          ["mercadopago", "Mercado Pago"],
+          ["bradesco", "Bradesco"],
+          ["bb", "Banco do Brasil"],
+          ["itau", "Itaú"],
+          ["xp", "XP"],
+          ["caixa", "Caixa"],
+          ["picpay", "PicPay"],
+          ["paypal", "PayPal"]
+        ]
+      }
+    }
+  ]
+}

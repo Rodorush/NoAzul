@@ -38,6 +38,7 @@ hosting/.env*
 node_modules/
 functions/lib/
 hosting/dist/
+hosting/test-results/
 
 # Firebase CLI: cache e logs locais
 .firebase/

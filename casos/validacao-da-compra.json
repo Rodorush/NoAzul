@@ -1,0 +1,141 @@
+{
+  "sobre": "O que impede uma compra no cartão de ser salva. As perguntas são como as de validacao-do-lancamento.json, com \"compra\" no lugar de \"lancamento\".",
+  "casa": {
+    "cartoes": [
+      { "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28 },
+      { "id": "velho", "nome": "Velho", "contaDebito": "corrente", "diaFechamento": 5, "diaVencimento": 12, "arquivada": true }
+    ],
+    "categorias": [{ "id": "transporte" }, { "id": "uber", "mae": "transporte" }, { "id": "velha", "arquivada": true }]
+  },
+  "casos": [
+    {
+      "nome": "a compra vale à vista e parcelada, com ou sem categoria",
+      "compra": { "id": "c1", "cartao": "azul", "data": "2026-12-18", "descricao": "Loja", "valorCentavos": -12345 },
+      "esperado": {
+        "validarCompra": [
+          { "com": {} },
+          { "com": { "parcelas": 12, "categoria": "uber" } },
+          { "com": { "parcelas": 48 } },
+          { "com": { "parcelas": 2, "valorCentavos": -2 } },
+          { "com": { "categoria": "velha" } }
+        ]
+      }
+    },
+    {
+      "nome": "a descrição tem de 1 a 200 caracteres",
+      "compra": { "id": "c1", "cartao": "azul", "data": "2026-12-18", "descricao": "Loja", "valorCentavos": -12345 },
+      "esperado": {
+        "validarCompra": [
+          { "com": { "descricao": " " }, "erro": "descricaoVazia" },
+          {
+            "com": {
+              "descricao": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            },
+            "erro": "descricaoLonga"
+          },
+          {
+            "com": {
+              "descricao": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o valor é negativo",
+      "compra": { "id": "c1", "cartao": "azul", "data": "2026-12-18", "descricao": "Loja", "valorCentavos": -12345 },
+      "esperado": {
+        "validarCompra": [{ "com": { "valorCentavos": 0 }, "erro": "valorInvalido" }, { "com": { "valorCentavos": 100 }, "erro": "valorInvalido" }]
+      }
+    },
+    {
+      "nome": "as parcelas vão de 1 a 48, com pelo menos um centavo cada",
+      "compra": { "id": "c1", "cartao": "azul", "data": "2026-12-18", "descricao": "Loja", "valorCentavos": -12345 },
+      "esperado": {
+        "validarCompra": [
+          { "com": { "parcelas": 0 }, "erro": "parcelasInvalidas" },
+          { "com": { "parcelas": 49 }, "erro": "parcelasInvalidas" },
+          { "com": { "parcelas": 3, "valorCentavos": -2 }, "erro": "parcelasInvalidas" }
+        ]
+      }
+    },
+    {
+      "nome": "o cartão é da casa, e o arquivado só vale na compra que já era dele",
+      "compra": { "id": "c1", "cartao": "azul", "data": "2026-12-18", "descricao": "Loja", "valorCentavos": -12345 },
+      "esperado": {
+        "validarCompra": [
+          { "com": { "cartao": "sumiu" }, "erro": "cartaoInvalido" },
+          { "com": { "cartao": "velho" }, "erro": "cartaoInvalido" },
+          { "com": { "cartao": "velho" }, "gravado": {}, "erro": "cartaoInvalido" },
+          { "com": { "cartao": "velho", "valorCentavos": -1 }, "gravado": { "cartao": "velho" } }
+        ]
+      }
+    },
+    {
+      "nome": "a categoria existe",
+      "compra": { "id": "c1", "cartao": "azul", "data": "2026-12-18", "descricao": "Loja", "valorCentavos": -12345 },
+      "esperado": { "validarCompra": [{ "com": { "categoria": "sumiu" }, "erro": "categoriaInvalida" }] }
+    },
+    {
+      "nome": "à mão, só a compra manual",
+      "compra": { "id": "c1", "cartao": "azul", "data": "2026-12-18", "descricao": "Loja", "valorCentavos": -12345 },
+      "esperado": {
+        "validarCompra": [
+          { "com": { "origem": "import" }, "erro": "origemInvalida" },
+          { "com": { "origem": "captura", "captura": "x1" }, "erro": "origemInvalida" },
+          { "com": {}, "gravado": { "origem": "import" }, "erro": "origemInvalida" }
+        ]
+      }
+    },
+    {
+      "nome": "o estorno é do dia da compra em diante",
+      "compra": { "id": "c1", "cartao": "azul", "data": "2026-12-18", "descricao": "Loja", "valorCentavos": -12345 },
+      "esperado": {
+        "validarCompra": [
+          { "com": { "estornadaEm": "2026-12-18" }, "gravado": {} },
+          { "com": {}, "gravado": { "estornadaEm": "2026-12-18" } },
+          { "com": { "estornadaEm": "2026-12-17" }, "gravado": {}, "erro": "estornoAntesDaCompra" }
+        ]
+      }
+    },
+    {
+      "nome": "na compra do push, só a categoria e o estorno mudam",
+      "compra": {
+        "id": "cap-x1",
+        "cartao": "azul",
+        "data": "2026-12-18",
+        "descricao": "Loja",
+        "valorCentavos": -12345,
+        "origem": "captura",
+        "captura": "x1"
+      },
+      "esperado": {
+        "validarCompra": [
+          { "com": { "categoria": "uber" }, "gravado": {} },
+          { "com": {}, "gravado": { "categoria": "uber" } },
+          { "com": { "estornadaEm": "2026-12-20" }, "gravado": {} },
+          { "com": {}, "gravado": { "estornadaEm": "2026-12-18" } },
+          { "com": { "estornadaEm": "2026-12-17" }, "gravado": {}, "erro": "estornoAntesDaCompra" },
+          { "com": { "valorCentavos": -1 }, "gravado": {}, "erro": "origemInvalida" },
+          { "com": { "parcelas": 2 }, "gravado": {}, "erro": "origemInvalida" },
+          { "com": { "origem": "manual", "captura": null }, "gravado": {}, "erro": "origemInvalida" },
+          { "com": { "categoria": "sumiu" }, "gravado": {}, "erro": "categoriaInvalida" }
+        ]
+      }
+    },
+    {
+      "nome": "com mais de um erro, aparece o primeiro na ordem do formulário",
+      "compra": { "id": "c1", "cartao": "azul", "data": "2026-12-18", "descricao": "Loja", "valorCentavos": -12345 },
+      "esperado": {
+        "validarCompra": [
+          { "com": { "origem": "import", "descricao": "" }, "erro": "origemInvalida" },
+          { "com": { "descricao": "", "valorCentavos": 0 }, "erro": "descricaoVazia" },
+          { "com": { "valorCentavos": 0, "parcelas": 0 }, "erro": "valorInvalido" },
+          { "com": { "parcelas": 0, "cartao": "sumiu" }, "erro": "parcelasInvalidas" },
+          { "com": { "cartao": "sumiu", "estornadaEm": "2026-12-17" }, "erro": "cartaoInvalido" },
+          { "com": { "estornadaEm": "2026-12-17", "categoria": "sumiu" }, "erro": "estornoAntesDaCompra" }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "sobre": "Uma casa com tudo junto: duas contas no fluxo, uma fora dele, dois cartões com fatura projetada, previsto atrasado, aporte e saque.",
+  "casa": {
+    "hoje": "2026-12-10",
+    "contas": [
+      { "id": "corrente", "tipo": "caixa" },
+      { "id": "carteira", "tipo": "caixa" },
+      { "id": "reserva", "tipo": "investimento" }
+    ],
+    "cartoes": [
+      { "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28 },
+      { "id": "verde", "nome": "Verde", "contaDebito": "carteira", "diaFechamento": 28, "diaVencimento": 5 }
+    ],
+    "ancoras": [
+      { "conta": "corrente", "data": "2026-12-09", "valorCentavos": 200000 },
+      { "conta": "carteira", "data": "2026-12-09", "valorCentavos": 30000 },
+      { "conta": "reserva", "data": "2026-12-09", "valorCentavos": 1000000 },
+      { "data": "2026-12-09", "valorCentavos": 0 }
+    ],
+    "compras": [
+      { "id": "a1", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -15000 },
+      { "id": "a2", "cartao": "azul", "data": "2026-12-08", "valorCentavos": -5000 },
+      { "id": "a3", "cartao": "azul", "data": "2026-12-01", "valorCentavos": -9000, "parcelas": 3 },
+      { "id": "v1", "cartao": "verde", "data": "2026-12-02", "valorCentavos": -6800 }
+    ],
+    "noBanco": { "corrente": 192000, "carteira": 30000 }
+  },
+  "casos": [
+    {
+      "nome": "as faturas projetadas entram no fluxo, no saldo e no aviso",
+      "lancamentos": [
+        { "id": "salario", "data": "2026-12-07", "valorCentavos": 500000, "status": "realizado", "conta": "corrente" },
+        { "id": "mercado", "data": "2026-12-10", "valorCentavos": -8000, "status": "realizado", "conta": "corrente" },
+        { "id": "sem-conta", "data": "2026-12-10", "valorCentavos": -2500, "status": "realizado" },
+        { "id": "aluguel", "data": "2026-12-05", "valorCentavos": -120000, "status": "previsto", "conta": "corrente" },
+        { "id": "aporte", "data": "2026-12-12", "valorCentavos": -50000, "status": "previsto", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" },
+        { "id": "saque", "data": "2026-12-14", "valorCentavos": -10000, "status": "previsto", "natureza": "transferencia", "conta": "corrente", "contraConta": "carteira" },
+        { "id": "aluguel-jan", "data": "2027-01-05", "valorCentavos": -120000, "status": "previsto", "conta": "corrente" },
+        { "id": "salario-jan", "data": "2027-01-08", "valorCentavos": 500000, "status": "previsto", "conta": "corrente" }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-12", "soma": -23000, "noFluxo": -32000, "aberta": true, "porDia": -1000, "dias": 9 },
+          { "id": "fatura-verde-2027-01", "soma": -6800, "noFluxo": -12580, "aberta": true, "porDia": -340, "dias": 17 },
+          { "id": "fatura-azul-2027-01", "soma": -3000, "noFluxo": -34000, "aberta": true, "porDia": -1000, "dias": 31, "cicloInteiro": true },
+          { "id": "fatura-azul-2027-02", "soma": -3000, "noFluxo": -3000, "aberta": true }
+        ],
+        "fluxo": [
+          {
+            "mes": "2026-12", "desde": "2026-12-09", "anterior": 230000,
+            "linhas": [
+              ["aluguel", -120000, 110000, "aPagar"],
+              ["salario", 500000, 110000, "recebido"],
+              ["mercado", -8000, 102000, "pago"],
+              ["sem-conta", -2500, 99500, "pago"],
+              ["aporte", -50000, 49500, "aPagar"],
+              ["saque", -10000, 49500, "aPagar"],
+              ["fatura-azul-2026-12", -32000, 17500, "aPagar"]
+            ],
+            "final": 17500
+          },
+          {
+            "mes": "2027-01", "desde": "2026-12-09", "anterior": 17500,
+            "linhas": [
+              ["aluguel-jan", -120000, -102500, "aPagar"],
+              ["fatura-verde-2027-01", -12580, -115080, "aPagar"],
+              ["salario-jan", 500000, 384920, "aReceber"],
+              ["fatura-azul-2027-01", -34000, 350920, "aPagar"]
+            ],
+            "final": 350920
+          },
+          {
+            "mes": "2027-03", "desde": "2026-12-09", "anterior": 350920,
+            "linhas": [["fatura-azul-2027-02", -3000, 347920, "aPagar"]],
+            "final": 347920
+          },
+          {
+            "mes": "2026-12", "conta": "corrente", "desde": "2026-12-09", "anterior": 200000,
+            "linhas": [
+              ["aluguel", -120000, 80000, "aPagar"],
+              ["salario", 500000, 80000, "recebido"],
+              ["mercado", -8000, 72000, "pago"],
+              ["aporte", -50000, 22000, "aPagar"],
+              ["saque", -10000, 12000, "aPagar"],
+              ["fatura-azul-2026-12", -32000, -20000, "aPagar"]
+            ],
+            "final": -20000
+          },
+          {
+            "mes": "2026-12", "conta": "carteira", "desde": "2026-12-09", "anterior": 30000,
+            "linhas": [["saque", 10000, 40000, "aReceber"]],
+            "final": 40000
+          },
+          {
+            "mes": "2027-01", "conta": "carteira", "desde": "2026-12-09", "anterior": 40000,
+            "linhas": [["fatura-verde-2027-01", -12580, 27420, "aPagar"]],
+            "final": 27420
+          }
+        ],
+        "menores": {
+          "ate": "2027-01-31",
+          "contas": [
+            { "conta": "corrente", "menor": ["2027-01-05", -140000], "negativoEm": "2026-12-28" },
+            { "conta": "carteira", "menor": ["2027-01-05", 27420] }
+          ],
+          "total": { "menor": ["2027-01-05", -115080], "negativoEm": "2027-01-05" },
+          "noVermelho": [["corrente", "entraEPiora"]]
+        },
+        "conferencia": {
+          "contas": [["corrente", 192000, "2026-12-10"], ["carteira", 30000, "2026-12-10"]],
+          "total": 219500,
+          "conferidaEm": "2026-12-10"
+        }
+      }
+    },
+    {
+      "nome": "a fatura gravada entra uma vez só, com o valor do banco",
+      "lancamentos": [
+        { "id": "fatura-azul-2026-12", "data": "2026-12-28", "valorCentavos": -33333, "status": "previsto", "natureza": "fatura", "conta": "corrente", "cartao": "azul" }
+      ],
+      "esperado": {
+        "fluxo": [
+          {
+            "mes": "2026-12", "desde": "2026-12-09", "anterior": 230000,
+            "linhas": [["fatura-azul-2026-12", -33333, 196667, "aPagar"]],
+            "final": 196667
+          }
+        ],
+        "saldo": [
+          {
+            "inicio": "2026-12-28", "fim": "2027-01-28", "dias": 32,
+            "muda": { "2026-12-28": 196667, "2027-01-05": 184087, "2027-01-28": 150087 },
+            "menor": ["2027-01-28", 150087], "final": 150087
+          }
+        ]
+      }
+    }
+  ]
+}

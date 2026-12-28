@@ -1,0 +1,148 @@
+{
+  "sobre": "O aviso do push que espera na caixa de entrada: o dia dele em Brasília, a descrição com que o formulário abre, o id do lançamento que ele vira e até quando o descartado vive. E os valores que o app, a página e a Cloud Function escrevem igual.",
+  "casos": [
+    {
+      "nome": "o dia é o de Brasília, e a virada do dia é às 3h da hora universal",
+      "esperado": {
+        "avisos": [
+          {
+            "id": "c1",
+            "titulo": "Compra aprovada",
+            "texto": "Compra de R$ 12,34 em LOJA EXEMPLO",
+            "postedAt": "2026-12-21T02:30:00Z",
+            "dia": "2026-12-20",
+            "descricao": "Compra aprovada",
+            "lancamento": "cap-c1",
+            "expiraEm": "2027-01-20T02:30:00Z"
+          },
+          {
+            "id": "c2",
+            "titulo": "Compra aprovada",
+            "texto": "Compra de R$ 12,34 em LOJA EXEMPLO",
+            "postedAt": "2026-12-21T03:00:00Z",
+            "dia": "2026-12-21",
+            "descricao": "Compra aprovada",
+            "lancamento": "cap-c2",
+            "expiraEm": "2027-01-20T03:00:00Z"
+          },
+          {
+            "id": "c3",
+            "titulo": "Compra aprovada",
+            "texto": "Compra de R$ 12,34 em LOJA EXEMPLO",
+            "postedAt": "2027-01-01T02:59:59Z",
+            "dia": "2026-12-31",
+            "descricao": "Compra aprovada",
+            "lancamento": "cap-c3",
+            "expiraEm": "2027-01-31T02:59:59Z"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "no horário de verão, que já houve, a virada do dia é às 2h da hora universal",
+      "esperado": {
+        "avisos": [
+          {
+            "id": "c1",
+            "titulo": "Compra aprovada",
+            "texto": "Compra de R$ 12,34 em LOJA EXEMPLO",
+            "postedAt": "2018-12-10T02:30:00Z",
+            "dia": "2018-12-10",
+            "descricao": "Compra aprovada",
+            "lancamento": "cap-c1",
+            "expiraEm": "2019-01-09T02:30:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a descrição é o título ou, sem título, o texto, com um espaço só entre as palavras",
+      "esperado": {
+        "avisos": [
+          {
+            "id": "c1",
+            "titulo": "  Loja \n te\tdevolveu ",
+            "texto": "Para mais detalhes, acesse aqui.",
+            "postedAt": "2026-12-20T15:00:00Z",
+            "dia": "2026-12-20",
+            "descricao": "Loja te devolveu",
+            "lancamento": "cap-c1",
+            "expiraEm": "2027-01-19T15:00:00Z"
+          },
+          {
+            "id": "c2",
+            "texto": "Compra de R$ 12,34\nem LOJA EXEMPLO",
+            "postedAt": "2026-12-20T15:00:00Z",
+            "dia": "2026-12-20",
+            "descricao": "Compra de R$ 12,34 em LOJA EXEMPLO",
+            "lancamento": "cap-c2",
+            "expiraEm": "2027-01-19T15:00:00Z"
+          },
+          {
+            "id": "c3",
+            "titulo": "  ",
+            "texto": "Compra de R$ 12,34 em LOJA EXEMPLO",
+            "postedAt": "2026-12-20T15:00:00Z",
+            "dia": "2026-12-20",
+            "descricao": "Compra de R$ 12,34 em LOJA EXEMPLO",
+            "lancamento": "cap-c3",
+            "expiraEm": "2027-01-19T15:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a descrição longa para nos 200 caracteres, contados sem os espaços a mais",
+      "esperado": {
+        "avisos": [
+          {
+            "id": "c1",
+            "titulo": "Loja   12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890",
+            "texto": "Compra aprovada",
+            "postedAt": "2026-12-20T15:00:00Z",
+            "dia": "2026-12-20",
+            "descricao": "Loja 123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345",
+            "lancamento": "cap-c1",
+            "expiraEm": "2027-01-19T15:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o que espera na caixa e o que faltou, com os valores que a Cloud Function grava",
+      "esperado": {
+        "statusPendentes": ["naoEntendida", "semCadastro"],
+        "motivos": [
+          "semCartao",
+          "cartaoAmbiguo",
+          "semConta",
+          "contaAmbigua",
+          "contaForaDoFluxo",
+          "contraContaAmbigua",
+          "semContaDinheiro",
+          "semCompra",
+          "falhaNaLeitura"
+        ]
+      }
+    },
+    {
+      "nome": "o nome de cada app de banco que o coletor lê",
+      "esperado": {
+        "bancos": {
+          "com.nu.production": "Nubank",
+          "br.com.intermedium": "Inter",
+          "com.mercadopago.wallet": "Mercado Pago",
+          "com.google.android.apps.walletnfcrel": "Carteira do Google",
+          "br.com.bb.android": "Banco do Brasil",
+          "com.bradesco": "Bradesco",
+          "com.itau": "Itaú",
+          "com.itaucard.activity": "Itaucard",
+          "br.com.xp.carteira": "XP",
+          "br.gov.caixa.tem": "Caixa Tem",
+          "com.picpay": "PicPay",
+          "com.paypal.android.p2pmobile": "PayPal"
+        }
+      }
+    }
+  ]
+}

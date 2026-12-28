@@ -1,0 +1,399 @@
+{
+  "sobre": "O saldo ao fim de cada dia de um período. Em \"muda\", o primeiro dia e os dias em que o saldo muda.",
+  "casa": {
+    "contas": [
+      { "id": "corrente", "tipo": "caixa" },
+      { "id": "carteira", "tipo": "caixa" },
+      { "id": "antiga", "tipo": "caixa", "arquivada": true },
+      { "id": "reserva", "tipo": "investimento" }
+    ]
+  },
+  "casos": [
+    {
+      "nome": "dezembro como a planilha: a âncora já tem os realizados, e os previstos fazem o saldo",
+      "ancoras": [{ "data": "2026-12-14", "valorCentavos": 500000 }],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-01", "valorCentavos": -150000, "status": "realizado", "natureza": "transferencia", "contraConta": "reserva" },
+        { "id": "b", "data": "2026-12-04", "valorCentavos": 300000, "status": "realizado" },
+        { "id": "c", "data": "2026-12-09", "valorCentavos": -40000, "status": "realizado" },
+        { "id": "d", "data": "2026-12-10", "valorCentavos": -120000, "status": "realizado", "natureza": "fatura" },
+        { "id": "e", "data": "2026-12-14", "valorCentavos": -7000, "status": "realizado" },
+        { "id": "f", "data": "2026-12-18", "valorCentavos": 250000, "status": "previsto" },
+        { "id": "g", "data": "2026-12-20", "valorCentavos": -600000, "status": "previsto", "natureza": "fatura" },
+        { "id": "h", "data": "2026-12-20", "valorCentavos": -15000, "status": "previsto" },
+        { "id": "i", "data": "2026-12-29", "valorCentavos": -100000, "status": "previsto" }
+      ],
+      "esperado": {
+        "saldo": [
+          {
+            "inicio": "2026-12-01", "fim": "2026-12-31", "dias": 31,
+            "muda": { "2026-12-01": 500000, "2026-12-18": 750000, "2026-12-20": 135000, "2026-12-29": 35000 },
+            "menor": ["2026-12-29", 35000], "final": 35000
+          }
+        ]
+      }
+    },
+    {
+      "nome": "no empate, o menor saldo é o do primeiro dia",
+      "ancoras": [{ "data": "2026-12-01", "valorCentavos": 1000 }],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-05", "valorCentavos": -500, "status": "previsto" },
+        { "id": "b", "data": "2026-12-08", "valorCentavos": 200, "status": "previsto" },
+        { "id": "c", "data": "2026-12-09", "valorCentavos": -200, "status": "previsto" }
+      ],
+      "esperado": {
+        "saldo": [
+          {
+            "inicio": "2026-12-01", "fim": "2026-12-31", "dias": 31,
+            "muda": { "2026-12-01": 1000, "2026-12-05": 500, "2026-12-08": 700, "2026-12-09": 500 },
+            "menor": ["2026-12-05", 500], "final": 500
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o realizado depois da âncora entra na data dele, e o de até a âncora já está nela",
+      "ancoras": [{ "data": "2026-12-10", "valorCentavos": 1000 }],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-10", "valorCentavos": -300, "status": "realizado" },
+        { "id": "b", "data": "2026-12-12", "valorCentavos": -200, "status": "realizado" }
+      ],
+      "esperado": {
+        "saldo": [
+          {
+            "inicio": "2026-12-01", "fim": "2026-12-31", "dias": 31,
+            "muda": { "2026-12-01": 1000, "2026-12-12": 800 },
+            "menor": ["2026-12-12", 800], "final": 800
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o previsto atrasado, de antes da âncora, entra",
+      "ancoras": [{ "data": "2026-12-15", "valorCentavos": 1000 }],
+      "lancamentos": [{ "id": "a", "data": "2026-12-05", "valorCentavos": -300, "status": "previsto" }],
+      "esperado": {
+        "saldo": [
+          { "inicio": "2026-12-15", "fim": "2026-12-31", "dias": 17, "muda": { "2026-12-15": 700 }, "menor": ["2026-12-15", 700], "final": 700 }
+        ]
+      }
+    },
+    {
+      "nome": "o que tem data antes do início entra no saldo do primeiro dia",
+      "ancoras": [{ "data": "2026-12-01", "valorCentavos": 1000 }],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-03", "valorCentavos": -100, "status": "realizado" },
+        { "id": "b", "data": "2026-12-05", "valorCentavos": -200, "status": "previsto" },
+        { "id": "c", "data": "2026-12-13", "valorCentavos": -50, "status": "previsto" }
+      ],
+      "esperado": {
+        "saldo": [
+          { "inicio": "2026-12-10", "fim": "2026-12-12", "dias": 3, "muda": { "2026-12-10": 700 }, "menor": ["2026-12-10", 700], "final": 700 }
+        ]
+      }
+    },
+    {
+      "nome": "só as contas do fluxo de caixa entram: a âncora e o lançamento de investimento ficam de fora",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-01", "valorCentavos": 1000 },
+        { "conta": "reserva", "data": "2026-12-01", "valorCentavos": 50000 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-05", "valorCentavos": 9000, "status": "realizado", "conta": "reserva" },
+        { "id": "b", "data": "2026-12-06", "valorCentavos": -200, "status": "previsto", "conta": "corrente" }
+      ],
+      "esperado": {
+        "saldo": [
+          {
+            "inicio": "2026-12-01", "fim": "2026-12-31", "dias": 31,
+            "muda": { "2026-12-01": 1000, "2026-12-06": 800 },
+            "menor": ["2026-12-06", 800], "final": 800
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o aporte é saída do caixa, e o resgate é entrada",
+      "ancoras": [{ "data": "2026-12-01", "valorCentavos": 1000 }],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-05", "valorCentavos": -400, "status": "previsto", "natureza": "transferencia", "contraConta": "reserva" },
+        { "id": "b", "data": "2026-12-09", "valorCentavos": 150, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" }
+      ],
+      "esperado": {
+        "saldo": [
+          {
+            "inicio": "2026-12-01", "fim": "2026-12-31", "dias": 31,
+            "muda": { "2026-12-01": 1000, "2026-12-05": 600, "2026-12-09": 750 },
+            "menor": ["2026-12-05", 600], "final": 750
+          }
+        ]
+      }
+    },
+    {
+      "nome": "com todas as contas marcadas, o aporte e o resgate não mudam o total, que é o patrimônio",
+      "contas": [
+        { "id": "corrente", "tipo": "caixa" },
+        { "id": "reserva", "tipo": "investimento", "fluxoDeCaixa": true }
+      ],
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-01", "valorCentavos": 1000 },
+        { "conta": "reserva", "data": "2026-12-01", "valorCentavos": 5000 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-05", "valorCentavos": -400, "status": "previsto", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" },
+        { "id": "b", "data": "2026-12-09", "valorCentavos": 150, "status": "previsto", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" }
+      ],
+      "esperado": {
+        "saldo": [
+          { "inicio": "2026-12-01", "fim": "2026-12-31", "dias": 31, "muda": { "2026-12-01": 6000 }, "menor": ["2026-12-01", 6000], "final": 6000 },
+          {
+            "inicio": "2026-12-01", "fim": "2026-12-31", "conta": "reserva", "dias": 31,
+            "muda": { "2026-12-01": 5000, "2026-12-05": 5400, "2026-12-09": 5250 },
+            "menor": ["2026-12-01", 5000], "final": 5250
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a transferência prevista entre contas do fluxo soma zero",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-01", "valorCentavos": 1000 },
+        { "conta": "carteira", "data": "2026-12-10", "valorCentavos": 300 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-20", "valorCentavos": -200, "status": "previsto", "natureza": "transferencia", "conta": "corrente", "contraConta": "carteira" }
+      ],
+      "esperado": {
+        "saldo": [
+          { "inicio": "2026-12-01", "fim": "2026-12-31", "dias": 31, "muda": { "2026-12-01": 1300 }, "menor": ["2026-12-01", 1300], "final": 1300 }
+        ]
+      }
+    },
+    {
+      "nome": "cada lado da transferência realizada segue a âncora da sua conta",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-01", "valorCentavos": 1000 },
+        { "conta": "carteira", "data": "2026-12-10", "valorCentavos": 300 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-05", "valorCentavos": -200, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "carteira" }
+      ],
+      "esperado": {
+        "saldo": [
+          {
+            "inicio": "2026-12-01", "fim": "2026-12-31", "dias": 31,
+            "muda": { "2026-12-01": 1300, "2026-12-05": 1100 },
+            "menor": ["2026-12-05", 1100], "final": 1100
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o saque para a conta ainda sem conferência não muda o total",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-01", "valorCentavos": 1000 },
+        { "data": "2026-12-01", "valorCentavos": 0 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-05", "valorCentavos": -200, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "carteira" }
+      ],
+      "esperado": {
+        "saldo": [
+          { "inicio": "2026-12-01", "fim": "2026-12-31", "dias": 31, "muda": { "2026-12-01": 1000 }, "menor": ["2026-12-01", 1000], "final": 1000 },
+          {
+            "inicio": "2026-12-01", "fim": "2026-12-31", "conta": "corrente", "dias": 31,
+            "muda": { "2026-12-01": 1000, "2026-12-05": 800 },
+            "menor": ["2026-12-05", 800], "final": 800
+          },
+          { "inicio": "2026-12-01", "fim": "2026-12-31", "conta": "carteira", "semSaldo": true }
+        ]
+      }
+    },
+    {
+      "nome": "vale a âncora mais recente, e a conta sem âncora própria segue a do caixa todo",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-08", "valorCentavos": 2000 },
+        { "conta": "corrente", "data": "2026-12-01", "valorCentavos": 1000 },
+        { "data": "2026-12-12", "valorCentavos": 500 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-06", "valorCentavos": -100, "status": "realizado", "conta": "corrente" },
+        { "id": "b", "data": "2026-12-09", "valorCentavos": -100, "status": "realizado", "conta": "corrente" },
+        { "id": "c", "data": "2026-12-10", "valorCentavos": -50, "status": "realizado", "conta": "carteira" },
+        { "id": "d", "data": "2026-12-13", "valorCentavos": -30, "status": "realizado", "conta": "carteira" },
+        { "id": "e", "data": "2026-12-14", "valorCentavos": -20, "status": "realizado" },
+        { "id": "f", "data": "2026-12-15", "valorCentavos": -10, "status": "realizado", "conta": "antiga" }
+      ],
+      "esperado": {
+        "saldo": [
+          {
+            "inicio": "2026-12-01", "fim": "2026-12-31", "dias": 31,
+            "muda": { "2026-12-01": 2500, "2026-12-09": 2400, "2026-12-13": 2370, "2026-12-14": 2350, "2026-12-15": 2340 },
+            "menor": ["2026-12-15", 2340], "final": 2340
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o realizado sem âncora a seguir fica de fora, e o previsto entra",
+      "ancoras": [{ "conta": "corrente", "data": "2026-12-01", "valorCentavos": 1000 }],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-05", "valorCentavos": -100, "status": "realizado", "conta": "carteira" },
+        { "id": "b", "data": "2026-12-06", "valorCentavos": -200, "status": "previsto", "conta": "carteira" }
+      ],
+      "esperado": {
+        "saldo": [
+          {
+            "inicio": "2026-12-01", "fim": "2026-12-31", "dias": 31,
+            "muda": { "2026-12-01": 1000, "2026-12-06": 800 },
+            "menor": ["2026-12-06", 800], "final": 800
+          }
+        ]
+      }
+    },
+    {
+      "nome": "sem nenhuma âncora não há saldo",
+      "lancamentos": [{ "id": "a", "data": "2026-12-05", "valorCentavos": -100, "status": "previsto" }],
+      "esperado": { "saldo": [{ "inicio": "2026-12-01", "fim": "2026-12-31", "semSaldo": true }] }
+    },
+    {
+      "nome": "só com a âncora de conta fora do fluxo de caixa não há saldo, nem no total nem nela",
+      "ancoras": [{ "conta": "reserva", "data": "2026-12-01", "valorCentavos": 1000 }],
+      "lancamentos": [{ "id": "a", "data": "2026-12-05", "valorCentavos": -100, "status": "previsto" }],
+      "esperado": {
+        "saldo": [
+          { "inicio": "2026-12-01", "fim": "2026-12-31", "semSaldo": true },
+          { "inicio": "2026-12-01", "fim": "2026-12-31", "conta": "reserva", "semSaldo": true }
+        ]
+      }
+    },
+    {
+      "nome": "a marca decide o fluxo de caixa, não o tipo",
+      "contas": [
+        { "id": "caixinha", "tipo": "investimento", "fluxoDeCaixa": true },
+        { "id": "paralela", "tipo": "caixa", "fluxoDeCaixa": false }
+      ],
+      "ancoras": [
+        { "conta": "caixinha", "data": "2026-12-01", "valorCentavos": 5000 },
+        { "conta": "paralela", "data": "2026-12-01", "valorCentavos": 70000 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-05", "valorCentavos": -300, "status": "previsto", "conta": "caixinha" },
+        { "id": "b", "data": "2026-12-06", "valorCentavos": -900, "status": "previsto", "conta": "paralela" },
+        { "id": "c", "data": "2026-12-08", "valorCentavos": 1000, "status": "previsto", "natureza": "transferencia", "conta": "caixinha", "contraConta": "paralela" }
+      ],
+      "esperado": {
+        "saldo": [
+          {
+            "inicio": "2026-12-01", "fim": "2026-12-31", "dias": 31,
+            "muda": { "2026-12-01": 5000, "2026-12-05": 4700, "2026-12-08": 5700 },
+            "menor": ["2026-12-05", 4700], "final": 5700
+          }
+        ]
+      }
+    },
+    {
+      "nome": "numa conta, valem só a âncora dela e o que cada lançamento move nela",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-01", "valorCentavos": 1000 },
+        { "conta": "carteira", "data": "2026-12-01", "valorCentavos": 300 },
+        { "data": "2026-12-01", "valorCentavos": 5000 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-05", "valorCentavos": -200, "status": "previsto", "conta": "corrente" },
+        { "id": "b", "data": "2026-12-06", "valorCentavos": -50, "status": "previsto", "conta": "carteira" },
+        { "id": "c", "data": "2026-12-07", "valorCentavos": -70, "status": "previsto" },
+        { "id": "d", "data": "2026-12-01", "valorCentavos": -999, "status": "realizado", "conta": "corrente" },
+        { "id": "e", "data": "2026-12-08", "valorCentavos": -100, "status": "realizado", "conta": "corrente" },
+        { "id": "f", "data": "2026-12-09", "valorCentavos": -40, "status": "realizado", "natureza": "transferencia", "conta": "carteira", "contraConta": "corrente" }
+      ],
+      "esperado": {
+        "saldo": [
+          {
+            "inicio": "2026-12-01", "fim": "2026-12-31", "conta": "corrente", "dias": 31,
+            "muda": { "2026-12-01": 1000, "2026-12-05": 800, "2026-12-08": 700, "2026-12-09": 740 },
+            "menor": ["2026-12-08", 700], "final": 740
+          },
+          {
+            "inicio": "2026-12-01", "fim": "2026-12-31", "conta": "carteira", "dias": 31,
+            "muda": { "2026-12-01": 300, "2026-12-06": 250, "2026-12-09": 210 },
+            "menor": ["2026-12-09", 210], "final": 210
+          },
+          {
+            "inicio": "2026-12-01", "fim": "2026-12-31", "dias": 31,
+            "muda": { "2026-12-01": 6300, "2026-12-05": 6100, "2026-12-06": 6050, "2026-12-07": 5980, "2026-12-08": 5880 },
+            "menor": ["2026-12-08", 5880], "final": 5880
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a contraConta só conta na transferência",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-01", "valorCentavos": 1000 },
+        { "conta": "carteira", "data": "2026-12-01", "valorCentavos": 300 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-05", "valorCentavos": -200, "status": "previsto", "natureza": "despesa", "conta": "corrente", "contraConta": "carteira" }
+      ],
+      "esperado": {
+        "saldo": [
+          {
+            "inicio": "2026-12-01", "fim": "2026-12-31", "dias": 31,
+            "muda": { "2026-12-01": 1300, "2026-12-05": 1100 },
+            "menor": ["2026-12-05", 1100], "final": 1100
+          },
+          { "inicio": "2026-12-01", "fim": "2026-12-31", "conta": "carteira", "dias": 31, "muda": { "2026-12-01": 300 }, "menor": ["2026-12-01", 300], "final": 300 }
+        ]
+      }
+    },
+    {
+      "nome": "a conta sem âncora própria, ou fora do fluxo de caixa, não tem saldo só dela",
+      "ancoras": [
+        { "data": "2026-12-01", "valorCentavos": 1000 },
+        { "conta": "corrente", "data": "2026-12-01", "valorCentavos": 10 },
+        { "conta": "reserva", "data": "2026-12-01", "valorCentavos": 50000 }
+      ],
+      "lancamentos": [{ "id": "a", "data": "2026-12-05", "valorCentavos": -100, "status": "previsto", "conta": "carteira" }],
+      "esperado": {
+        "saldo": [
+          { "inicio": "2026-12-01", "fim": "2026-12-31", "conta": "carteira", "semSaldo": true },
+          { "inicio": "2026-12-01", "fim": "2026-12-31", "conta": "reserva", "semSaldo": true }
+        ]
+      }
+    },
+    {
+      "nome": "o período passa pelo fim do ano e pelo 29 de fevereiro, um dia de cada vez",
+      "ancoras": [{ "data": "2026-12-01", "valorCentavos": 1000 }],
+      "lancamentos": [
+        { "id": "a", "data": "2027-01-01", "valorCentavos": -100, "status": "previsto" },
+        { "id": "b", "data": "2028-02-29", "valorCentavos": -200, "status": "previsto" },
+        { "id": "c", "data": "2028-03-01", "valorCentavos": -400, "status": "previsto" }
+      ],
+      "esperado": {
+        "saldo": [
+          {
+            "inicio": "2026-12-30", "fim": "2027-01-02", "dias": 4,
+            "muda": { "2026-12-30": 1000, "2027-01-01": 900 },
+            "menor": ["2027-01-01", 900], "final": 900
+          },
+          {
+            "inicio": "2028-02-28", "fim": "2028-03-01", "dias": 3,
+            "muda": { "2028-02-28": 900, "2028-02-29": 700, "2028-03-01": 300 },
+            "menor": ["2028-03-01", 300], "final": 300
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o período de um dia vale, e o fim antes do início é recusado",
+      "ancoras": [{ "data": "2026-12-01", "valorCentavos": 1000 }],
+      "esperado": {
+        "saldo": [
+          { "inicio": "2026-12-10", "fim": "2026-12-10", "dias": 1, "muda": { "2026-12-10": 1000 }, "menor": ["2026-12-10", 1000], "final": 1000 },
+          { "inicio": "2026-12-10", "fim": "2026-12-09", "recusado": true }
+        ]
+      }
+    }
+  ]
+}

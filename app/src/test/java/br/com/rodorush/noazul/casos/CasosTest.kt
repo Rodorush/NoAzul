@@ -1,0 +1,668 @@
+package br.com.rodorush.noazul.casos
+
+import br.com.rodorush.noazul.cadastro.Banco
+import br.com.rodorush.noazul.cadastro.Cadastro
+import br.com.rodorush.noazul.cadastro.Cadastros
+import br.com.rodorush.noazul.cadastro.Cartao
+import br.com.rodorush.noazul.cadastro.Categoria
+import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.Pessoa
+import br.com.rodorush.noazul.cadastro.TipoConta
+import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
+import br.com.rodorush.noazul.caixadeentrada.MotivoSemCadastro
+import br.com.rodorush.noazul.caixadeentrada.Pendente
+import br.com.rodorush.noazul.caixadeentrada.StatusPendente
+import br.com.rodorush.noazul.captura.Allowlist
+import br.com.rodorush.noazul.fatura.Compra
+import br.com.rodorush.noazul.fatura.Fatura
+import br.com.rodorush.noazul.fatura.Faturas
+import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
+import br.com.rodorush.noazul.fatura.ValidacaoCompra
+import br.com.rodorush.noazul.fatura.camposDaCompra
+import br.com.rodorush.noazul.fluxo.Ancora
+import br.com.rodorush.noazul.fluxo.Conferencia
+import br.com.rodorush.noazul.fluxo.FluxoDoMes
+import br.com.rodorush.noazul.fluxo.MenorSaldo
+import br.com.rodorush.noazul.fluxo.MenoresSaldos
+import br.com.rodorush.noazul.fluxo.SaldoDoDia
+import br.com.rodorush.noazul.fluxo.SaldoProjetado
+import br.com.rodorush.noazul.lancamento.Dinheiro
+import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.Origem
+import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.lancamento.Transferencia
+import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.lancamento.camposDoLancamento
+import br.com.rodorush.noazul.lancamento.realizado
+import br.com.rodorush.noazul.recorrencia.DiasUteis
+import br.com.rodorush.noazul.recorrencia.Recorrencia
+import br.com.rodorush.noazul.recorrencia.Recorrencias
+import br.com.rodorush.noazul.recorrencia.RegraDoDia
+import br.com.rodorush.noazul.recorrencia.ValidacaoRecorrencia
+import br.com.rodorush.noazul.recorrencia.camposDaRecorrencia
+import br.com.rodorush.noazul.sugestao.CamposDoLugar
+import br.com.rodorush.noazul.sugestao.LugarConhecido
+import br.com.rodorush.noazul.sugestao.LugaresConhecidos
+import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
+import br.com.rodorush.noazul.sugestao.lugarDe
+import br.com.rodorush.noazul.sugestao.nomeDoLugar
+import br.com.rodorush.noazul.ui.cadastros.resumoDa
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+
+/**
+ * Os casos de `casos/`, na raiz do repositório: casas inventadas com o resultado esperado. A página web lê os
+ * mesmos arquivos (`hosting/src/regras/casos.test.ts`), e é por eles que as regras escritas nos dois lados
+ * não se afastam. O formato está no README, em Testes.
+ */
+@RunWith(Parameterized::class)
+class CasosTest(@Suppress("unused") private val nome: String, private val caso: JSONObject) {
+
+    @Test
+    fun `o app da o resultado do caso`() {
+        soComOsCampos(caso, CAMPOS_DO_CASO)
+        val esperado = caso.getJSONObject("esperado")
+        require(campos(esperado).isNotEmpty()) { "o caso não espera nada" }
+
+        val obtido = JSONObject()
+        for (parte in campos(esperado)) obtido.put(parte, resultado(parte, esperado.get(parte)))
+        assertEquals(texto(esperado), texto(obtido))
+    }
+
+    /** O que o app dá na [parte] do esperado. As perguntas, como o mês do fluxo, vêm do próprio [esperado]. */
+    private fun resultado(parte: String, esperado: Any): Any = when (parte) {
+        "feriados" -> JSONObject().apply {
+            for (ano in campos(esperado as JSONObject)) put(ano, JSONArray(DiasUteis.feriados(ano.toInt()).sorted().map { "$it" }))
+        }
+        "proximoUtil" -> JSONObject().apply {
+            for (dia in campos(esperado as JSONObject)) put(dia, "${DiasUteis.proximoUtil(LocalDate.parse(dia))}")
+        }
+        "enesimoUtil" -> JSONObject().apply {
+            for (mes in campos(esperado as JSONObject)) put(mes, enesimos(mes, esperado.getJSONObject(mes)))
+        }
+        "faturas" -> JSONArray(Faturas.de(compras, cartoes, lancamentos).map(::fatura))
+        "projecao" -> JSONArray(projetadas(requireNotNull(hoje) { "falta o hoje" }).map(::projetada))
+        "saldo" -> JSONArray(objetos(esperado as JSONArray).map(::saldo))
+        "fluxo" -> JSONArray(objetos(esperado as JSONArray).map(::fluxo))
+        "menores" -> menores(requireNotNull(hoje) { "falta o hoje" })
+        "conferencia" -> conferencia(conferenciaDeHoje())
+        "aConferir" -> aConferir(conferenciaDeHoje())
+        "conferir" -> JSONArray(objetos(esperado as JSONArray).map { conferir(conferenciaDeHoje(), it) })
+        "valorDigitado" -> JSONObject().apply {
+            for (texto in campos(esperado as JSONObject)) put(texto, Dinheiro.centavosDe(texto) ?: JSONObject.NULL)
+        }
+        "saldoDigitado" -> JSONObject().apply {
+            for (texto in campos(esperado as JSONObject)) put(texto, Dinheiro.centavosComSinalDe(texto) ?: JSONObject.NULL)
+        }
+        "trocarSinal" -> JSONObject().apply {
+            for (texto in campos(esperado as JSONObject)) put(texto, Dinheiro.trocarSinal(texto))
+        }
+        "valorParaEditar" -> JSONObject().apply {
+            for (centavos in campos(esperado as JSONObject)) put(centavos, Dinheiro.paraEditar(centavos.toLong()))
+        }
+        "transferencia" -> JSONArray(objetos(esperado as JSONArray).map(::transferencia))
+        "deEPara" -> JSONArray(objetos(esperado as JSONArray).map(::deEPara))
+        "validarLancamento" -> JSONArray(objetos(esperado as JSONArray).map(::validarLancamento))
+        "validarCompra" -> JSONArray(objetos(esperado as JSONArray).map(::validarCompra))
+        "realizar" -> JSONArray(objetos(esperado as JSONArray).map(::realizar))
+        "documento" -> JSONArray(objetos(esperado as JSONArray).map(::documento))
+        "avisos" -> JSONArray(objetos(esperado as JSONArray).map(::aviso))
+        "statusPendentes" -> JSONArray(StatusPendente.entries.map { it.valor })
+        "motivos" -> JSONArray(MotivoSemCadastro.entries.map { it.valor })
+        "bancos" -> JSONObject(Allowlist.nomes)
+        "nomeDoLugar" -> JSONObject().apply {
+            for (texto in campos(esperado as JSONObject)) put(texto, JSONArray(listOf(lugarDe(texto), nomeDoLugar(texto))))
+        }
+        "sugeridaPara" -> JSONArray(objetos(esperado as JSONArray).map(::sugeridaPara))
+        "sugeridas" -> JSONObject().apply { for (id in campos(esperado as JSONObject)) put(id, sugerida(id) ?: JSONObject.NULL) }
+        "lugares" -> JSONObject().apply {
+            for (texto in campos(esperado as JSONObject)) put(texto, JSONArray(lugaresConhecidos.para(texto).map(::lugar)))
+        }
+        "tocar" -> JSONArray(objetos(esperado as JSONArray).map(::tocar))
+        "validarPessoa" -> JSONArray(objetos(esperado as JSONArray).map { validarCadastro(it, pessoa(com("pessoa", it.getJSONObject("com")))) })
+        "validarConta" -> JSONArray(objetos(esperado as JSONArray).map { validarCadastro(it, conta(com("conta", it.getJSONObject("com")))) })
+        "validarCartao" -> JSONArray(objetos(esperado as JSONArray).map { validarCadastro(it, cartao(com("cartao", it.getJSONObject("com")))) })
+        "validarCategoria" -> JSONArray(objetos(esperado as JSONArray).map { validarCadastro(it, categoria(com("categoria", it.getJSONObject("com")))) })
+        "diasDaRecorrencia" -> JSONArray(objetos(esperado as JSONArray).map(::diasDaRecorrencia))
+        "previstoDaRecorrencia" -> JSONArray(objetos(esperado as JSONArray).map(::previstoDaRecorrencia))
+        "gerar" -> JSONArray(objetos(esperado as JSONArray).map(::gerar))
+        "salvarRecorrencia" -> JSONArray(objetos(esperado as JSONArray).map(::salvarRecorrencia))
+        "validarRecorrencia" -> JSONArray(objetos(esperado as JSONArray).map(::validarRecorrencia))
+        "finaisDigitados" -> JSONObject().apply {
+            for (texto in campos(esperado as JSONObject)) put(texto, ValidacaoCadastro.finais(texto)?.let { JSONArray(it) } ?: JSONObject.NULL)
+        }
+        "resumos" -> JSONObject().apply { for (id in campos(esperado as JSONObject)) put(id, resumo(id)) }
+        "bancosDoCadastro" -> JSONArray(Banco.entries.map { JSONArray(listOf(it.valor, it.nome)) })
+        else -> error("o caso espera \"$parte\", que o teste não conhece")
+    }
+
+    private val hoje = caso.dia("hoje")
+
+    private val pessoas = objetos(caso.optJSONArray("pessoas") ?: JSONArray()).map(::pessoa)
+
+    private val contas = objetos(caso.optJSONArray("contas") ?: JSONArray()).map(::conta)
+
+    private val cartoes = objetos(caso.optJSONArray("cartoes") ?: JSONArray()).map(::cartao)
+
+    private val ancoras = lista("ancoras", "conta", "data", "valorCentavos") {
+        Ancora(it.textoOuNull("conta"), LocalDate.parse(it.getString("data")), it.getLong("valorCentavos"))
+    }
+
+    private val categorias = objetos(caso.optJSONArray("categorias") ?: JSONArray()).map(::categoria)
+
+    private val compras = objetos(caso.optJSONArray("compras") ?: JSONArray()).map(::compra)
+
+    private val lancamentos = objetos(caso.optJSONArray("lancamentos") ?: JSONArray()).map(::lancamento)
+
+    private val cadastros = Cadastros(pessoas, contas, cartoes, categorias)
+
+    private fun pessoa(json: JSONObject): Pessoa {
+        soComOsCampos(json, setOf("id", "nome", "nomeCompleto", "entrouNoApp", "arquivada"))
+        return Pessoa(
+            id = json.getString("id"),
+            nome = json.getString("nome"),
+            uid = if (json.optBoolean("entrouNoApp")) "uid" else null,
+            arquivada = json.optBoolean("arquivada"),
+            nomeCompleto = json.textoOuNull("nomeCompleto"),
+        )
+    }
+
+    private fun conta(json: JSONObject): Conta {
+        soComOsCampos(json, setOf("id", "nome", "tipo", "titular", "banco", "fluxoDeCaixa", "arquivada"))
+        val tipo = requireNotNull(TipoConta.de(json.getString("tipo")))
+        return Conta(
+            id = json.getString("id"),
+            nome = json.optString("nome", json.getString("id")),
+            tipo = tipo,
+            titular = json.optString("titular", "p1"),
+            arquivada = json.optBoolean("arquivada"),
+            fluxoDeCaixa = json.optBoolean("fluxoDeCaixa", tipo == TipoConta.CAIXA),
+            banco = json.banco(),
+        )
+    }
+
+    private fun cartao(json: JSONObject): Cartao {
+        soComOsCampos(
+            json,
+            setOf("id", "nome", "titular", "contaDebito", "diaFechamento", "diaVencimento", "banco", "finais", "arquivada"),
+        )
+        val finais = json.optJSONArray("finais") ?: JSONArray()
+        return Cartao(
+            id = json.getString("id"),
+            nome = json.getString("nome"),
+            titular = json.optString("titular", "p1"),
+            contaDebito = json.getString("contaDebito"),
+            diaFechamento = json.getInt("diaFechamento"),
+            diaVencimento = json.getInt("diaVencimento"),
+            arquivada = json.optBoolean("arquivada"),
+            banco = json.banco(),
+            finais = (0 until finais.length()).map(finais::getString),
+        )
+    }
+
+    private fun categoria(json: JSONObject): Categoria {
+        soComOsCampos(json, setOf("id", "nome", "mae", "arquivada"))
+        return Categoria(
+            id = json.getString("id"),
+            nome = json.optString("nome", json.getString("id")),
+            mae = json.textoOuNull("mae"),
+            arquivada = json.optBoolean("arquivada"),
+        )
+    }
+
+    private fun JSONObject.banco(): Banco? = textoOuNull("banco")?.let { requireNotNull(Banco.de(it)) }
+
+    private fun validarCadastro(pergunta: JSONObject, cadastro: Cadastro) =
+        copia(pergunta, "com").put("erro", ValidacaoCadastro.validar(cadastro, cadastros)?.let(::nomeDe))
+
+    private fun resumo(id: String): JSONObject {
+        val r = resumoDa(pessoas.single { it.id == id }, cadastros)
+        return JSONObject().put("contas", r.contas).put("cartoes", r.cartoes).put("entrouNoApp", r.entrouNoApp)
+    }
+
+    private fun compra(json: JSONObject): Compra {
+        soComOsCampos(json, CAMPOS_DA_COMPRA)
+        return Compra(
+            id = json.getString("id"),
+            cartao = json.getString("cartao"),
+            data = LocalDate.parse(json.getString("data")),
+            descricao = json.optString("descricao", json.getString("id")),
+            valorCentavos = json.getLong("valorCentavos"),
+            parcelas = json.optInt("parcelas", 1),
+            categoria = json.textoOuNull("categoria"),
+            origem = requireNotNull(Origem.de(json.optString("origem", "manual"))),
+            captura = json.textoOuNull("captura"),
+            estornadaEm = json.dia("estornadaEm"),
+        )
+    }
+
+    private fun lancamento(json: JSONObject): Lancamento {
+        soComOsCampos(json, CAMPOS_DO_LANCAMENTO)
+        val valor = json.getLong("valorCentavos")
+        return Lancamento(
+            id = json.getString("id"),
+            data = LocalDate.parse(json.getString("data")),
+            descricao = json.optString("descricao", json.getString("id")),
+            valorCentavos = valor,
+            status = requireNotNull(StatusLancamento.de(json.getString("status"))),
+            natureza = requireNotNull(Natureza.de(json.optString("natureza", if (valor > 0) "receita" else "despesa"))),
+            origem = requireNotNull(Origem.de(json.optString("origem", "manual"))),
+            conta = json.textoOuNull("conta"),
+            categoria = json.textoOuNull("categoria"),
+            contraConta = json.textoOuNull("contraConta"),
+            recorrencia = json.textoOuNull("recorrencia"),
+            cartao = json.textoOuNull("cartao"),
+            captura = json.textoOuNull("captura"),
+        )
+    }
+
+    private fun projetadas(hoje: LocalDate) =
+        ProjecaoDaFatura.projetar(Faturas.de(compras, cartoes, lancamentos), compras, cartoes, hoje)
+
+    /** Os lançamentos com as faturas que ainda não foram gravadas, como a tela junta os dois. */
+    private val comFaturas: List<Lancamento>
+        get() = lancamentos + (hoje?.let(::projetadas) ?: Faturas.de(compras, cartoes, lancamentos)).filter { it.gravada == null }.map { it.noFluxo }
+
+    private fun fatura(f: Fatura) = JSONObject()
+        .put("id", f.id)
+        .put("fecha", "${f.fechamento}")
+        .put("vence", "${f.vencimento}")
+        .put("itens", JSONArray(f.itens.map { JSONArray(listOf(it.compra.id, it.parcela, it.valorCentavos, nomeDe(it.situacao), "${it.data}")) }))
+        .put("soma", f.somaCentavos)
+        .put("gravada", if (f.gravada == null) null else true)
+        .put(
+            "lancamento",
+            f.lancamento.let { l ->
+                JSONArray(
+                    listOf("${l.data}", l.descricao, l.valorCentavos, l.status.valor, l.natureza.valor, l.origem.valor, l.conta, l.cartao),
+                )
+            },
+        )
+
+    private fun projetada(f: Fatura) = JSONObject()
+        .put("id", f.id)
+        .put("soma", f.somaCentavos)
+        .put("noFluxo", f.noFluxo.valorCentavos)
+        .put("aberta", f.aberta(hoje!!))
+        .put("porDia", f.projecao?.porDiaCentavos)
+        .put("dias", f.projecao?.dias)
+        .put("cicloInteiro", f.projecao?.cicloInteiro?.takeIf { it })
+
+    private fun saldo(pergunta: JSONObject): JSONObject {
+        val inicio = LocalDate.parse(pergunta.getString("inicio"))
+        val fim = LocalDate.parse(pergunta.getString("fim"))
+        val conta = pergunta.textoOuNull("conta")
+        val r = JSONObject().put("inicio", "$inicio").put("fim", "$fim").put("conta", conta)
+        val projecao = try {
+            SaldoProjetado.projetar(ancoras, comFaturas, contas, inicio, fim, conta) ?: return r.put("semSaldo", true)
+        } catch (_: IllegalArgumentException) {
+            return r.put("recusado", true)
+        }
+        val muda = JSONObject()
+        projecao.dias.forEachIndexed { i, dia ->
+            if (i == 0 || dia.saldoCentavos != projecao.dias[i - 1].saldoCentavos) muda.put("${dia.data}", dia.saldoCentavos)
+        }
+        return r.put("dias", projecao.dias.size).put("muda", muda).put("menor", dia(projecao.menor)).put("final", projecao.final.saldoCentavos)
+    }
+
+    private fun fluxo(pergunta: JSONObject): JSONObject {
+        val mes = YearMonth.parse(pergunta.getString("mes"))
+        val f = FluxoDoMes.de(ancoras, comFaturas, contas, mes, pergunta.textoOuNull("conta"))
+        return JSONObject()
+            .put("mes", "${f.mes}")
+            .put("conta", f.conta)
+            .put("desde", FluxoDoMes.desde(ancoras, contas, mes)?.toString())
+            .put("anterior", f.saldoAnterior)
+            .put("linhas", JSONArray(f.linhas.map { JSONArray(listOf(it.lancamento.id, it.valor, it.saldo, nomeDe(it.coluna))) }))
+            .put("final", f.saldoFinal)
+    }
+
+    private fun menores(hoje: LocalDate): JSONObject {
+        val noBanco = caso.optJSONObject("noBanco") ?: JSONObject()
+        fun menor(m: MenorSaldo) = JSONObject()
+            .put("conta", m.conta?.id)
+            .put("menor", dia(m.menor))
+            .put("negativoEm", m.primeiroNegativo?.toString())
+
+        val m = MenoresSaldos.de(ancoras, comFaturas, contas, hoje)
+        return JSONObject()
+            .put("ate", "${m.ate}")
+            .put("contas", JSONArray(m.contas.map(::menor)))
+            .put("total", m.total?.let(::menor))
+            .put(
+                "noVermelho",
+                JSONArray(
+                    m.noVermelho.map {
+                        val conta = it.conta?.id
+                        JSONArray(listOf(conta, nomeDe(it.aviso(hoje, if (conta != null && noBanco.has(conta)) noBanco.getLong(conta) else null))))
+                    },
+                ),
+            )
+    }
+
+    private fun conferenciaDeHoje() = Conferencia.de(ancoras, comFaturas, contas, requireNotNull(hoje) { "falta o hoje" })
+
+    private fun conferencia(c: Conferencia) = JSONObject()
+        .put("contas", JSONArray(c.contas.map { JSONArray(listOf(it.conta.id, it.esperadoNoBanco, it.conferidaEm?.toString())) }))
+        .put("total", c.total)
+        .put("conferidaEm", c.conferidaEm?.toString())
+        .put("emDiasDiferentes", c.emDiasDiferentes.takeIf { it })
+        .put("semConferencia", c.contasSemConferencia.takeIf { it > 0 })
+
+    private fun aConferir(c: Conferencia) = JSONObject()
+        .put("semConta", c.semConta)
+        .put("lancamentos", JSONArray(c.realizadosSemConta.map { it.id }))
+
+    /** Sem a "conta", a conferência é a de todas, que só grava com o saldo de cada uma. */
+    private fun conferir(c: Conferencia, pergunta: JSONObject): JSONObject {
+        val conta = pergunta.textoOuNull("conta")
+        val saldos = pergunta.getJSONObject("saldos").let { s -> campos(s).associateWith { s.getLong(it) } }
+        val diferencas = JSONObject().apply {
+            for ((id, saldo) in saldos) put(id, c.contas.single { it.conta.id == id }.diferenca(saldo) ?: JSONObject.NULL)
+        }
+        val novas = when {
+            conta != null -> listOf(c.novaAncora(conta, saldos.getValue(conta)))
+            c.contas.all { it.conta.id in saldos } -> c.novasAncoras(saldos)
+            else -> null
+        }
+        return copia(pergunta, "conta", "saldos")
+            .put("diferencas", diferencas)
+            .put("diferencaTotal", if (conta == null) c.diferencaTotal(saldos) else null)
+            .put("grava", novas?.let { lista -> JSONArray(lista.map { JSONArray(listOf(it.conta, "${it.data}", it.valorCentavos)) }) })
+    }
+
+    private fun transferencia(pergunta: JSONObject): JSONObject {
+        val g = Transferencia.gravacao(
+            de = pergunta.getString("de"),
+            para = pergunta.getString("para"),
+            valorCentavos = pergunta.getLong("valor"),
+            contas = contas,
+            original = pergunta.optJSONArray("gravada")?.let(::transferenciaGravada),
+        )
+        return copia(pergunta, "de", "para", "valor", "gravada").put("grava", JSONArray(listOf(g.conta, g.contraConta, g.valorCentavos)))
+    }
+
+    private fun deEPara(pergunta: JSONObject): JSONObject {
+        val (de, para) = Transferencia.deEPara(transferenciaGravada(pergunta.getJSONArray("gravada")))
+        return copia(pergunta, "gravada").put("de", de ?: JSONObject.NULL).put("para", para ?: JSONObject.NULL)
+    }
+
+    /** A transferência com a conta, a contraConta e o valor de [partes]. O resto não importa para ela. */
+    private fun transferenciaGravada(partes: JSONArray) = Lancamento(
+        id = "t1",
+        data = LocalDate.of(2026, 12, 20),
+        descricao = "Transferência",
+        valorCentavos = partes.getLong(2),
+        status = StatusLancamento.PREVISTO,
+        natureza = Natureza.TRANSFERENCIA,
+        conta = if (partes.isNull(0)) null else partes.getString(0),
+        contraConta = partes.getString(1),
+    )
+
+    private fun validarLancamento(pergunta: JSONObject): JSONObject {
+        val erro = ValidacaoLancamento.validar(
+            lancamento = lancamento(com("lancamento", pergunta.getJSONObject("com"))),
+            base = cadastros,
+            original = pergunta.optJSONObject("gravado")?.let { lancamento(com("lancamento", it)) },
+            hoje = requireNotNull(hoje) { "falta o hoje" },
+        )
+        return copia(pergunta, "com", "gravado").put("erro", erro?.let(::nomeDe))
+    }
+
+    private fun validarCompra(pergunta: JSONObject): JSONObject {
+        val erro = ValidacaoCompra.validar(
+            compra = compra(com("compra", pergunta.getJSONObject("com"))),
+            base = cadastros,
+            original = pergunta.optJSONObject("gravado")?.let { compra(com("compra", it)) },
+        )
+        return copia(pergunta, "com", "gravado").put("erro", erro?.let(::nomeDe))
+    }
+
+    private fun realizar(pergunta: JSONObject): JSONObject {
+        val dia = requireNotNull(hoje) { "falta o hoje" }
+        val naLista = comFaturas.single { it.id == pergunta.getString("id") }
+        return copia(pergunta, "id").put("grava", JSONObject(camposDoLancamento(realizado(naLista, projetadas(dia), dia))))
+    }
+
+    private fun documento(pergunta: JSONObject): JSONObject {
+        val campos = pergunta.optJSONObject("compra")?.let { camposDaCompra(compra(com("compra", it))) }
+            ?: camposDoLancamento(lancamento(com("lancamento", pergunta.getJSONObject("lancamento"))))
+        return copia(pergunta, "lancamento", "compra").put("campos", JSONObject(campos))
+    }
+
+    private fun enesimos(mes: String, dias: JSONObject) = JSONObject().apply {
+        for (n in campos(dias)) put(n, "${DiasUteis.enesimo(YearMonth.parse(mes), n.toInt())}")
+    }
+
+    private fun recorrencia(json: JSONObject): Recorrencia {
+        soComOsCampos(json, CAMPOS_DA_RECORRENCIA)
+        return Recorrencia(
+            id = json.getString("id"),
+            descricao = json.getString("descricao"),
+            valorCentavos = json.getLong("valorCentavos"),
+            natureza = requireNotNull(Natureza.de(json.getString("natureza"))),
+            regra = requireNotNull(RegraDoDia.de(json.getString("regra"))),
+            dia = json.getInt("dia"),
+            conta = json.textoOuNull("conta"),
+            categoria = json.textoOuNull("categoria"),
+            geradoAte = json.textoOuNull("geradoAte")?.let(YearMonth::parse),
+            arquivada = json.optBoolean("arquivada"),
+        )
+    }
+
+    /** A recorrência do caso com as trocas do campo [de] da [pergunta]. */
+    private fun recorrenciaDa(pergunta: JSONObject, de: String = "com") =
+        recorrencia(com("recorrencia", pergunta.getJSONObject(de)))
+
+    private fun diasDaRecorrencia(pergunta: JSONObject): JSONObject {
+        val r = recorrenciaDa(pergunta)
+        val dias = JSONObject()
+        for (mes in campos(pergunta.getJSONObject("dias"))) dias.put(mes, "${Recorrencias.dataEm(r, YearMonth.parse(mes))}")
+        return copia(pergunta, "com").put("dias", dias)
+    }
+
+    private fun previstoDaRecorrencia(pergunta: JSONObject): JSONObject {
+        val previsto = Recorrencias.ocorrencia(recorrenciaDa(pergunta), YearMonth.parse(pergunta.getString("mes")))
+        return copia(pergunta, "com", "mes").put("id", previsto.id).put("campos", JSONObject(camposDoLancamento(previsto)))
+    }
+
+    private fun gerar(pergunta: JSONObject): JSONObject {
+        val geracao = Recorrencias.aGerar(recorrenciaDa(pergunta), contas, requireNotNull(hoje) { "falta o hoje" })
+        return copia(pergunta, "com")
+            .put("nascem", geracao?.let { g -> JSONArray(g.lancamentos.map { JSONArray(listOf(it.id, "${it.data}")) }) })
+            .put("geradoAte", geracao?.geradoAte?.toString())
+    }
+
+    /** Sem "gravada", a recorrência é nova. O previsto já gerado está nos lançamentos do caso. */
+    private fun salvarRecorrencia(pergunta: JSONObject): JSONObject {
+        val gravada = if (pergunta.has("gravada")) recorrenciaDa(pergunta, "gravada") else null
+        val s = Recorrencias.aoSalvar(gravada, recorrenciaDa(pergunta), lancamentos, requireNotNull(hoje) { "falta o hoje" })
+        val trocam = JSONObject()
+        for (l in s.trocar) trocam.put(l.id, JSONObject(camposDoLancamento(l)))
+        return copia(pergunta, "gravada", "com")
+            .put("grava", JSONObject(camposDaRecorrencia(s.recorrencia)))
+            .put("trocam", trocam)
+            .put("somem", JSONArray(s.apagar))
+    }
+
+    private fun validarRecorrencia(pergunta: JSONObject): JSONObject {
+        val erro = ValidacaoRecorrencia.validar(
+            recorrencia = recorrenciaDa(pergunta),
+            base = cadastros,
+            original = if (pergunta.has("gravado")) recorrenciaDa(pergunta, "gravado") else null,
+        )
+        return copia(pergunta, "com", "gravado").put("erro", erro?.let(::nomeDe))
+    }
+
+    private fun aviso(pergunta: JSONObject): JSONObject {
+        val p = Pendente(
+            id = pergunta.getString("id"),
+            pacote = "com.exemplo.banco",
+            titulo = pergunta.textoOuNull("titulo"),
+            texto = pergunta.getString("texto"),
+            postedAt = Instant.parse(pergunta.getString("postedAt")),
+            status = StatusPendente.NAO_ENTENDIDA,
+        )
+        return copia(pergunta, "id", "titulo", "texto", "postedAt")
+            .put("dia", "${p.dia}")
+            .put("descricao", p.descricaoSugerida)
+            .put("lancamento", p.idDoLancamento)
+            .put("expiraEm", "${p.expiraEm}")
+    }
+
+    private val sugestao get() = SugestaoDeCategoria.de(lancamentos, compras, categorias)
+
+    /** Sem a "natureza", a pergunta é pela compra no cartão. */
+    private fun sugeridaPara(pergunta: JSONObject): JSONObject {
+        val descricao = pergunta.getString("descricao")
+        val natureza = pergunta.textoOuNull("natureza")?.let { requireNotNull(Natureza.de(it)) }
+        val categoria = if (natureza == null) sugestao.paraCompra(descricao) else sugestao.paraLancamento(descricao, natureza)
+        return copia(pergunta, "descricao", "natureza").put("categoria", categoria ?: JSONObject.NULL)
+    }
+
+    private fun sugerida(id: String): String? {
+        lancamentos.firstOrNull { it.id == id }?.let { return sugestao.para(it) }
+        return sugestao.para(compras.first { it.id == id })
+    }
+
+    /** Os lugares do que a tela lê: os lançamentos com categoria, de qualquer data, e os outros, dos últimos dias. */
+    private val lugaresConhecidos: LugaresConhecidos
+        get() {
+            val desde = requireNotNull(hoje) { "falta o hoje" }.minusDays(LugaresConhecidos.JANELA_DIAS)
+            val lidos = lancamentos.filter { it.categoria != null || it.data.isAfter(desde) }
+            return LugaresConhecidos.de(lidos, compras, contas, cartoes, sugestao)
+        }
+
+    private fun lugar(l: LugarConhecido) = JSONObject()
+        .put("nome", l.nome)
+        .put("natureza", l.natureza?.valor)
+        .put("conta", l.conta)
+        .put("para", l.para)
+        .put("cartao", l.cartao)
+        .put("categoria", l.categoria)
+
+    private fun lugar(json: JSONObject): LugarConhecido {
+        soComOsCampos(json, setOf("nome", "natureza", "conta", "para", "cartao", "categoria"))
+        return LugarConhecido(
+            nome = json.getString("nome"),
+            natureza = json.textoOuNull("natureza")?.let { requireNotNull(Natureza.de(it)) },
+            conta = json.textoOuNull("conta"),
+            para = json.textoOuNull("para"),
+            cartao = json.textoOuNull("cartao"),
+            categoria = json.textoOuNull("categoria"),
+        )
+    }
+
+    private fun tocar(pergunta: JSONObject): JSONObject {
+        var campos = pergunta.getJSONObject("campos").let {
+            soComOsCampos(it, setOf("conta", "de", "para", "cartao", "categoria"))
+            CamposDoLugar(it.optString("conta"), it.optString("de"), it.optString("para"), it.optString("cartao"), it.optString("categoria"))
+        }
+        var anterior = pergunta.optJSONObject("anterior")?.let { CamposDoLugar.de(lugar(it)) } ?: CamposDoLugar()
+        for (toque in objetos(pergunta.getJSONArray("toques")).map(::lugar)) {
+            campos = campos.com(toque, anterior, pergunta.optString("contaInicial"))
+            anterior = CamposDoLugar.de(toque)
+        }
+        val ficam = JSONObject()
+            .put("conta", campos.conta.ifEmpty { null })
+            .put("de", campos.de.ifEmpty { null })
+            .put("para", campos.para.ifEmpty { null })
+            .put("cartao", campos.cartao.ifEmpty { null })
+            .put("categoria", campos.categoria.ifEmpty { null })
+        return copia(pergunta, "campos", "contaInicial", "anterior", "toques").put("ficam", ficam)
+    }
+
+    /** O [campo] do caso com os valores de [trocas] no lugar dos dele. */
+    private fun com(campo: String, trocas: JSONObject): JSONObject {
+        val base = caso.getJSONObject(campo)
+        val junto = JSONObject()
+        for (nome in campos(base)) junto.put(nome, base.get(nome))
+        for (nome in campos(trocas)) junto.put(nome, trocas.get(nome))
+        return junto
+    }
+
+    /** Só os [nomes] da [pergunta]: a resposta entra ao lado deles. */
+    private fun copia(pergunta: JSONObject, vararg nomes: String) = JSONObject(pergunta, nomes)
+
+    private fun dia(s: SaldoDoDia) = JSONArray(listOf("${s.data}", s.saldoCentavos))
+
+    /** Os itens da lista [campo] do caso, vazia se ele não a traz, lidos por [ler]. */
+    private fun <T> lista(campo: String, vararg campos: String, ler: (JSONObject) -> T): List<T> =
+        objetos(caso.optJSONArray(campo) ?: JSONArray()).map {
+            soComOsCampos(it, campos.toSet())
+            ler(it)
+        }
+
+    companion object {
+        private val DA_CASA = setOf("hoje", "pessoas", "contas", "cartoes", "categorias", "ancoras", "compras", "lancamentos", "noBanco")
+
+        // O lançamento, a compra, a recorrência e o cadastro das perguntas de validação e de gravação.
+        private val CAMPOS_DO_CASO = DA_CASA +
+            setOf("nome", "esperado", "lancamento", "compra", "pessoa", "conta", "cartao", "categoria", "recorrencia")
+        private val CAMPOS_DO_LANCAMENTO = setOf(
+            "id", "data", "descricao", "valorCentavos", "status", "natureza", "origem",
+            "conta", "categoria", "contraConta", "recorrencia", "cartao", "captura",
+        )
+        private val CAMPOS_DA_COMPRA = setOf(
+            "id", "cartao", "data", "descricao", "valorCentavos", "parcelas", "categoria", "origem", "captura", "estornadaEm",
+        )
+
+        private val CAMPOS_DA_RECORRENCIA = setOf(
+            "id", "descricao", "valorCentavos", "natureza", "regra", "dia", "conta", "categoria", "geradoAte", "arquivada",
+        )
+
+        /** Cada caso com o arquivo dele no nome. O que o caso não traz vem da `casa` do arquivo. */
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun casos(): List<Array<Any>> {
+            val arquivos = File("../casos").listFiles { f -> f.extension == "json" }.orEmpty().sorted()
+            require(arquivos.isNotEmpty()) { "nenhum arquivo em casos/" }
+            return arquivos.flatMap { arquivo ->
+                val raiz = JSONObject(arquivo.readText())
+                soComOsCampos(raiz, setOf("sobre", "casa", "casos"))
+                val casa = raiz.optJSONObject("casa") ?: JSONObject()
+                soComOsCampos(casa, DA_CASA)
+                val casos = objetos(raiz.getJSONArray("casos"))
+                require(casos.isNotEmpty()) { "nenhum caso em ${arquivo.name}" }
+                casos.map { caso ->
+                    for (campo in campos(casa)) if (!caso.has(campo)) caso.put(campo, casa.get(campo))
+                    arrayOf<Any>("${arquivo.nameWithoutExtension}: ${caso.getString("nome")}", caso)
+                }
+            }
+        }
+
+        /** O campo escrito errado reprova, em vez de sumir da conta. */
+        private fun soComOsCampos(json: JSONObject, campos: Set<String>) {
+            val estranhos = campos(json) - campos
+            require(estranhos.isEmpty()) { "campo desconhecido: $estranhos" }
+        }
+
+        private fun campos(json: JSONObject): Set<String> = json.keys().asSequence().toSet()
+
+        private fun objetos(lista: JSONArray): List<JSONObject> = (0 until lista.length()).map(lista::getJSONObject)
+
+        private fun JSONObject.textoOuNull(campo: String): String? = if (isNull(campo)) null else getString(campo)
+
+        private fun JSONObject.dia(campo: String): LocalDate? = textoOuNull(campo)?.let(LocalDate::parse)
+
+        /** `JA_ESTA_E_PIORA` vira `jaEstaEPiora`, como no TypeScript. */
+        private fun nomeDe(valor: Enum<*>): String =
+            valor.name.lowercase().split("_").joinToString("") { it.replaceFirstChar(Char::uppercase) }.replaceFirstChar(Char::lowercase)
+
+        /** O [valor] do JSON com os campos em ordem, um por linha, para a diferença aparecer no relatório. */
+        private fun texto(valor: Any?, recuo: String = ""): String = when (valor) {
+            is JSONObject -> campos(valor).sorted().joinToString("") { "\n$recuo$it: ${texto(valor.get(it), "$recuo  ")}" }
+            is JSONArray -> (0 until valor.length()).joinToString(", ", "[", "]") { texto(valor.get(it), "$recuo  ") }
+            else -> "$valor"
+        }
+    }
+}

@@ -1,0 +1,129 @@
+import { useState } from 'react';
+import type { Gravacao } from '../../casa/gravacao.ts';
+import { hojeNoAparelho } from '../../regras/dias.ts';
+import { centavosDe } from '../../regras/dinheiro.ts';
+import type { Casa, Recorrencia } from '../../regras/modelos.ts';
+import { validarRecorrencia } from '../../regras/recorrencias.ts';
+import { CampoDaDescricao, CampoDeTexto, CampoDoValor, Escolha, Selecao } from '../comum/campos.tsx';
+import { type Alvo, textoDoErroDaRecorrencia, textoSumiu } from '../comum/mensagens.ts';
+import { opcoesDeCategoria, opcoesDeConta } from '../comum/opcoes.ts';
+import { Painel } from '../comum/Painel.tsx';
+import { useEnvio } from '../comum/useEnvio.ts';
+import { type Campos, CAMPOS_NOVOS, camposDe, diaDigitado, podeSalvar, recorrenciaDe } from './formulario.ts';
+import { TEXTO_DA_REGRA } from './textos.ts';
+
+const ALVO: Alvo = { parte: 'recorrencia' };
+const NATUREZAS = { despesa: 'Despesa', receita: 'Receita' };
+
+type Props = {
+  /** O id do documento. A nova já nasce com ele, para salvar de novo não criar outra. */
+  id: string;
+  /** A recorrência como estava ao abrir, ou `null` numa nova. */
+  aoAbrir: Recorrencia | null;
+  casa: Casa;
+  gravacao: Gravacao;
+  avisar: (erro: string) => void;
+  aoFechar: () => void;
+};
+
+/**
+ * O formulário de criar, editar e arquivar uma recorrência, como o do app. Arquivar e reativar gravam só isso, sem o
+ * que foi digitado.
+ */
+export function Formulario({ id, aoAbrir, casa, gravacao, avisar, aoFechar }: Props) {
+  const novo = aoAbrir === null;
+  const [campos, setCampos] = useState<Campos>(() => (aoAbrir ? camposDe(aoAbrir) : CAMPOS_NOVOS));
+  const { enviando, erro, recusar, enviar } = useEnvio(avisar, aoFechar);
+
+  const mudar = (mudanca: Partial<Campos>) => setCampos((c) => ({ ...c, ...mudanca }));
+
+  const naCasa = casa.recorrencias.find((r) => r.id === id) ?? null;
+  const sumiu = enviando === null && !novo && naCasa === null;
+  // O botão é o de quando o formulário abriu: tocar de novo, sem saber se valeu, não desfaz.
+  const arquivar = !aoAbrir?.arquivada;
+  const acao = arquivar ? 'arquivar' : 'reativar';
+
+  const salvar = () => {
+    if (sumiu || !podeSalvar(campos)) return;
+    const recorrencia = recorrenciaDe(campos, id);
+    const erro = validarRecorrencia(recorrencia, casa, naCasa);
+    if (erro !== null) return recusar(textoDoErroDaRecorrencia(erro, campos.regra));
+    enviar('salvar', ALVO, () => gravacao.salvarRecorrencia(recorrencia, novo, hojeNoAparelho()));
+  };
+
+  const trocarArquivamento = () => enviar(acao, ALVO, () => gravacao.arquivarRecorrencia(id, arquivar, hojeNoAparelho()));
+
+  return (
+    <Painel titulo={aoAbrir?.descricao ?? 'Nova recorrência'} ocupado={enviando !== null} aoFechar={aoFechar} aoEnviar={salvar}>
+      <p className="fraco">
+        {novo
+          ? 'O previsto nasce no fluxo de caixa até o fim do mês que vem, de hoje em diante.'
+          : 'A mudança vale também para o previsto já nascido que ninguém editou, e arquivar o apaga.'}
+      </p>
+      <fieldset className="campos" disabled={enviando !== null}>
+        <Escolha rotulo="Tipo" valor={campos.natureza} opcoes={NATUREZAS} aoMudar={(natureza) => mudar({ natureza })} />
+        <CampoDoValor
+          valor={campos.valor}
+          foco={novo}
+          invalido={campos.valor.trim() !== '' && centavosDe(campos.valor) === null}
+          aoMudar={(valor) => mudar({ valor })}
+        />
+        <CampoDaDescricao valor={campos.descricao} aoMudar={(descricao) => mudar({ descricao })} />
+        <Escolha rotulo="Repete" valor={campos.regra} opcoes={TEXTO_DA_REGRA} aoMudar={(regra) => mudar({ regra })} />
+        <CampoDoDia campos={campos} aoMudar={(dia) => mudar({ dia })} />
+        <Selecao
+          rotulo="Conta"
+          valor={campos.conta}
+          opcoes={opcoesDeConta(casa.contas, aoAbrir?.conta ?? null)}
+          vazio="Sem conta"
+          opcional
+          aoMudar={(conta) => mudar({ conta })}
+        />
+        <Selecao
+          rotulo="Categoria"
+          valor={campos.categoria}
+          opcoes={opcoesDeCategoria(casa.categorias, aoAbrir?.categoria ?? null)}
+          vazio="Sem categoria"
+          opcional
+          aoMudar={(categoria) => mudar({ categoria })}
+        />
+      </fieldset>
+      <p role="alert" className="erro">
+        {sumiu ? textoSumiu(ALVO) : erro}
+      </p>
+      <footer className="acoes">
+        {!novo && !sumiu && (
+          <button type="button" className="discreto apagar" disabled={enviando !== null} onClick={trocarArquivamento}>
+            {enviando === acao ? (arquivar ? 'Arquivando…' : 'Reativando…') : arquivar ? 'Arquivar' : 'Reativar'}
+          </button>
+        )}
+        <button type="button" className="discreto" disabled={enviando !== null} onClick={aoFechar}>
+          Cancelar
+        </button>
+        <button type="submit" disabled={enviando !== null || sumiu || !podeSalvar(campos)}>
+          {enviando === 'salvar' ? 'Salvando…' : 'Salvar'}
+        </button>
+      </footer>
+    </Painel>
+  );
+}
+
+const DICA_DO_DIA: Record<Recorrencia['regra'], string> = {
+  fixo: 'No mês mais curto, vale o último dia.',
+  util: 'De segunda a sexta, sem feriado nacional, Carnaval, Sexta-feira Santa e Corpus Christi. No mês com menos, vale o último.',
+};
+
+function CampoDoDia({ campos, aoMudar }: { campos: Campos; aoMudar: (dia: string) => void }) {
+  const { dia, regra } = campos;
+  const invalido = dia.trim() !== '' && diaDigitado(campos) === null;
+  return (
+    <CampoDeTexto
+      rotulo={regra === 'fixo' ? 'Dia do mês' : 'Qual dia útil'}
+      inputMode="numeric"
+      valor={dia}
+      invalido={invalido}
+      dica={invalido ? textoDoErroDaRecorrencia('diaInvalido', regra) : DICA_DO_DIA[regra]}
+      aoMudar={aoMudar}
+    />
+  );
+}

@@ -5,8 +5,9 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
 ## Regras de produto
 
 1. **O app se constrói pelo modelo dele, conta a conta, e não pelo da planilha.** A planilha do casal continua em uso durante a construção, como referência aproximada. A referência dos números é o saldo de cada conta no banco, pela conferência.
-   - Com o fluxo de caixa, as contas e as categorias sólidos, o casal usa o app e a planilha em paralelo.
-   - A planilha é importada no fim, com o casal ajustando o que falta nela, e sai de cena quando o C7 aprovar o No Azul em uso diário.
+   - Com o fluxo de caixa, as contas e as categorias sólidos, o usuário usa o app e a planilha em paralelo.
+   - O projeto fecha só com o uso do usuário. Nenhum ciclo nem critério depende do segundo membro da casa.
+   - A planilha é importada no fim, com o usuário ajustando o que falta nela, e sai de cena quando o C7 aprovar o No Azul em uso diário.
 2. **O fluxo de caixa trabalha com faturas de cartão, não compra a compra.** A compra capturada alimenta a fatura prevista sem pedir confirmação.
    - A compra cai na fatura que fecha depois dela, e a do dia do fechamento já vai para a seguinte. A compra parcelada põe uma parcela em cada fatura seguida.
    - A fatura vence no dia do cartão, ou no dia útil seguinte, e sai da conta de débito dele.
@@ -33,10 +34,17 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - O lançamento aponta para uma subcategoria ou só para a categoria.
    - Relatórios, médias e orçamento por categoria somam as subcategorias dela.
    - A sugestão automática propõe o nível mais fundo que o histórico sustenta.
+8. **O relatório do mês soma as receitas e as despesas por categoria, com o previsto junto**, e cada coisa conta uma vez. Ele existe só na página web.
+   - A compra no cartão conta no mês em que foi feita, e a parcelada, uma parcela por mês a partir dele. A estornada não conta.
+   - A fatura não conta. Da que tem o valor do banco, entra a diferença para as compras, no mês em que é paga.
+   - A transferência não conta. A estimativa da fatura aberta também não, porque não tem categoria.
+   - A média é a dos meses encerrados, até 6, sem o primeiro mês da casa, que começou no meio.
 
 ## Convenções
 
-- **Dinheiro em centavos, `Long`**, com sinal. Nunca `Double` ou `Float` para valor.
+- **Dinheiro em centavos, `Long`**, com sinal. Nunca `Double` ou `Float` para valor. Na página web, `number` inteiro, e divisão só pela `dividir` (`hosting/src/regras/centavos.ts`), que corta a fração como o `Long`.
+- **Dia sem hora.** Na página web, o dia é o texto "AAAA-MM-DD" do Firestore, com a conta em `hosting/src/regras/dias.ts`. Nunca um `Date` no fuso do navegador, com uma exceção: o "hoje" sai do relógio do aparelho, pela `hojeNoAparelho` do mesmo arquivo.
+- **Regra que existe no app e na página** (`hosting/src/regras/`) muda nos dois lados e em `casos/` na mesma mudança. O caso vem primeiro, numa casa inventada, com o resultado calculado à parte. Regra que nenhum caso exercita pode divergir sem aviso. A que existe só na página, como a do relatório, tem os casos no `.test.ts` dela: o app lê tudo o que está em `casos/`.
 - **Dado financeiro real nunca entra no repositório**: planilha, notificações capturadas, extratos, nomes e valores da família.
   - Fixtures de teste são sintéticas ou anonimizadas.
   - Captura de tela que entra no repositório sai da demonstração do build debug (`app/src/debug/`), nunca da casa do casal.
@@ -50,7 +58,11 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
   - O cliente não muda `memberIds`. Quem grava com credencial de admin não passa pelas regras: a Cloud Function, pelo Admin SDK, e os scripts `casa.mjs`, `planilha.mjs` e `capturas.mjs`, pela sessão da Firebase CLI.
 - **Não copiar código do financerto-app.** Ele é AGPL-3.0, e este projeto é Apache-2.0. Ler para tirar ideias pode.
 - **Web estático, sem renderização no servidor.** React + Vite no Firebase Hosting, sem Next.js. O web fica todo atrás de login e não precisa de SEO, e o backend são as Cloud Functions. Um servidor traria sessão com o Admin SDK e uma superfície de ataque a mais.
-- **Logs** pela `io.github.rodorush:customlogs`, nunca `android.util.Log` direto. Nada de valor, texto de notificação ou e-mail em log.
+  - Nenhum dado da casa é gravado no navegador: o cache do Firestore é só em memória. O que se grava espera a confirmação do servidor.
+  - Toda gravação da página passa pela transação de `hosting/src/casa/gravacao.ts`. A gravação comum do Firestore, sem rede, entra numa fila na memória: a tela a mostra como feita, e ela se perde ao fechar a aba.
+  - "Não existe" só se diz com resposta do servidor. O cache vazio é falta de conexão.
+  - O build testado é o publicado: nada de build, chave ou configuração só do teste. Endereço novo que a página chame entra no `Content-Security-Policy` do `firebase.json`, com o teste no navegador.
+- **Logs** pela `io.github.rodorush:customlogs`, nunca `android.util.Log` direto. No web, só pelo `registrarFalha`, que põe no console o lugar e o código do erro. Nada de valor, texto de notificação ou e-mail em log.
 - **Commits em PT-BR**, em Conventional Commits (`feat(captura): ...`, `fix(fluxo): ...`), terminando em `Refs: https://trello.com/c/<id>`.
 - **KDoc em PT-BR** onde o comportamento não é óbvio pelo nome.
 - **Marcador [SUPOSIÇÃO]** em tudo que não foi verificado, junto de como verificar.

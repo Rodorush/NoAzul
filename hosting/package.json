@@ -1,0 +1,32 @@
+{
+  "name": "noazul-hosting",
+  "private": true,
+  "description": "A página do No Azul: React e Vite, estática no Firebase Hosting",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "test": "tsc && vitest run",
+    "test:navegador": "npm run build && firebase emulators:exec --only auth,firestore,hosting --project demo-noazul \"playwright test\"",
+    "emuladores": "firebase emulators:start --only auth,firestore,hosting --project demo-noazul"
+  },
+  "dependencies": {
+    "firebase": "^13.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

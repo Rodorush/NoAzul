@@ -1,0 +1,146 @@
+import type { FluxoDoMes } from '../../regras/fluxoDoMes.ts';
+import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
+import { corDoSaldo, mesPorExtenso, reais } from '../formatos.ts';
+import type { SugestaoNaTela } from './sugestoes.ts';
+import type { LinhaNaTela } from './textos.ts';
+
+type Props = {
+  fluxo: FluxoDoMes;
+  linhas: readonly LinhaNaTela[];
+  /** A categoria sugerida para o que ainda não tem uma, pelo id. */
+  sugestoes: ReadonlyMap<string, SugestaoNaTela>;
+  /** Os ids que esperam o servidor, pelo ✓ ou pela categoria aceita. */
+  gravando: ReadonlySet<string>;
+  aoAbrir: (linha: LinhaNaTela) => void;
+  aoRealizar: (id: string) => void;
+  aoAceitar: (sugestao: SugestaoNaTela) => void;
+};
+
+/**
+ * O saldo anterior e os lançamentos do mês, cada um com o saldo depois dele. Na tela larga é uma tabela. Na
+ * estreita, cada linha é como a do app, com o detalhe embaixo da descrição. Os papéis vão escritos porque o
+ * navegador tira os da tabela quando o estilo muda a forma dela.
+ */
+export function ListaDoMes({ fluxo, linhas, sugestoes, gravando, aoAbrir, aoRealizar, aoAceitar }: Props) {
+  return (
+    <div className="quadro">
+      <table role="table" aria-label={`Lançamentos de ${mesPorExtenso(fluxo.mes)}`}>
+        <thead role="rowgroup">
+          <tr role="row">
+            <Titulo>Data</Titulo>
+            <Titulo>Descrição</Titulo>
+            <Titulo>Categoria</Titulo>
+            <Titulo>Conta</Titulo>
+            <Titulo>Situação</Titulo>
+            <Titulo numero>Valor</Titulo>
+            <Titulo numero>Saldo</Titulo>
+            <th role="columnheader" scope="col" className="marcar" aria-label="Marcar" />
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          <SaldoAnterior fluxo={fluxo} />
+          {linhas.map((linha) => (
+            <Linha
+              key={linha.id}
+              linha={linha}
+              sugestao={sugestoes.get(linha.id)}
+              gravando={gravando.has(linha.id)}
+              aoAbrir={() => aoAbrir(linha)}
+              aoRealizar={() => aoRealizar(linha.id)}
+              aoAceitar={aoAceitar}
+            />
+          ))}
+        </tbody>
+      </table>
+      {linhas.length === 0 && <p className="vazio">Nenhum lançamento neste mês.</p>}
+    </div>
+  );
+}
+
+function Titulo({ numero = false, children }: { numero?: boolean; children: string }) {
+  return (
+    <th role="columnheader" scope="col" className={numero ? 'numero' : undefined}>
+      {children}
+    </th>
+  );
+}
+
+/** O saldo do fim do mês anterior, de onde o das linhas parte. Sem conferência, diz o que falta. */
+function SaldoAnterior({ fluxo: { saldoAnterior, conta } }: { fluxo: FluxoDoMes }) {
+  const falta = conta === null ? 'Nenhum saldo conferido até o fim deste mês.' : 'Esta conta não tem saldo conferido até o fim deste mês.';
+  return (
+    <tr role="row" className="anterior">
+      <td role="cell" className="larga" />
+      <td role="cell" className="descricao" colSpan={5}>
+        Saldo anterior
+        {saldoAnterior === null && <small>{falta}</small>}
+      </td>
+      <td role="cell" className="numero valor">
+        {saldoAnterior !== null && <span className={corDoSaldo(saldoAnterior)}>{reais(saldoAnterior)}</span>}
+      </td>
+      <td role="cell" className="larga" />
+    </tr>
+  );
+}
+
+type PropsDaLinha = {
+  linha: LinhaNaTela;
+  sugestao: SugestaoNaTela | undefined;
+  gravando: boolean;
+  aoAbrir: () => void;
+  aoRealizar: () => void;
+  aoAceitar: (sugestao: SugestaoNaTela) => void;
+};
+
+/** O clique que abre a linha vale nela toda, e o teclado chega pelo botão da descrição. */
+function Linha({ linha, sugestao, gravando, aoAbrir, aoRealizar, aoAceitar }: PropsDaLinha) {
+  const daSugestao = (onde: string) =>
+    sugestao && <BotaoDaSugestao nome={sugestao.nome} className={onde} disabled={gravando} aoAceitar={() => aoAceitar(sugestao)} />;
+  return (
+    <tr role="row" className={linha.previsto ? 'previsto' : undefined} onClick={aoAbrir}>
+      <td role="cell" className="larga curta">
+        {linha.dia}
+      </td>
+      <td role="cell" className="descricao">
+        <button type="button" className="abrir" aria-haspopup="dialog">
+          {linha.descricao}
+        </button>
+        {linha.marcas.length > 0 && <small className="larga">{linha.marcas.join(' · ')}</small>}
+        <small className="estreita">{linha.detalhe}</small>
+        {daSugestao('estreita')}
+      </td>
+      <td role="cell" className="larga media">
+        {linha.categoria ?? daSugestao('')}
+      </td>
+      <td role="cell" className="larga media">
+        {linha.conta}
+      </td>
+      <td role="cell" className="larga curta">
+        {linha.situacao}
+      </td>
+      <td role="cell" className="numero valor">
+        {reais(linha.valor)}
+      </td>
+      <td role="cell" className="numero saldo">
+        {linha.saldo !== null && <span className={corDoSaldo(linha.saldo)}>{reais(linha.saldo)}</span>}
+      </td>
+      <td role="cell" className="marcar">
+        {linha.aRealizar && (
+          <button
+            type="button"
+            className="realizar"
+            aria-label={`Marcar como realizado: ${linha.descricao}`}
+            title="Marcar como realizado"
+            disabled={gravando}
+            onClick={(e) => {
+              e.stopPropagation();
+              aoRealizar();
+            }}
+          >
+            {gravando ? '…' : '✓'}
+          </button>
+        )}
+      </td>
+    </tr>
+  );
+}

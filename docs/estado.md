@@ -1,18 +1,18 @@
 # Estado do projeto
 
-Retrato de 27/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
+Retrato de 28/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
 
 ## O que existe
 
 - **Repositório:** público em https://github.com/Rodorush/NoAzul, sob Apache-2.0.
 - **Firebase:** projeto `no-azul-rodorush` no plano Blaze, com alerta de orçamento.
-  - Login Google ativo.
+  - Login Google ativo, com o cadastro de contas novas fechado. O Authentication tem 1 conta, a do usuário.
   - App Android `br.com.rodorush.noazul` com o SHA-1 da chave de debug desta máquina.
   - Firestore `(default)` em `southamerica-east1`. Só os membros leem a casa, o cliente cria captura, o membro resolve a pendente na caixa de entrada, e o membro cria e altera os cadastros, as recorrências, os lançamentos manuais, transferência e fatura do cartão incluídas, as compras manuais no cartão e as âncoras, uma por conta por dia e a do caixa todo. No que veio do push ou da planilha, o cliente muda só a categoria e, na compra, o estorno.
   - As regras publicadas são as do `firestore.rules`, com o TTL das capturas do `firestore.indexes.json`.
   - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`, na versão do repositório. O Artifact Registry da região apaga as imagens com mais de 1 dia.
-  - A casa do casal existe, por enquanto só com o uid do usuário. O segundo membro entra pelo `scripts/casa.mjs adicionar`.
-  - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. No fluxo de caixa estão as 5 contas correntes, com a Dinheiro, e 1 das 4 caixinhas, que o casal marcou no app (medido em 27/12/2026). A pessoa do usuário está ligada ao uid dele, e a do segundo membro espera ele entrar no app.
+  - A casa do casal existe, com o usuário como único membro.
+  - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. No fluxo de caixa estão as 5 contas correntes, com a Dinheiro, e 1 das 4 caixinhas, que o casal marcou no app (medido em 27/12/2026). A pessoa do usuário está ligada ao uid dele. A outra pessoa da casa não tem login, e os avisos de todos os bancos chegam pelo celular do usuário.
   - A casa não tem recorrência nem lançamento à mão. Os 46 lançamentos e as 52 compras no cartão vieram do push. 8 dos lançamentos são transferências entre contas da casa, uma delas o saque, e 1 das compras está estornada. Só 2 compras têm categoria, e há 4 categorias cadastradas (medido em 27/12/2026).
   - As 4 contas correntes de banco (Bradesco, Inter, Mercado Pago e Nubank) e os 3 cartões (Inter, Mercado Pago e Nubank) têm o banco, e os cartões do Inter e do Nubank, os finais.
   - A casa tem 214 capturas reais, de 13/12 a 27/12: 99 lançadas, uma delas o estorno, que só marca a compra, 83 ignoradas, 32 duplicadas e nenhuma na caixa de entrada (medido em 27/12/2026). Das duplicadas, 31 são da Carteira do Google: 29 apontam cada uma um aviso de banco diferente, e 2 repetem outra captura da Carteira. A outra é o aviso do segundo banco sobre um Pix entre contas da casa.
@@ -31,16 +31,21 @@ Retrato de 27/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - A transferência no formulário do lançamento, com De e Para (`lancamento/Transferencia.kt`). É um lançamento só, gravado na conta do lado do fluxo de caixa. O Pix entre contas do fluxo não muda o total, o aporte tira dele e o resgate põe.
   - As faturas do cartão (`fatura/`). A compra entra pelo tipo "Cartão" do formulário, em `purchases`, com parcelas. A fatura de cada mês é a soma das parcelas do ciclo, calculada no app, no vencimento ou no dia útil seguinte, na conta de débito do cartão. Tocar nela mostra as compras e deixa gravar o valor do banco, que a compra nova do ciclo não muda mais, até "Voltar às compras". A compra estornada sai riscada da soma ou, com a fatura dela já fechada, volta como crédito na que está aberta. A chave "Estornada", no formulário da compra, marca e desmarca à mão.
   - O que vem do push: a compra, o lançamento e a transferência entre contas da casa que a Cloud Function grava aparecem com a marca "push", mudam só a categoria e, na compra, o estorno, e se apagam, com Desfazer.
-  - A projeção da fatura aberta e da que vence até o fim do mês seguinte (`fatura/ProjecaoDaFatura.kt`): a soma das compras mais a média por dia do cartão, dos últimos 60 dias ou desde a primeira compra do push, nos dias que ainda recebem compra. Ela entra no saldo projetado e nunca é gravada. A regra mora no app: a versão web precisa dela em TypeScript.
-  - O aviso do menor saldo (`fluxo/MenorSaldo.kt`), no topo do fluxo de caixa: cada conta que fica negativa até o fim do mês seguinte, com o valor e o dia, ou o menor saldo da conta escolhida. A regra mora no app: a versão web precisa dela em TypeScript.
-  - A categoria sugerida (`sugestao/`), num botão na linha do fluxo de caixa, na compra da fatura e no formulário. Ela sai dos 5 usos mais recentes do mesmo lugar, no nível mais fundo em que eles concordam, e só o toque do casal a grava. A regra mora no app: a versão web precisa dela em TypeScript.
-  - Os lugares já usados que completam a descrição do lançamento novo (`sugestao/LugaresConhecidos.kt`), uma linha por conta ou cartão. O toque preenche o que a linha mostra, e nunca o valor. A regra mora no app: a versão web precisa dela em TypeScript.
+  - A projeção da fatura aberta e da que vence até o fim do mês seguinte (`fatura/ProjecaoDaFatura.kt`): a soma das compras mais a média por dia do cartão, dos últimos 60 dias ou desde a primeira compra do push, nos dias que ainda recebem compra. Ela entra no saldo projetado e nunca é gravada.
+  - O aviso do menor saldo (`fluxo/MenorSaldo.kt`), no topo do fluxo de caixa: cada conta que fica negativa até o fim do mês seguinte, com o valor e o dia, ou o menor saldo da conta escolhida.
+  - A categoria sugerida (`sugestao/`), num botão na linha do fluxo de caixa, na compra da fatura e no formulário. Ela sai dos 5 usos mais recentes do mesmo lugar, no nível mais fundo em que eles concordam, e só o toque do casal a grava.
+  - Os lugares já usados que completam a descrição do lançamento novo (`sugestao/LugaresConhecidos.kt`), uma linha por conta ou cartão. O toque preenche o que a linha mostra, e nunca o valor.
   - A caixa de entrada (`caixadeentrada/`, `ui/caixadeentrada/`), aberta pela faixa "N avisos para ver" do fluxo de caixa. Lista a captura `naoEntendida` e a `semCadastro`, que se lança à mão no formulário do lançamento, com o dia e o título do aviso, se descarta, com Desfazer, ou, a `semCadastro`, se lê de novo.
   - A conferência no topo do fluxo de caixa, de todas as contas ou só da escolhida, com o que o app espera em cada uma e a diferença. A de todas só salva com todos os campos preenchidos e grava a âncora de cada conta e a do caixa todo no fim de ontem, num lote só. A de uma conta grava só a âncora dela e lista os realizados sem conta que a de todas ainda não descontou, para receberem a conta antes de salvar.
   - A demonstração do build debug (`app/src/debug/`): o app com uma casa inventada, em memória, de onde saem as capturas de tela do README. Nela, lançar, categorizar e conferir funcionam até ela fechar, sem tocar na casa do casal.
-  - No celular do usuário, um build do C2 está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago, Bradesco, XP e Carteira do Google.
+  - No celular do usuário, um build do C3 está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago, Bradesco, XP e Carteira do Google.
   - No OnePlus 5 de teste (Android 10, sem app de banco), onde rodam os testes instrumentados, um build do C3 está logado na conta do usuário, com acesso e bateria liberados.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
+- **Página web:** em `hosting/`, no ar em https://no-azul-rodorush.web.app, na versão da `main`, com o app web "No Azul web" registrado no projeto. Faz o login com Google pela janela, busca a casa e mostra o fluxo de caixa do mês: as contas com o saldo de hoje no banco, os avisos do menor saldo, a lista e a fatura. Lança, edita, apaga com Desfazer e marca como realizado o manual, grava o valor do banco na fatura e marca o estorno da compra. A caixa de entrada lança, descarta com Desfazer e manda ler de novo o aviso do banco. A conferência grava os saldos do banco, de todas as contas ou de uma só, com as mesmas âncoras do app. A categoria sugerida se aceita na lista, na fatura e no formulário, e os lugares já usados completam a descrição do lançamento novo. Um menu no topo leva aos relatórios, com as receitas e as despesas do mês por categoria, a média dos meses anteriores e os lançamentos de cada uma, às recorrências, que se criam, se mudam e se arquivam como no app, e aos cadastros de pessoas, contas, cartões e categorias, com as recusas do app. O previsto das recorrências nasce com a página aberta em qualquer tela.
+  - A casa vem por uma escuta por coleção inteira (`hosting/src/casa/`), com tudo na memória, menos as capturas: delas só vêm as que esperam na caixa de entrada. A gravação é por transação (`hosting/src/casa/gravacao.ts`), com o id do item nascido no formulário.
+  - As regras do saldo, do fluxo do mês, do menor saldo, da conferência, das faturas, da projeção delas, do lançamento à mão, da caixa de entrada, da categoria sugerida, dos lugares já usados, das recorrências, dos cadastros e do relatório estão em `hosting/src/regras/`. Os casos de `casos/`, lidos pelos testes do app e da página, mantêm os dois lados iguais. A do relatório existe só na página.
+  - Os testes com navegador rodam no WSL, com o Chromium do Playwright, contra os emuladores de Auth, Firestore e Hosting.
+  - O `firebase` da página é o 13, que tem a correção de segurança do `grpc-js`. Ele pede Node 24, o que não a afeta, porque roda no navegador.
 - **Leitor e import da planilha:** `scripts/planilha.mjs` lê a cópia da planilha do casal em `dados-reais/` e confere as 13 abas mensais, de 12/2025 a 12/2026, contra as somas e o saldo acumulado da própria planilha. Com `--casa`, mostra o que mudaria nos importados da casa; com `--gravar`, grava, sem duplicar no reimport. É a base da importação final, no C7.
 - **Cloud Function:** a `interpretarCaptura`, em TypeScript, com os parsers de Nubank, Inter, Mercado Pago, Bradesco e XP, o pareamento da Carteira do Google com o aviso do banco (`functions/src/vizinhas.ts`), o Pix entre contas da casa como uma transferência só, o saque como transferência para a conta Dinheiro (os dois em `functions/src/transferencia.ts`) e o estorno do Mercado Pago, que marca a compra (`functions/src/estorno.ts`). Nas 214 capturas reais, todo aviso de dinheiro movido tem parser, e os 29 avisos da Carteira que não são repetição nem compra recusada acham o do banco (medido em 27/12/2026). O `scripts/capturas.mjs` exporta as capturas para `dados-reais/`, as reprocessa e relança a que a Function passou a ler de outro jeito.
 - **Testes das regras:** em `firestore-tests/`, no emulador. O `@firebase/rules-unit-testing` fica na 5, com o `firebase` 12, porque a 6 exige Node 24.12 e o WSL tem o 22.
@@ -53,11 +58,9 @@ Retrato de 27/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-Nenhum ciclo está aberto. O C0, o C1, o C2 e o C3 estão fechados, e o próximo é o C5, a versão web, que vem antes do C4.
+Nenhum ciclo está aberto. O C0, o C1, o C2, o C3 e o C5 estão fechados, e o MVP está completo. O C4 vem depois de algumas semanas de uso diário.
 
-O MVP fica completo com o C5. O uso diário só começa com o MVP.
-
-O segundo celular, do outro membro da casa, não tem previsão: se entrar, é só com o app pronto, e nenhum ciclo depende dele.
+O projeto fecha só com o uso do usuário. A entrada do outro membro da casa é a ideia https://trello.com/c/ZTIy05Lr, e nenhum ciclo depende dela.
 
 A conferência contra o saldo do banco começa com o uso diário, e até lá os saldos do app servem para testar telas e regras, não para decidir pagamento. A casa tem uma conferência gravada, de 18/12/2026, com 4 das contas, e os saldos de hoje partem dela. **[SUPOSIÇÃO]** Ela veio do teste da tela, porque o cartão da conferência conta a conta fechou nesse dia. Só o usuário confirma. A primeira conferência do uso diário toma o lugar dela. A planilha segue em uso como referência aproximada.
 
@@ -65,9 +68,12 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Instalar o C3 no celular do usuário.
-2. Abrir o C5.
-3. Com o MVP pronto, começar o uso diário por uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença.
+1. Pôr o uso diário de pé:
+   - uma conferência de todas as contas, com o dinheiro na mão na conta Dinheiro, que vira o ponto de partida dos saldos;
+   - as recorrências e as categorias cadastradas na página;
+   - as faturas abertas comparadas com o app de cada banco.
+2. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
+3. Depois de algumas semanas, abrir o C4 ou o que mais incomodar no uso.
 
 ## Em aberto
 

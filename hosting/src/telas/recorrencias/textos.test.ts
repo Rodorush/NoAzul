@@ -1,0 +1,54 @@
+import { expect, test } from 'vitest';
+import type { Conta, Recorrencia } from '../../regras/modelos.ts';
+import { linhasDe } from './textos.ts';
+
+const recorrencia = (descricao: string, resto: Partial<Recorrencia> = {}): Recorrencia => ({
+  id: descricao,
+  descricao,
+  valorCentavos: -100,
+  natureza: 'despesa',
+  regra: 'fixo',
+  dia: 10,
+  conta: null,
+  categoria: null,
+  geradoAte: null,
+  arquivada: false,
+  ...resto,
+});
+const conta = (id: string, nome: string, fluxoDeCaixa: boolean): Conta => ({
+  id,
+  nome,
+  tipo: 'caixa',
+  titular: 'ana',
+  banco: null,
+  arquivada: false,
+  fluxoDeCaixa,
+});
+const CASA = {
+  contas: [conta('c1', 'Corrente', true), conta('c2', 'Paralela', false)],
+  categorias: [
+    { id: 'm', nome: 'Moradia', mae: null, arquivada: false },
+    { id: 'a', nome: 'Aluguel', mae: 'm', arquivada: false },
+  ],
+  recorrencias: [
+    recorrencia('Aluguel', { conta: 'c1', categoria: 'a' }),
+    recorrencia('Antiga', { conta: 'c2', arquivada: true }),
+    recorrencia('Academia', { conta: 'c2' }),
+    recorrencia('Salário', { regra: 'util', dia: 5 }),
+  ],
+};
+
+const linhas = (comArquivadas: boolean) =>
+  linhasDe(CASA, comArquivadas).map((l) => `${l.recorrencia.descricao}: ${l.detalhe}${l.foraDoFluxo ? ' !' : ''}`);
+
+test('a linha diz o dia, a conta e a categoria, e se a conta saiu do fluxo de caixa', () => {
+  expect(linhas(false)).toEqual([
+    'Aluguel: todo dia 10 · Corrente · Moradia › Aluguel',
+    'Academia: todo dia 10 · Paralela !',
+    'Salário: 5º dia útil',
+  ]);
+});
+
+test('a arquivada só aparece quando pedida, e sem o aviso da conta', () => {
+  expect(linhas(true)[1]).toBe('Antiga: Arquivada · todo dia 10 · Paralela');
+});

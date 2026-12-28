@@ -1,0 +1,424 @@
+{
+  "sobre": "As faturas com a projeção no dia de hoje. \"porDia\" e \"dias\" só aparecem na projetada, e \"noFluxo\" é o que ela põe no fluxo de caixa.",
+  "casa": {
+    "hoje": "2026-12-10",
+    "contas": [{ "id": "corrente", "tipo": "caixa" }],
+    "cartoes": [
+      { "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28 },
+      { "id": "verde", "nome": "Verde", "contaDebito": "corrente", "diaFechamento": 28, "diaVencimento": 5 }
+    ]
+  },
+  "casos": [
+    {
+      "nome": "a aberta soma as compras com a média até a véspera do fechamento, e a seguinte, a média do ciclo todo",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -15000 },
+        { "id": "b", "cartao": "azul", "data": "2026-12-08", "valorCentavos": -5000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-12", "soma": -20000, "noFluxo": -29000, "aberta": true, "porDia": -1000, "dias": 9 },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -31000, "aberta": true, "porDia": -1000, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "a compra do ciclo anterior conta na média, e não na fatura",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-11-11", "valorCentavos": -30000 },
+        { "id": "b", "cartao": "azul", "data": "2026-12-08", "valorCentavos": -3000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-11", "soma": -30000, "noFluxo": -30000, "aberta": false },
+          { "id": "fatura-azul-2026-12", "soma": -3000, "noFluxo": -12900, "aberta": true, "porDia": -1100, "dias": 9 },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -34100, "aberta": true, "porDia": -1100, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "os centavos da média só se perdem no fim da conta",
+      "compras": [{ "id": "a", "cartao": "azul", "data": "2026-11-11", "valorCentavos": -10000 }],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-11", "soma": -10000, "noFluxo": -10000, "aberta": false },
+          { "id": "fatura-azul-2026-12", "soma": 0, "noFluxo": -3000, "aberta": true, "porDia": -333, "dias": 9 },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -10333, "aberta": true, "porDia": -333, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "a média de menos de um centavo por dia é zero, e o fim da conta perde a fração",
+      "compras": [{ "id": "a", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -19 }],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-12", "soma": -19, "noFluxo": -27, "aberta": true, "porDia": 0, "dias": 9 },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -29, "aberta": true, "porDia": 0, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "na antevéspera do fechamento falta um dia",
+      "hoje": "2026-12-18",
+      "compras": [{ "id": "a", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -30000 }],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-12", "soma": -30000, "noFluxo": -31071, "aberta": true, "porDia": -1071, "dias": 1 },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -33214, "aberta": true, "porDia": -1071, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "na véspera do fechamento não falta dia, e só a seguinte tem projeção",
+      "hoje": "2026-12-19",
+      "compras": [{ "id": "a", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -29000 }],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-12", "soma": -29000, "noFluxo": -29000, "aberta": true },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -31000, "aberta": true, "porDia": -1000, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "no fechamento começa a fatura seguinte",
+      "hoje": "2026-12-20",
+      "compras": [{ "id": "a", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -30000 }],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-12", "soma": -30000, "noFluxo": -30000, "aberta": false },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -30000, "aberta": true, "porDia": -1000, "dias": 30 }
+        ]
+      }
+    },
+    {
+      "nome": "projeta a que vence no mês seguinte ao do fechamento",
+      "compras": [{ "id": "a", "cartao": "verde", "data": "2026-11-21", "valorCentavos": -20000 }],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-verde-2026-12", "soma": -20000, "noFluxo": -20000, "aberta": false },
+          { "id": "fatura-verde-2027-01", "soma": 0, "noFluxo": -17000, "aberta": true, "porDia": -1000, "dias": 17 }
+        ]
+      }
+    },
+    {
+      "nome": "projeta a que fecha no último dia do mês curto",
+      "hoje": "2027-02-10",
+      "cartoes": [{ "id": "fim", "nome": "Fim", "contaDebito": "corrente", "diaFechamento": 31, "diaVencimento": 10 }],
+      "compras": [{ "id": "a", "cartao": "fim", "data": "2027-01-20", "valorCentavos": -20000 }],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-fim-2027-02", "soma": -20000, "noFluxo": -20000, "aberta": false },
+          { "id": "fatura-fim-2027-03", "soma": 0, "noFluxo": -15454, "aberta": true, "porDia": -909, "dias": 17 }
+        ]
+      }
+    },
+    {
+      "nome": "com 13 dias de compras na casa não projeta",
+      "compras": [{ "id": "a", "cartao": "azul", "data": "2026-11-28", "valorCentavos": -14000 }],
+      "esperado": { "projecao": [{ "id": "fatura-azul-2026-12", "soma": -14000, "noFluxo": -14000, "aberta": true }] }
+    },
+    {
+      "nome": "com 14 dias de compras na casa projeta",
+      "compras": [{ "id": "a", "cartao": "azul", "data": "2026-11-27", "valorCentavos": -14000 }],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-12", "soma": -14000, "noFluxo": -23000, "aberta": true, "porDia": -1000, "dias": 9 },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -31000, "aberta": true, "porDia": -1000, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "sem compras não há fatura",
+      "esperado": { "projecao": [] }
+    },
+    {
+      "nome": "a média conta desde a primeira compra da casa, em qualquer cartão",
+      "compras": [
+        { "id": "a", "cartao": "verde", "data": "2026-11-21", "valorCentavos": -100 },
+        { "id": "b", "cartao": "azul", "data": "2026-12-09", "valorCentavos": -20000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-verde-2026-12", "soma": -100, "noFluxo": -100, "aberta": false },
+          { "id": "fatura-azul-2026-12", "soma": -20000, "noFluxo": -29000, "aberta": true, "porDia": -1000, "dias": 9 },
+          { "id": "fatura-verde-2027-01", "soma": 0, "noFluxo": -85, "aberta": true, "porDia": -5, "dias": 17 },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -31000, "aberta": true, "porDia": -1000, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "a lançada à mão de antes da primeira do push não puxa a média",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -20000, "origem": "captura" },
+        { "id": "b", "cartao": "azul", "data": "2026-10-20", "valorCentavos": -50000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-11", "soma": -50000, "noFluxo": -50000, "aberta": false },
+          { "id": "fatura-azul-2026-12", "soma": -20000, "noFluxo": -29000, "aberta": true, "porDia": -1000, "dias": 9 },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -31000, "aberta": true, "porDia": -1000, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "a lançada à mão de depois da primeira do push conta como as outras",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -20000, "origem": "captura" },
+        { "id": "b", "cartao": "azul", "data": "2026-10-20", "valorCentavos": -50000 },
+        { "id": "c", "cartao": "azul", "data": "2026-12-01", "valorCentavos": -20000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-11", "soma": -50000, "noFluxo": -50000, "aberta": false },
+          { "id": "fatura-azul-2026-12", "soma": -40000, "noFluxo": -58000, "aberta": true, "porDia": -2000, "dias": 9 },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -62000, "aberta": true, "porDia": -2000, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "a lançada à mão de antes não completa os 14 dias da primeira do push",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-12-05", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "b", "cartao": "azul", "data": "2026-10-20", "valorCentavos": -50000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-11", "soma": -50000, "noFluxo": -50000, "aberta": false },
+          { "id": "fatura-azul-2026-12", "soma": -6000, "noFluxo": -6000, "aberta": true }
+        ]
+      }
+    },
+    {
+      "nome": "a média olha só os últimos 60 dias, com hoje",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-10-12", "valorCentavos": -60000 },
+        { "id": "b", "cartao": "azul", "data": "2026-10-11", "valorCentavos": -900000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-10", "soma": -960000, "noFluxo": -960000, "aberta": false },
+          { "id": "fatura-azul-2026-12", "soma": 0, "noFluxo": -9000, "aberta": true, "porDia": -1000, "dias": 9 },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -31000, "aberta": true, "porDia": -1000, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "o cartão sem compra nos últimos 60 dias não tem média",
+      "compras": [{ "id": "a", "cartao": "azul", "data": "2026-10-11", "valorCentavos": -900000 }],
+      "esperado": { "projecao": [{ "id": "fatura-azul-2026-10", "soma": -900000, "noFluxo": -900000, "aberta": false }] }
+    },
+    {
+      "nome": "a parcelada, a estornada e a futura ficam fora da média",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -20000 },
+        { "id": "b", "cartao": "azul", "data": "2026-12-01", "valorCentavos": -90000, "parcelas": 3 },
+        { "id": "c", "cartao": "azul", "data": "2026-12-02", "valorCentavos": -70000, "estornadaEm": "2026-12-05" },
+        { "id": "d", "cartao": "azul", "data": "2026-12-15", "valorCentavos": -8000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-12", "soma": -58000, "noFluxo": -67000, "aberta": true, "porDia": -1000, "dias": 9 },
+          { "id": "fatura-azul-2027-01", "soma": -30000, "noFluxo": -61000, "aberta": true, "porDia": -1000, "dias": 31, "cicloInteiro": true },
+          { "id": "fatura-azul-2027-02", "soma": -30000, "noFluxo": -30000, "aberta": true }
+        ]
+      }
+    },
+    {
+      "nome": "a compra de hoje conta na média, e a de amanhã não",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -20000 },
+        { "id": "b", "cartao": "azul", "data": "2026-12-10", "valorCentavos": -2000 },
+        { "id": "c", "cartao": "azul", "data": "2026-12-11", "valorCentavos": -4000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-12", "soma": -26000, "noFluxo": -35900, "aberta": true, "porDia": -1100, "dias": 9 },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -34100, "aberta": true, "porDia": -1100, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "a parcelada antiga sozinha não projeta",
+      "compras": [{ "id": "a", "cartao": "azul", "data": "2026-10-25", "valorCentavos": -90000, "parcelas": 2 }],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-11", "soma": -45000, "noFluxo": -45000, "aberta": false },
+          { "id": "fatura-azul-2026-12", "soma": -45000, "noFluxo": -45000, "aberta": true }
+        ]
+      }
+    },
+    {
+      "nome": "a parcelada antiga não completa os 14 dias",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-10-25", "valorCentavos": -90000, "parcelas": 2 },
+        { "id": "b", "cartao": "azul", "data": "2026-12-09", "valorCentavos": -5000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-11", "soma": -45000, "noFluxo": -45000, "aberta": false },
+          { "id": "fatura-azul-2026-12", "soma": -50000, "noFluxo": -50000, "aberta": true }
+        ]
+      }
+    },
+    {
+      "nome": "a parcelada antiga não estica a média",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-10-25", "valorCentavos": -90000, "parcelas": 2 },
+        { "id": "b", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -20000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-11", "soma": -45000, "noFluxo": -45000, "aberta": false },
+          { "id": "fatura-azul-2026-12", "soma": -65000, "noFluxo": -74000, "aberta": true, "porDia": -1000, "dias": 9 },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -31000, "aberta": true, "porDia": -1000, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "a fechada e a que vence depois do mês seguinte ficam sem projeção, e a parcela soma com a média",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-11-11", "valorCentavos": -30000 },
+        { "id": "b", "cartao": "azul", "data": "2026-12-01", "valorCentavos": -60000, "parcelas": 3 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-11", "soma": -30000, "noFluxo": -30000, "aberta": false },
+          { "id": "fatura-azul-2026-12", "soma": -20000, "noFluxo": -29000, "aberta": true, "porDia": -1000, "dias": 9 },
+          { "id": "fatura-azul-2027-01", "soma": -20000, "noFluxo": -51000, "aberta": true, "porDia": -1000, "dias": 31, "cicloInteiro": true },
+          { "id": "fatura-azul-2027-02", "soma": -20000, "noFluxo": -20000, "aberta": true }
+        ]
+      }
+    },
+    {
+      "nome": "a gravada fica com o valor do banco, e a seguinte segue projetada",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-11-11", "valorCentavos": -30000 },
+        { "id": "b", "cartao": "azul", "data": "2026-12-01", "valorCentavos": -60000, "parcelas": 3 }
+      ],
+      "lancamentos": [
+        { "id": "fatura-azul-2026-12", "data": "2026-12-28", "valorCentavos": -12345, "status": "previsto", "natureza": "fatura", "conta": "corrente", "cartao": "azul" }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-11", "soma": -30000, "noFluxo": -30000, "aberta": false },
+          { "id": "fatura-azul-2026-12", "soma": -20000, "noFluxo": -12345, "aberta": true },
+          { "id": "fatura-azul-2027-01", "soma": -20000, "noFluxo": -51000, "aberta": true, "porDia": -1000, "dias": 31, "cicloInteiro": true },
+          { "id": "fatura-azul-2027-02", "soma": -20000, "noFluxo": -20000, "aberta": true }
+        ]
+      }
+    },
+    {
+      "nome": "o cartão arquivado não é projetado, nem ganha fatura sem compra",
+      "hoje": "2026-12-20",
+      "cartoes": [{ "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28, "arquivada": true }],
+      "compras": [{ "id": "a", "cartao": "azul", "data": "2026-11-11", "valorCentavos": -30000 }],
+      "esperado": { "projecao": [{ "id": "fatura-azul-2026-11", "soma": -30000, "noFluxo": -30000, "aberta": false }] }
+    },
+    {
+      "nome": "o crédito de estorno desconta do que ainda deve entrar",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -20000 },
+        { "id": "b", "cartao": "azul", "data": "2026-11-05", "valorCentavos": -22000, "estornadaEm": "2026-12-05" }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-11", "soma": -22000, "noFluxo": -22000, "aberta": false },
+          { "id": "fatura-azul-2026-12", "soma": 2000, "noFluxo": -3000, "aberta": true, "porDia": -555, "dias": 9 },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -17222, "aberta": true, "porDia": -555, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "o crédito que passa até do que ainda deve entrar deixa a fatura em zero",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -20000 },
+        { "id": "b", "cartao": "azul", "data": "2026-11-05", "valorCentavos": -90000, "estornadaEm": "2026-12-05" }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-azul-2026-11", "soma": -90000, "noFluxo": -90000, "aberta": false },
+          { "id": "fatura-azul-2026-12", "soma": 70000, "noFluxo": 0, "aberta": true, "porDia": -555, "dias": 9 },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -17222, "aberta": true, "porDia": -555, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "cada cartão tem a sua média, e a lista segue em ordem de vencimento",
+      "compras": [
+        { "id": "a", "cartao": "verde", "data": "2026-11-21", "valorCentavos": -20000 },
+        { "id": "b", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -40000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-verde-2026-12", "soma": -20000, "noFluxo": -20000, "aberta": false },
+          { "id": "fatura-azul-2026-12", "soma": -40000, "noFluxo": -58000, "aberta": true, "porDia": -2000, "dias": 9 },
+          { "id": "fatura-verde-2027-01", "soma": 0, "noFluxo": -17000, "aberta": true, "porDia": -1000, "dias": 17 },
+          { "id": "fatura-azul-2027-01", "soma": 0, "noFluxo": -62000, "aberta": true, "porDia": -2000, "dias": 31, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "a que vence em 5 de fevereiro não entra em dezembro",
+      "hoje": "2026-12-26",
+      "compras": [{ "id": "a", "cartao": "verde", "data": "2026-11-21", "valorCentavos": -20000 }],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-verde-2026-12", "soma": -20000, "noFluxo": -20000, "aberta": false },
+          { "id": "fatura-verde-2027-01", "soma": 0, "noFluxo": -555, "aberta": true, "porDia": -555, "dias": 1 }
+        ]
+      }
+    },
+    {
+      "nome": "na véspera do fechamento da que não tem compra, nenhuma entra",
+      "hoje": "2026-12-27",
+      "compras": [{ "id": "a", "cartao": "verde", "data": "2026-11-21", "valorCentavos": -20000 }],
+      "esperado": { "projecao": [{ "id": "fatura-verde-2026-12", "soma": -20000, "noFluxo": -20000, "aberta": false }] }
+    },
+    {
+      "nome": "a que recebe as compras de hoje entra mesmo vencendo depois do mês seguinte",
+      "hoje": "2026-12-28",
+      "compras": [{ "id": "a", "cartao": "verde", "data": "2026-11-21", "valorCentavos": -20000 }],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-verde-2026-12", "soma": -20000, "noFluxo": -20000, "aberta": false },
+          { "id": "fatura-verde-2027-02", "soma": 0, "noFluxo": -15789, "aberta": true, "porDia": -526, "dias": 30 }
+        ]
+      }
+    },
+    {
+      "nome": "em janeiro, a de fevereiro é a aberta, e a de março ainda não entra",
+      "hoje": "2027-01-10",
+      "compras": [{ "id": "a", "cartao": "verde", "data": "2026-11-21", "valorCentavos": -20000 }],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-verde-2026-12", "soma": -20000, "noFluxo": -20000, "aberta": false },
+          { "id": "fatura-verde-2027-02", "soma": 0, "noFluxo": -6666, "aberta": true, "porDia": -392, "dias": 17 }
+        ]
+      }
+    },
+    {
+      "nome": "a que vence no último dia do mês seguinte entra",
+      "hoje": "2026-11-10",
+      "cartoes": [{ "id": "v31", "nome": "V31", "contaDebito": "corrente", "diaFechamento": 25, "diaVencimento": 31 }],
+      "compras": [{ "id": "a", "cartao": "v31", "data": "2026-10-22", "valorCentavos": -20000 }],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-v31-2026-10", "soma": -20000, "noFluxo": -20000, "aberta": false },
+          { "id": "fatura-v31-2026-11", "soma": 0, "noFluxo": -14000, "aberta": true, "porDia": -1000, "dias": 14 },
+          { "id": "fatura-v31-2026-12", "soma": 0, "noFluxo": -30000, "aberta": true, "porDia": -1000, "dias": 30, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
+      "nome": "a que o fim de semana empurra para depois do mês seguinte não entra",
+      "cartoes": [{ "id": "v31", "nome": "V31", "contaDebito": "corrente", "diaFechamento": 25, "diaVencimento": 31 }],
+      "compras": [{ "id": "a", "cartao": "v31", "data": "2026-11-21", "valorCentavos": -20000 }],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-v31-2026-11", "soma": -20000, "noFluxo": -20000, "aberta": false },
+          { "id": "fatura-v31-2026-12", "soma": 0, "noFluxo": -14000, "aberta": true, "porDia": -1000, "dias": 14 }
+        ]
+      }
+    }
+  ]
+}
