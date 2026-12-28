@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -70,6 +71,7 @@ import br.com.rodorush.noazul.relatorio.ItemDoRelatorio
 import br.com.rodorush.noazul.relatorio.Parte
 import br.com.rodorush.noazul.relatorio.Relatorio
 import br.com.rodorush.noazul.relatorio.Soma
+import br.com.rodorush.noazul.ui.comum.FORMATO_DIA
 import br.com.rodorush.noazul.ui.comum.FORMATO_MES
 import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
 import br.com.rodorush.noazul.ui.comum.Mensagem
@@ -78,6 +80,7 @@ import br.com.rodorush.noazul.ui.comum.SeletorMes
 import br.com.rodorush.noazul.ui.lancamentos.AvisoLancamentos
 import br.com.rodorush.noazul.ui.lancamentos.DialogoLancamento
 import br.com.rodorush.noazul.ui.lancamentos.MostrarAviso
+import br.com.rodorush.noazul.ui.lancamentos.nomeDoItemDaFatura
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import br.com.rodorush.noazul.ui.theme.corDoSaldo
 import br.com.rodorush.noazul.ui.theme.corDoValor
@@ -354,8 +357,13 @@ private fun Detalhe(pronto: EstadoRelatorios.Pronto, total: Total, idDoGrupo: St
     val r = pronto.relatorio
     val grupo = idDoGrupo?.let { id -> r.bloco(total)?.grupos?.firstOrNull { it.id == id } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        if (idDoGrupo == Grupo.SEM_COMPRA) {
-            item { Text(stringResource(R.string.relatorios_sobre_a_fatura), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium) }
+        val sobre = when (idDoGrupo) {
+            Grupo.SEM_COMPRA -> R.string.relatorios_sobre_a_fatura
+            Grupo.ESTIMATIVA -> R.string.relatorios_sobre_a_estimativa
+            else -> null
+        }
+        if (sobre != null) {
+            item { Text(stringResource(sobre), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium) }
         }
         if (idDoGrupo != null && grupo == null) {
             // O que havia nela saiu, como o último lançamento que ganhou categoria.
@@ -403,11 +411,11 @@ private fun LazyListScope.daParte(parte: Parte, sozinha: Boolean, cadastros: Cad
         }
     }
     items(parte.itens) { item ->
-        // A fatura se abre no fluxo de caixa.
+        // A fatura e a estimativa dela se abrem no fluxo de caixa.
         val id = when (item) {
             is ItemDoRelatorio.DoLancamento -> item.lancamento.id
-            is ItemDoRelatorio.DaCompra -> item.compra.id
-            is ItemDoRelatorio.DaFatura -> null
+            is ItemDoRelatorio.DaCompra -> item.item.compra.id
+            is ItemDoRelatorio.DaFatura, is ItemDoRelatorio.DaEstimativa -> null
         }
         ListItem(
             headlineContent = { Text(nomeDoItem(item)) },
@@ -501,6 +509,7 @@ private fun Relatorio.bloco(total: Total): Bloco? = when (total) {
 @Composable
 private fun nomeDoGrupo(id: String, categorias: List<Categoria>): String = when (id) {
     Grupo.SEM_COMPRA -> stringResource(R.string.relatorios_sem_compra)
+    Grupo.ESTIMATIVA -> stringResource(R.string.relatorios_estimativa)
     else -> categorias.firstOrNull { it.id == id }?.nome ?: stringResource(R.string.relatorios_sem_categoria)
 }
 
@@ -508,31 +517,30 @@ private fun nomeDoGrupo(id: String, categorias: List<Categoria>): String = when 
 private fun nomeDoItem(item: ItemDoRelatorio): String = when (item) {
     is ItemDoRelatorio.DoLancamento -> item.lancamento.descricao
     is ItemDoRelatorio.DaFatura -> item.fatura.descricao
-    is ItemDoRelatorio.DaCompra -> {
-        val compra = item.compra
-        if (compra.parcelas == 1) {
-            compra.descricao
-        } else {
-            stringResource(R.string.faturas_parcela, compra.descricao, item.parcela, compra.parcelas)
-        }
-    }
+    is ItemDoRelatorio.DaEstimativa -> item.fatura.lancamento.descricao
+    is ItemDoRelatorio.DaCompra -> nomeDoItemDaFatura(item.item)
 }
 
-/** O dia, o que falta acontecer, de onde veio e a conta ou o cartão. */
+/** O dia, o que falta acontecer, de onde veio e a conta ou a fatura. */
 @Composable
 private fun detalheDoItem(item: ItemDoRelatorio, cadastros: Cadastros): String {
     val origem = when (item) {
         is ItemDoRelatorio.DoLancamento -> item.lancamento.origem
         is ItemDoRelatorio.DaFatura -> item.fatura.origem
-        is ItemDoRelatorio.DaCompra -> item.compra.origem
+        is ItemDoRelatorio.DaCompra -> item.item.compra.origem
+        is ItemDoRelatorio.DaEstimativa -> null
     }
     val desconhecido = stringResource(R.string.lancamentos_desconhecido)
     val certeza = stringResource(if (item.podeMudar) R.string.fluxo_pode_mudar else R.string.fluxo_confirmado)
     return listOfNotNull(
         item.data.format(FORMATO_DATA),
-        stringResource(if (item is ItemDoRelatorio.DoLancamento) R.string.relatorios_previsto else R.string.relatorios_prevista)
-            .takeIf { item.previsto },
-        certeza.takeIf { item.previsto && item !is ItemDoRelatorio.DaCompra },
+        when (item) {
+            is ItemDoRelatorio.DoLancamento -> stringResource(R.string.relatorios_previsto).takeIf { item.previsto }
+            is ItemDoRelatorio.DaFatura -> stringResource(R.string.relatorios_prevista).takeIf { item.previsto }
+            // A compra já foi feita: o que falta é a fatura dela.
+            is ItemDoRelatorio.DaCompra, is ItemDoRelatorio.DaEstimativa -> null
+        },
+        certeza.takeIf { if (item is ItemDoRelatorio.DaCompra) item.podeMudar else item.previsto },
         stringResource(R.string.lancamentos_planilha).takeIf { origem == Origem.IMPORT },
         stringResource(R.string.lancamentos_do_push).takeIf { origem == Origem.CAPTURA },
         when (item) {
@@ -540,11 +548,15 @@ private fun detalheDoItem(item: ItemDoRelatorio, cadastros: Cadastros): String {
                 stringResource(R.string.lancamentos_recorrente).takeIf { item.lancamento.recorrencia != null },
                 item.lancamento.conta?.let { nomesDasContas(cadastros.contas)[it] ?: desconhecido },
             ).joinToString(" · ").ifEmpty { null }
-            is ItemDoRelatorio.DaCompra -> cadastros.cartoes.firstOrNull { it.id == item.compra.cartao }?.nome ?: desconhecido
-            is ItemDoRelatorio.DaFatura -> if (item.comprasCentavos == 0L) {
-                stringResource(R.string.relatorios_fatura_sem_compra)
-            } else {
-                stringResource(
+            is ItemDoRelatorio.DaCompra ->
+                stringResource(R.string.relatorios_da_fatura, item.fatura.cartao.nome, item.fatura.noFluxo.data.format(FORMATO_DIA))
+            is ItemDoRelatorio.DaEstimativa -> item.fatura.projecao?.let {
+                pluralStringResource(R.plurals.relatorios_por_dia, it.dias, Dinheiro.formatar(-it.porDiaCentavos), it.dias)
+            }
+            is ItemDoRelatorio.DaFatura -> when {
+                item.comprasCentavos == 0L -> stringResource(R.string.relatorios_fatura_sem_compra)
+                item.comprasCentavos > 0 -> stringResource(R.string.relatorios_estornos_passam, Dinheiro.formatar(item.comprasCentavos))
+                else -> stringResource(
                     R.string.relatorios_fatura_cobrou,
                     Dinheiro.formatar(-item.fatura.valorCentavos),
                     Dinheiro.formatar(-item.comprasCentavos),
@@ -563,7 +575,7 @@ private fun textoReal(soma: Soma): String? =
 @Composable
 private fun textoMedia(centavos: Long?): String? = centavos?.let { stringResource(R.string.relatorios_media, Dinheiro.formatar(it)) }
 
-/** De que meses a média é e, num mês que ainda não acabou, o que o relatório não conta. */
+/** De que meses a média é, em que mês conta a compra no cartão e, num mês que ainda não acabou, o que há do previsto. */
 @Composable
 private fun textoDaMedia(r: Relatorio, hoje: LocalDate): String {
     val meses = r.mesesDaMedia
@@ -577,7 +589,8 @@ private fun textoDaMedia(r: Relatorio, hoje: LocalDate): String {
             meses.first().format(FORMATO_MES),
         )
     }
-    return if (r.mes < YearMonth.from(hoje)) daMedia else "$daMedia ${stringResource(R.string.relatorios_previsto_na_soma)}"
+    val doPrevisto = stringResource(R.string.relatorios_previsto_na_soma).takeIf { r.mes >= YearMonth.from(hoje) }
+    return listOfNotNull(daMedia, stringResource(R.string.relatorios_mes_da_compra), doPrevisto).joinToString(" ")
 }
 
 @Preview(showBackground = true)
@@ -595,7 +608,7 @@ private fun RelatoriosScreenPreview() {
         RelatoriosScreen(
             estado = EstadoRelatorios.Pronto(
                 "casa",
-                Relatorio.de(lancamentos, emptyList(), emptyList(), categorias, emptyList(), YearMonth.from(dia), dia),
+                Relatorio.de(lancamentos, emptyList(), categorias, emptyList(), YearMonth.from(dia), dia),
                 SaldoDoMes(350_000, 332_000),
                 Cadastros(categorias = categorias),
                 lancamentos,

@@ -96,7 +96,7 @@ class RelatoriosViewModelTest {
         // No real ficam de fora a luz e a fatura sem o valor do banco, de R$ 50,00 em compras.
         assertEquals(SaldoDoMes(850_000, 825_000), pronto().saldo)
         assertEquals(175_000L, pronto().relatorio.despesas.soma.valorCentavos)
-        assertEquals(155_000L, pronto().relatorio.despesas.soma.realCentavos)
+        assertEquals(150_000L, pronto().relatorio.despesas.soma.realCentavos)
 
         viewModel.mesAnterior()
         assertEquals(YearMonth.of(2027, 2), pronto().relatorio.mes)

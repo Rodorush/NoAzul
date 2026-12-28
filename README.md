@@ -219,9 +219,11 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **As receitas, as despesas e a sobra** são as projetadas. Quando há algo que pode mudar, a tela mostra ao lado o real, sem ele.
 - **O que conta, uma vez só** (`relatorio/Relatorio.kt` e, na página, `regras/relatorio.ts`):
   - A receita e a despesa, no mês da data. O previsto soma junto, também o atrasado.
-  - A compra no cartão, no mês em que foi feita. A parcelada conta uma parcela por mês a partir dele, com o resto dos centavos na primeira, e a parcela que ainda vai chegar está no real, porque o valor dela é certo. A estornada não conta em mês nenhum.
-  - A fatura não conta, porque as compras dela já contam. Da que tem o valor do banco, entra só a diferença para as compras, na linha "Fatura sem compra lançada", no mês em que é paga. Quando o banco cobra menos que as compras, a diferença é negativa.
+  - A compra no cartão, na categoria dela, no mês em que a fatura é paga. A parcelada conta uma parcela em cada fatura, com o resto dos centavos na primeira. O crédito do estorno abate na fatura em que cai, e a compra riscada não conta. A compra entra no real quando a fatura tem o valor do banco.
+  - Da fatura com o valor do banco, a diferença para as compras, na linha "Fatura sem compra lançada". Quando o banco cobra menos que as compras, a diferença é negativa.
+  - Da fatura aberta e da que ainda não abriu, a estimativa do que falta comprar, na linha "Estimativa das faturas abertas". É a mesma do fluxo de caixa, e vai dando lugar às compras.
   - A transferência, com o aporte, o resgate e o saque, não conta: não é gasto nem ganho.
+  - Assim, a sobra do mês é igual às entradas menos as saídas do fluxo de caixa, sem as transferências.
 - **A média** é a dos meses que já acabaram, até 6. O primeiro mês da casa, que é o da primeira captura ou do primeiro lançamento da planilha, fica de fora, porque começou no meio.
 - **Tocar numa categoria** mostra quanto ela somou no mês e em cada um dos 6 anteriores, quanto do mês ainda pode mudar, as subcategorias e os lançamentos e compras de cada uma. Tocar num deles abre o formulário, e a categoria escolhida ali muda o relatório na hora. Tocar num total mostra o mês a mês dele.
 - A categoria sem nada no mês aparece com zero, se teve algo num dos 6 anteriores. A arquivada continua com o que já tem.
@@ -771,9 +773,8 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
 - O realizado sem conta que a conferência de todas já descontou, por ser do dia dela, deixa o total errado pelo valor dele se depois ganhar uma conta e ela for conferida sozinha. O saldo da conta fica certo, e a conferência seguinte de todas acerta o total. A conferência de uma conta não o lista, mas ele pode voltar à lista quando os sem conta daquele dia mudam depois da de todas, como um que ganha a conta ou outro que entra: o app compara só a soma deles.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
-- A compra que ainda vai ser feita não entra nas receitas e despesas dos relatórios, nem como estimativa, e por isso o mês corrente cresce até acabar.
+- O relatório mostra o gasto do cartão no mês em que a fatura é paga, e não no da compra: o que se gasta depois do fechamento aparece no mês seguinte.
 - A fatura sem o valor do banco fica fora do saldo real, mesmo com compras já feitas. Com a fatura alta, o real fica melhor do que vai ser, até ela ser confirmada.
-- As receitas e despesas do relatório e o fluxo de caixa do mesmo mês não dão o mesmo total: um conta a compra no mês em que foi feita, e o outro, a fatura no mês em que vence.
 - A página web precisa de internet: sem cópia dos dados no navegador, ela não abre a casa nem grava sem rede. Se a conexão cai com ela aberta, os números ficam, com o aviso de que são de antes.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.

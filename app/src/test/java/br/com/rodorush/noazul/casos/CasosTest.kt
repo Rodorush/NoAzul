@@ -19,6 +19,7 @@ import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.fatura.Faturas
 import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
+import br.com.rodorush.noazul.fatura.SituacaoDoItem
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.fatura.camposDaCompra
 import br.com.rodorush.noazul.fluxo.Ancora
@@ -468,7 +469,11 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     /** O que o caso confere do relatório: de cada bloco, só o que ele pede, com a `ordem` das linhas no lugar delas. */
     private fun relatorio(pergunta: JSONObject): JSONObject {
         val dia = requireNotNull(hoje) { "falta o hoje" }
-        val r = Relatorio.de(lancamentos, compras, cartoes, categorias, contas, YearMonth.parse(pergunta.getString("mes")), dia)
+        val r = Relatorio.de(lancamentos, projetadas(dia), categorias, contas, YearMonth.parse(pergunta.getString("mes")), dia)
+        // Em todo caso, a sobra e a parte real dela têm de bater com o fluxo de caixa, mês a mês.
+        assertEquals("a sobra é a do fluxo de caixa", r.meses.map { sobraDoFluxo(it) }, r.sobra.porMes)
+        val incertos = projetadas(dia).associateBy { it.id }
+        assertEquals("a sobra real é a do fluxo", sobraDoFluxo(r.mes) { !podeMudar(it, incertos[it.id]) }, r.sobra.realCentavos)
         val obtido = copia(pergunta, "mes")
         for (parte in campos(pergunta) - "mes") {
             val tudo = when (parte) {
@@ -485,6 +490,12 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         }
         return obtido
     }
+
+    /** As entradas menos as saídas do fluxo de caixa do [mes], sem as transferências, só com o que [conta]. */
+    private fun sobraDoFluxo(mes: YearMonth, conta: (Lancamento) -> Boolean = { true }): Long =
+        FluxoDoMes.de(ancoras, comFaturas, contas, mes).linhas
+            .filter { it.lancamento.natureza != Natureza.TRANSFERENCIA && conta(it.lancamento) }
+            .sumOf { it.valor }
 
     private fun soma(s: Soma) = JSONObject()
         .put("valor", s.valorCentavos)
@@ -513,7 +524,11 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         return when (i) {
             is ItemDoRelatorio.DoLancamento -> item.put("id", i.lancamento.id)
             is ItemDoRelatorio.DaFatura -> item.put("id", i.fatura.id).put("compras", i.comprasCentavos)
-            is ItemDoRelatorio.DaCompra -> item.put("id", i.compra.id).apply { if (i.compra.parcelas > 1) put("parcela", i.parcela) }
+            is ItemDoRelatorio.DaEstimativa -> item.put("id", i.fatura.id)
+            is ItemDoRelatorio.DaCompra -> item.put("id", i.item.compra.id).apply {
+                val credito = i.item.situacao == SituacaoDoItem.CREDITO
+                if (credito) put("credito", true) else if (i.item.compra.parcelas > 1) put("parcela", i.item.parcela)
+            }
         }
     }
 

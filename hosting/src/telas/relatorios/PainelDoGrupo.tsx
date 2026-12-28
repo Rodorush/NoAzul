@@ -5,7 +5,7 @@ import type { Nomes } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { mesPorExtenso, reais } from '../formatos.ts';
 import { MesAMes } from './MesAMes.tsx';
-import { itemNaTela, nomeDaParte, nomeDoGrupo, SOBRE_A_FATURA, textoMedia } from './textos.ts';
+import { itemNaTela, nomeDaParte, nomeDoGrupo, SOBRE_O_GRUPO, textoMedia } from './textos.ts';
 
 type Props = {
   id: string;
@@ -24,9 +24,10 @@ type Props = {
 /** Uma linha do relatório por dentro: o mês a mês, e as subcategorias com o que cada uma tem no mês à vista. */
 export function PainelDoGrupo({ id, relatorio, grupo, casa, nomes, aoAbrirItem, aoFechar, children }: Props) {
   const podeMudar = grupo?.podeMudarCentavos ?? 0;
+  const sobre = SOBRE_O_GRUPO[id as Grupo['tipo']];
   return (
     <Painel titulo={nomeDoGrupo(id, casa.categorias)} ocupado={false} foraFecha aoFechar={aoFechar}>
-      {id === 'semCompra' && <p className="fraco">{SOBRE_A_FATURA}</p>}
+      {sobre && <p className="fraco">{sobre}</p>}
       {grupo === undefined ? (
         <p>Nada aqui neste mês nem nos 6 anteriores.</p>
       ) : (

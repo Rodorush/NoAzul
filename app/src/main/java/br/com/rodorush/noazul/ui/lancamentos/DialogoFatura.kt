@@ -41,6 +41,7 @@ import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.fatura.Faturas
+import br.com.rodorush.noazul.fatura.ItemDaFatura
 import br.com.rodorush.noazul.fatura.SituacaoDoItem
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.lancamento.Dinheiro
@@ -199,12 +200,7 @@ internal fun DialogoFatura(
                     val credito = item.situacao == SituacaoDoItem.CREDITO
                     val riscado = item.situacao == SituacaoDoItem.RISCADO
                     val risco = if (riscado) TextDecoration.LineThrough else null
-                    val nome = when {
-                        credito -> stringResource(R.string.faturas_estorno, compra.descricao)
-                        compra.parcelas > 1 ->
-                            stringResource(R.string.faturas_parcela, compra.descricao, item.parcela, compra.parcelas)
-                        else -> compra.descricao
-                    }
+                    val nome = nomeDoItemDaFatura(item)
                     val estornada = stringResource(R.string.faturas_estornada_em, compra.estornadaEm?.format(FORMATO_DATA).orEmpty())
                     val detalhe = listOfNotNull(
                         item.data.format(FORMATO_DATA),
@@ -366,4 +362,15 @@ internal fun mensagemCompra(erro: ErroCompra): String = when (erro) {
     ErroCompra.ORIGEM_INVALIDA -> stringResource(R.string.compras_erro_origem)
     ErroCompra.ESTORNO_ANTES_DA_COMPRA -> stringResource(R.string.compras_erro_estorno)
     ErroCompra.INDISPONIVEL -> stringResource(R.string.compras_erro_indisponivel)
+}
+
+/** O nome da compra, com a parcela, ou do estorno dela. */
+@Composable
+internal fun nomeDoItemDaFatura(item: ItemDaFatura): String {
+    val compra = item.compra
+    return when {
+        item.situacao == SituacaoDoItem.CREDITO -> stringResource(R.string.faturas_estorno, compra.descricao)
+        compra.parcelas > 1 -> stringResource(R.string.faturas_parcela, compra.descricao, item.parcela, compra.parcelas)
+        else -> compra.descricao
+    }
 }
