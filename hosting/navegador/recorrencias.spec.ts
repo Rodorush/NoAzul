@@ -555,12 +555,19 @@ test.describe('o previsto nasce com a página aberta', () => {
 });
 
 test.describe('duas páginas abertas juntas', () => {
-  /** Segura toda gravação das duas páginas até o teste a soltar. */
+  /**
+   * Segura toda gravação das duas páginas até o teste a soltar. A nova tentativa de quem perdeu, que só confere o que
+   * leu, passa: o Firebase manda uma gravação por vez, e ela presa seguraria a próxima da mesma página.
+   */
   async function segurar(contextos: BrowserContext[]) {
     const presas: { de: number; rota: Route }[] = [];
     const respostas: number[] = [];
     for (const [de, contexto] of contextos.entries()) {
-      await contexto.route(/documents:commit/, (rota) => void presas.push({ de, rota }));
+      await contexto.route(/documents:commit/, async (rota) => {
+        const { writes = [] } = rota.request().postDataJSON() as { writes?: object[] };
+        if (writes.some((w) => 'update' in w || 'delete' in w)) presas.push({ de, rota });
+        else await rota.continue();
+      });
       contexto.on('response', (r) => void (/documents:commit/.test(r.url()) && respostas.push(r.status())));
     }
     const contextosPresos = () => [...new Set(presas.map(({ de }) => de))];
@@ -611,7 +618,7 @@ test.describe('duas páginas abertas juntas', () => {
     }
     expect(await lancamentos()).toEqual(esperados);
     // O servidor recusou a segunda de cada rodada, e não por acaso ela chegou depois.
-    expect(gravacoes.respostas.filter((s) => s !== 200).length).toBeGreaterThanOrEqual(6);
+    await expect.poll(() => gravacoes.respostas.filter((s) => s !== 200).length).toBeGreaterThanOrEqual(6);
     await outro.close();
   });
 
