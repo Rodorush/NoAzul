@@ -2,6 +2,7 @@ import { type Firestore, Timestamp } from 'firebase/firestore';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Cadastro } from '../regras/cadastros.ts';
 import type { Ancora, Compra, Conta, Lancamento, Recorrencia } from '../regras/modelos.ts';
+import type { Pendente } from '../regras/pendente.ts';
 import { gravacaoDaCasa, type Item } from './gravacao.ts';
 
 /** O servidor de mentira: os documentos, e o que a leitura e o envio de cada tentativa fazem. */
@@ -186,6 +187,16 @@ describe('o aviso da caixa de entrada', () => {
   const DESTINO = 'households/casa1/transactions/cap-a1';
   const postedAt = new Timestamp(1_797_000_000, 123_456_000);
   const AVISO = { texto: 'Compra aprovada', postedAt, status: 'semCadastro', motivo: 'semCartao' };
+  /** O mesmo aviso, como a caixa de entrada o mostra. */
+  const pendente: Pendente = {
+    id: 'a1',
+    pacote: 'com.nu.production',
+    titulo: null,
+    texto: AVISO.texto,
+    postedAt: postedAt.toMillis(),
+    status: 'semCadastro',
+    motivo: 'semCartao',
+  };
   const doAviso = lancamento({ id: 'cap-a1' });
   const lancar = () => gravacao.lancarAviso('a1', doAviso);
 
@@ -233,15 +244,20 @@ describe('o aviso da caixa de entrada', () => {
     expect(await lancar()).toBe('feito');
   });
 
-  test('o descartado sai em 30 dias exatos, com a fração de segundo do aviso, e o Desfazer o manda ler de novo', async () => {
+  test('o descartado sai em 30 dias exatos, com a fração de segundo do aviso, e o Desfazer o devolve como estava', async () => {
     expect(await gravacao.descartarAviso('a1')).toBe('feito');
     const descartado = { ...AVISO, status: 'ignorada', motivo: 'descartada', expiraEm: new Timestamp(1_799_592_000, 123_456_000) };
     expect(documentos.get(A1)).toEqual(descartado);
     expect(await gravacao.descartarAviso('a1')).toBe('feito');
     expect(documentos.get(A1)).toEqual(descartado);
 
-    expect(await gravacao.devolverAviso('a1')).toBe('feito');
-    expect(documentos.get(A1)).toEqual({ ...AVISO, status: 'nova', motivo: 'APAGAR', expiraEm: 'APAGAR' });
+    // Não volta a `nova`: a Cloud Function o leria de novo e poderia não o devolver à caixa.
+    expect(await gravacao.devolverAviso(pendente)).toBe('feito');
+    expect(documentos.get(A1)).toEqual({ ...AVISO, expiraEm: 'APAGAR' });
+
+    documentos.set(A1, descartado);
+    expect(await gravacao.devolverAviso({ ...pendente, status: 'naoEntendida', motivo: null })).toBe('feito');
+    expect(documentos.get(A1)).toEqual({ ...AVISO, status: 'naoEntendida', motivo: 'APAGAR', expiraEm: 'APAGAR' });
   });
 
   test('descartar o que já saiu da caixa não mexe nele, e desfazer o que já voltou também não', async () => {
@@ -249,23 +265,23 @@ describe('o aviso da caixa de entrada', () => {
       const aviso = { ...AVISO, status, motivo: undefined };
       documentos.set(A1, aviso);
       expect(await gravacao.descartarAviso('a1')).toBe('sumiu');
-      expect(await gravacao.devolverAviso('a1')).toBe('feito');
+      expect(await gravacao.devolverAviso(pendente)).toBe('feito');
       expect(documentos.get(A1)).toBe(aviso);
     }
     // A ignorada pela Cloud Function, como a propaganda, não foi o casal que descartou.
     const propaganda = { ...AVISO, status: 'ignorada', motivo: 'propaganda' };
     documentos.set(A1, propaganda);
     expect(await gravacao.descartarAviso('a1')).toBe('sumiu');
-    expect(await gravacao.devolverAviso('a1')).toBe('feito');
+    expect(await gravacao.devolverAviso(pendente)).toBe('feito');
     expect(documentos.get(A1)).toBe(propaganda);
     documentos.clear();
     expect(await gravacao.descartarAviso('a1')).toBe('sumiu');
-    expect(await gravacao.devolverAviso('a1')).toBe('sumiu');
+    expect(await gravacao.devolverAviso(pendente)).toBe('sumiu');
   });
 
   test('ler de novo vale para o que faltou cadastro, e repetir não faz nada', async () => {
     expect(await gravacao.lerAvisoDeNovo('a1')).toBe('feito');
-    const nova = { ...AVISO, status: 'nova', motivo: 'APAGAR', expiraEm: 'APAGAR' };
+    const nova = { ...AVISO, status: 'nova', motivo: 'APAGAR' };
     expect(documentos.get(A1)).toEqual(nova);
     expect(await gravacao.lerAvisoDeNovo('a1')).toBe('feito');
     expect(documentos.get(A1)).toEqual(nova);

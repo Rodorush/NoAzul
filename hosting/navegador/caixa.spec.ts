@@ -10,7 +10,7 @@ import { barra, botao, cabe, cabeNoPainel, desfazer, entrar, linha, linhas, pain
  */
 
 const CASA = 'households/casa1';
-const DESFEITO = 'O aviso volta para a caixa em instantes.';
+const DESFEITO = 'O aviso voltou para a caixa.';
 const mercado = {
   data: '2026-12-10', descricao: 'Mercado', valorCentavos: -5000, status: 'realizado', natureza: 'despesa', origem: 'manual', conta: 'corrente',
 };
@@ -263,7 +263,7 @@ test.describe('lançar', () => {
 });
 
 test.describe('descartar e ler de novo', () => {
-  test('o descartado sai em 30 dias exatos, e o Desfazer o devolve à leitura', async ({ page }) => {
+  test('o descartado sai em 30 dias exatos, e o Desfazer o devolve à caixa na hora', async ({ page }) => {
     await entrar(page, 'Ana');
     await abrirCaixa(page);
     await acao(page, 'Descartar', 'Loja te devolveu R$ 10,00').click();
@@ -275,10 +275,8 @@ test.describe('descartar e ler de novo', () => {
     await desfazer(page);
     await expect(barra(page)).toContainText(DESFEITO);
     await expect(barra(page).getByRole('button')).toHaveCount(0);
-    expect((await avisos()).estorno).toEqual({ ...estorno, status: 'nova' });
-    // A Cloud Function lê e devolve à caixa.
-    await gravarAviso('estorno', estorno);
     await expect(itens(page)).toHaveCount(2);
+    expect((await avisos()).estorno).toEqual(estorno);
     await expect(barra(page)).toBeEmpty({ timeout: 12_000 });
   });
 
@@ -291,8 +289,8 @@ test.describe('descartar e ler de novo', () => {
     await expect(paineis(page)).toHaveCount(0);
     await desfazer(page);
     await expect(barra(page)).toContainText(DESFEITO);
-    const { motivo: _, ...semMotivo } = semCartao;
-    expect((await avisos()).semCartao).toEqual({ ...semMotivo, status: 'nova' });
+    // O que faltava volta junto.
+    expect((await avisos()).semCartao).toEqual(semCartao);
   });
 
   test('ler de novo manda o aviso para a leitura, e o que ela lança aparece', async ({ page }) => {
@@ -374,7 +372,7 @@ test.describe('quando a gravação falha', () => {
     await context.setOffline(false);
     await desfazer.click();
     await expect(barra(page)).toContainText(DESFEITO);
-    expect((await avisos()).semCartao).toMatchObject({ status: 'nova' });
+    expect((await avisos()).semCartao).toEqual(semCartao);
   });
 
   test('a recusa do servidor é dita, e nada muda', async ({ page }) => {

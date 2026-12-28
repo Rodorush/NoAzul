@@ -191,10 +191,12 @@ service cloud.firestore {
     //   lote, com o caminho dele em lancamento, como a Cloud Function grava.
     // - Descartada: ignorada, com o motivo descartada e o expiraEm do TTL, 30
     //   dias depois do aviso, como a ignorada da Cloud Function.
+    // - Devolvida, no desfazer do descarte: a descartada volta a ser a
+    //   pendente que era, com o status e o motivo de antes, sem passar pela
+    //   Cloud Function, que poderia não a devolver à caixa.
     // - Lida de novo: a semCadastro, depois de o casal cadastrar o que
-    //   faltava, e a descartada, no desfazer, voltam a nova, e a Cloud
-    //   Function a lê. A lançada não volta: a leitura nova recriaria o que o
-    //   casal apagou.
+    //   faltava, volta a nova, e a Cloud Function a lê. A lançada não volta: a
+    //   leitura nova recriaria o que o casal apagou.
     function resolveCaptura(hid, id) {
       let antes = resource.data;
       let d = request.resource.data;
@@ -208,11 +210,21 @@ service cloud.firestore {
           && mudou.hasOnly(['status', 'motivo', 'expiraEm'])
           && d.motivo == 'descartada'
           && d.expiraEm == antes.postedAt + duration.value(30, 'd'))
-        || ((antes.status == 'semCadastro' || (antes.status == 'ignorada' && antes.get('motivo', null) == 'descartada'))
-          && d.status == 'nova'
+        || (antes.status == 'ignorada' && antes.get('motivo', null) == 'descartada'
+          && pendente(d)
           && mudou.hasOnly(['status', 'motivo', 'expiraEm'])
-          && !('motivo' in d)
-          && !('expiraEm' in d));
+          && !('expiraEm' in d)
+          && (!('motivo' in d) || (d.status == 'semCadastro' && motivoDePendente(d.motivo))))
+        || (antes.status == 'semCadastro' && d.status == 'nova'
+          && mudou.hasOnly(['status', 'motivo'])
+          && !('motivo' in d));
+    }
+
+    // O que faltou na captura semCadastro, com os valores que a Cloud Function
+    // grava. Os mesmos de casos/caixa-de-entrada.json, que o teste confere.
+    function motivoDePendente(motivo) {
+      return motivo in ['semCartao', 'cartaoAmbiguo', 'semConta', 'contaAmbigua', 'contaForaDoFluxo',
+        'contraContaAmbigua', 'semContaDinheiro', 'semCompra', 'falhaNaLeitura'];
     }
 
     // Lançamento do fluxo de caixa, com o valor em centavos e o sinal do lado

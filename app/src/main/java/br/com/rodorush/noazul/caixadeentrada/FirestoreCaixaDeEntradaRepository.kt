@@ -56,8 +56,17 @@ class FirestoreCaixaDeEntradaRepository(private val db: FirebaseFirestore) : Cai
         avisarFalha("descartar", capturas(hid).document(captura.id).update(mudanca), aoFalhar)
     }
 
+    override fun devolver(hid: String, captura: Pendente, aoFalhar: () -> Unit) {
+        val mudanca = mapOf(
+            STATUS to captura.status.valor,
+            MOTIVO to (captura.motivo?.valor ?: FieldValue.delete()),
+            EXPIRA_EM to FieldValue.delete(),
+        )
+        avisarFalha("devolver", capturas(hid).document(captura.id).update(mudanca), aoFalhar)
+    }
+
     override fun lerDeNovo(hid: String, id: String, aoFalhar: () -> Unit) {
-        val mudanca = mapOf(STATUS to NOVA, MOTIVO to FieldValue.delete(), EXPIRA_EM to FieldValue.delete())
+        val mudanca = mapOf(STATUS to NOVA, MOTIVO to FieldValue.delete())
         avisarFalha("lerDeNovo", capturas(hid).document(id).update(mudanca), aoFalhar)
     }
 

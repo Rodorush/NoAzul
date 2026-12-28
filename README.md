@@ -108,11 +108,11 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - O aviso do push que não vira lançamento sozinho: o que nenhum parser reconhece (`naoEntendida`), o da Carteira do Google sem o aviso do banco, que também fica `naoEntendida`, e o reconhecido que não acha a conta, o cartão, a compra do estorno, a outra conta do Pix da casa ou a conta Dinheiro do saque (`semCadastro`). O que falhou na leitura por mais de 1 hora também fica `semCadastro`. O da Carteira e o do Pix da casa saem sozinhos quando o aviso do banco que faltava chega. Uma faixa no topo do fluxo de caixa diz quantos esperam e leva à caixa. Sem aviso à espera, a faixa não aparece.
 - Cada aviso mostra o app, o dia e a hora, o título e o texto como chegaram e, no `semCadastro`, o que faltou, como "nenhum cartão ativo deste banco tem o final do aviso". O mais novo vem primeiro.
 - **Lançar:** abre o formulário do lançamento com o dia do aviso, o título como descrição e o texto no topo, para ler o valor. Vale receita, despesa, transferência ou compra no cartão, como no lançamento à mão. O lançamento e a saída do aviso da caixa sobem juntos. O lançamento fica manual e se edita e se apaga como os outros.
-- **Descartar:** para o aviso que não move dinheiro ou que já está lançado, com Desfazer. O descartado se apaga em 30 dias.
+- **Descartar:** para o aviso que não move dinheiro ou que já está lançado. O Desfazer o devolve à caixa na hora, como estava. O descartado se apaga em 30 dias.
 - **Ler de novo:** no aviso sem a conta ou o cartão, depois de cadastrar o que faltava, no estorno sem a compra, depois de lançá-la no fluxo de caixa, e no que falhou na leitura. A Cloud Function lê o aviso de novo e o lança, com a marca "push", ou marca a compra como estornada.
 - **No navegador:** a mesma caixa, com a mesma faixa e as mesmas três ações, num painel ao lado ou, na tela estreita, na tela toda. Lançado um aviso, a tela volta à caixa, para o próximo.
   - Cada ação espera a resposta do servidor. Se ela falha, a tela diz por quê, e o aviso continua na caixa.
-  - Ler de novo e o Desfazer do descarte tiram o aviso da tela até a Cloud Function o ler. O do Desfazer volta em instantes, e o lido de novo, se ainda faltar algo. A página diz isso.
+  - Ler de novo tira o aviso da tela até a Cloud Function o ler. Ele volta se ainda faltar algo, e a página diz isso.
   - O aviso resolvido em outro aparelho com o formulário aberto não é lançado outra vez.
   - O que falta cadastrar se cadastra em [Cadastros](#cadastros), no menu do topo.
 
@@ -548,7 +548,7 @@ O backend mora em `functions/`, com runtime `nodejs22`. O ponto de entrada é `f
 
 ### interpretarCaptura
 
-Roda a cada escrita numa captura e só segue quando a captura fica com o status `nova`: a gravação do coletor, a do `reprocessar`, a do "Ler de novo" e a do Desfazer do descarte na caixa de entrada, e nenhuma das dela. Numa transação (`functions/src/processar.ts`):
+Roda a cada escrita numa captura e só segue quando a captura fica com o status `nova`: a gravação do coletor, a do `reprocessar` e a do "Ler de novo" na caixa de entrada, e nenhuma das dela. Numa transação (`functions/src/processar.ts`):
 
 1. Relê a captura e para se ela já não está `nova`.
 2. **Repetição** (`functions/src/vizinhas.ts`): procura a captura do mesmo pacote, com o mesmo título e o mesmo texto, de até 10 s antes. Achando, grava `duplicada`, com `duplicadaDe`. No empate do instante, vale a de menor id, e as duas chegam à mesma resposta. Os 10 s separam a Carteira do Google, que repete o aviso em até 1,2 s, de dois Pix iguais de verdade, feitos com 25 s entre eles.
@@ -595,7 +595,8 @@ São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do ca
 **A captura que o casal resolve.** A `naoEntendida` e a `semCadastro` esperam na [Caixa de entrada](#caixa-de-entrada), e o app e a página as mudam só assim:
 - a lançada à mão fica `lancada`, com o `lancamento` em `transactions/cap-{id}` ou `purchases/cap-{id}`, de `origem: 'manual'`, gravado junto. O id é o mesmo que a Function daria, e a leitura nova não lança outro;
 - a descartada fica `ignorada`, com o motivo `descartada` e o `expiraEm`;
-- a `semCadastro` lida de novo, e a descartada no Desfazer, voltam a `nova`, sem o motivo e sem o `expiraEm`.
+- a descartada, no Desfazer, volta ao status e ao motivo de antes, sem o `expiraEm`. A Function não a lê de novo: ela poderia marcá-la como duplicada, por exemplo, e o aviso não voltaria à caixa;
+- a `semCadastro` lida de novo volta a `nova`, sem o motivo.
 
 **TTL.** A captura `ignorada`, a descartada pelo casal inclusive, e a `duplicada` levam o `expiraEm`, 30 dias depois do aviso, e o Firestore a apaga pela política de TTL do `firestore.indexes.json`. As outras ficam.
 
@@ -719,7 +720,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - **Login** pelo Firebase Authentication, com conta Google. O app não guarda senha.
 - **Regras do Firestore** em `firestore.rules`, testadas no emulador.
   - Só os membros leem a casa.
-  - O cliente cria captura no formato do coletor e em nome de quem grava, e ninguém apaga. A captura pendente, `naoEntendida` ou `semCadastro`, o membro resolve na caixa de entrada mudando só o status e os campos do resultado. A lançada à mão aponta para o lançamento ou a compra `cap-{id}` gravado no mesmo lote. A descartada leva o motivo `descartada` e o `expiraEm` de 30 dias depois do aviso. Só a `semCadastro` e a descartada voltam a `nova`. O texto do aviso não muda, e a lançada não volta.
+  - O cliente cria captura no formato do coletor e em nome de quem grava, e ninguém apaga. A captura pendente, `naoEntendida` ou `semCadastro`, o membro resolve na caixa de entrada mudando só o status e os campos do resultado. A lançada à mão aponta para o lançamento ou a compra `cap-{id}` gravado no mesmo lote. A descartada leva o motivo `descartada` e o `expiraEm` de 30 dias depois do aviso. A descartada volta a ser a pendente que era, e só a `semCadastro` volta a `nova`. O texto do aviso não muda, e a lançada não volta.
   - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que a marca do fluxo de caixa é booleana, que o cartão debita numa conta corrente do fluxo de caixa, o formato do banco e dos finais e que a subcategoria fica sob uma categoria de primeiro nível. O nome completo da pessoa é opcional, com até 100 caracteres. O uid dela só o admin grava.
   - Nos lançamentos, o membro cria, altera e apaga o manual, de receita, despesa ou transferência. A transferência manual tem as duas contas, diferentes, e a conta do lado do fluxo de caixa. No importado, muda só a categoria, e só o import o grava e o remove. No que veio do push, muda só a categoria, e o membro o apaga e o recria só com o id `cap-{captura}` de uma captura da casa, que é o Desfazer. A transferência do push volta com as duas contas, diferentes. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é do fluxo de caixa, que a categoria existe e que o vínculo com a recorrência aponta para uma recorrência da casa e não muda. O lançamento que já estava numa conta que saiu do fluxo continua se alterando, sem trocar de conta. O membro grava também a fatura do cartão, com o cartão da casa, a conta e o id `fatura-{cartão}-AAAA-MM`, e só a fatura tem o cartão.
   - Nas compras no cartão, o membro lê, cria, altera e apaga a que lançou à mão. A regra confere o cartão da casa, a data, a descrição, o valor inteiro e negativo, as parcelas de 1 a 48, com pelo menos um centavo cada, que a categoria existe e que o dia do estorno, opcional, não é de antes da compra. Na compra do push, o membro muda só a categoria e o estorno e a apaga, e a recria só com o id `cap-{captura}` de uma captura da casa, que é o Desfazer.

@@ -30,6 +30,10 @@ import {
 // da casa1.
 const CASA = 'households/casa1';
 
+/** O que falta na captura semCadastro, com os valores que o app, a página e a Cloud Function usam. */
+const { casos } = JSON.parse(readFileSync(new URL('../casos/caixa-de-entrada.json', import.meta.url), 'utf8'));
+const MOTIVOS = casos.find(({ esperado }) => esperado.motivos).esperado.motivos;
+
 let env;
 
 before(async () => {
@@ -393,6 +397,11 @@ function descartar(uid, id, extra = {}) {
   return updateDoc(doc(db(uid), C(id)), { status: 'ignorada', motivo: 'descartada', expiraEm: EXPIRA, ...extra });
 }
 
+/** Desfaz o descarte da captura `id` como `uid`: sai o prazo e volta o status, com os campos trocados por `extra`. */
+function devolver(uid, id, extra = {}) {
+  return updateDoc(doc(db(uid), C(id)), { status: 'naoEntendida', motivo: deleteField(), expiraEm: deleteField(), ...extra });
+}
+
 /** Volta a captura `id` a nova como `uid`, sem o motivo e sem o prazo, com os campos trocados por `extra`. */
 function lerDeNovo(uid, id, extra = {}) {
   return updateDoc(doc(db(uid), C(id)), { status: 'nova', motivo: deleteField(), expiraEm: deleteField(), ...extra });
@@ -446,22 +455,51 @@ describe('caixa de entrada', () => {
     await assertFails(descartar('ana', 'p-nao', { lancamento: 'transactions/cap-p-nao' }));
   });
 
-  test('a semCadastro e a descartada voltam a nova, sem o motivo e sem o prazo', async () => {
-    await assertSucceeds(lerDeNovo('ana', 'p-sem'));
-    await assertSucceeds(lerDeNovo('bia', 'p-desc'));
-    const desc = await getDoc(doc(db('ana'), C('p-desc')));
-    assert.equal(desc.get('status'), 'nova');
-    assert.equal(desc.get('expiraEm'), undefined);
+  test('a descartada volta a ser a pendente que era, sem o prazo', async () => {
+    await assertSucceeds(devolver('ana', 'p-desc'));
+    const nao = await getDoc(doc(db('ana'), C('p-desc')));
+    assert.equal(nao.get('status'), 'naoEntendida');
+    assert.equal(nao.get('motivo'), undefined);
+    assert.equal(nao.get('expiraEm'), undefined);
+    // Todo motivo que a Cloud Function grava volta, e o que o cliente não conhece volta sem ele.
+    for (const motivo of [...MOTIVOS, deleteField()]) {
+      await assertSucceeds(descartar('bia', 'p-sem'));
+      await assertSucceeds(devolver('bia', 'p-sem', { status: 'semCadastro', motivo }));
+    }
   });
 
-  test('só a semCadastro e a descartada voltam a nova, e sem o motivo e o prazo', async () => {
+  test('a devolução com outro status, outro motivo, o prazo ou campo a mais é negada', async () => {
+    for (const status of ['nova', 'lancada', 'duplicada']) {
+      await assertFails(devolver('ana', 'p-desc', { status }));
+    }
+    await assertFails(devolver('ana', 'p-desc', { motivo: 'semCartao' }));
+    await assertFails(devolver('ana', 'p-desc', { status: 'semCadastro', motivo: 'descartada' }));
+    await assertFails(devolver('ana', 'p-desc', { status: 'semCadastro', motivo: 1 }));
+    await assertFails(devolver('ana', 'p-desc', { expiraEm: EXPIRA }));
+    await assertFails(devolver('ana', 'p-desc', { texto: 'outro' }));
+  });
+
+  test('só a descartada se devolve', async () => {
+    for (const id of ['c0', 'p-lanc', 'p-prop', 'p-dup', 'p-sem']) {
+      await assertFails(devolver('ana', id));
+    }
+  });
+
+  test('a semCadastro volta a nova, sem o motivo', async () => {
+    await assertSucceeds(lerDeNovo('ana', 'p-sem'));
+    const sem = await getDoc(doc(db('ana'), C('p-sem')));
+    assert.equal(sem.get('status'), 'nova');
+    assert.equal(sem.get('motivo'), undefined);
+  });
+
+  test('só a semCadastro volta a nova, e sem o motivo', async () => {
     // A lançada recriaria o que o casal apagou.
     await assertFails(lerDeNovo('ana', 'p-lanc'));
     await assertFails(lerDeNovo('ana', 'p-nao'));
     await assertFails(lerDeNovo('ana', 'p-prop'));
     await assertFails(lerDeNovo('ana', 'p-dup'));
     await assertFails(lerDeNovo('ana', 'p-sem', { motivo: 'semCartao' }));
-    await assertFails(lerDeNovo('ana', 'p-desc', { expiraEm: EXPIRA }));
+    await assertFails(lerDeNovo('ana', 'p-desc'));
     await assertFails(lerDeNovo('ana', 'p-sem', { texto: 'outro' }));
   });
 
@@ -477,8 +515,10 @@ describe('caixa de entrada', () => {
   test('quem não é membro e o anônimo não resolvem a captura', async () => {
     await assertFails(descartar('caio', 'p-nao'));
     await assertFails(lerDeNovo('caio', 'p-sem'));
+    await assertFails(devolver('caio', 'p-desc'));
     await assertFails(descartar(undefined, 'p-nao'));
     await assertFails(lerDeNovo(undefined, 'p-sem'));
+    await assertFails(devolver(undefined, 'p-desc'));
   });
 });
 

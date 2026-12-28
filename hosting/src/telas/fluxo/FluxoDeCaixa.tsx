@@ -148,10 +148,11 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
     abrir({ tipo: 'formulario', id: idDoLancamento(aviso), abertoCom, aviso });
   };
 
-  const descartarAviso = ({ id }: Pendente) => {
-    const desfazer = () => gravacao.devolverAviso(id);
+  const descartarAviso = (aviso: Pendente) => {
+    const { id } = aviso;
+    const desfazer = () => gravacao.devolverAviso(aviso);
     pedir(id, 'descartar', DO_AVISO, () => gravacao.descartarAviso(id), () =>
-      avisos.informar('Aviso descartado.', { alvo: DO_AVISO, desfazer, desfeito: 'O aviso volta para a caixa em instantes.' }),
+      avisos.informar('Aviso descartado.', { alvo: DO_AVISO, desfazer, desfeito: 'O aviso voltou para a caixa.' }),
     );
   };
 

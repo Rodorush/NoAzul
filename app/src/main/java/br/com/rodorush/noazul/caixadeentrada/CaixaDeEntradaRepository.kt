@@ -31,8 +31,14 @@ interface CaixaDeEntradaRepository {
     fun descartar(hid: String, captura: Pendente, aoFalhar: () -> Unit)
 
     /**
-     * Volta a captura [id] a `nova`, e a Cloud Function a lê de novo. Vale para a semCadastro, depois de
-     * o casal cadastrar o que faltava, e para a descartada, no desfazer.
+     * Desfaz o descarte da [captura], que volta à caixa com o status e o motivo que ela tem. A Cloud
+     * Function não a lê de novo.
+     */
+    fun devolver(hid: String, captura: Pendente, aoFalhar: () -> Unit)
+
+    /**
+     * Volta a captura [id], semCadastro, a `nova`, e a Cloud Function a lê de novo. É para depois de o
+     * casal cadastrar o que faltava.
      */
     fun lerDeNovo(hid: String, id: String, aoFalhar: () -> Unit)
 }
