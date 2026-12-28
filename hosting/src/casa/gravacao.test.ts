@@ -131,6 +131,28 @@ describe('salvar', () => {
     await gravacao.salvar(compra({ origem: 'captura', categoria: null }), false);
     expect(documentos.get(K1)).toEqual({ intocado: true, categoria: 'APAGAR', estornadaEm: 'APAGAR' });
   });
+
+  test('o estorno que o aviso do banco marcou com o formulário aberto continua', async () => {
+    const doPush = compra({ origem: 'captura', categoria: null });
+    documentos.set(K1, { intocado: true, estornadaEm: '2026-12-12' });
+    await gravacao.salvar(compra({ origem: 'captura' }), false, doPush);
+    expect(documentos.get(K1)).toEqual({ intocado: true, categoria: 'casa', estornadaEm: '2026-12-12' });
+
+    const { id: _, captura: __, ...camposDaLoja } = loja;
+    documentos.set(K1, { ...camposDaLoja, estornadaEm: '2026-12-12' });
+    await gravacao.salvar(compra({ descricao: 'Loja nova' }), false, compra());
+    expect(documentos.get(K1)).toEqual({ ...camposDaLoja, descricao: 'Loja nova', estornadaEm: '2026-12-12' });
+  });
+
+  test('o estorno que o casal marcou, mudou ou tirou no formulário vale sobre o do servidor', async () => {
+    const semEstorno = compra({ origem: 'captura' });
+    const estornada = compra({ origem: 'captura', estornadaEm: '2026-12-12' });
+    documentos.set(K1, { estornadaEm: '2026-12-12' });
+    await gravacao.salvar(compra({ origem: 'captura', estornadaEm: '2026-12-11' }), false, semEstorno);
+    expect(documentos.get(K1)).toEqual({ categoria: 'casa', estornadaEm: '2026-12-11' });
+    await gravacao.salvar(semEstorno, false, estornada);
+    expect(documentos.get(K1)).toEqual({ categoria: 'casa', estornadaEm: 'APAGAR' });
+  });
 });
 
 test('categorizar grava só a categoria, e não troca a que já houver', async () => {

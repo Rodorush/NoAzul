@@ -373,6 +373,20 @@ test.describe('a fatura', () => {
     expect(page.url()).toBe('http://127.0.0.1:5000/');
   });
 
+  test('o estorno que o aviso do banco marca com o formulário aberto continua ao salvar a categoria', async ({ page }) => {
+    const doPush = { ...loja, descricao: 'Farmácia', origem: 'captura', captura: 'x2' };
+    await gravar(`${CASA}/purchases/cap-x2`, doPush);
+    await entrar(page, 'Ana');
+    await abrir(page, 'Fatura Azul');
+    await painel(page).getByRole('button', { name: 'Farmácia' }).click();
+    await gravar(`${CASA}/purchases/cap-x2`, { ...doPush, estornadaEm: '2026-12-10' });
+    await passarOToqueDuplo(page);
+    await preencher(page, { Categoria: 'casa' });
+    await botao(page, 'Salvar').click();
+    await expect(paineis(page)).toHaveCount(1);
+    expect((await compras())['cap-x2']).toEqual({ ...doPush, categoria: 'casa', estornadaEm: '2026-12-10' });
+  });
+
   test('o estorno risca a compra, ou vira crédito quando a fatura já fechou', async ({ page }) => {
     const doPush = { ...loja, data: '2026-11-18', descricao: 'Farmácia', origem: 'captura', captura: 'x2' };
     await gravar(`${CASA}/purchases/cap-x2`, doPush);

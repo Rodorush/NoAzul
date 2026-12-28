@@ -56,8 +56,10 @@ export type Gravacao = {
    * Grava o [item] inteiro ou, no que veio do push e da planilha, só o que o casal muda.
    *
    * @param novo o item pode não existir ainda. Sem isso, o que foi apagado em outro aparelho não volta.
+   * @param aoAbrir como o item estava quando o formulário abriu. O estorno que não mudou desde lá fica como está no
+   * servidor: o aviso do banco pode tê-lo marcado nesse meio-tempo, e nada o marcaria de novo.
    */
-  salvar: (item: Item, novo: boolean) => Promise<Resultado>;
+  salvar: (item: Item, novo: boolean, aoAbrir?: Item | null) => Promise<Resultado>;
   /** Grava só a [categoria] do [item]. O que já ganhou uma, como em outro aparelho, fica como está. */
   categorizar: (item: Item, categoria: string) => Promise<Resultado>;
   /** Apaga o [item]. O que já não existe conta como apagado. */
@@ -160,9 +162,10 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
 
   return {
     novoId: () => doc(colecao('lancamentos')).id,
-    salvar: (item, novo) =>
-      transacao(refDe(item), (t, gravado) => {
+    salvar: (doFormulario, novo, aoAbrir = null) =>
+      transacao(refDe(doFormulario), (t, gravado) => {
         if (!gravado.exists() && !novo) return 'sumiu';
+        const item = comOEstornoDoServidor(doFormulario, aoAbrir, gravado);
         const { origem, categoria } = item.valor;
         if (origem === 'manual') t.set(gravado.ref, documentoDe(item));
         else if (item.parte === 'lancamentos') t.update(gravado.ref, { categoria: categoria ?? deleteField() });
@@ -321,6 +324,13 @@ async function lerAgora<T>(ler: () => Promise<T>): Promise<T> {
 /** Os [campos] de uma alteração, em que o `null` tira o campo do documento. */
 function semNulos(campos: ReturnType<typeof camposDoCadastro>) {
   return Object.fromEntries(Object.entries(campos).map(([campo, valor]) => [campo, valor ?? deleteField()]));
+}
+
+/** O [item] com o estorno que está em [gravado], se o formulário não mexeu nele desde que abriu com [aoAbrir]. */
+function comOEstornoDoServidor(item: Item, aoAbrir: Item | null, gravado: DocumentSnapshot): Item {
+  if (item.parte !== 'compras' || aoAbrir?.parte !== 'compras') return item;
+  if (item.valor.estornadaEm !== aoAbrir.valor.estornadaEm) return item;
+  return { parte: 'compras', valor: { ...item.valor, estornadaEm: (gravado.get('estornadaEm') ?? null) as Dia | null } };
 }
 
 function documentoDe(item: Item): Documento {

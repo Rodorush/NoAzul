@@ -108,7 +108,7 @@ export function Formulario(props: Props) {
     const item = itemEm(agora);
     const erro = erroDe(item, original, casa, agora);
     if (erro !== null) return recusar(erro);
-    enviar('salvar', alvo, () => (aviso ? gravacao.lancarAviso(aviso.id, item) : gravacao.salvar(item, novo)));
+    enviar('salvar', alvo, () => (aviso ? gravacao.lancarAviso(aviso.id, item) : gravacao.salvar(item, novo, aoAbrir)));
   };
 
   const apagar = () => {
