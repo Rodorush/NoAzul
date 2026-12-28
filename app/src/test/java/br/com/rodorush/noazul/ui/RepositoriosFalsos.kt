@@ -60,7 +60,6 @@ internal class LancamentoRepositoryFalso : LancamentoRepository {
     val cortes = mutableListOf<Pair<String, LocalDate>>()
     val salvos = mutableListOf<Pair<String, Lancamento>>()
     val apagados = mutableListOf<Pair<String, String>>()
-    /** O que cada troca gravou e apagou, na ordem. */
 
     /** As baixas pedidas e as desfeitas: a casa, o previsto e o lançamento do aviso. */
     val baixas = mutableListOf<Triple<String, Lancamento, Lancamento>>()

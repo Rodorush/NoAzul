@@ -96,17 +96,16 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
         val refDoPrevisto = colecao(hid).document(previsto.id)
         val refDoAviso = colecao(hid).document(doBanco.id)
         val pago = comBaixa(previsto, doBanco)
-        db.runTransaction<Boolean> { t ->
+        db.runTransaction<PassoDaBaixa> { t ->
             // Na transação, toda leitura vem antes da primeira escrita.
-            val gravado = lancamentoDe(t.get(refDoPrevisto))
-            // Sem o do aviso, a tentativa anterior pode ter gravado sem a resposta chegar aqui.
-            if (!t.get(refDoAviso).exists()) return@runTransaction gravado == pago
-            if (gravado?.status != StatusLancamento.PREVISTO) return@runTransaction false
-            t.set(refDoPrevisto, camposDoLancamento(pago))
-            t.delete(refDoAviso)
-            true
-        }.addOnSuccessListener { feita ->
-            aoTerminar(if (feita) null else FalhaNaBaixa.MUDOU)
+            val passo = passoDaBaixa(lancamentoDe(t.get(refDoPrevisto)), t.get(refDoAviso).exists(), pago)
+            if (passo == PassoDaBaixa.GRAVAR) {
+                t.set(refDoPrevisto, camposDoLancamento(pago))
+                t.delete(refDoAviso)
+            }
+            passo
+        }.addOnSuccessListener { passo ->
+            aoTerminar(if (passo == PassoDaBaixa.MUDOU) FalhaNaBaixa.MUDOU else null)
         }.addOnFailureListener { e ->
             Log.w(TAG, "darBaixa: falhou (${e::class.java.simpleName}, ${codigo(e)})")
             val semConexao = (e as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.UNAVAILABLE

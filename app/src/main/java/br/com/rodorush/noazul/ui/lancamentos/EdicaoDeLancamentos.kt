@@ -33,8 +33,10 @@ internal class EdicaoDeLancamentos(
     /** Devolve o último apagado, ou o previsto e o lançamento da última baixa, na casa de onde saiu. */
     private var desfazerUltimo: (() -> Unit)? = null
 
-    /** Os ids dos lançamentos do aviso com a baixa a caminho do servidor. */
-    private val emBaixa = mutableSetOf<String>()
+    private val _emBaixa = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Os ids do previsto e do lançamento do aviso de cada baixa a caminho do servidor. */
+    val emBaixa: StateFlow<Set<String>> = _emBaixa.asStateFlow()
 
     fun avisar(aviso: AvisoLancamentos) {
         _aviso.value = aviso
@@ -107,9 +109,11 @@ internal class EdicaoDeLancamentos(
      * segundo pedido da mesma baixa, com o primeiro a caminho, não vale.
      */
     fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento) {
-        if (!emBaixa.add(doBanco.id)) return
+        val dela = setOf(previsto.id, doBanco.id)
+        if (_emBaixa.value.any { it in dela }) return
+        _emBaixa.value += dela
         repositorio.darBaixa(hid, previsto, doBanco) { falha ->
-            emBaixa -= doBanco.id
+            _emBaixa.value -= dela
             if (falha == null) {
                 desfazerUltimo = { repositorio.desfazerBaixa(hid, previsto, doBanco) { avisar(AvisoLancamentos.FalhaAoSalvar) } }
                 avisar(AvisoLancamentos.BaixaDada(previsto))

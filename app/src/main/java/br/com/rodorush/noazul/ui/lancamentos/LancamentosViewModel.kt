@@ -163,6 +163,9 @@ class LancamentosViewModel(
     private val edicao = EdicaoDeLancamentos(repositorio, compras, hoje)
     val aviso: StateFlow<AvisoLancamentos?> = edicao.aviso
 
+    /** Os ids das duas linhas de cada baixa que espera o servidor: até ele responder, nada muda nelas. */
+    val emBaixa: StateFlow<Set<String>> = edicao.emBaixa
+
     /** A conta do último [EstadoLancamentos.Pronto] emitido. */
     private var uidDoPronto: String? = null
 

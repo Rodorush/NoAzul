@@ -48,16 +48,20 @@ internal const val SUGESTOES_PARA_ACEITAR_TODAS = 2
 @Composable
 internal fun BotaoSugestao(categoria: String, onAceitar: () -> Unit) {
     val descricao = stringResource(R.string.sugestao_aceitar, categoria)
-    Chip(stringResource(R.string.sugestao_categoria, categoria), Modifier.semantics { contentDescription = descricao }, onAceitar)
+    Chip(stringResource(R.string.sugestao_categoria, categoria), Modifier.semantics { contentDescription = descricao }, onClick = onAceitar)
 }
 
-/** O [previsto] em que o lançamento do aviso do banco pode dar baixa, "Dar baixa em Luz de 12/01?", num botão que a dá. */
+/**
+ * O [previsto] em que o lançamento do aviso do banco pode dar baixa, "Dar baixa em Luz de 12/01?", num botão que a dá.
+ *
+ * @param enabled `false` enquanto a baixa espera o servidor.
+ */
 @Composable
-internal fun BotaoBaixa(previsto: Lancamento, onDarBaixa: () -> Unit) =
-    Chip(stringResource(R.string.baixa_sugerida, previsto.descricao, previsto.data.format(FORMATO_DIA)), onClick = onDarBaixa)
+internal fun BotaoBaixa(previsto: Lancamento, enabled: Boolean, onDarBaixa: () -> Unit) =
+    Chip(stringResource(R.string.baixa_sugerida, previsto.descricao, previsto.data.format(FORMATO_DIA)), enabled = enabled, onClick = onDarBaixa)
 
 @Composable
-private fun Chip(texto: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun Chip(texto: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val toque = LocalToqueDuplo.current
     SuggestionChip(
         onClick = {
@@ -67,6 +71,7 @@ private fun Chip(texto: String, modifier: Modifier = Modifier, onClick: () -> Un
         // A margem afasta da borda o texto que quebra em duas linhas, como nas compras da fatura.
         label = { Text(texto, Modifier.padding(vertical = 4.dp)) },
         modifier = modifier,
+        enabled = enabled,
     )
 }
 

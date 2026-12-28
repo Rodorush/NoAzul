@@ -121,6 +121,7 @@ fun LancamentosRota(
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val aviso by viewModel.aviso.collectAsStateWithLifecycle()
+    val emBaixa by viewModel.emBaixa.collectAsStateWithLifecycle()
     LancamentosScreen(
         estado = estado,
         aviso = aviso,
@@ -136,6 +137,7 @@ fun LancamentosRota(
         onSalvar = viewModel::salvar,
         onRealizar = { viewModel.realizar(it) },
         onDarBaixa = viewModel::darBaixa,
+        emBaixa = emBaixa,
         onConferir = { viewModel.conferir(it) },
         onConferirConta = { conta, saldo -> viewModel.conferirConta(conta, saldo) },
         onApagar = viewModel::apagar,
@@ -171,6 +173,7 @@ fun LancamentosRota(
  * @param onEscolherConta mostra só a conta do id, ou o total, com `null`.
  * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
  * @param onDarBaixa paga com o lançamento do aviso do banco o previsto que o app aponta para ele.
+ * @param emBaixa os ids das linhas que esperam o servidor por uma baixa: elas não se tocam até ele responder.
  * @param onConferir grava as âncoras para o saldo de cada conta no banco, pelo id, em centavos, com
  * sinal.
  * @param onConferirConta grava só a âncora da conta do id, para o saldo dela no banco, em centavos, com
@@ -201,6 +204,7 @@ fun LancamentosScreen(
     onSalvar: (Lancamento) -> ErroLancamento?,
     onRealizar: (Lancamento) -> Unit,
     onDarBaixa: (Lancamento) -> Unit,
+    emBaixa: Set<String>,
     onConferir: (Map<String, Long>) -> Unit,
     onConferirConta: (String, Long) -> Unit,
     onApagar: (Lancamento) -> Unit,
@@ -287,6 +291,7 @@ fun LancamentosScreen(
                         onFatura = { faturaAberta = it },
                         onRealizar = onRealizar,
                         onDarBaixa = onDarBaixa,
+                        emBaixa = emBaixa,
                         onAceitarSugestoes = onAceitarSugestoes,
                     )
                 }
@@ -772,6 +777,7 @@ private fun ListaLancamentos(
     onFatura: (String) -> Unit,
     onRealizar: (Lancamento) -> Unit,
     onDarBaixa: (Lancamento) -> Unit,
+    emBaixa: Set<String>,
     onAceitarSugestoes: (List<Lancamento>) -> Unit,
 ) {
     val fluxo = pronto.fluxo
@@ -815,6 +821,7 @@ private fun ListaLancamentos(
         items(fluxo.linhas, key = { it.lancamento.id }) { linha ->
             val l = linha.lancamento
             val ehPrevisto = l.status == StatusLancamento.PREVISTO
+            val livre = l.id !in emBaixa
             val fatura = faturas[l.id]?.takeIf { l.cartao != null }
             val detalhe = listOfNotNull(
                 l.data.format(FORMATO_DIA),
@@ -839,7 +846,7 @@ private fun ListaLancamentos(
                 supportingContent = {
                     Column {
                         Text(detalhe)
-                        pronto.baixas[l.id]?.let { BotaoBaixa(it) { onDarBaixa(l) } }
+                        pronto.baixas[l.id]?.let { BotaoBaixa(it, enabled = livre) { onDarBaixa(l) } }
                         sugerida?.let { BotaoSugestao(it) { onAceitarSugestoes(listOf(l)) } }
                     }
                 },
@@ -853,10 +860,13 @@ private fun ListaLancamentos(
                         }
                         // A fatura que os estornos zeraram não tem o que pagar, e a projetada ainda é estimativa.
                         if (ehPrevisto && l.origem == Origem.MANUAL && l.valorCentavos != 0L && fatura?.projecao == null) {
-                            IconButton(onClick = {
-                                toque.mudou()
-                                onRealizar(l)
-                            }) {
+                            IconButton(
+                                onClick = {
+                                    toque.mudou()
+                                    onRealizar(l)
+                                },
+                                enabled = livre,
+                            ) {
                                 Icon(painterResource(R.drawable.ic_realizar), stringResource(R.string.lancamentos_realizar))
                             }
                         }
@@ -867,7 +877,7 @@ private fun ListaLancamentos(
                 } else {
                     ListItemDefaults.colors()
                 },
-                modifier = Modifier.clickable { if (fatura != null) onFatura(l.id) else onEditar(l.id) },
+                modifier = Modifier.clickable(enabled = livre) { if (fatura != null) onFatura(l.id) else onEditar(l.id) },
             )
         }
     }
@@ -960,6 +970,7 @@ private fun LancamentosScreenPreview() {
             onSalvar = { null },
             onRealizar = {},
             onDarBaixa = {},
+            emBaixa = emptySet(),
             onConferir = {},
             onConferirConta = { _, _ -> },
             onApagar = {},

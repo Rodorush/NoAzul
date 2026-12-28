@@ -43,6 +43,22 @@ fun comBaixa(previsto: Lancamento, doBanco: Lancamento): Lancamento = previsto.c
     valorConfirmado = false,
 )
 
+/** O que a baixa faz com o que está no servidor na hora dela. */
+enum class PassoDaBaixa { GRAVAR, JA_FEITA, MUDOU }
+
+/**
+ * O passo da baixa que deixa o previsto como [pago]. Só o que ainda está previsto se paga.
+ *
+ * @param gravado o previsto como está no servidor, ou `null` se foi apagado.
+ * @param avisoExiste se o lançamento do aviso ainda está lá. Sem ele, com o previsto já como [pago], uma tentativa
+ * anterior gravou sem a resposta chegar.
+ */
+fun passoDaBaixa(gravado: Lancamento?, avisoExiste: Boolean, pago: Lancamento): PassoDaBaixa = when {
+    !avisoExiste && gravado == pago -> PassoDaBaixa.JA_FEITA
+    avisoExiste && gravado?.status == StatusLancamento.PREVISTO -> PassoDaBaixa.GRAVAR
+    else -> PassoDaBaixa.MUDOU
+}
+
 private data class Par(val doBanco: Lancamento, val previsto: Lancamento, val dias: Long, val diferenca: Long)
 
 private fun parDe(doBanco: Lancamento, previsto: Lancamento): Par? {

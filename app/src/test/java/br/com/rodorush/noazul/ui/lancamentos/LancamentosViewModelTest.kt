@@ -364,7 +364,9 @@ class LancamentosViewModelTest {
         viewModel.darBaixa(avisoDaLuz)
         assertEquals(listOf(Triple("casa1", luzDeJaneiro, avisoDaLuz)), repositorio.baixas)
         assertNull(viewModel.aviso.value)
+        assertEquals(setOf("luz", "cap-x9"), viewModel.emBaixa.value)
         repositorio.respostasDasBaixas.single()(null)
+        assertTrue(viewModel.emBaixa.value.isEmpty())
         assertEquals(AvisoLancamentos.BaixaDada(luzDeJaneiro), viewModel.aviso.value)
 
         viewModel.desfazer()
