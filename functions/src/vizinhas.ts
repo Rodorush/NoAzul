@@ -31,6 +31,8 @@ export interface Vizinha {
   postedAtMs: number;
   status: string;
   duplicadaDe?: string;
+  /** O documento que ela lançou, marcou ou pagou, como `transactions/{id}`. */
+  lancamento?: string;
 }
 
 /** Se [a] veio antes de [b]: vence o instante menor e, no empate, o id menor. */
@@ -103,7 +105,7 @@ function temCarteira(idBanco: string, vizinhas: Vizinha[], exceto?: string): boo
  * mesmo app não conta, mas a duplicada do aviso de outro banco conta: no Pix entre contas da casa, o Pix
  * enviado pode ficar como duplicado da entrada, que a Carteira não repete.
  */
-function contaOperacao(b: Vizinha, vizinhas: Vizinha[]): boolean {
+export function contaOperacao(b: Vizinha, vizinhas: Vizinha[]): boolean {
   return b.status !== 'duplicada' || vizinhas.some((o) => o.id === b.duplicadaDe && o.pacote !== b.pacote);
 }
 

@@ -69,6 +69,7 @@ function vizinhaDe(d: FirebaseFirestore.QueryDocumentSnapshot): Vizinha {
     postedAtMs: (d.get('postedAt') as Timestamp).toMillis(),
     status: String(d.get('status')),
     duplicadaDe: d.get('duplicadaDe') as string | undefined,
+    lancamento: d.get('lancamento') as string | undefined,
   };
 }
 
@@ -242,8 +243,8 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
     let pix = destinoDoPix(esta, banco, aviso, vizinhas, pessoas, contas);
     if (pix?.tipo === 'jaLancada') {
       // O par lançado como receita ou despesa, de antes de a pessoa ter o nome completo, só conta o lado
-      // dele: este lança o seu. O que o casal apagou não volta.
-      const doPar = await tx.get(casa.collection('transactions').doc(`cap-${pix.par.id}`));
+      // dele: este lança o seu. O que o casal apagou não volta. O par pode ter pago um previsto, em vez de lançar.
+      const doPar = await tx.get(db.doc(`${casa.path}/${pix.par.lancamento ?? `transactions/cap-${pix.par.id}`}`));
       if (!doPar.exists || doPar.get('natureza') === 'transferencia') {
         tx.update(ref, resultado({ status: 'duplicada', duplicadaDe: pix.par.id, expiraEm }));
         return { status: 'duplicada', par: pix.par.id, ...absorverCarteira() };

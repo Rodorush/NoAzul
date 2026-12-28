@@ -20,6 +20,12 @@ describe('previsto do aviso', () => {
     assert.equal(achado([]), undefined);
   });
 
+  test('a entrada paga a receita prevista, como o salário, e não a despesa', () => {
+    const salario = previsto('salario', { natureza: 'receita' });
+    assert.equal(previstoDoAviso([salario, previsto('luz')], 'nu', 'receita', DIA)?.id, 'salario');
+    assert.equal(previstoDoAviso([previsto('luz')], 'nu', 'receita', DIA), null);
+  });
+
   test('o da planilha não muda', () => {
     assert.equal(achado([previsto('luz', { origem: 'import' })]), undefined);
   });

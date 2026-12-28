@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { CARTEIRA } from '../bancos.js';
 import { classificar } from '../classificar.js';
 import { JANELA_PIX_MS } from '../transferencia.js';
-import { parDaCarteira, repeticaoDe, valorDoAviso, type Vizinha } from '../vizinhas.js';
+import { contaOperacao, parDaCarteira, repeticaoDe, valorDoAviso, type Vizinha } from '../vizinhas.js';
 
 const ARQUIVO = path.resolve(process.cwd(), '..', 'dados-reais', 'capturas.json');
 const SEM_ARQUIVO = !existsSync(ARQUIVO) && 'sem dados-reais/capturas.json';
@@ -78,7 +78,7 @@ test('nas capturas reais, o aviso da Carteira do Google acha o do banco, quando 
   const perdidas = semPar.filter((w) => {
     const r = classificar(w);
     return r.status === 'carteira' && vizinhas.some((b) =>
-      b.status !== 'duplicada' && !comCarteira.has(b.id) && valorDoAviso(b) === r.valorCentavos
+      contaOperacao(b, vizinhas) && !comCarteira.has(b.id) && valorDoAviso(b) === r.valorCentavos
       && Math.abs(b.postedAtMs - w.postedAtMs) <= PERTO_MS);
   });
   assert.deepEqual(perdidas.map((w) => w.id), [], 'avisos da Carteira que não acharam o do banco');

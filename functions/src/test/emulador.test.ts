@@ -344,6 +344,16 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
       assert.equal((await interpretada('px-e2', nubankRecebe(base + 1_000, '66,00'))).status, 'lancada');
       assert.equal((await lancamentoDe('px-e2'))?.natureza, 'receita');
     });
+
+    test('nem o par que pagou um previsto de despesa', async () => {
+      const base = INSTANTE + 34_200_000;
+      await casa.collection('transactions').doc('mesada').set({
+        data: '2026-12-16', descricao: 'Mesada', valorCentavos: -6900, status: 'realizado', natureza: 'despesa', origem: 'manual', conta: 'brad',
+      });
+      await casa.collection('captures').doc('px-f1').set({ ...bradescoEnvia(base, '69,00'), status: 'lancada', lancamento: 'transactions/mesada' });
+      assert.equal((await interpretada('px-f2', nubankRecebe(base + 1_000, '69,00'))).status, 'lancada');
+      assert.equal((await lancamentoDe('px-f2'))?.natureza, 'receita');
+    });
   });
 
   describe('estorno do Mercado Pago', () => {
