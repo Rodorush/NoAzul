@@ -9,8 +9,8 @@ Retrato de 28/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - Login Google ativo, com o cadastro de contas novas fechado. O Authentication tem 1 conta, a do usuário.
   - App Android `br.com.rodorush.noazul` com o SHA-1 da chave de debug desta máquina.
   - Firestore `(default)` em `southamerica-east1`. Só os membros leem a casa, o cliente cria captura, o membro resolve a pendente na caixa de entrada, e o membro cria e altera os cadastros, as recorrências, os lançamentos manuais, transferência e fatura do cartão incluídas, as compras manuais no cartão e as âncoras, uma por conta por dia e a do caixa todo. No que veio do push ou da planilha, o cliente muda só a categoria e, na compra, o estorno.
-  - As regras publicadas são as de antes do C7: recusam o `valorConfirmado`, e o app e a página novos dependem dele. O TTL das capturas é o do `firestore.indexes.json`.
-  - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`, na versão de antes do C7: sem a baixa no previsto, sem a espera de 5 min da Carteira e sem o Pix da XP. O Artifact Registry da região apaga as imagens com mais de 1 dia.
+  - As regras publicadas são as do `firestore.rules`, e o TTL das capturas é o do `firestore.indexes.json`.
+  - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`. O Artifact Registry da região apaga as imagens com mais de 1 dia.
   - A casa do casal existe, com o usuário como único membro.
   - Os cadastros da casa têm os dados reais do casal, com uma conta de investimento por caixinha da Nubank. No fluxo de caixa estão as 5 contas correntes, com a Dinheiro, e 1 das 4 caixinhas, que o casal marcou no app (medido em 27/12/2026). A pessoa do usuário está ligada ao uid dele. A outra pessoa da casa não tem login, e os avisos de todos os bancos chegam pelo celular do usuário.
   - A casa tem o histórico importado da planilha, com 302 lançamentos sem conta e sem categoria, 14 recorrências, 18 previstos, 4 lançamentos do push e 58 compras no cartão, todas do push. Nenhum lançamento tem categoria, só 2 compras têm, e há 4 categorias cadastradas. Nenhum previsto está marcado como confirmado. As 6 contas do fluxo de caixa têm conferência de 27/12 (medido em 28/12/2026).
@@ -42,10 +42,10 @@ Retrato de 28/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - Os relatórios do mês (`relatorio/`, `ui/relatorios/`), abertos pela tela inicial e pelo fluxo de caixa: o saldo real e o projetado no fim do mês, as receitas, as despesas e a sobra, e cada categoria com as subcategorias, o mês a mês e os lançamentos.
   - O segundo toque de um toque duplo não vale quando o primeiro mudou a tela (`ui/comum/ToqueDuplo.kt`).
   - A demonstração do build debug (`app/src/debug/`): o app com uma casa inventada, em memória, de onde saem as capturas de tela do README. Nela, lançar, categorizar e conferir funcionam até ela fechar, sem tocar na casa do casal.
-  - No celular do usuário, um build do C3 está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago, Bradesco, XP e Carteira do Google.
+  - No celular do usuário, o build debug do C7 está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago, Bradesco, XP e Carteira do Google.
   - No OnePlus 5 de teste (Android 10, sem app de banco), onde rodam os testes instrumentados, o build debug tem acesso e bateria liberados.
   - Versões: AGP 9.5.3, Kotlin 2.5.0, Gradle 9.6.0, `compileSdk` 37, `targetSdk` 35 e `minSdk` 28.
-- **Página web:** em `hosting/`, no ar em https://no-azul-rodorush.web.app, na versão de antes do C7, com o app web "No Azul web" registrado no projeto. Faz o login com Google pela janela, busca a casa e mostra o fluxo de caixa do mês: as contas com o saldo de hoje no banco, o aviso do menor saldo, a lista e a fatura. Lança, edita, apaga com Desfazer e marca como realizado o manual, grava o valor do banco na fatura e marca o estorno da compra. A caixa de entrada lança, descarta com Desfazer e manda ler de novo o aviso do banco. A conferência grava os saldos do banco, de todas as contas ou de uma só, com as mesmas âncoras do app. A categoria sugerida se aceita na lista, na fatura e no formulário, e os lugares já usados completam a descrição do lançamento novo. O lançamento do push dá baixa num previsto parecido, como no app. Um menu no topo leva aos relatórios, com o saldo real e o projetado, as receitas e as despesas do mês por categoria, a média dos meses anteriores e os lançamentos de cada uma, às recorrências, que se criam, se mudam e se arquivam como no app, e aos cadastros de pessoas, contas, cartões e categorias, com as recusas do app. O previsto das recorrências nasce com a página aberta em qualquer tela.
+- **Página web:** em `hosting/`, no ar em https://no-azul-rodorush.web.app, com o app web "No Azul web" registrado no projeto. Faz o login com Google pela janela, busca a casa e mostra o fluxo de caixa do mês: as contas com o saldo de hoje no banco, o aviso do menor saldo, a lista e a fatura. Lança, edita, apaga com Desfazer e marca como realizado o manual, grava o valor do banco na fatura e marca o estorno da compra. A caixa de entrada lança, descarta com Desfazer e manda ler de novo o aviso do banco. A conferência grava os saldos do banco, de todas as contas ou de uma só, com as mesmas âncoras do app. A categoria sugerida se aceita na lista, na fatura e no formulário, e os lugares já usados completam a descrição do lançamento novo. O lançamento do push dá baixa num previsto parecido, como no app. Um menu no topo leva aos relatórios, com o saldo real e o projetado, as receitas e as despesas do mês por categoria, a média dos meses anteriores e os lançamentos de cada uma, às recorrências, que se criam, se mudam e se arquivam como no app, e aos cadastros de pessoas, contas, cartões e categorias, com as recusas do app. O previsto das recorrências nasce com a página aberta em qualquer tela.
   - A casa vem por uma escuta por coleção inteira (`hosting/src/casa/`), com tudo na memória, menos as capturas: delas só vêm as que esperam na caixa de entrada. A gravação é por transação (`hosting/src/casa/gravacao.ts`), com o id do item nascido no formulário.
   - As regras do saldo, do fluxo do mês, do menor saldo, da conferência, das faturas, da projeção delas, do lançamento à mão, da caixa de entrada, da categoria sugerida, dos lugares já usados, da baixa no previsto, das recorrências, dos cadastros e do relatório estão em `hosting/src/regras/`. Os casos de `casos/`, lidos pelos testes do app e da página, mantêm os dois lados iguais.
   - Os testes com navegador rodam no WSL, com o Chromium do Playwright, contra os emuladores de Auth, Firestore e Hosting.
@@ -62,7 +62,7 @@ Retrato de 28/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-O C7, da aprovação em uso diário, está aberto, na branch `feat/c7-uso-diario`. O C0, o C1, o C2, o C3 e o C5 estão fechados, e o MVP está completo. O C4 vem depois de algumas semanas de uso diário.
+O C7, da aprovação em uso diário, está aberto. O C0, o C1, o C2, o C3 e o C5 estão fechados, e o MVP está completo. O C4 vem depois de algumas semanas de uso diário.
 
 O projeto fecha só com o uso do usuário. A entrada do outro membro da casa é a ideia https://trello.com/c/ZTIy05Lr, e nenhum ciclo depende dela.
 
@@ -72,14 +72,13 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Publicar o C7, nesta ordem, porque cada passo depende do anterior: as regras do Firestore, a Cloud Function, a página e o app no celular do usuário.
-2. Pôr o uso diário de pé:
+1. Pôr o uso diário de pé:
    - as recorrências de valor certo marcadas como confirmadas, para o saldo real dizer alguma coisa;
    - a conta da recorrência que está sem conta, porque o banco dela não está cadastrado;
    - as categorias, no histórico e nas recorrências;
    - as faturas abertas comparadas com o app de cada banco.
-3. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
-4. Depois de algumas semanas, abrir o C4 ou o que mais incomodar no uso.
+2. No primeiro mês, conferir uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
+3. Depois de algumas semanas, abrir o C4 ou o que mais incomodar no uso.
 
 ## Em aberto
 
