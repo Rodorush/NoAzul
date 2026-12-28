@@ -1,8 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { somar } from './centavos.ts';
 import { fimDoMes, type Mes } from './dias.ts';
 import { fluxoDoMes } from './fluxoDoMes.ts';
-import type { Conta, Lancamento } from './modelos.ts';
+import type { Casa, Conta, Lancamento } from './modelos.ts';
+import { relatorioDoMes } from './relatorio.ts';
 import { projetar } from './saldoProjetado.ts';
 
 /*
@@ -71,5 +73,19 @@ test.skipIf(!existsSync(ARQUIVO))('o saldo final, a última linha do fluxo e o m
     expect(projecao?.final.saldoCentavos, `saldo final da aba ${aba}`).toBe(saldoPlanilha.finalCentavos);
     expect(projecao?.menor, `menor saldo da aba ${aba}`).toEqual({ data, saldoCentavos: valorCentavos });
     expect(fluxoDoMes(movimento, mes).saldoFinal, `última linha do fluxo da aba ${aba}`).toBe(saldoPlanilha.finalCentavos);
+  }
+});
+
+test.skipIf(!existsSync(ARQUIVO))('o relatório de cada aba tem as entradas e as saídas dela, sem as transferências', () => {
+  const { abas } = JSON.parse(readFileSync(ARQUIVO, 'utf8')) as { abas: Aba[] };
+  // As abas juntas, para a média e os outros meses também terem o que somar.
+  const lancamentos = abas.flatMap((a) => a.lancamentos.map(lancamento)).map((l, i) => ({ ...l, id: String(i) }));
+  const casa: Casa = { pessoas: [], contas: CONTAS, cartoes: [], categorias: [], lancamentos, compras: [], recorrencias: [], ancoras: [] };
+  for (const { aba, mes, lancamentos: daAba } of abas) {
+    const { receitas, despesas } = relatorioDoMes(casa, mes, fimDoMes(mes));
+    const soma = (entra: boolean) =>
+      somar(daAba.filter((l) => l.natureza !== 'transferencia' && l.valorCentavos > 0 === entra).map((l) => l.valorCentavos));
+    expect(receitas.valorCentavos, `entradas da aba ${aba}`).toBe(soma(true));
+    expect(despesas.valorCentavos, `saídas da aba ${aba}`).toBe(0 - soma(false));
   }
 });
