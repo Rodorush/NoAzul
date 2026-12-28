@@ -575,6 +575,18 @@
       }
     },
     {
+      "nome": "a compra de um cartão que a casa não tem não conta, nem para o começo da média",
+      "compras": [
+        { "id": "de outro", "cartao": "sumiu", "data": "2026-10-05", "valorCentavos": -9000, "origem": "captura" },
+        { "id": "do push", "cartao": "azul", "data": "2026-12-15", "valorCentavos": -6000, "origem": "captura" }
+      ],
+      "esperado": {
+        "relatorio": [
+          { "mes": "2027-03", "mesesDaMedia": ["2027-02", "2027-01"], "despesas": { "porMes": [0, 0, 0, 6000, 0, 0, 0], "media": 0 } }
+        ]
+      }
+    },
+    {
       "nome": "sem nada do push nem da planilha, o começo é o do primeiro lançado à mão",
       "compras": [
         { "id": "antiga", "cartao": "azul", "data": "2026-10-05", "valorCentavos": -9000, "origem": "manual", "parcelas": 9 }

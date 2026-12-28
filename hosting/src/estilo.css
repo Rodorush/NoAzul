@@ -1026,7 +1026,6 @@ input[aria-invalid='true'] {
   padding: 0 16px;
 }
 
-/* Os botões do painel, sempre à vista no fim dele. */
 .saldoDaConta {
   display: flex;
   flex-wrap: wrap;
@@ -1035,6 +1034,7 @@ input[aria-invalid='true'] {
   gap: 8px;
 }
 
+/* Os botões do painel, sempre à vista no fim dele. */
 .acoes {
   position: sticky;
   bottom: 0;

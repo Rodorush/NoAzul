@@ -1,7 +1,7 @@
 import { dividir, somar } from './centavos.ts';
 import { type Dia, maisMeses, type Mes, mesDe } from './dias.ts';
 import type { Fatura, ItemDaFatura } from './faturas.ts';
-import type { Casa, Categoria, Lancamento } from './modelos.ts';
+import type { Casa, Categoria, Compra, Lancamento } from './modelos.ts';
 import { podeMudar } from './previsto.ts';
 import { contasDoFluxo, mexeNoFluxo } from './saldoProjetado.ts';
 
@@ -78,7 +78,7 @@ export type Relatorio = { mes: Mes; meses: Mes[]; mesesDaMedia: Mes[]; receitas:
  */
 export function relatorioDoMes(casa: Casa, faturas: readonly Fatura[], mes: Mes, hoje: Dia): Relatorio {
   const meses = Array.from({ length: MESES_ANTES + 1 }, (_, i) => maisMeses(mes, -i));
-  const inicio = primeiroMes(casa);
+  const inicio = primeiroMes(casa.lancamentos, faturas.flatMap((f) => f.itens.map((item) => item.compra)));
   const mesesDaMedia = meses.slice(1).filter((m) => inicio !== null && m > inicio && m < mesDe(hoje));
   const somaDe = (porMes: number[], podeMudarCentavos: number): Soma => {
     const naMedia = porMes.filter((_, i) => mesesDaMedia.includes(meses[i]));
@@ -168,7 +168,7 @@ const quando = ({ data, status }: Lancamento) => ({ mes: mesDe(data), data, prev
  * lançado à mão com data de antes não conta: sozinho, ele poria na média meses em que falta o resto. Sem nada do push
  * nem da planilha, vale o primeiro de todos.
  */
-function primeiroMes({ lancamentos, compras }: Casa): Mes | null {
+function primeiroMes(lancamentos: readonly Lancamento[], compras: readonly Compra[]): Mes | null {
   const todos = [...lancamentos, ...compras];
   const automaticos = todos.filter((i) => i.origem !== 'manual');
   const primeiro = (automaticos.length > 0 ? automaticos : todos).map((i) => i.data).sort()[0];
