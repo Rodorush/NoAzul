@@ -36,6 +36,11 @@ import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.lancamento.camposDoLancamento
 import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.DiasUteis
+import br.com.rodorush.noazul.recorrencia.Recorrencia
+import br.com.rodorush.noazul.recorrencia.Recorrencias
+import br.com.rodorush.noazul.recorrencia.RegraDoDia
+import br.com.rodorush.noazul.recorrencia.ValidacaoRecorrencia
+import br.com.rodorush.noazul.recorrencia.camposDaRecorrencia
 import br.com.rodorush.noazul.sugestao.CamposDoLugar
 import br.com.rodorush.noazul.sugestao.LugarConhecido
 import br.com.rodorush.noazul.sugestao.LugaresConhecidos
@@ -81,6 +86,9 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "proximoUtil" -> JSONObject().apply {
             for (dia in campos(esperado as JSONObject)) put(dia, "${DiasUteis.proximoUtil(LocalDate.parse(dia))}")
         }
+        "enesimoUtil" -> JSONObject().apply {
+            for (mes in campos(esperado as JSONObject)) put(mes, enesimos(mes, esperado.getJSONObject(mes)))
+        }
         "faturas" -> JSONArray(Faturas.de(compras, cartoes, lancamentos).map(::fatura))
         "projecao" -> JSONArray(projetadas(requireNotNull(hoje) { "falta o hoje" }).map(::projetada))
         "saldo" -> JSONArray(objetos(esperado as JSONArray).map(::saldo))
@@ -124,6 +132,11 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "validarConta" -> JSONArray(objetos(esperado as JSONArray).map { validarCadastro(it, conta(com("conta", it.getJSONObject("com")))) })
         "validarCartao" -> JSONArray(objetos(esperado as JSONArray).map { validarCadastro(it, cartao(com("cartao", it.getJSONObject("com")))) })
         "validarCategoria" -> JSONArray(objetos(esperado as JSONArray).map { validarCadastro(it, categoria(com("categoria", it.getJSONObject("com")))) })
+        "diasDaRecorrencia" -> JSONArray(objetos(esperado as JSONArray).map(::diasDaRecorrencia))
+        "previstoDaRecorrencia" -> JSONArray(objetos(esperado as JSONArray).map(::previstoDaRecorrencia))
+        "gerar" -> JSONArray(objetos(esperado as JSONArray).map(::gerar))
+        "salvarRecorrencia" -> JSONArray(objetos(esperado as JSONArray).map(::salvarRecorrencia))
+        "validarRecorrencia" -> JSONArray(objetos(esperado as JSONArray).map(::validarRecorrencia))
         "finaisDigitados" -> JSONObject().apply {
             for (texto in campos(esperado as JSONObject)) put(texto, ValidacaoCadastro.finais(texto)?.let { JSONArray(it) } ?: JSONObject.NULL)
         }
@@ -426,6 +439,70 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         return copia(pergunta, "lancamento", "compra").put("campos", JSONObject(campos))
     }
 
+    private fun enesimos(mes: String, dias: JSONObject) = JSONObject().apply {
+        for (n in campos(dias)) put(n, "${DiasUteis.enesimo(YearMonth.parse(mes), n.toInt())}")
+    }
+
+    private fun recorrencia(json: JSONObject): Recorrencia {
+        soComOsCampos(json, CAMPOS_DA_RECORRENCIA)
+        return Recorrencia(
+            id = json.getString("id"),
+            descricao = json.getString("descricao"),
+            valorCentavos = json.getLong("valorCentavos"),
+            natureza = requireNotNull(Natureza.de(json.getString("natureza"))),
+            regra = requireNotNull(RegraDoDia.de(json.getString("regra"))),
+            dia = json.getInt("dia"),
+            conta = json.textoOuNull("conta"),
+            categoria = json.textoOuNull("categoria"),
+            geradoAte = json.textoOuNull("geradoAte")?.let(YearMonth::parse),
+            arquivada = json.optBoolean("arquivada"),
+        )
+    }
+
+    /** A recorrência do caso com as trocas do campo [de] da [pergunta]. */
+    private fun recorrenciaDa(pergunta: JSONObject, de: String = "com") =
+        recorrencia(com("recorrencia", pergunta.getJSONObject(de)))
+
+    private fun diasDaRecorrencia(pergunta: JSONObject): JSONObject {
+        val r = recorrenciaDa(pergunta)
+        val dias = JSONObject()
+        for (mes in campos(pergunta.getJSONObject("dias"))) dias.put(mes, "${Recorrencias.dataEm(r, YearMonth.parse(mes))}")
+        return copia(pergunta, "com").put("dias", dias)
+    }
+
+    private fun previstoDaRecorrencia(pergunta: JSONObject): JSONObject {
+        val previsto = Recorrencias.ocorrencia(recorrenciaDa(pergunta), YearMonth.parse(pergunta.getString("mes")))
+        return copia(pergunta, "com", "mes").put("id", previsto.id).put("campos", JSONObject(camposDoLancamento(previsto)))
+    }
+
+    private fun gerar(pergunta: JSONObject): JSONObject {
+        val geracao = Recorrencias.aGerar(recorrenciaDa(pergunta), contas, requireNotNull(hoje) { "falta o hoje" })
+        return copia(pergunta, "com")
+            .put("nascem", geracao?.let { g -> JSONArray(g.lancamentos.map { JSONArray(listOf(it.id, "${it.data}")) }) })
+            .put("geradoAte", geracao?.geradoAte?.toString())
+    }
+
+    /** Sem "gravada", a recorrência é nova. O previsto já gerado está nos lançamentos do caso. */
+    private fun salvarRecorrencia(pergunta: JSONObject): JSONObject {
+        val gravada = if (pergunta.has("gravada")) recorrenciaDa(pergunta, "gravada") else null
+        val s = Recorrencias.aoSalvar(gravada, recorrenciaDa(pergunta), lancamentos, requireNotNull(hoje) { "falta o hoje" })
+        val trocam = JSONObject()
+        for (l in s.trocar) trocam.put(l.id, JSONObject(camposDoLancamento(l)))
+        return copia(pergunta, "gravada", "com")
+            .put("grava", JSONObject(camposDaRecorrencia(s.recorrencia)))
+            .put("trocam", trocam)
+            .put("somem", JSONArray(s.apagar))
+    }
+
+    private fun validarRecorrencia(pergunta: JSONObject): JSONObject {
+        val erro = ValidacaoRecorrencia.validar(
+            recorrencia = recorrenciaDa(pergunta),
+            base = cadastros,
+            original = if (pergunta.has("gravado")) recorrenciaDa(pergunta, "gravado") else null,
+        )
+        return copia(pergunta, "com", "gravado").put("erro", erro?.let(::nomeDe))
+    }
+
     private fun aviso(pergunta: JSONObject): JSONObject {
         val p = Pendente(
             id = pergunta.getString("id"),
@@ -528,15 +605,19 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     companion object {
         private val DA_CASA = setOf("hoje", "pessoas", "contas", "cartoes", "categorias", "ancoras", "compras", "lancamentos", "noBanco")
 
-        // O lançamento, a compra e o cadastro das perguntas de validação e de gravação.
+        // O lançamento, a compra, a recorrência e o cadastro das perguntas de validação e de gravação.
         private val CAMPOS_DO_CASO = DA_CASA +
-            setOf("nome", "esperado", "lancamento", "compra", "pessoa", "conta", "cartao", "categoria")
+            setOf("nome", "esperado", "lancamento", "compra", "pessoa", "conta", "cartao", "categoria", "recorrencia")
         private val CAMPOS_DO_LANCAMENTO = setOf(
             "id", "data", "descricao", "valorCentavos", "status", "natureza", "origem",
             "conta", "categoria", "contraConta", "recorrencia", "cartao", "captura",
         )
         private val CAMPOS_DA_COMPRA = setOf(
             "id", "cartao", "data", "descricao", "valorCentavos", "parcelas", "categoria", "origem", "captura", "estornadaEm",
+        )
+
+        private val CAMPOS_DA_RECORRENCIA = setOf(
+            "id", "descricao", "valorCentavos", "natureza", "regra", "dia", "conta", "categoria", "geradoAte", "arquivada",
         )
 
         /** Cada caso com o arquivo dele no nome. O que o caso não traz vem da `casa` do arquivo. */

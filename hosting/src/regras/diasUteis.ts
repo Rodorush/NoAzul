@@ -1,4 +1,4 @@
-import { type Dia, fimDeSemana, maisDias } from './dias.ts';
+import { type Dia, diaNoMes, fimDeSemana, fimDoMes, maisDias, type Mes } from './dias.ts';
 
 /** Os feriados nacionais de data fixa, das Leis 662/1949 e 6.802/1980. */
 const FIXOS = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '12-25'];
@@ -41,4 +41,13 @@ export function proximoUtil(dia: Dia): Dia {
   let util = dia;
   while (!ehDiaUtil(util)) util = maisDias(util, 1);
   return util;
+}
+
+/** O [n]-ésimo dia útil do [mes], a partir de 1. Se o mês tem menos, vale o último dele. */
+export function enesimoUtil(mes: Mes, n: number): Dia {
+  const uteis: Dia[] = [];
+  for (let dia = diaNoMes(mes, 1); dia <= fimDoMes(mes) && uteis.length < n; dia = maisDias(dia, 1)) {
+    if (ehDiaUtil(dia)) uteis.push(dia);
+  }
+  return uteis[uteis.length - 1];
 }

@@ -15,14 +15,18 @@ import {
   type Documento,
   documentoDaAncora,
   documentoDaCompra,
+  documentoDaRecorrencia,
   documentoDoLancamento,
   idDaAncora,
   semVazios,
 } from '../regras/documento.ts';
-import type { Ancora, Compra, Lancamento } from '../regras/modelos.ts';
+import type { Dia } from '../regras/dias.ts';
+import type { Ancora, Compra, Conta, Lancamento, Recorrencia } from '../regras/modelos.ts';
 import { expiraEm, STATUS_PENDENTES } from '../regras/pendente.ts';
+import { aGerar, aoSalvar, mesesGerados, ocorrencia } from '../regras/recorrencias.ts';
 import { codigoDoErro, registrarFalha } from '../registro.ts';
 import { comPrazo, FalhaDeRede } from '../sessao/rede.ts';
+import { lancamentoDe, recorrenciaDe } from './leitura.ts';
 import { COLECOES } from './observarCasa.ts';
 
 const PRAZO_MS = 10_000;
@@ -82,6 +86,23 @@ export type Gravacao = {
   cadastrar: (cadastro: Cadastro, novo: boolean) => Promise<Resultado>;
   /** Grava só o arquivamento do [cadastro], que é o que ele traz: arquivar e restaurar. */
   arquivar: (cadastro: Cadastro) => Promise<Resultado>;
+  /**
+   * Grava a [recorrencia], com o previsto já gerado que segue a mudança, tudo ou nada. O último mês gerado e o
+   * arquivamento ficam como estão no servidor.
+   *
+   * @param novo a recorrência pode não existir ainda. Sem isso, a que não existe não é criada.
+   */
+  salvarRecorrencia: (recorrencia: Recorrencia, novo: boolean, hoje: Dia) => Promise<Resultado>;
+  /**
+   * Grava só o arquivamento da recorrência [id], com o previsto que ninguém editou: arquivar o apaga, e reativar o faz
+   * renascer na próxima geração.
+   */
+  arquivarRecorrencia: (id: string, arquivada: boolean, hoje: Dia) => Promise<Resultado>;
+  /**
+   * Gera o previsto que falta da recorrência [id]. O que já existe fica como está, mesmo gerado ao mesmo tempo em outro
+   * aparelho.
+   */
+  gerarPrevisto: (id: string, contas: readonly Conta[], hoje: Dia) => Promise<Resultado>;
 };
 
 /**
@@ -118,6 +139,24 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
       return saiu ? 'semResposta' : 'semConexao';
     }
   };
+
+  const refDoPrevisto = (id: string) => doc(colecao('lancamentos'), id);
+
+  /** Grava a versão da recorrência que [mudar] dá a partir da do servidor, com o previsto já gerado que a segue. */
+  const mudarRecorrencia = (id: string, hoje: Dia, mudar: (gravada: Recorrencia | null, existe: boolean) => Recorrencia | null) =>
+    transacao(doc(colecao('recorrencias'), id), async (t, gravado, ler) => {
+      const antiga = recorrenciaNo(gravado);
+      const nova = mudar(antiga, gravado.exists());
+      if (nova === null) return 'sumiu';
+      const gerados = antiga === null ? [] : mesesGerados(antiga, hoje).map((mes) => refDoPrevisto(ocorrencia(antiga, mes).id));
+      const lidos = await Promise.all(gerados.map(ler));
+      const previstos = lidos.flatMap((lido) => (lido.exists() ? (lancamentoDe(lido.id, lido.data()) ?? []) : []));
+      const { recorrencia, trocar, apagar } = aoSalvar(antiga, nova, previstos, hoje);
+      t.set(gravado.ref, documentoDaRecorrencia(recorrencia));
+      for (const previsto of trocar) t.set(refDoPrevisto(previsto.id), documentoDoLancamento(previsto));
+      for (const previsto of apagar) t.delete(refDoPrevisto(previsto));
+      return 'feito';
+    });
 
   return {
     novoId: () => doc(colecao('lancamentos')).id,
@@ -206,6 +245,25 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
         t.update(gravado.ref, { arquivada: valor.arquivada, ...(semMarca && { fluxoDeCaixa: valor.fluxoDeCaixa }) });
         return 'feito';
       }),
+    salvarRecorrencia: (recorrencia, novo, hoje) =>
+      mudarRecorrencia(recorrencia.id, hoje, (gravada, existe) =>
+        existe || novo ? { ...recorrencia, arquivada: gravada?.arquivada ?? false } : null,
+      ),
+    arquivarRecorrencia: (id, arquivada, hoje) =>
+      mudarRecorrencia(id, hoje, (gravada) => gravada && { ...gravada, arquivada }),
+    gerarPrevisto: (id, contas, hoje) =>
+      transacao(doc(colecao('recorrencias'), id), async (t, gravado, ler) => {
+        const recorrencia = recorrenciaNo(gravado);
+        if (recorrencia === null) return 'sumiu';
+        const geracao = aGerar(recorrencia, contas, hoje);
+        if (geracao === null) return 'feito';
+        const lidos = await Promise.all(geracao.lancamentos.map((l) => ler(refDoPrevisto(l.id))));
+        lidos.forEach((lido, i) => {
+          if (!lido.exists()) t.set(lido.ref, documentoDoLancamento(geracao.lancamentos[i]));
+        });
+        t.update(gravado.ref, { geradoAte: geracao.geradoAte });
+        return 'feito';
+      }),
   };
 }
 
@@ -220,6 +278,11 @@ const LER_DE_NOVO = { status: 'nova', motivo: deleteField(), expiraEm: deleteFie
 const esperaNaCaixa = (aviso: DocumentSnapshot) => STATUS_PENDENTES.some((status) => status === aviso.get('status'));
 
 const foiDescartado = (aviso: DocumentSnapshot) => aviso.get('status') === 'ignorada' && aviso.get('motivo') === 'descartada';
+
+/** A recorrência do documento, ou `null` se ele não existe ou não se lê. */
+function recorrenciaNo(gravado: DocumentSnapshot): Recorrencia | null {
+  return gravado.exists() ? recorrenciaDe(gravado.id, gravado.data()) : null;
+}
 
 function mesmosCampos(gravado: Record<string, unknown> | undefined, documento: Documento): boolean {
   return gravado !== undefined && Object.keys({ ...gravado, ...documento }).every((campo) => gravado[campo] === documento[campo]);

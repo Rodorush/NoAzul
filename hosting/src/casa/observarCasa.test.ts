@@ -35,18 +35,23 @@ test('os cadastros vêm em ordem de nome, sem diferença de caixa nem de acento,
     contas: [...nomeados({ tipo: 'caixa' }), { id: '4', campos: {} }],
     cartoes: nomeados({ contaDebito: '1', diaFechamento: 20, diaVencimento: 28 }),
     categorias: nomeados({}),
+    recorrencias: ['Zebra', 'água', 'Banco'].map((descricao, i) => ({
+      id: String(i),
+      campos: { descricao, valorCentavos: -100, natureza: 'despesa', regra: 'fixo', dia: 1 },
+    })),
   };
   const casa = montarCasa((parte) => documentos[parte] ?? []);
   for (const cadastros of [casa.pessoas, casa.contas, casa.cartoes, casa.categorias]) {
     expect(cadastros.map((c) => c.nome)).toEqual(['água', 'Banco', 'Zebra']);
   }
+  expect(casa.recorrencias.map((r) => r.descricao)).toEqual(['água', 'Banco', 'Zebra']);
   expect(casa).toMatchObject({ lancamentos: [], compras: [], ancoras: [] });
 });
 
 describe('observarCasa', () => {
   // Das capturas, só as da caixa de entrada: as outras são centenas, e a página não as usa.
   const CAIXA = 'captures?status in naoEntendida,semCadastro';
-  const COLECOES = ['people', 'accounts', 'cards', 'categories', 'transactions', 'purchases', 'anchors', CAIXA];
+  const COLECOES = ['people', 'accounts', 'cards', 'categories', 'transactions', 'purchases', 'recurrences', 'anchors', CAIXA];
   let lidas: CasaLida[];
   let falhas: unknown[];
   let parar: () => void;
@@ -66,7 +71,7 @@ describe('observarCasa', () => {
   test('escuta as coleções da casa, e só mostra depois de o servidor responder por todas', () => {
     expect([...escutas.keys()].sort()).toEqual(COLECOES.map((c) => `households/casa1/${c}`).sort());
     responder('accounts', [conta('1', 'Banco')]);
-    for (const c of ['people', 'cards', 'categories', 'transactions', 'purchases', CAIXA]) responder(c);
+    for (const c of ['people', 'cards', 'categories', 'transactions', 'purchases', 'recurrences', CAIXA]) responder(c);
     // A lista vazia da memória, sem rede, não é resposta.
     responder('anchors', [], true);
     expect(lidas).toEqual([]);

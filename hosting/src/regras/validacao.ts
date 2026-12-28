@@ -13,7 +13,7 @@ export const DESCRICAO_MAX = 200;
 /** Em quantas faturas, no máximo, uma compra se divide. */
 export const PARCELAS_MAX = 48;
 
-type ErroDaDescricao = 'descricaoVazia' | 'descricaoLonga';
+export type ErroDaDescricao = 'descricaoVazia' | 'descricaoLonga';
 
 /**
  * O que impede um lançamento de ser salvo.
@@ -119,7 +119,7 @@ export function parcelasValidas(parcelas: number): boolean {
 }
 
 /** Erro da descrição, que já chega sem espaço nas pontas, ou `null` se ela vale. */
-function erroDaDescricao(descricao: string): ErroDaDescricao | null {
+export function erroDaDescricao(descricao: string): ErroDaDescricao | null {
   if (descricao.trim() === '') return 'descricaoVazia';
   return descricao.length > DESCRICAO_MAX ? 'descricaoLonga' : null;
 }
@@ -146,7 +146,7 @@ function ehAFaturaDoCartao(l: Lancamento, { cartoes }: Cadastros, original: Lanc
   return l.conta === cartao.contaDebito || (original !== null && l.conta === original.conta);
 }
 
-function categoriaExiste(id: string | null, { categorias }: Cadastros): boolean {
+export function categoriaExiste(id: string | null, { categorias }: Pick<Casa, 'categorias'>): boolean {
   return id === null || categorias.some((c) => c.id === id);
 }
 

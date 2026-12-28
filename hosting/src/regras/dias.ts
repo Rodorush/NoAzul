@@ -12,6 +12,11 @@ const MS_POR_DIA = 86_400_000;
 const emMs = (dia: Dia): number => Date.parse(`${dia}T00:00:00Z`);
 const doisDigitos = (n: number): string => String(n).padStart(2, '0');
 
+/** Se o [texto] é um mês que existe, em "AAAA-MM". */
+export function ehMes(texto: string): boolean {
+  return /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(texto);
+}
+
 /** Se o [texto] é um dia que existe. "2026-02-30" não é. */
 export function ehDia(texto: string): boolean {
   if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(texto)) return false;
@@ -50,6 +55,13 @@ export function maisMeses(mes: Mes, meses: number): Mes {
   const [ano, m] = mes.split('-').map(Number);
   const total = ano * 12 + (m - 1) + meses;
   return `${String(Math.floor(total / 12)).padStart(4, '0')}-${doisDigitos((total % 12) + 1)}`;
+}
+
+/** Os meses de [de] a [ate], com os dois. Vazio quando [de] vem depois. */
+export function mesesDe(de: Mes, ate: Mes): Mes[] {
+  const meses: Mes[] = [];
+  for (let mes = de; mes <= ate; mes = maisMeses(mes, 1)) meses.push(mes);
+  return meses;
 }
 
 /** O dia [n] do [mes], ou o último dia do mês, se ele for mais curto. */

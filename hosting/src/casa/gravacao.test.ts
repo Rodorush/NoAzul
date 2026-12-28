@@ -1,7 +1,7 @@
 import { type Firestore, Timestamp } from 'firebase/firestore';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Cadastro } from '../regras/cadastros.ts';
-import type { Ancora, Compra, Lancamento } from '../regras/modelos.ts';
+import type { Ancora, Compra, Conta, Lancamento, Recorrencia } from '../regras/modelos.ts';
 import { gravacaoDaCasa, type Item } from './gravacao.ts';
 
 /** O servidor de mentira: os documentos, e o que a leitura e o envio de cada tentativa fazem. */
@@ -28,7 +28,7 @@ vi.mock('firebase/firestore', async (original) => ({
           get: async (ref: Ref) => {
             await servidor.ler();
             const dados = documentos.get(ref.caminho) as Record<string, unknown> | undefined;
-            return { ref, exists: () => dados !== undefined, data: () => dados, get: (campo: string) => dados?.[campo] };
+            return { id: ref.caminho.split('/').at(-1), ref, exists: () => dados !== undefined, data: () => dados, get: (campo: string) => dados?.[campo] };
           },
           set: (ref: Ref, campos: object) => escrever(() => documentos.set(ref.caminho, campos)),
           update: (ref: Ref, campos: object) => escrever(() => documentos.set(ref.caminho, { ...documentos.get(ref.caminho), ...campos })),
@@ -409,5 +409,116 @@ describe('os cadastros', () => {
     expect(await gravacao.cadastrar(pessoa, false)).toBe('sumiu');
     expect(await gravacao.arquivar(pessoa)).toBe('sumiu');
     expect(documentos.size).toBe(0);
+  });
+});
+
+describe('as recorrências', () => {
+  const HOJE = '2026-12-18';
+  const R1 = 'households/casa1/recurrences/r1';
+  const DEZ = 'households/casa1/transactions/r1-2026-12';
+  const JAN = 'households/casa1/transactions/r1-2027-01';
+  const aluguel: Recorrencia = {
+    id: 'r1',
+    descricao: 'Aluguel',
+    valorCentavos: -150000,
+    natureza: 'despesa',
+    regra: 'fixo',
+    dia: 25,
+    conta: 'c1',
+    categoria: null,
+    geradoAte: null,
+    arquivada: false,
+  };
+  const DOC_R1 = { descricao: 'Aluguel', valorCentavos: -150000, natureza: 'despesa', regra: 'fixo', dia: 25, conta: 'c1', arquivada: false };
+  const previsto = (data: string, resto: object = {}) => ({
+    data,
+    descricao: 'Aluguel',
+    valorCentavos: -150000,
+    status: 'previsto',
+    natureza: 'despesa',
+    origem: 'manual',
+    conta: 'c1',
+    recorrencia: 'r1',
+    ...resto,
+  });
+  const contas: Conta[] = [
+    { id: 'c1', nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: null, arquivada: false, fluxoDeCaixa: true },
+  ];
+  const gerado = (resto: object = {}) => {
+    documentos.set(R1, { ...DOC_R1, geradoAte: '2027-01', ...resto });
+    documentos.set(DEZ, previsto('2026-12-25'));
+    documentos.set(JAN, previsto('2027-01-25'));
+  };
+
+  test('a nova vai sem mês gerado, e a geração cria o previsto e avança o mês, juntos', async () => {
+    expect(await gravacao.salvarRecorrencia(aluguel, true, HOJE)).toBe('feito');
+    expect([...documentos]).toEqual([[R1, DOC_R1]]);
+    expect(await gravacao.gerarPrevisto('r1', contas, HOJE)).toBe('feito');
+    const depois = [
+      [R1, { ...DOC_R1, geradoAte: '2027-01' }],
+      [DEZ, previsto('2026-12-25')],
+      [JAN, previsto('2027-01-25')],
+    ];
+    expect(Object.fromEntries(documentos)).toEqual(Object.fromEntries(depois));
+    // De novo, como a resposta perdida ou o outro aparelho.
+    expect(await gravacao.gerarPrevisto('r1', contas, HOJE)).toBe('feito');
+    expect(await gravacao.salvarRecorrencia(aluguel, true, HOJE)).toBe('feito');
+    expect(Object.fromEntries(documentos)).toEqual(Object.fromEntries(depois));
+  });
+
+  test('a geração não troca o previsto que já existe', async () => {
+    documentos.set(R1, DOC_R1);
+    const editado = previsto('2026-12-28', { valorCentavos: -155000, status: 'realizado' });
+    documentos.set(DEZ, editado);
+    expect(await gravacao.gerarPrevisto('r1', contas, HOJE)).toBe('feito');
+    expect(documentos.get(DEZ)).toEqual(editado);
+    expect(documentos.get(JAN)).toEqual(previsto('2027-01-25'));
+  });
+
+  test('a mudança leva junto o previsto intocado, e o mês gerado e o arquivamento são os do servidor', async () => {
+    gerado();
+    documentos.set(DEZ, previsto('2026-12-25', { categoria: 'casa' }));
+    expect(await gravacao.salvarRecorrencia({ ...aluguel, valorCentavos: -160000, arquivada: true }, false, HOJE)).toBe('feito');
+    expect(Object.fromEntries(documentos)).toEqual({
+      [R1]: { ...DOC_R1, valorCentavos: -160000, geradoAte: '2027-01' },
+      [DEZ]: previsto('2026-12-25', { categoria: 'casa' }),
+      [JAN]: previsto('2027-01-25', { valorCentavos: -160000 }),
+    });
+    gerado({ arquivada: true });
+    expect(await gravacao.salvarRecorrencia(aluguel, false, HOJE)).toBe('feito');
+    expect(documentos.get(R1)).toEqual({ ...DOC_R1, geradoAte: '2027-01', arquivada: true });
+  });
+
+  test('arquivar apaga o previsto intocado e mantém o que mudou em outro aparelho, e reativar o devolve', async () => {
+    gerado({ descricao: 'Aluguel' });
+    expect(await gravacao.arquivarRecorrencia('r1', true, HOJE)).toBe('feito');
+    expect([...documentos]).toEqual([[R1, { ...DOC_R1, geradoAte: '2027-01', arquivada: true }]]);
+    // A recorrência arquivada não gera, e arquivar de novo não muda nada.
+    expect(await gravacao.gerarPrevisto('r1', contas, HOJE)).toBe('feito');
+    expect(await gravacao.arquivarRecorrencia('r1', true, HOJE)).toBe('feito');
+    expect(documentos.size).toBe(1);
+    expect(await gravacao.arquivarRecorrencia('r1', false, HOJE)).toBe('feito');
+    expect(documentos.get(R1)).toEqual({ ...DOC_R1, geradoAte: '2026-11' });
+    await gravacao.gerarPrevisto('r1', contas, HOJE);
+    expect([...documentos.keys()].sort()).toEqual([R1, DEZ, JAN].sort());
+    // Reativar de novo, sem saber se valeu, não volta o mês gerado.
+    expect(await gravacao.arquivarRecorrencia('r1', false, HOJE)).toBe('feito');
+    expect(documentos.get(R1)).toEqual({ ...DOC_R1, geradoAte: '2027-01' });
+  });
+
+  test('a que não existe não é criada', async () => {
+    expect(await gravacao.salvarRecorrencia(aluguel, false, HOJE)).toBe('sumiu');
+    expect(await gravacao.arquivarRecorrencia('r1', true, HOJE)).toBe('sumiu');
+    expect(await gravacao.gerarPrevisto('r1', contas, HOJE)).toBe('sumiu');
+    expect(documentos.size).toBe(0);
+  });
+
+  test('com recusa, nem a recorrência nem o previsto mudam', async () => {
+    gerado();
+    const antes = [...documentos];
+    servidor.enviar = () => Promise.reject(erro('permission-denied'));
+    expect(await gravacao.salvarRecorrencia({ ...aluguel, dia: 28 }, false, HOJE)).toBe('recusado');
+    expect(await gravacao.arquivarRecorrencia('r1', true, HOJE)).toBe('recusado');
+    expect([...documentos]).toEqual(antes);
   });
 });

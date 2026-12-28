@@ -4,16 +4,17 @@ import { BANCOS_DO_CADASTRO, type Cadastro, finaisDigitados, NOME_DO_BANCO, resu
 import { casaNoDia, movimentoDe } from './casaNoDia.ts';
 import { type Conferencia, diferenca, diferencaTotal, novaAncora, novasAncoras } from './conferencia.ts';
 import type { Dia, Mes } from './dias.ts';
-import { feriados, proximoUtil } from './diasUteis.ts';
+import { enesimoUtil, feriados, proximoUtil } from './diasUteis.ts';
 import { centavosComSinalDe, centavosDe, paraEditar, trocarSinal } from './dinheiro.ts';
-import { documentoDaCompra, documentoDoLancamento } from './documento.ts';
+import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
 import { aberta, type Fatura, faturasDe } from './faturas.ts';
 import { desde, fluxoDoMes } from './fluxoDoMes.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
 import { avisoNoVermelho, type MenorSaldo, type MenoresSaldos } from './menorSaldo.ts';
-import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa } from './modelos.ts';
+import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from './modelos.ts';
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
 import { realizado } from './realizar.ts';
+import { aGerar, aoSalvar, dataEm, ocorrencia, validarRecorrencia } from './recorrencias.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
 import { lugarDe, nomeDoLugar, sugerida, sugestaoDe } from './sugestaoDeCategoria.ts';
 import { deEPara, transferencia } from './transferencia.ts';
@@ -29,8 +30,8 @@ type Json = Record<string, unknown>;
 
 const PASTA = new URL('../../../casos/', import.meta.url);
 const DA_CASA = ['hoje', 'pessoas', 'contas', 'cartoes', 'categorias', 'ancoras', 'compras', 'lancamentos', 'noBanco'];
-/** O lançamento, a compra e o cadastro das perguntas de validação e de gravação. */
-const DAS_PERGUNTAS = ['lancamento', 'compra', 'pessoa', 'conta', 'cartao', 'categoria'];
+/** O lançamento, a compra, a recorrência e o cadastro das perguntas de validação e de gravação. */
+const DAS_PERGUNTAS = ['lancamento', 'compra', 'recorrencia', 'pessoa', 'conta', 'cartao', 'categoria'];
 
 /** O campo escrito errado reprova, em vez de sumir da conta. */
 function soComOsCampos(json: Json, campos: readonly string[]): void {
@@ -87,6 +88,14 @@ const lancamentoDe = (l: Json) =>
     captura: null,
   });
 
+const recorrenciaDe = (r: Json) =>
+  lido<Recorrencia>(r, ['id', 'descricao', 'valorCentavos', 'natureza', 'regra', 'dia'], {
+    conta: null,
+    categoria: null,
+    geradoAte: null,
+    arquivada: false,
+  });
+
 function ler(caso: Json) {
   const casa: Casa = {
     pessoas: lista(caso, 'pessoas').map(pessoaDe),
@@ -95,6 +104,8 @@ function ler(caso: Json) {
     categorias: lista(caso, 'categorias').map(categoriaDe),
     lancamentos: lista(caso, 'lancamentos').map(lancamentoDe),
     compras: lista(caso, 'compras').map(compraDe),
+    // Nenhuma regra sobre a casa inteira as lê: a recorrência do caso vem nas perguntas.
+    recorrencias: [],
     ancoras: lista(caso, 'ancoras').map(ancoraDe),
   };
   return { hoje: caso.hoje as Dia | undefined, casa };
@@ -115,9 +126,18 @@ function resultado(caso: Json, esperado: Json): Json {
   const validarNaCasa = (cadastroDe: (com: Json) => Cadastro) => (perguntas: PerguntaDeValidacao[]) =>
     perguntas.map((p) => validada(p, validarCadastro(cadastroDe(p.com), casa)));
 
+  const daRecorrencia = (trocas: Json) => recorrenciaDe({ ...(caso.recorrencia as Json), ...trocas });
+
   const partes: Record<string, (pedido: never) => unknown> = {
     feriados: (anos: Json) => Object.fromEntries(Object.keys(anos).map((ano) => [ano, feriados(Number(ano))])),
     proximoUtil: (dias: Json) => Object.fromEntries(Object.keys(dias).map((dia) => [dia, proximoUtil(dia)])),
+    enesimoUtil: (meses: Record<Mes, Json>) =>
+      Object.fromEntries(
+        Object.entries(meses).map(([mes, dias]) => [
+          mes,
+          Object.fromEntries(Object.keys(dias).map((n) => [n, enesimoUtil(mes, Number(n))])),
+        ]),
+      ),
     faturas: () => semProjecao.map(fatura),
     projecao: () => comHoje().faturas.map((f) => projetada(f, comHoje().hoje)),
     saldo: (perguntas: PerguntaDeSaldo[]) => perguntas.map((p) => saldo(movimento, p)),
@@ -178,6 +198,36 @@ function resultado(caso: Json, esperado: Json): Json {
     validarConta: validarNaCasa((com) => ({ parte: 'contas', valor: contaDe({ ...(caso.conta as Json), ...com }) })),
     validarCartao: validarNaCasa((com) => ({ parte: 'cartoes', valor: cartaoDe({ ...(caso.cartao as Json), ...com }) })),
     validarCategoria: validarNaCasa((com) => ({ parte: 'categorias', valor: categoriaDe({ ...(caso.categoria as Json), ...com }) })),
+    diasDaRecorrencia: (perguntas: { com: Json; dias: Record<Mes, Dia> }[]) =>
+      perguntas.map(({ com, dias }) => ({
+        com,
+        dias: Object.fromEntries(Object.keys(dias).map((mes) => [mes, dataEm(daRecorrencia(com), mes)])),
+      })),
+    previstoDaRecorrencia: (perguntas: { com: Json; mes: Mes }[]) =>
+      perguntas.map(({ com, mes }) => {
+        const previsto = ocorrencia(daRecorrencia(com), mes);
+        return { com, mes, id: previsto.id, campos: documentoDoLancamento(previsto) };
+      }),
+    gerar: (perguntas: { com: Json }[]) =>
+      perguntas.map(({ com }) => {
+        const geracao = aGerar(daRecorrencia(com), casa.contas, comHoje().hoje);
+        if (geracao === null) return { com };
+        return { com, nascem: geracao.lancamentos.map((l) => [l.id, l.data]), geradoAte: geracao.geradoAte };
+      }),
+    salvarRecorrencia: (perguntas: { gravada?: Json; com: Json }[]) =>
+      perguntas.map(({ gravada, com }) => {
+        const antiga = gravada === undefined ? null : daRecorrencia(gravada);
+        const s = aoSalvar(antiga, daRecorrencia(com), casa.lancamentos, comHoje().hoje);
+        return {
+          ...(gravada !== undefined && { gravada }),
+          com,
+          grava: documentoDaRecorrencia(s.recorrencia),
+          trocam: Object.fromEntries(s.trocar.map((l) => [l.id, documentoDoLancamento(l)])),
+          somem: s.apagar,
+        };
+      }),
+    validarRecorrencia: (perguntas: PerguntaDeValidacao[]) =>
+      perguntas.map((p) => validada(p, validarRecorrencia(daRecorrencia(p.com), casa, p.gravado ? daRecorrencia(p.gravado) : null))),
     finaisDigitados: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, finaisDigitados(texto)])),
     resumos: (ids: Json) =>
       Object.fromEntries(Object.keys(ids).map((id) => [id, resumoDaPessoa(casa.pessoas.find((p) => p.id === id)!, casa)])),

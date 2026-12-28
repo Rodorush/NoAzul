@@ -1,0 +1,95 @@
+{
+  "sobre": "O que impede uma recorrência de ser salva. Cada pergunta troca em \"recorrencia\" os campos de \"com\", e \"gravado\" troca nela os do que já está no servidor. Sem \"erro\", ela pode ser salva.",
+  "casa": {
+    "contas": [
+      { "id": "corrente", "tipo": "caixa" },
+      { "id": "antiga", "tipo": "caixa", "arquivada": true },
+      { "id": "reserva", "tipo": "investimento" },
+      { "id": "caixinha", "tipo": "investimento", "fluxoDeCaixa": true },
+      { "id": "paralela", "tipo": "caixa", "fluxoDeCaixa": false }
+    ],
+    "categorias": [{ "id": "moradia" }, { "id": "aluguel", "mae": "moradia" }, { "id": "velha", "arquivada": true }]
+  },
+  "casos": [
+    {
+      "nome": "receita e despesa valem, com ou sem conta e categoria, arquivadas ou não",
+      "recorrencia": { "id": "nova", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 10 },
+      "esperado": {
+        "validarRecorrencia": [
+          { "com": {} },
+          { "com": { "natureza": "receita", "valorCentavos": 500000, "regra": "util", "dia": 5 } },
+          { "com": { "conta": "corrente", "categoria": "moradia" } },
+          { "com": { "conta": "corrente", "categoria": "aluguel" } },
+          { "com": { "conta": "caixinha", "categoria": "velha" } },
+          { "com": { "conta": "antiga" } }
+        ]
+      }
+    },
+    {
+      "nome": "o valor tem o sinal da natureza, e só receita e despesa se repetem",
+      "recorrencia": { "id": "nova", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 10 },
+      "esperado": {
+        "validarRecorrencia": [
+          { "com": { "valorCentavos": -1 } },
+          { "com": { "valorCentavos": 0 }, "erro": "valorInvalido" },
+          { "com": { "valorCentavos": 150000 }, "erro": "valorInvalido" },
+          { "com": { "natureza": "receita" }, "erro": "valorInvalido" },
+          { "com": { "natureza": "receita", "valorCentavos": 0 }, "erro": "valorInvalido" },
+          { "com": { "natureza": "receita", "valorCentavos": 1 } },
+          { "com": { "natureza": "fatura" }, "erro": "naturezaInvalida" },
+          { "com": { "natureza": "transferencia" }, "erro": "naturezaInvalida" },
+          { "com": { "natureza": "transferencia", "descricao": "" }, "erro": "naturezaInvalida" }
+        ]
+      }
+    },
+    {
+      "nome": "o dia fixo vai de 1 a 31, e o dia útil, de 1 a 23",
+      "recorrencia": { "id": "nova", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 10 },
+      "esperado": {
+        "validarRecorrencia": [
+          { "com": { "dia": 0 }, "erro": "diaInvalido" },
+          { "com": { "dia": 1 } },
+          { "com": { "dia": 31 } },
+          { "com": { "dia": 32 }, "erro": "diaInvalido" },
+          { "com": { "regra": "util", "dia": 0 }, "erro": "diaInvalido" },
+          { "com": { "regra": "util", "dia": 1 } },
+          { "com": { "regra": "util", "dia": 23 } },
+          { "com": { "regra": "util", "dia": 24 }, "erro": "diaInvalido" }
+        ]
+      }
+    },
+    {
+      "nome": "a descrição tem de 1 a 200 caracteres",
+      "recorrencia": { "id": "nova", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 10 },
+      "esperado": {
+        "validarRecorrencia": [
+          { "com": { "descricao": "" }, "erro": "descricaoVazia" },
+          { "com": { "descricao": "  " }, "erro": "descricaoVazia" },
+          { "com": { "descricao": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" } },
+          { "com": { "descricao": "çççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççç" } },
+          { "com": { "descricao": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" }, "erro": "descricaoLonga" }
+        ]
+      }
+    },
+    {
+      "nome": "a conta é do fluxo de caixa, e a que já estava gravada continua valendo",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 10 },
+      "esperado": {
+        "validarRecorrencia": [
+          { "com": { "conta": "reserva" }, "erro": "contaInvalida" },
+          { "com": { "conta": "paralela" }, "erro": "contaInvalida" },
+          { "com": { "conta": "nao-existe" }, "erro": "contaInvalida" },
+          { "gravado": { "conta": "paralela" }, "com": { "conta": "paralela", "arquivada": true } },
+          { "gravado": { "conta": "paralela" }, "com": { "conta": "reserva" }, "erro": "contaInvalida" },
+          { "gravado": { "conta": "corrente" }, "com": { "conta": "paralela" }, "erro": "contaInvalida" },
+          { "gravado": { "conta": "paralela" }, "com": {} }
+        ]
+      }
+    },
+    {
+      "nome": "a categoria tem de existir",
+      "recorrencia": { "id": "nova", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 10 },
+      "esperado": { "validarRecorrencia": [{ "com": { "categoria": "nao-existe" }, "erro": "categoriaInvalida" }] }
+    }
+  ]
+}

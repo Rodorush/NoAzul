@@ -1,6 +1,17 @@
 import { Timestamp } from 'firebase/firestore';
 import { describe, expect, test } from 'vitest';
-import { ancoraDe, type Campos, cartaoDe, categoriaDe, compraDe, contaDe, lancamentoDe, pendenteDe, pessoaDe } from './leitura.ts';
+import {
+  ancoraDe,
+  type Campos,
+  cartaoDe,
+  categoriaDe,
+  compraDe,
+  contaDe,
+  lancamentoDe,
+  pendenteDe,
+  pessoaDe,
+  recorrenciaDe,
+} from './leitura.ts';
 
 const CONTA = { nome: 'Corrente', tipo: 'caixa', titular: 'p1', arquivada: false, fluxoDeCaixa: true };
 const CARTAO = { nome: 'Azul', titular: 'p1', contaDebito: 'c1', diaFechamento: 20, diaVencimento: 28, arquivada: false };
@@ -13,6 +24,7 @@ const LANCAMENTO = {
   origem: 'manual',
 };
 const COMPRA = { cartao: 'k1', data: '2026-12-10', descricao: 'Loja', valorCentavos: -5000, parcelas: 1, origem: 'captura' };
+const RECORRENCIA = { descricao: 'Aluguel', valorCentavos: -150000, natureza: 'despesa', regra: 'fixo', dia: 10 };
 const ANCORA = { data: '2026-12-09', valorCentavos: 200000 };
 const AVISO = { pacote: 'com.itau', texto: 'Compra aprovada', postedAt: new Timestamp(1_797_000_000, 123_456_000), status: 'naoEntendida' };
 
@@ -41,6 +53,8 @@ describe('o documento completo', () => {
     expect(lancamentoDe('l1', LANCAMENTO)).toEqual({ id: 'l1', ...LANCAMENTO, ...vazios });
     expect(compraDe('a1', COMPRA)).toEqual({ id: 'a1', ...COMPRA, categoria: null, captura: null, estornadaEm: null });
     expect(ancoraDe('caixa-2026-12-09', ANCORA)).toEqual({ conta: null, ...ANCORA });
+    const semMes = { conta: null, categoria: null, geradoAte: null, arquivada: false };
+    expect(recorrenciaDe('r1', RECORRENCIA)).toEqual({ id: 'r1', ...RECORRENCIA, ...semMes });
     expect(categoriaDe('t', { nome: 'Transporte' })).toEqual({ id: 't', nome: 'Transporte', mae: null, arquivada: false });
   });
 
@@ -49,6 +63,8 @@ describe('o documento completo', () => {
     expect(lancamentoDe('l1', { ...LANCAMENTO, ...cheio })).toEqual({ id: 'l1', ...LANCAMENTO, ...cheio });
     const estornada = { ...COMPRA, categoria: 'u', captura: 'x', estornadaEm: '2026-12-12' };
     expect(compraDe('a1', estornada)).toEqual({ id: 'a1', ...estornada });
+    const salario = { ...RECORRENCIA, natureza: 'receita', regra: 'util', conta: 'c1', categoria: 'u', geradoAte: '2027-01', arquivada: true };
+    expect(recorrenciaDe('r1', salario)).toEqual({ id: 'r1', ...salario });
     expect(ancoraDe('conta-c1-2026-12-09', { ...ANCORA, conta: 'c1' })).toEqual({ ...ANCORA, conta: 'c1' });
     expect(categoriaDe('u', { nome: 'Uber', mae: 't', arquivada: true })).toEqual({ id: 'u', nome: 'Uber', mae: 't', arquivada: true });
   });
@@ -64,6 +80,7 @@ describe('o documento que não serve fica de fora', () => {
     ['categoria', categoriaDe, { nome: 'Transporte' }, ['nome']],
     ['lançamento', lancamentoDe, LANCAMENTO, Object.keys(LANCAMENTO)],
     ['compra', compraDe, COMPRA, Object.keys(COMPRA)],
+    ['recorrência', recorrenciaDe, RECORRENCIA, Object.keys(RECORRENCIA)],
     ['âncora', ancoraDe, ANCORA, Object.keys(ANCORA)],
     ['aviso', pendenteDe, AVISO, Object.keys(AVISO)],
   ] as const)('%s sem um campo obrigatório, ou com ele de outro tipo', (_, ler, documento, obrigatorios) => {
@@ -80,6 +97,11 @@ describe('o documento que não serve fica de fora', () => {
     expect(lancamentoDe('l1', { ...LANCAMENTO, data: '2026-02-30' })).toBeNull();
     expect(lancamentoDe('l1', { ...LANCAMENTO, valorCentavos: -80.5 })).toBeNull();
     expect(ancoraDe('x', { ...ANCORA, data: '2026-12-9' })).toBeNull();
+    expect(recorrenciaDe('r1', { ...RECORRENCIA, regra: 'semanal' })).toBeNull();
+    // Sem o último mês gerado, o previsto apagado renasceria.
+    for (const geradoAte of ['2026-13', '2026-1', '2026-12-01', 202612]) {
+      expect(recorrenciaDe('r1', { ...RECORRENCIA, geradoAte }), `${geradoAte}`).toBeNull();
+    }
   });
 });
 

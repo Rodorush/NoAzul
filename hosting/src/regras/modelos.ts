@@ -1,5 +1,5 @@
 import type { Banco } from './cadastros.ts';
-import type { Dia } from './dias.ts';
+import type { Dia, Mes } from './dias.ts';
 
 /**
  * Pessoa da casa, titular de contas e cartões. Ela existe antes de ter conta no app.
@@ -103,6 +103,31 @@ export type Ancora = { conta: string | null; data: Dia; valorCentavos: number };
 /** Categoria da casa, em dois níveis. A subcategoria tem o id da categoria em [mae], e o nível não muda depois de criado. */
 export type Categoria = { id: string; nome: string; mae: string | null; arquivada: boolean };
 
+/**
+ * Lançamento que se repete todo mês, de onde o previsto nasce sozinho. Ninguém apaga uma recorrência: ela é
+ * arquivada, e o previsto que ela gerou continua apontando para ela.
+ *
+ * @property valorCentavos com o sinal do lado do caixa, como no lançamento.
+ * @property natureza só receita e despesa se repetem.
+ * @property regra `fixo` é um dia do mês, e `util`, o N-ésimo dia útil dele.
+ * @property dia o dia do mês ou o N, conforme a [regra].
+ * @property conta id da conta do fluxo de caixa, ou `null` para o caixa como um todo.
+ * @property geradoAte o último mês cujo previsto já nasceu, ou `null` antes da primeira geração. O previsto apagado
+ * de um mês já gerado não renasce.
+ */
+export type Recorrencia = {
+  id: string;
+  descricao: string;
+  valorCentavos: number;
+  natureza: Lancamento['natureza'];
+  regra: 'fixo' | 'util';
+  dia: number;
+  conta: string | null;
+  categoria: string | null;
+  geradoAte: Mes | null;
+  arquivada: boolean;
+};
+
 /** O que a página lê da casa, de qualquer data, com os cadastros arquivados. */
 export type Casa = {
   pessoas: readonly Pessoa[];
@@ -111,5 +136,6 @@ export type Casa = {
   categorias: readonly Categoria[];
   lancamentos: readonly Lancamento[];
   compras: readonly Compra[];
+  recorrencias: readonly Recorrencia[];
   ancoras: readonly Ancora[];
 };

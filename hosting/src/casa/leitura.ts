@@ -1,7 +1,7 @@
 import { Timestamp } from 'firebase/firestore';
 import { BANCOS_DO_CADASTRO } from '../regras/cadastros.ts';
-import { ehDia } from '../regras/dias.ts';
-import type { Ancora, Cartao, Categoria, Compra, Conta, Lancamento, Pessoa } from '../regras/modelos.ts';
+import { ehDia, ehMes } from '../regras/dias.ts';
+import type { Ancora, Cartao, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from '../regras/modelos.ts';
 import { MOTIVOS, type Pendente, STATUS_PENDENTES } from '../regras/pendente.ts';
 
 /*
@@ -11,6 +11,8 @@ import { MOTIVOS, type Pendente, STATUS_PENDENTES } from '../regras/pendente.ts'
 
 /** Os campos de um documento, que as regras do Firestore conferem na gravação, mas o import e os scripts não. */
 export type Campos = Record<string, unknown>;
+
+const NATUREZAS = ['receita', 'despesa', 'fatura', 'transferencia'] as const;
 
 export function pessoaDe(id: string, d: Campos): Pessoa | null {
   const nome = texto(d.nome);
@@ -60,7 +62,7 @@ export function lancamentoDe(id: string, d: Campos): Lancamento | null {
   const descricao = texto(d.descricao);
   const valorCentavos = inteiro(d.valorCentavos);
   const status = umDe(d.status, ['previsto', 'realizado']);
-  const natureza = umDe(d.natureza, ['receita', 'despesa', 'fatura', 'transferencia']);
+  const natureza = umDe(d.natureza, NATUREZAS);
   const origem = umDe(d.origem, ['manual', 'import', 'captura']);
   if (data === null || descricao === null || valorCentavos === null) return null;
   if (status === null || natureza === null || origem === null) return null;
@@ -101,6 +103,30 @@ export function compraDe(id: string, d: Campos): Compra | null {
     origem,
     captura: texto(d.captura),
     estornadaEm: dia(d.estornadaEm),
+  };
+}
+
+export function recorrenciaDe(id: string, d: Campos): Recorrencia | null {
+  const descricao = texto(d.descricao);
+  const valorCentavos = inteiro(d.valorCentavos);
+  const natureza = umDe(d.natureza, NATUREZAS);
+  const regra = umDe(d.regra, ['fixo', 'util']);
+  const dia = inteiro(d.dia);
+  const geradoAte = texto(d.geradoAte);
+  if (descricao === null || valorCentavos === null || natureza === null || regra === null || dia === null) return null;
+  // Sem o último mês gerado, o previsto apagado renasceria. O que não se lê não pode passar por falta.
+  if (d.geradoAte !== undefined && (geradoAte === null || !ehMes(geradoAte))) return null;
+  return {
+    id,
+    descricao,
+    valorCentavos,
+    natureza,
+    regra,
+    dia,
+    conta: texto(d.conta),
+    categoria: texto(d.categoria),
+    geradoAte,
+    arquivada: d.arquivada === true,
   };
 }
 

@@ -1,0 +1,362 @@
+{
+  "sobre": "As recorrências: o dia delas em cada mês, o previsto que falta nascer e o que salvar muda no previsto já nascido, que está nos lançamentos. Cada pergunta troca em \"recorrencia\" os campos de \"com\", e \"gravada\" troca nela os do que está no servidor. Sem \"gravada\", ela é nova. Sem \"nascem\", nada falta gerar.",
+  "casa": {
+    "hoje": "2026-12-18",
+    "contas": [
+      { "id": "corrente", "tipo": "caixa" },
+      { "id": "antiga", "tipo": "caixa", "arquivada": true },
+      { "id": "caixinha", "tipo": "investimento", "fluxoDeCaixa": true },
+      { "id": "paralela", "tipo": "caixa", "fluxoDeCaixa": false }
+    ],
+    "categorias": [{ "id": "moradia" }]
+  },
+  "casos": [
+    {
+      "nome": "o dia fixo não sai do fim de semana nem do feriado, e no mês mais curto vale o último dia",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia" },
+      "esperado": {
+        "diasDaRecorrencia": [
+          { "com": { "dia": 31 }, "dias": { "2026-12": "2026-12-31", "2027-02": "2027-02-28", "2028-02": "2028-02-29", "2027-04": "2027-04-30" } },
+          { "com": { "dia": 10 }, "dias": { "2027-01": "2027-01-10", "2027-02": "2027-02-10" } },
+          { "com": { "dia": 25 }, "dias": { "2026-12": "2026-12-25" } }
+        ]
+      }
+    },
+    {
+      "nome": "o dia útil é o N-ésimo do mês, e no mês com menos vale o último",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia" },
+      "esperado": {
+        "diasDaRecorrencia": [
+          { "com": { "regra": "util", "dia": 5 }, "dias": { "2026-12": "2026-12-07", "2027-01": "2027-01-08", "2026-02": "2026-02-06" } },
+          { "com": { "regra": "util", "dia": 23 }, "dias": { "2026-07": "2026-07-31", "2026-12": "2026-12-31", "2026-02": "2026-02-27" } }
+        ]
+      }
+    },
+    {
+      "nome": "o previsto é um lançamento à mão com o id do mês e o vínculo",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia" },
+      "esperado": {
+        "previstoDaRecorrencia": [
+          { "com": {}, "mes": "2027-01", "id": "aluguel-2027-01", "campos": { "data": "2027-01-25", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" } },
+          {
+            "com": { "id": "salario", "descricao": "Salário", "natureza": "receita", "valorCentavos": 500000, "regra": "util", "dia": 5, "conta": null, "categoria": null },
+            "mes": "2027-01",
+            "id": "salario-2027-01",
+            "campos": { "data": "2027-01-08", "descricao": "Salário", "valorCentavos": 500000, "status": "previsto", "natureza": "receita", "origem": "manual", "recorrencia": "salario" }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a nova gera do mês de hoje ao seguinte, só de hoje em diante",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia" },
+      "esperado": {
+        "gerar": [
+          { "com": {}, "nascem": [["aluguel-2026-12", "2026-12-25"], ["aluguel-2027-01", "2027-01-25"]], "geradoAte": "2027-01" },
+          { "com": { "dia": 18 }, "nascem": [["aluguel-2026-12", "2026-12-18"], ["aluguel-2027-01", "2027-01-18"]], "geradoAte": "2027-01" },
+          { "com": { "dia": 17 }, "nascem": [["aluguel-2027-01", "2027-01-17"]], "geradoAte": "2027-01" },
+          { "com": { "regra": "util", "dia": 5 }, "nascem": [["aluguel-2027-01", "2027-01-08"]], "geradoAte": "2027-01" }
+        ]
+      }
+    },
+    {
+      "nome": "no último dia do mês, o dia 31 nasce hoje e no fim do mês seguinte",
+      "hoje": "2027-01-31",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia" },
+      "esperado": {
+        "gerar": [
+          { "com": { "dia": 31 }, "nascem": [["aluguel-2027-01", "2027-01-31"], ["aluguel-2027-02", "2027-02-28"]], "geradoAte": "2027-02" },
+          { "com": { "dia": 31, "geradoAte": "2027-01" }, "nascem": [["aluguel-2027-02", "2027-02-28"]], "geradoAte": "2027-02" }
+        ]
+      }
+    },
+    {
+      "nome": "a geração segue depois do último mês gerado, e o mês que passou não nasce",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia" },
+      "esperado": {
+        "gerar": [
+          { "com": { "geradoAte": "2026-12" }, "nascem": [["aluguel-2027-01", "2027-01-25"]], "geradoAte": "2027-01" },
+          { "com": { "geradoAte": "2026-10" }, "nascem": [["aluguel-2026-12", "2026-12-25"], ["aluguel-2027-01", "2027-01-25"]], "geradoAte": "2027-01" },
+          { "com": { "geradoAte": "2027-01" } },
+          { "com": { "geradoAte": "2027-03" } }
+        ]
+      }
+    },
+    {
+      "nome": "nada nasce da arquivada nem da que tem a conta fora do fluxo de caixa",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia" },
+      "esperado": {
+        "gerar": [
+          { "com": { "arquivada": true } },
+          { "com": { "conta": "paralela" } },
+          { "com": { "conta": "nao-existe" } },
+          { "com": { "conta": "caixinha" }, "nascem": [["aluguel-2026-12", "2026-12-25"], ["aluguel-2027-01", "2027-01-25"]], "geradoAte": "2027-01" },
+          { "com": { "conta": "antiga" }, "nascem": [["aluguel-2026-12", "2026-12-25"], ["aluguel-2027-01", "2027-01-25"]], "geradoAte": "2027-01" },
+          { "com": { "conta": null }, "nascem": [["aluguel-2026-12", "2026-12-25"], ["aluguel-2027-01", "2027-01-25"]], "geradoAte": "2027-01" }
+        ]
+      }
+    },
+    {
+      "nome": "a nova nasce sem mês gerado e não mexe em nada",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia" },
+      "lancamentos": [
+        { "id": "aluguel-2026-12", "data": "2026-12-25", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" },
+        { "id": "aluguel-2027-01", "data": "2027-01-25", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" }
+      ],
+      "esperado": {
+        "salvarRecorrencia": [
+          {
+            "com": { "geradoAte": "2027-01" },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia", "arquivada": false },
+            "trocam": {},
+            "somem": []
+          },
+          {
+            "com": { "conta": null, "categoria": null },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "arquivada": false },
+            "trocam": {},
+            "somem": []
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a mudança leva junto o previsto futuro que ninguém editou, e o último mês gerado fica",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia" },
+      "lancamentos": [
+        { "id": "aluguel-2026-12", "data": "2026-12-25", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" },
+        { "id": "aluguel-2027-01", "data": "2027-01-25", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" }
+      ],
+      "esperado": {
+        "salvarRecorrencia": [
+          {
+            "gravada": { "geradoAte": "2027-01" },
+            "com": { "valorCentavos": -160000 },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -160000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia", "arquivada": false, "geradoAte": "2027-01" },
+            "trocam": {
+              "aluguel-2026-12": { "data": "2026-12-25", "descricao": "Aluguel", "valorCentavos": -160000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" },
+              "aluguel-2027-01": { "data": "2027-01-25", "descricao": "Aluguel", "valorCentavos": -160000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" }
+            },
+            "somem": []
+          },
+          {
+            "gravada": { "geradoAte": "2027-01" },
+            "com": { "descricao": "Aluguel de volta", "natureza": "receita", "valorCentavos": 1000, "conta": null, "categoria": null },
+            "grava": { "descricao": "Aluguel de volta", "valorCentavos": 1000, "natureza": "receita", "regra": "fixo", "dia": 25, "arquivada": false, "geradoAte": "2027-01" },
+            "trocam": {
+              "aluguel-2026-12": { "data": "2026-12-25", "descricao": "Aluguel de volta", "valorCentavos": 1000, "status": "previsto", "natureza": "receita", "origem": "manual", "recorrencia": "aluguel" },
+              "aluguel-2027-01": { "data": "2027-01-25", "descricao": "Aluguel de volta", "valorCentavos": 1000, "status": "previsto", "natureza": "receita", "origem": "manual", "recorrencia": "aluguel" }
+            },
+            "somem": []
+          },
+          {
+            "gravada": { "geradoAte": "2027-01" },
+            "com": {},
+            "grava": { "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia", "arquivada": false, "geradoAte": "2027-01" },
+            "trocam": {},
+            "somem": []
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a mudança vai do mês de hoje ao último gerado, e não além dele",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia" },
+      "lancamentos": [
+        { "id": "aluguel-2026-12", "data": "2026-12-25", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" },
+        { "id": "aluguel-2027-01", "data": "2027-01-25", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" },
+        { "id": "aluguel-2027-02", "data": "2027-02-25", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" }
+      ],
+      "esperado": {
+        "salvarRecorrencia": [
+          {
+            "gravada": { "geradoAte": "2026-12" },
+            "com": { "valorCentavos": -160000 },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -160000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia", "arquivada": false, "geradoAte": "2026-12" },
+            "trocam": {
+              "aluguel-2026-12": { "data": "2026-12-25", "descricao": "Aluguel", "valorCentavos": -160000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" }
+            },
+            "somem": []
+          },
+          {
+            "gravada": { "geradoAte": "2027-02" },
+            "com": { "valorCentavos": -160000 },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -160000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia", "arquivada": false, "geradoAte": "2027-02" },
+            "trocam": {
+              "aluguel-2026-12": { "data": "2026-12-25", "descricao": "Aluguel", "valorCentavos": -160000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" },
+              "aluguel-2027-01": { "data": "2027-01-25", "descricao": "Aluguel", "valorCentavos": -160000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" },
+              "aluguel-2027-02": { "data": "2027-02-25", "descricao": "Aluguel", "valorCentavos": -160000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" }
+            },
+            "somem": []
+          },
+          {
+            "gravada": {},
+            "com": { "valorCentavos": -160000 },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -160000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia", "arquivada": false },
+            "trocam": {},
+            "somem": []
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o dia novo que já passou no mês mantém a data do previsto, que recebe o resto da mudança",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia" },
+      "lancamentos": [
+        { "id": "aluguel-2026-12", "data": "2026-12-25", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" },
+        { "id": "aluguel-2027-01", "data": "2027-01-25", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" }
+      ],
+      "esperado": {
+        "salvarRecorrencia": [
+          {
+            "gravada": { "geradoAte": "2027-01" },
+            "com": { "dia": 5 },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 5, "conta": "corrente", "categoria": "moradia", "arquivada": false, "geradoAte": "2027-01" },
+            "trocam": {
+              "aluguel-2027-01": { "data": "2027-01-05", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" }
+            },
+            "somem": []
+          },
+          {
+            "gravada": { "geradoAte": "2027-01" },
+            "com": { "dia": 5, "valorCentavos": -160000 },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -160000, "natureza": "despesa", "regra": "fixo", "dia": 5, "conta": "corrente", "categoria": "moradia", "arquivada": false, "geradoAte": "2027-01" },
+            "trocam": {
+              "aluguel-2026-12": { "data": "2026-12-25", "descricao": "Aluguel", "valorCentavos": -160000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" },
+              "aluguel-2027-01": { "data": "2027-01-05", "descricao": "Aluguel", "valorCentavos": -160000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" }
+            },
+            "somem": []
+          },
+          {
+            "gravada": { "geradoAte": "2027-01" },
+            "com": { "dia": 18 },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 18, "conta": "corrente", "categoria": "moradia", "arquivada": false, "geradoAte": "2027-01" },
+            "trocam": {
+              "aluguel-2026-12": { "data": "2026-12-18", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" },
+              "aluguel-2027-01": { "data": "2027-01-18", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" }
+            },
+            "somem": []
+          },
+          {
+            "gravada": { "geradoAte": "2027-01" },
+            "com": { "regra": "util", "dia": 5 },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "util", "dia": 5, "conta": "corrente", "categoria": "moradia", "arquivada": false, "geradoAte": "2027-01" },
+            "trocam": {
+              "aluguel-2027-01": { "data": "2027-01-08", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" }
+            },
+            "somem": []
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o realizado e o previsto editado ficam como estão",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia" },
+      "lancamentos": [
+        { "id": "aluguel-2026-12", "data": "2026-12-18", "descricao": "Aluguel", "valorCentavos": -150000, "status": "realizado", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" },
+        { "id": "aluguel-2027-01", "data": "2027-01-25", "descricao": "Aluguel", "valorCentavos": -155000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" }
+      ],
+      "esperado": {
+        "salvarRecorrencia": [
+          {
+            "gravada": { "geradoAte": "2027-01" },
+            "com": { "valorCentavos": -160000 },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -160000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia", "arquivada": false, "geradoAte": "2027-01" },
+            "trocam": {},
+            "somem": []
+          },
+          {
+            "gravada": { "geradoAte": "2027-01" },
+            "com": { "arquivada": true },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia", "arquivada": true, "geradoAte": "2027-01" },
+            "trocam": {},
+            "somem": []
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o previsto de data passada e o apagado à mão ficam como estão",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia" },
+      "lancamentos": [
+        { "id": "aluguel-2026-12", "data": "2026-12-10", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" }
+      ],
+      "esperado": {
+        "salvarRecorrencia": [
+          {
+            "gravada": { "dia": 10, "geradoAte": "2027-01" },
+            "com": { "dia": 10, "valorCentavos": -160000 },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -160000, "natureza": "despesa", "regra": "fixo", "dia": 10, "conta": "corrente", "categoria": "moradia", "arquivada": false, "geradoAte": "2027-01" },
+            "trocam": {},
+            "somem": []
+          },
+          {
+            "gravada": { "dia": 10, "geradoAte": "2027-01" },
+            "com": { "dia": 10, "arquivada": true },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 10, "conta": "corrente", "categoria": "moradia", "arquivada": true, "geradoAte": "2027-01" },
+            "trocam": {},
+            "somem": []
+          }
+        ]
+      }
+    },
+    {
+      "nome": "arquivar apaga o previsto futuro que ninguém editou, e o último mês gerado fica",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia" },
+      "lancamentos": [
+        { "id": "aluguel-2026-12", "data": "2026-12-25", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "categoria": "moradia", "recorrencia": "aluguel" },
+        { "id": "aluguel-2027-01", "data": "2027-01-25", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "recorrencia": "aluguel" }
+      ],
+      "esperado": {
+        "salvarRecorrencia": [
+          {
+            "gravada": { "geradoAte": "2027-01" },
+            "com": { "arquivada": true },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia", "arquivada": true, "geradoAte": "2027-01" },
+            "trocam": {},
+            "somem": ["aluguel-2026-12"]
+          }
+        ]
+      }
+    },
+    {
+      "nome": "reativar volta o último mês gerado ao anterior ao de hoje, e nunca o adianta",
+      "recorrencia": { "id": "aluguel", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia" },
+      "lancamentos": [
+
+      ],
+      "esperado": {
+        "salvarRecorrencia": [
+          {
+            "gravada": { "arquivada": true, "geradoAte": "2027-01" },
+            "com": {},
+            "grava": { "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia", "arquivada": false, "geradoAte": "2026-11" },
+            "trocam": {},
+            "somem": []
+          },
+          {
+            "gravada": { "arquivada": true, "geradoAte": "2026-10" },
+            "com": {},
+            "grava": { "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia", "arquivada": false, "geradoAte": "2026-10" },
+            "trocam": {},
+            "somem": []
+          },
+          {
+            "gravada": { "arquivada": true },
+            "com": {},
+            "grava": { "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia", "arquivada": false },
+            "trocam": {},
+            "somem": []
+          },
+          {
+            "gravada": { "arquivada": true, "geradoAte": "2027-01" },
+            "com": { "arquivada": true, "valorCentavos": -160000 },
+            "grava": { "descricao": "Aluguel", "valorCentavos": -160000, "natureza": "despesa", "regra": "fixo", "dia": 25, "conta": "corrente", "categoria": "moradia", "arquivada": true, "geradoAte": "2027-01" },
+            "trocam": {},
+            "somem": []
+          }
+        ]
+      }
+    }
+  ]
+}

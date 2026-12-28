@@ -99,6 +99,7 @@ const casa = (resto: Partial<Casa> = {}): Casa => ({
   ],
   lancamentos: [],
   compras: [],
+  recorrencias: [],
   ancoras: [],
   ...resto,
 });

@@ -2,11 +2,22 @@ import { collection, type Firestore, onSnapshot, query, type Unsubscribe, where 
 import type { Casa } from '../regras/modelos.ts';
 import { type Pendente, STATUS_PENDENTES } from '../regras/pendente.ts';
 import { FalhaDeRede } from '../sessao/rede.ts';
-import { ancoraDe, type Campos, cartaoDe, categoriaDe, compraDe, contaDe, lancamentoDe, pendenteDe, pessoaDe } from './leitura.ts';
+import {
+  ancoraDe,
+  type Campos,
+  cartaoDe,
+  categoriaDe,
+  compraDe,
+  contaDe,
+  lancamentoDe,
+  pendenteDe,
+  pessoaDe,
+  recorrenciaDe,
+} from './leitura.ts';
 
 const PRAZO_MS = 10_000;
 
-/** Ordem dos nomes na tela, sem diferença de caixa. É a das listas de cadastro do app. */
+/** Ordem dos nomes na tela, sem diferença de caixa. É a das listas de cadastro e de recorrências do app. */
 const ordem = new Intl.Collator('pt-BR', { sensitivity: 'accent' });
 
 /**
@@ -23,6 +34,7 @@ export const COLECOES = {
   categorias: 'categories',
   lancamentos: 'transactions',
   compras: 'purchases',
+  recorrencias: 'recurrences',
   ancoras: 'anchors',
   pendentes: 'captures',
 } as const satisfies Record<keyof Casa | 'pendentes', string>;
@@ -93,7 +105,7 @@ function pendentesDe(documentos: readonly Documento[]): Pendente[] {
   return documentos.flatMap(({ id, campos }) => pendenteDe(id, campos) ?? []).sort((a, b) => b.postedAt - a.postedAt);
 }
 
-/** A casa a partir dos documentos de cada coleção, na ordem do id. Os cadastros vêm em ordem de nome. */
+/** A casa a partir dos documentos de cada coleção, na ordem do id. Os cadastros e as recorrências vêm em ordem de nome. */
 export function montarCasa(documentos: (parte: keyof Casa) => readonly Documento[]): Casa {
   const ler = <T>(parte: keyof Casa, de: (id: string, campos: Campos) => T | null): T[] =>
     documentos(parte).flatMap(({ id, campos }) => de(id, campos) ?? []);
@@ -105,6 +117,7 @@ export function montarCasa(documentos: (parte: keyof Casa) => readonly Documento
     categorias: porNome(ler('categorias', categoriaDe)),
     lancamentos: ler('lancamentos', lancamentoDe),
     compras: ler('compras', compraDe),
+    recorrencias: ler('recorrencias', recorrenciaDe).sort((a, b) => ordem.compare(a.descricao, b.descricao)),
     ancoras: ler('ancoras', ancoraDe),
   };
 }

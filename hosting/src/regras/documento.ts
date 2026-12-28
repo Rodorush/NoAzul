@@ -1,5 +1,5 @@
 import type { Cadastro } from './cadastros.ts';
-import type { Ancora, Compra, Lancamento } from './modelos.ts';
+import type { Ancora, Compra, Lancamento, Recorrencia } from './modelos.ts';
 
 /*
  * Os documentos do Firestore, com os campos que `firestore.rules` aceita. O id não vai, porque é o do
@@ -14,6 +14,10 @@ export function documentoDoLancamento({ id: _, ...campos }: Lancamento): Documen
 }
 
 export function documentoDaCompra({ id: _, ...campos }: Compra): Documento {
+  return semVazios(campos);
+}
+
+export function documentoDaRecorrencia({ id: _, ...campos }: Recorrencia): Documento {
   return semVazios(campos);
 }
 
