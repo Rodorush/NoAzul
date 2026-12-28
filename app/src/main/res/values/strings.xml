@@ -207,6 +207,7 @@
     <string name="lancamentos_falha_ao_conferir">O servidor recusou o saldo conferido.</string>
 
     <string name="fluxo_todas">Todas</string>
+    <string name="fluxo_fatura_a_pagar">%1$s %2$s · %3$s</string>
     <string name="fluxo_sem_conferencia">sem conferência</string>
     <string name="fluxo_saldo_anterior">Saldo anterior</string>
     <string name="fluxo_conta_sem_conferencia">Esta conta não tem saldo conferido até o fim deste mês.</string>

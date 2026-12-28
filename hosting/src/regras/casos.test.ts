@@ -18,7 +18,7 @@ import type { Dia, Mes } from './dias.ts';
 import { enesimoUtil, feriados, proximoUtil } from './diasUteis.ts';
 import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSinal } from './dinheiro.ts';
 import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
-import { aberta, type Fatura, faturasDe } from './faturas.ts';
+import { aberta, type Fatura, faturasDe, porPagar } from './faturas.ts';
 import { desde, fluxoDoMes } from './fluxoDoMes.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
 import { avisoNoVermelho, type MenorSaldo } from './menorSaldo.ts';
@@ -174,6 +174,8 @@ function resultado(caso: Json, esperado: Json): Json {
         ]),
       ),
     faturas: () => semProjecao.map(fatura),
+    porPagar: () =>
+      porPagar(comHoje().faturas, comHoje().hoje).map(({ id, lancamento: l }) => [id, l.data, l.valorCentavos]),
     projecao: () => comHoje().faturas.map((f) => projetada(f, comHoje().hoje)),
     saldo: (perguntas: PerguntaDeSaldo[]) => perguntas.map((p) => saldo(movimento, p)),
     fluxo: (perguntas: { mes: Mes; conta?: string }[]) => perguntas.map((p) => fluxo(movimento, p.mes, p.conta ?? null)),

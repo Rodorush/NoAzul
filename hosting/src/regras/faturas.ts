@@ -81,6 +81,17 @@ export function aberta(fatura: Fatura, hoje: Dia): boolean {
 }
 
 /**
+ * As [faturas] que ainda não foram pagas e têm compra, na ordem delas: a que recebe as compras de [hoje], em cada
+ * cartão, e as que já fecharam. A que ainda não abriu fica de fora.
+ */
+export function porPagar(faturas: readonly Fatura[], hoje: Dia): Fatura[] {
+  return faturas.filter(
+    ({ cartao, mes, itens, lancamento }) =>
+      lancamento.status === 'previsto' && itens.length > 0 && mes <= mesDaCompra(cartao, hoje),
+  );
+}
+
+/**
  * As faturas dos [cartoes] com compra ou com fatura gravada, em ordem de vencimento. A compra e a fatura
  * gravada de cartão que não está em [cartoes] ficam de fora.
  *

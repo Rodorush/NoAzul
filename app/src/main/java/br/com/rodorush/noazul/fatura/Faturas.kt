@@ -178,6 +178,14 @@ object Faturas {
             .sortedWith(ORDEM)
     }
 
+    /**
+     * As [faturas] que ainda não foram pagas e têm compra, na ordem delas: a que recebe as compras de [hoje], em cada
+     * cartão, e as que já fecharam. A que ainda não abriu fica de fora.
+     */
+    fun porPagar(faturas: List<Fatura>, hoje: LocalDate): List<Fatura> = faturas.filter {
+        it.lancamento.status == StatusLancamento.PREVISTO && it.itens.isNotEmpty() && it.mes <= mesDaCompra(it.cartao, hoje)
+    }
+
     /** A fatura do [cartao] que vence no [mes], com os [itens] em ordem de data. */
     internal fun fatura(cartao: Cartao, mes: YearMonth, itens: List<ItemDaFatura> = emptyList(), gravada: Lancamento? = null) = Fatura(
         cartao = cartao,

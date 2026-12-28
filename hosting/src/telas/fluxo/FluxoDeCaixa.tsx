@@ -5,6 +5,7 @@ import { baixas as baixasDe } from '../../regras/baixa.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
 import { conferenciaDe } from '../../regras/conferencia.ts';
 import { type Dia, hojeNoAparelho, mesDe } from '../../regras/dias.ts';
+import { porPagar } from '../../regras/faturas.ts';
 import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
 import { lugaresConhecidos } from '../../regras/lugaresConhecidos.ts';
 import type { Casa, Conta, Lancamento } from '../../regras/modelos.ts';
@@ -169,7 +170,15 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
 
   return (
     <section className="tela fluxo" aria-label="Fluxo de caixa">
-      <Contas conferencia={conferencia} nomes={nomes} escolhida={conta} aoEscolher={escolher} aoConferir={abrirConferencia} />
+      <Contas
+        conferencia={conferencia}
+        faturas={porPagar(faturas, hoje)}
+        nomes={nomes}
+        escolhida={conta}
+        aoEscolher={escolher}
+        aoAbrirFatura={(id) => abrir({ tipo: 'fatura', id })}
+        aoConferir={abrirConferencia}
+      />
       {pendentes.length > 0 && (
         <button type="button" className="aviso daCaixa" aria-haspopup="dialog" onClick={() => abrir({ tipo: 'caixa' })}>
           <span>{textoDosPendentes(pendentes.length)}</span>

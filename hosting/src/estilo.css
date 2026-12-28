@@ -214,6 +214,11 @@ small {
   gap: 8px;
 }
 
+/* As contas e as faturas dividem a mesma faixa. */
+.contas > [role='group'] {
+  display: contents;
+}
+
 .fluxo .conta {
   display: grid;
   align-content: center;

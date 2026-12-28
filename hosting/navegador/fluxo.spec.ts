@@ -48,6 +48,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 const contas = (page: Page) => page.getByRole('group', { name: 'Contas' }).getByRole('button');
+const aPagar = (page: Page) => page.getByRole('group', { name: 'Faturas a pagar' }).getByRole('button');
 const linhas = (page: Page) => page.getByRole('table').getByRole('row').filter({ has: page.getByRole('cell') });
 const painel = (page: Page) => page.getByRole('dialog');
 
@@ -110,7 +111,7 @@ test('o topo mostra o saldo no banco de cada conta, o dia da conferência e o av
 
 test('a fatura mostra as compras dela e se fecha pelo botão, pelo Esc, pelo fundo e pelo Voltar', async ({ page }) => {
   await entrar(page, 'Ana');
-  const abrir = page.getByRole('button', { name: 'Fatura Azul' });
+  const abrir = linhas(page).getByRole('button', { name: 'Fatura Azul' });
   // O clique vale em qualquer lugar da linha.
   await linhas(page).filter({ has: abrir }).getByRole('cell').last().click();
   await expect(painel(page).getByRole('heading', { name: 'Fatura Azul' })).toBeVisible();
@@ -143,6 +144,26 @@ test('a fatura mostra as compras dela e se fecha pelo botão, pelo Esc, pelo fun
   expect(page.url()).toBe('http://127.0.0.1:5000/');
 });
 
+test('o topo tem um botão por fatura a pagar, com o gasto até agora, que a abre em qualquer mês', async ({ page }) => {
+  await entrar(page, 'Ana');
+  await expect(aPagar(page)).toHaveText([`Fatura Azul 28/12${reais(23000)}`, `Fatura Verde 05/01${reais(6800)}`]);
+  // A verde só tem linha em janeiro. Com uma conta escolhida, as faturas são as mesmas.
+  await contas(page).filter({ hasText: 'Carteira' }).click();
+  await aPagar(page).filter({ hasText: 'Verde' }).click();
+  await expect(painel(page).getByRole('heading', { name: 'Fatura Verde' })).toBeVisible();
+  await expect(painel(page).getByRole('listitem')).toHaveText([`Loja v102/12/2026${reais(-6800)}`]);
+  await page.keyboard.press('Escape');
+  await expect(painel(page)).toBeHidden();
+  await expect(aPagar(page).filter({ hasText: 'Verde' })).toBeFocused();
+  await expect(contas(page).filter({ hasText: 'Carteira' })).toHaveAttribute('aria-pressed', 'true');
+
+  // Paga, ela sai do topo.
+  await gravar(`${CASA}/transactions/fatura-azul-2026-12`, {
+    data: '2026-12-10', descricao: 'Fatura Azul', valorCentavos: -23000, status: 'realizado', natureza: 'fatura', origem: 'manual', conta: 'corrente', cartao: 'azul',
+  });
+  await expect(aPagar(page)).toHaveText([/^Fatura Verde/]);
+});
+
 test('o que muda no celular aparece sem recarregar, com a fatura aberta e sem trocar o mês', async ({ page }) => {
   await entrar(page, 'Ana');
   const [{ total }, mercado] = [esperado.conferencia, linhas(page).filter({ hasText: 'mercado' })];
@@ -156,7 +177,7 @@ test('o que muda no celular aparece sem recarregar, com a fatura aberta e sem tr
   await expect(mercado).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Próximo mês' }).click();
-  await page.getByRole('button', { name: 'Fatura Verde' }).click();
+  await linhas(page).getByRole('button', { name: 'Fatura Verde' }).click();
   await gravar(`${CASA}/purchases/nova`, {
     cartao: 'verde', data: '2026-12-09', descricao: 'Loja nova', valorCentavos: -4000, parcelas: 1, origem: 'captura',
   });
@@ -215,6 +236,8 @@ test('o dia que vira com a página aberta muda o que ela mostra', async ({ page 
   await page.clock.setFixedTime(new Date('2026-12-21T00:01:00'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(fatura).toContainText('fechada em 20/12');
+  // A que fechou espera o vencimento, e a seguinte já recebe compras.
+  await expect(aPagar(page)).toHaveText([/^Fatura Azul 28\/12/, /^Fatura Verde 05\/01/, /^Fatura Azul 28\/01/]);
 });
 
 test('a casa vazia e o mês sem lançamento dizem isso', async ({ page }) => {

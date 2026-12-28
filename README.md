@@ -128,6 +128,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Transferência entre contas do fluxo:** em "Todas", ela não entra nem sai, e a linha diz "entre contas", com o valor sem sinal e na cor do texto. Com uma das contas escolhida, ela é a saída de uma ou a entrada da outra. O aporte e o resgate, com uma conta fora do fluxo, têm sinal e cor também em "Todas", porque mudam o total.
 - **O valor do previsto:** cada previsto diz "pode mudar", como a conta de luz, ou "confirmado", como o aluguel. A escolha fica no lançamento e na recorrência, e passa dela para o previsto que ninguém editou. Sem escolha, o valor pode mudar. A fatura do cartão fica confirmada com o valor do banco.
 - **Por conta:** no topo, "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o saldo de hoje no banco. Tocar numa conta mostra só os lançamentos dela, com o saldo dela. O lançamento sem conta aparece só em "Todas". Com uma conta escolhida, o lançamento novo já vem nela.
+- **Faturas no topo:** depois das contas, um botão por fatura que ainda não foi paga e tem compra: a aberta de cada cartão e a que já fechou. Ele diz o dia em que ela sai da conta e o gasto até agora, sem a estimativa, e abre as compras dela, em qualquer mês que esteja na tela.
 - **Menor saldo:** acima do mês, uma linha diz o menor saldo do total das contas, de hoje até o fim do mês seguinte, com o valor e o dia. Se ele entra no vermelho num dia e piora depois, a linha diz os dois. Ela só diz que o saldo já está no vermelho quando o do banco é negativo: o previsto de hoje e o atrasado ainda não saíram dele. Tocar nela abre o total no mês do menor saldo.
   - É só do total, porque o dinheiro circula entre as contas: a que fica negativa num dia se cobre com o saldo de outra. Com uma conta escolhida, a linha é a mesma.
   - Vale o saldo do fim do dia, com o previsto atrasado e as faturas projetadas. O período não muda com o mês que está na tela.
@@ -636,6 +637,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `saldo`: de `inicio` a `fim`, no total ou numa `conta`. `muda` tem o primeiro dia e os dias em que o saldo muda.
   - `fluxo`: o mês, com as linhas em `[lançamento, valor, saldo, coluna]`.
   - `faturas`: os itens em `[compra, parcela, valor, situação, data]` e o lançamento em `[data, descrição, valor, status, natureza, origem, conta, cartão]`.
+  - `porPagar`: as faturas que o fluxo de caixa põe no topo, em `[fatura, dia em que sai da conta, valor]`.
   - `projecao`: as faturas no dia de hoje, com a média por dia e os dias que ela conta.
   - `menor`: o menor saldo do total, com o dia, e o aviso de quando ele fica no vermelho.
   - `conferencia`: o saldo esperado hoje no banco, com o dia da conferência, em `[conta, saldo, dia]` e no `total`.

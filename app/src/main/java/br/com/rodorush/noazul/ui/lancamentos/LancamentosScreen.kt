@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -63,6 +64,7 @@ import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.Fatura
+import br.com.rodorush.noazul.fatura.Faturas
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.AvisoNoVermelho
 import br.com.rodorush.noazul.fluxo.Coluna
@@ -151,7 +153,7 @@ fun LancamentosRota(
  * o saldo depois dele, e o previsto destacado como a célula amarela. Lança à mão, marca o previsto
  * como realizado e apaga o manual, com desfazer. No topo, o saldo de hoje no banco no total e em
  * cada conta do fluxo de caixa, que escolhe o que a lista mostra, e a conferência, de todas as contas ou
- * só da escolhida. A barra leva aos relatórios e às recorrências, de onde o previsto nasce sozinho. Com aviso do push à
+ * só da escolhida. Ao lado das contas, cada fatura a pagar, com o gasto até agora. A barra leva aos relatórios e às recorrências, de onde o previsto nasce sozinho. Com aviso do push à
  * espera, uma faixa leva à caixa de entrada.
  *
  * A compra no cartão entra pelo mesmo botão de adicionar e não vira linha: a linha é a fatura do
@@ -263,7 +265,14 @@ fun LancamentosScreen(
                 EstadoLancamentos.Erro -> Mensagem(stringResource(R.string.lancamentos_erro), onTentarDeNovo)
                 is EstadoLancamentos.Pronto -> {
                     val topo: @Composable () -> Unit = {
-                        FaixaContas(estado.conferencia, nomesDasContas(estado.cadastros.contas), estado.fluxo.conta, onEscolherConta)
+                        FaixaContas(
+                            estado.conferencia,
+                            Faturas.porPagar(estado.faturas, hoje),
+                            nomesDasContas(estado.cadastros.contas),
+                            estado.fluxo.conta,
+                            onEscolherConta,
+                            onFatura = { faturaAberta = it },
+                        )
                         FaixaConferencia(
                             estado.conferencia,
                             estado.fluxo.conta,
@@ -394,12 +403,21 @@ private fun novoEm(mes: YearMonth, hoje: LocalDate): LocalDate =
 
 /**
  * "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o que o app espera no banco
- * hoje, o mesmo número da conferência. A [escolhida] é a que a lista mostra, ou `null` no total.
+ * hoje, o mesmo número da conferência. A [escolhida] é a que a lista mostra, ou `null` no total. Depois das contas, uma
+ * entrada por fatura a pagar, com o gasto até agora, que a abre.
  *
+ * @param faturas as que ainda não foram pagas, de todos os cartões.
  * @param nomes o de cada conta da casa, pelo id.
  */
 @Composable
-private fun FaixaContas(conferencia: Conferencia, nomes: Map<String, String>, escolhida: String?, onEscolher: (String?) -> Unit) {
+private fun FaixaContas(
+    conferencia: Conferencia,
+    faturas: List<Fatura>,
+    nomes: Map<String, String>,
+    escolhida: String?,
+    onEscolher: (String?) -> Unit,
+    onFatura: (String) -> Unit,
+) {
     LazyRow(
         Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp),
@@ -417,6 +435,13 @@ private fun FaixaContas(conferencia: Conferencia, nomes: Map<String, String>, es
                 selected = escolhida == c.conta.id,
                 onClick = { onEscolher(c.conta.id) },
                 label = { NomeESaldo(nomes.getValue(c.conta.id), c.esperadoNoBanco) },
+            )
+        }
+        items(faturas, key = { it.id }) { f ->
+            val (dia, valor) = f.lancamento.data.format(FORMATO_DIA) to Dinheiro.formatar(-f.lancamento.valorCentavos)
+            AssistChip(
+                onClick = { onFatura(f.id) },
+                label = { Text(stringResource(R.string.fluxo_fatura_a_pagar, f.lancamento.descricao, dia, valor)) },
             )
         }
     }
