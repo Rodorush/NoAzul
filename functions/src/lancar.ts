@@ -59,11 +59,14 @@ export function contaDo(banco: string, contas: Conta[]): Conta | SemCadastro {
 }
 
 /**
- * Onde cai o cashback do banco: na subconta ativa marcada para ele, dentro de uma conta corrente ativa do banco. Ela
- * pode estar fora do fluxo de caixa. Sem nenhuma, ele cai na conta corrente ([contaDo]).
+ * Onde cai o cashback do banco: na subconta ativa marcada para ele, dentro da conta corrente ativa do banco. Como em
+ * [contaDo], a corrente que está no fluxo de caixa vale antes da que não está. A subconta pode estar fora dele. Sem
+ * nenhuma, o cashback cai na conta corrente.
  */
 export function contaDoCashback(banco: string, contas: Conta[]): Conta | SemCadastro {
-  const maes = new Set(contas.filter((c) => !c.arquivada && c.tipo === 'caixa' && c.banco === banco).map((c) => c.id));
+  const doBanco = contas.filter((c) => !c.arquivada && c.tipo === 'caixa' && c.banco === banco);
+  const noFluxo = doBanco.filter((c) => c.fluxoDeCaixa);
+  const maes = new Set((noFluxo.length > 0 ? noFluxo : doBanco).map((c) => c.id));
   const subcontas = contas.filter((c) => !c.arquivada && c.recebeCashback && c.mae !== undefined && maes.has(c.mae));
   if (subcontas.length === 1) return subcontas[0];
   return subcontas.length === 0 ? contaDo(banco, contas) : 'contaAmbigua';

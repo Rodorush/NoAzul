@@ -47,8 +47,9 @@ class CadastrosViewModelTest {
     private val repositorio = CadastroRepositoryFalso()
     private val lancamentos = LancamentoRepositoryFalso()
     private val ancoras = AncoraRepositoryFalso()
+    private var hoje = LocalDate.of(2026, 12, 17)
     private val viewModel by lazy {
-        CadastrosViewModel(auth, casas, repositorio, lancamentos, ancoras) { LocalDate.of(2026, 12, 17) }
+        CadastrosViewModel(auth, casas, repositorio, lancamentos, ancoras) { hoje }
     }
 
     @Before
@@ -227,6 +228,19 @@ class CadastrosViewModelTest {
         ancoras.recusar = true
         assertTrue(viewModel.conferir("cashback", 5_100))
         assertEquals(AvisoCadastros.FALHA_AO_CONFERIR, viewModel.aviso.value)
+    }
+
+    @Test
+    fun `com a tela aberta na virada do dia, a conferencia vale no dia em que e salva`() = runTest(despachante) {
+        repositorio.dados("casa1").contas.value = listOf(corrente, cashback)
+        ancoras.lista.value = listOf(Ancora("cashback", LocalDate.of(2026, 12, 14), 5_000))
+        lancamentos.lancamentos.value = listOf(recebido(15, 47), recebido(17, 30))
+        observar()
+
+        // O do dia 17 passa a estar na âncora, que agora é a do fim dele.
+        hoje = LocalDate.of(2026, 12, 18)
+        assertTrue(viewModel.conferir("cashback", 5_100))
+        assertEquals(listOf("casa1" to listOf(Ancora("cashback", LocalDate.of(2026, 12, 17), 5_100))), ancoras.gravadas)
     }
 
     @Test

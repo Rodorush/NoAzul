@@ -14,8 +14,10 @@ import br.com.rodorush.noazul.cadastro.Pessoa
 import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
 import br.com.rodorush.noazul.cadastro.subcontasDepoisDaMae
 import br.com.rodorush.noazul.casa.CasaRepository
+import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.AncoraRepository
 import br.com.rodorush.noazul.fluxo.Conferencia
+import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import java.text.Collator
 import java.time.LocalDate
@@ -86,6 +88,9 @@ class CadastrosViewModel(
     /** A conta do último [EstadoCadastros.Pronto] emitido. */
     private var uidDoPronto: String? = null
 
+    /** De onde saiu o `foraDoFluxo` do último [EstadoCadastros.Pronto] emitido. */
+    private var foraDoPronto = ForaDoFluxo()
+
     /** Lê de novo a casa e os cadastros, depois de a casa não ser achada ou de a leitura falhar. */
     fun tentarDeNovo() {
         tentativas.value++
@@ -114,7 +119,8 @@ class CadastrosViewModel(
      */
     fun conferir(conta: String, saldo: Long): Boolean {
         val pronto = estado.value as? EstadoCadastros.Pronto ?: return false
-        val conferencia = pronto.foraDoFluxo[conta] ?: return false
+        // Refeita agora: com a tela aberta na virada do dia, a do estado ainda é a de ontem.
+        val conferencia = foraDoPronto.conferencias(hoje())[conta] ?: return false
         ancoras.gravar(pronto.hid, listOf(conferencia.novaAncora(conta, saldo))) { _aviso.value = AvisoCadastros.FALHA_AO_CONFERIR }
         return true
     }
@@ -141,6 +147,7 @@ class CadastrosViewModel(
                 foraDoFluxo(hid),
             ) { pessoas, contas, cartoes, categorias, fora ->
                 uidDoPronto = uid
+                foraDoPronto = fora
                 EstadoCadastros.Pronto(
                     hid,
                     Cadastros(
@@ -149,22 +156,31 @@ class CadastrosViewModel(
                         cartoes.sortedWith(compareBy(ordem) { it.nome }),
                         categorias.sortedWith(compareBy(ordem) { it.nome }),
                     ),
-                    fora,
+                    fora.conferencias(hoje()),
                 )
             },
         )
     }.catch { emit(EstadoCadastros.Erro) }
 
-    /** A conferência de cada conta fora do fluxo de caixa da casa [hid]. O repositório registra a falha, e ela fica vazia. */
-    private fun foraDoFluxo(hid: String): Flow<Map<String, Conferencia>> =
+    /** O que a conferência das contas fora do fluxo de caixa da casa [hid] lê. O repositório registra a falha, e fica vazio. */
+    private fun foraDoFluxo(hid: String): Flow<ForaDoFluxo> =
         combine(ancoras.todas(hid), repositorio.contas(hid)) { a, contas -> a to contas.filter { !it.fluxoDeCaixa } }
             .flatMapLatest { (daCasa, fora) ->
-                if (fora.isEmpty()) return@flatMapLatest flowOf(emptyMap())
-                lancamentos.depoisDe(hid, Conferencia.desdeForaDoFluxo(daCasa, fora, hoje())).map { lista ->
-                    fora.associate { it.id to Conferencia.daConta(it, daCasa, lista, hoje()) }
-                }
+                if (fora.isEmpty()) return@flatMapLatest flowOf(ForaDoFluxo())
+                lancamentos.depoisDe(hid, Conferencia.desdeForaDoFluxo(daCasa, fora, hoje())).map { ForaDoFluxo(fora, daCasa, it) }
             }
-            .catch { emit(emptyMap()) }
+            .catch { emit(ForaDoFluxo()) }
+
+    /** As [contas] fora do fluxo de caixa, com as âncoras e os lançamentos de que sai o saldo delas. */
+    private class ForaDoFluxo(
+        private val contas: List<Conta> = emptyList(),
+        private val ancoras: List<Ancora> = emptyList(),
+        private val lancamentos: List<Lancamento> = emptyList(),
+    ) {
+        /** A conferência de cada conta no dia [hoje], pelo id dela. */
+        fun conferencias(hoje: LocalDate): Map<String, Conferencia> =
+            contas.associate { it.id to Conferencia.daConta(it, ancoras, lancamentos, hoje) }
+    }
 
     private fun Cadastro.comNomeLimpo(): Cadastro {
         val nome = nome.trim()

@@ -105,6 +105,10 @@ describe('débito, Pix e TED', () => {
     // A sem a marca, a arquivada, a de outro banco e a da conta arquivada não valem.
     assert.equal(contaDe(cashback([{ mae: 'nu', recebeCashback: false }, { mae: 'nu', arquivada: true }, { mae: 'brad' }, { mae: 'itau-velha' }])), 'nu');
     assert.deepEqual(cashback([{ mae: 'nu' }, { mae: 'nu' }]), { semCadastro: 'contaAmbigua' });
+    // Com duas correntes do banco, vale a do fluxo de caixa, como nos outros avisos.
+    const parada: Partial<Conta> = { id: 'nu-parada', tipo: 'caixa', banco: 'nubank', recebeCashback: false };
+    assert.equal(contaDe(cashback([parada, { mae: 'nu-parada' }])), 'nu');
+    assert.equal(contaDe(cashback([parada, { mae: 'nu-parada' }, { mae: 'nu' }])), 'sub2');
   });
 
   test('das duas contas do banco, vale a que está no fluxo de caixa', () => {
