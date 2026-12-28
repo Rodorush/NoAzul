@@ -9,6 +9,7 @@
   --texto-fraco: light-dark(#43474e, #c4c6cf);
   --borda: light-dark(#c4c6cf, #43474e);
   --erro: light-dark(#ba1a1a, #ffb4ab);
+  --verde: light-dark(#1b6e20, #81c784);
   /* O amarelo da célula prevista da planilha. */
   --previsto: light-dark(#fff0b3, #4d3f00);
   font-family: system-ui, sans-serif;
@@ -165,6 +166,15 @@ small {
 
 .negativo {
   color: var(--erro);
+}
+
+/* O valor que entra, e o saldo positivo. Leem-se também sobre o amarelo do previsto. */
+.entra {
+  color: var(--verde);
+}
+
+.noAzul {
+  color: var(--azul);
 }
 
 .numero {
@@ -435,14 +445,6 @@ small {
 .daParte small {
   grid-column: 1 / -1;
   text-align: right;
-}
-
-.avisos {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .fluxo .aviso {

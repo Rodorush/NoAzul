@@ -83,17 +83,21 @@ test('cada mês, no total e por conta, tem as linhas e os saldos esperados', asy
   }
 });
 
-test('o topo mostra o saldo no banco de cada conta, o dia da conferência e o aviso, que abre a conta no mês dele', async ({ page }) => {
+test('o topo mostra o saldo no banco de cada conta, o dia da conferência e o aviso do total, que abre o mês dele', async ({ page }) => {
   await entrar(page, 'Ana');
   const { contas: saldos, total } = esperado.conferencia;
   await expect(contas(page)).toHaveText([`Todas${reais(total)}`, ...saldos.map(([id, saldo]) => NOMES[id] + reais(saldo))]);
   await expect(page.getByText('No banco hoje, pelo app. Conferido em 10/12.')).toBeVisible();
   await expect(contas(page).first()).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByRole('button', { name: /^Banco da Ana entra no vermelho em 28\/12 e chega a -R\$\s1\.400,00 em 05\/01/ }).click();
+  // Com uma conta escolhida, o aviso é o mesmo, e tocar nele volta ao total.
+  await contas(page).filter({ hasText: 'Banco da Ana' }).click();
+  const aviso = page.getByRole('button', { name: /vermelho|O fluxo de caixa/ });
+  await expect(aviso).toHaveCount(1);
+  await expect(aviso).toHaveText(/^O fluxo de caixa fica em -R\$\s1\.150,80 em 05\/01/);
+  await aviso.click();
   await expect(page.getByRole('heading', { name: 'janeiro de 2027' })).toBeVisible();
-  await expect(contas(page).filter({ hasText: 'Banco da Ana' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: /^Menor saldo até 31\/01: -R\$\s1\.400,00 em 05\/01/ })).toBeVisible();
+  await expect(contas(page).first()).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Mês anterior' }).click();
   await expect(page.getByRole('heading', { name: 'dezembro de 2026' })).toBeVisible();
 });

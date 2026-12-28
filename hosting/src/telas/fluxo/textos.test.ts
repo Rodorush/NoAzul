@@ -21,8 +21,6 @@ import {
   textoDoMotivo,
   textoDosPendentes,
   textoDoValor,
-  textoNenhumaNoVermelho,
-  textoNoVermelho,
   textoSemConferencia,
 } from './textos.ts';
 
@@ -264,38 +262,32 @@ describe('a conferência', () => {
     expect(textoSemConferencia({ ...base, contasSemConferencia: 2 })).toBe('2 contas sem conferência');
     expect(textoSemConferencia({ ...base, conferidaEm: null, contasSemConferencia: 2 })).toBeNull();
   });
-
-  test('nenhuma conta no vermelho, com a ressalva da que falta conferir', () => {
-    expect(textoNenhumaNoVermelho('2027-01-31', base)).toBe('Nenhuma conta fica no vermelho até 31/01');
-    expect(textoNenhumaNoVermelho('2027-01-31', { ...base, contasSemConferencia: 1 })).toBe(
-      'Nenhuma conta conferida fica no vermelho até 31/01',
-    );
-  });
 });
 
 describe('o menor saldo', () => {
   const m = (saldoCentavos: number, data: string, primeiroNegativo: string | null): MenorSaldo => ({
-    conta: conta('c1', 'Corrente'),
+    ate: '2027-01-31',
     menor: { data, saldoCentavos },
     primeiroNegativo,
   });
-  const texto = (menor: MenorSaldo, noBanco: number | null) => comum(textoNoVermelho(menor, HOJE, noBanco));
+  const texto = (menor: MenorSaldo, noBanco: number | null) => comum(textoDoMenorSaldo(menor, HOJE, noBanco));
 
   test('cada forma do aviso', () => {
-    expect(texto(m(-5000, HOJE, HOJE), -5000)).toBe('Corrente já está em -R$ 50,00');
-    expect(texto(m(-9000, '2026-12-20', HOJE), -5000)).toBe('Corrente já está no vermelho e chega a -R$ 90,00 em 20/12');
-    expect(texto(m(-5000, HOJE, HOJE), 1000)).toBe('Corrente fica em -R$ 50,00 hoje, com o que falta pagar');
-    expect(texto(m(-5000, '2026-12-20', '2026-12-20'), 1000)).toBe('Corrente fica em -R$ 50,00 em 20/12');
+    expect(texto(m(-5000, HOJE, HOJE), -5000)).toBe('O fluxo de caixa já está em -R$ 50,00');
+    expect(texto(m(-9000, '2026-12-20', HOJE), -5000)).toBe('O fluxo de caixa já está no vermelho e chega a -R$ 90,00 em 20/12');
+    expect(texto(m(-5000, HOJE, HOJE), 1000)).toBe('O fluxo de caixa fica em -R$ 50,00 hoje, com o que falta pagar');
+    expect(texto(m(-5000, '2026-12-20', '2026-12-20'), 1000)).toBe('O fluxo de caixa fica em -R$ 50,00 em 20/12');
     expect(texto(m(-183762, '2027-01-05', '2027-01-01'), 1000)).toBe(
-      'Corrente entra no vermelho em 01/01 e chega a -R$ 1.837,62 em 05/01',
+      'O fluxo de caixa entra no vermelho em 01/01 e chega a -R$ 1.837,62 em 05/01',
     );
-    expect(texto(m(-9000, '2026-12-20', HOJE), 1000)).toBe('Corrente entra no vermelho hoje e chega a -R$ 90,00 em 20/12');
+    expect(texto(m(-9000, '2026-12-20', HOJE), 1000)).toBe(
+      'O fluxo de caixa entra no vermelho hoje e chega a -R$ 90,00 em 20/12',
+    );
   });
 
-  test('o total e a conta escolhida', () => {
-    expect(texto({ ...m(-5000, '2026-12-20', '2026-12-20'), conta: null }, 0)).toBe('O total das contas fica em -R$ 50,00 em 20/12');
-    expect(comum(textoDoMenorSaldo(m(5000, HOJE, null), '2027-01-31', HOJE))).toBe('Menor saldo até 31/01: R$ 50,00 hoje');
-    expect(comum(textoDoMenorSaldo(m(0, '2027-01-02', null), '2027-01-31', HOJE))).toBe('Menor saldo até 31/01: R$ 0,00 em 02/01');
+  test('sem vermelho, o menor saldo com o dia', () => {
+    expect(texto(m(5000, HOJE, null), 5000)).toBe('Não fica no vermelho até 31/01. Menor saldo: R$ 50,00 hoje');
+    expect(texto(m(0, '2027-01-02', null), 5000)).toBe('Não fica no vermelho até 31/01. Menor saldo: R$ 0,00 em 02/01');
   });
 });
 

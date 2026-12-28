@@ -373,15 +373,6 @@ class ConferenciaTest {
     }
 
     @Test
-    fun `o saldo no banco e o da conta ou, sem conta, o total`() {
-        val c = conferencia(conferidasEm(14, corrente = 10_000, carteira = 1_000), listOf(lancamento(15, -300)))
-
-        assertEquals(10_000L, c.noBanco("corrente"))
-        assertEquals(10_700L, c.noBanco(null))
-        assertNull(c.noBanco("reserva"))
-    }
-
-    @Test
     fun `o sem conta que ganha a conta antes de salvar fica certo na conta e no total`() {
         val antes = conferidasEm(10, corrente = 10_000, carteira = 1_000)
         val lancamentos = listOf(lancamento(16, -700, conta = "corrente"), lancamento(17, -250, conta = "corrente"))

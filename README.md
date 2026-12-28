@@ -61,8 +61,8 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 | Fluxo de caixa | Fatura do cartão | Conferência |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o aviso da conta que entra no vermelho e o saldo negativo no aluguel e na fatura projetada, de volta ao positivo no salário"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, uma compra estornada, riscada, e duas com a categoria sugerida num botão"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com uma conta que bate com o app e outra com diferença"> |
-| O saldo depois de cada lançamento e o aviso da conta que fica no vermelho | As compras que formam a fatura, com parcela, estorno e a categoria sugerida | O saldo de cada conta no banco e a diferença |
+| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o aviso de que o saldo entra no vermelho e o saldo negativo no aluguel e na fatura projetada, de volta ao positivo no salário"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, uma compra estornada, riscada, e duas com a categoria sugerida num botão"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com uma conta que bate com o app e outra com diferença"> |
+| O saldo depois de cada lançamento e o aviso de quando ele fica no vermelho | As compras que formam a fatura, com parcela, estorno e a categoria sugerida | O saldo de cada conta no banco e a diferença |
 
 | Caixa de entrada | Recorrências | Cadastros |
 |:---:|:---:|:---:|
@@ -113,14 +113,14 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 ### Fluxo de caixa
 - O fluxo de caixa de um mês, como a aba da planilha: os lançamentos em ordem de data, com as setas para o mês anterior e o seguinte. O previsto fica em amarelo, como a célula prevista da planilha.
-- **Saldo linha a linha:** a primeira linha é o saldo anterior, o do fim do mês anterior, e cada lançamento mostra embaixo do valor o saldo depois dele. O saldo negativo fica em vermelho. No mesmo dia, as entradas vêm antes das saídas.
+- **Saldo linha a linha:** a primeira linha é o saldo anterior, o do fim do mês anterior, e cada lançamento mostra embaixo do valor o saldo depois dele. No mesmo dia, as entradas vêm antes das saídas.
+- **Cores:** o valor que entra fica em verde e o que sai, em vermelho, inclusive na transferência. O saldo positivo fica em azul e o negativo, em vermelho. São as mesmas no app e na página, e não seguem o papel de parede do Android.
 - **A coluna da planilha:** cada lançamento diz onde cairia na planilha. O previsto é "a receber" ou "a pagar", e o realizado, "recebido" ou "pago".
 - **Por conta:** no topo, "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o saldo de hoje no banco. Tocar numa conta mostra só os lançamentos dela, com o saldo dela. O lançamento sem conta aparece só em "Todas". Com uma conta escolhida, o lançamento novo já vem nela.
-- **Menor saldo:** acima do mês, o app avisa cada conta que fica negativa de hoje até o fim do mês seguinte, com o valor e o dia. Se ela entra no vermelho num dia e piora depois, o aviso diz os dois. Ele só diz que a conta já está no vermelho quando o saldo no banco é negativo: o previsto de hoje e o atrasado ainda não saíram dela. A que entra primeiro vem antes, e tocar no aviso abre a conta no mês do menor saldo.
-  - Se nenhuma fica negativa, uma linha diz isso. Com uma conta escolhida, a linha mostra o menor saldo dela, mesmo positivo.
+- **Menor saldo:** acima do mês, uma linha diz o menor saldo do total das contas, de hoje até o fim do mês seguinte, com o valor e o dia. Se ele entra no vermelho num dia e piora depois, a linha diz os dois. Ela só diz que o saldo já está no vermelho quando o do banco é negativo: o previsto de hoje e o atrasado ainda não saíram dele. Tocar nela abre o total no mês do menor saldo.
+  - É só do total, porque o dinheiro circula entre as contas: a que fica negativa num dia se cobre com o saldo de outra. Com uma conta escolhida, a linha é a mesma.
   - Vale o saldo do fim do dia, com o previsto atrasado e as faturas projetadas. O período não muda com o mês que está na tela.
-  - A conta sem conferência não tem aviso, porque falta o saldo de onde partir.
-  - O total das contas só tem aviso quando fica negativo sem que nenhuma conta fique, como no caso do lançamento sem conta.
+  - Sem nenhuma conferência não há aviso, porque falta o saldo de onde partir.
 - Com o celular deitado, o topo da tela rola junto com a lista.
 - O realizado com data até a âncora aparece com o valor e não muda o saldo, porque já está no saldo conferido, como o realizado na planilha. Em "Todas", o mesmo vale para a transferência entre contas do fluxo e para o lançamento de conta fora do fluxo. A exceção é a transferência entre contas conferidas em dias diferentes: se só uma delas já a tem no saldo conferido, a linha muda o saldo pelo lado da outra, e o do fim do dia fica certo.
 - Cada mês parte das conferências de até o fim dele, como a aba da planilha parte da conferência dela. O mês que acabou antes da primeira conferência fica sem saldo.
@@ -292,7 +292,7 @@ O saldo projetado do dia D soma as âncoras de saldo das contas do fluxo de caix
 - Vale a âncora mais recente de cada conta do fluxo e a do caixa todo. O lançamento sem conta, ou de conta sem âncora própria, segue a do caixa todo.
 - O previsto entra na data dele, mesmo atrasado. O realizado entra só com data depois da âncora que ele segue.
 - O aporte, de uma conta do fluxo para uma de fora, é saída, e o resgate é entrada. A transferência entre contas do fluxo soma zero.
-- O saldo é o do fim de cada dia. O menor saldo do período vem com a data, e no empate vale o primeiro dia. O aviso do fluxo de caixa sai dele, conta a conta, em `fluxo/MenorSaldo.kt`.
+- O saldo é o do fim de cada dia. O menor saldo do período vem com a data, e no empate vale o primeiro dia. O aviso do fluxo de caixa sai dele, no total, em `fluxo/MenorSaldo.kt`.
 - Numa conta só, vale a âncora dela e o que cada lançamento move nela, com a transferência que chega com o sinal trocado. A âncora do caixa todo e o lançamento sem conta ficam de fora, e a conta sem âncora própria não tem saldo só dela.
 - O fluxo do mês usa as âncoras de até o fim do mês, e a última linha de cada dia tem o saldo projetado do dia.
 
@@ -580,7 +580,7 @@ São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do ca
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, do menor saldo de cada conta, da conferência, dos dias úteis, da geração do previsto, das faturas, da projeção delas, da categoria sugerida, dos lugares já usados, das capturas pendentes, dos view models e da casa inventada da demonstração, em cada dia de um ano.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, do menor saldo, da conferência, dos dias úteis, da geração do previsto, das faturas, da projeção delas, da categoria sugerida, dos lugares já usados, das capturas pendentes, dos view models e da casa inventada da demonstração, em cada dia de um ano.
 
 O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final, a última linha do fluxo do mês e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
 
@@ -596,13 +596,13 @@ O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as
 
 Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso traz o `nome`, os dados que faltam ou trocam os da `casa` e o `esperado`:
 
-- **Dados:** `hoje`, `pessoas`, `contas`, `cartoes`, `categorias`, `ancoras`, `compras`, `lancamentos` e `noBanco`, com os campos do Firestore, e `lancamento`, `compra`, `pessoa`, `conta`, `cartao`, `categoria` e `recorrencia`, o que se valida ou se grava no caso. O campo que falta fica no valor comum: a compra à vista, o lançamento à mão, a despesa ou a receita pelo sinal.
+- **Dados:** `hoje`, `pessoas`, `contas`, `cartoes`, `categorias`, `ancoras`, `compras` e `lancamentos`, com os campos do Firestore, e `lancamento`, `compra`, `pessoa`, `conta`, `cartao`, `categoria` e `recorrencia`, o que se valida ou se grava no caso. O campo que falta fica no valor comum: a compra à vista, o lançamento à mão, a despesa ou a receita pelo sinal.
 - **Esperado:** uma ou mais destas partes, comparadas inteiras.
   - `saldo`: de `inicio` a `fim`, no total ou numa `conta`. `muda` tem o primeiro dia e os dias em que o saldo muda.
   - `fluxo`: o mês, com as linhas em `[lançamento, valor, saldo, coluna]`.
   - `faturas`: os itens em `[compra, parcela, valor, situação, data]` e o lançamento em `[data, descrição, valor, status, natureza, origem, conta, cartão]`.
   - `projecao`: as faturas no dia de hoje, com a média por dia e os dias que ela conta.
-  - `menores`: o menor saldo de cada conta e o aviso das que ficam no vermelho.
+  - `menor`: o menor saldo do total, com o dia, e o aviso de quando ele fica no vermelho.
   - `conferencia`: o saldo esperado hoje no banco, com o dia da conferência, em `[conta, saldo, dia]` e no `total`.
   - `aConferir`: a parte do total que não está em conta nenhuma, em `semConta`, e os `lancamentos` sem conta que a última conferência de todas não cobriu.
   - `conferir`: para os `saldos` digitados, as `diferencas`, a `diferencaTotal` e as âncoras que se gravam, em `[conta, data, valor]`. Com `conta`, só a dela.

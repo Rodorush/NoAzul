@@ -186,8 +186,7 @@
 
     <string name="lancamentos_falha_ao_conferir">O servidor recusou o saldo conferido.</string>
 
-    <string name="fluxo_todas">Todas · %1$s</string>
-    <string name="fluxo_conta">%1$s · %2$s</string>
+    <string name="fluxo_todas">Todas</string>
     <string name="fluxo_sem_conferencia">sem conferência</string>
     <string name="fluxo_saldo_anterior">Saldo anterior</string>
     <string name="fluxo_conta_sem_conferencia">Esta conta não tem saldo conferido até o fim deste mês.</string>
@@ -228,15 +227,12 @@
     <!-- O dia do menor saldo é "hoje" ou "em 11/01", e entra no fim das frases abaixo. -->
     <string name="menor_saldo_hoje">hoje</string>
     <string name="menor_saldo_no_dia">em %1$s</string>
-    <string name="menor_saldo_ja_esta">%1$s já está em %2$s</string>
-    <string name="menor_saldo_fica_hoje">%1$s fica em %2$s hoje, com o que falta pagar</string>
-    <string name="menor_saldo_fica">%1$s fica em %2$s %3$s</string>
-    <string name="menor_saldo_entra_e_piora">%1$s entra no vermelho %2$s e chega a %3$s %4$s</string>
-    <string name="menor_saldo_ja_no_vermelho">%1$s já está no vermelho e chega a %2$s %3$s</string>
-    <string name="menor_saldo_total">O total das contas</string>
-    <string name="menor_saldo_da_conta">Menor saldo até %1$s: %2$s %3$s</string>
-    <string name="menor_saldo_nenhuma">Nenhuma conta fica no vermelho até %1$s</string>
-    <string name="menor_saldo_nenhuma_conferida">Nenhuma conta conferida fica no vermelho até %1$s</string>
+    <string name="menor_saldo_ja_esta">O fluxo de caixa já está em %1$s</string>
+    <string name="menor_saldo_fica_hoje">O fluxo de caixa fica em %1$s hoje, com o que falta pagar</string>
+    <string name="menor_saldo_fica">O fluxo de caixa fica em %1$s %2$s</string>
+    <string name="menor_saldo_entra_e_piora">O fluxo de caixa entra no vermelho %1$s e chega a %2$s %3$s</string>
+    <string name="menor_saldo_ja_no_vermelho">O fluxo de caixa já está no vermelho e chega a %1$s %2$s</string>
+    <string name="menor_saldo_no_azul">Não fica no vermelho até %1$s. Menor saldo: %2$s %3$s</string>
 
     <string name="conferencia_nenhuma">Nenhum saldo conferido</string>
     <string name="conferencia_nenhuma_na_conta">Esta conta ainda não foi conferida.</string>

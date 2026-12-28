@@ -112,12 +112,6 @@ export function conferenciaDe(movimento: Movimento, hoje: Dia): Conferencia {
   };
 }
 
-/** O que se espera no banco hoje na [conta], pelo id, ou no total, com `null`. `null` também sem conferência. */
-export function noBanco(conferencia: Conferencia, conta: string | null): number | null {
-  if (conta === null) return conferencia.total;
-  return conferencia.contas.find((c) => c.conta.id === conta)?.esperadoNoBanco ?? null;
-}
-
 /** O [saldo] informado menos o que se espera na conta: o que falta lançar ou marcar com ✓. `null` sem âncora. */
 export function diferenca({ esperadoNoBanco }: ContaNaConferencia, saldo: number): number | null {
   return esperadoNoBanco === null ? null : saldo - esperadoNoBanco;

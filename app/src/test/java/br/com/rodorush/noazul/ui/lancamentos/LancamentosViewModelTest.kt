@@ -837,7 +837,7 @@ class LancamentosViewModelTest {
     }
 
     @Test
-    fun `o menor saldo de cada conta conta a fatura projetada e nao muda com o mes`() = runTest(despachante) {
+    fun `o menor saldo conta a fatura projetada e nao muda com o mes nem com a conta`() = runTest(despachante) {
         comCompras(doCicloAberto)
         repositorio.lancamentos.value = listOf(
             mercado.copy(id = "aluguel", data = LocalDate.of(2027, 1, 5), valorCentavos = -30_000, conta = "corrente"),
@@ -845,23 +845,18 @@ class LancamentosViewModelTest {
         observar()
 
         // R$ 500,00 menos a fatura de 28/12, de R$ 230,00, e o aluguel. Depois vem a de janeiro, R$ 10,00 por 31 dias.
-        val menores = pronto().menores!!
-        assertEquals(LocalDate.of(2027, 1, 31), menores.ate)
-        val esperado = MenorSaldo(corrente, SaldoDoDia(LocalDate.of(2027, 1, 28), 50_000L - 23_000 - 30_000 - 31_000), LocalDate.of(2027, 1, 5))
-        assertEquals(listOf(esperado), menores.noVermelho)
+        val menor = pronto().menorSaldo!!
+        assertEquals(MenorSaldo(LocalDate.of(2027, 1, 31), SaldoDoDia(LocalDate.of(2027, 1, 28), 50_000L - 23_000 - 30_000 - 31_000), LocalDate.of(2027, 1, 5)), menor)
 
         viewModel.mesAnterior()
-        assertEquals(menores, pronto().menores)
+        assertEquals(menor, pronto().menorSaldo)
         viewModel.escolherConta("corrente")
-        assertEquals(menores, pronto().menores)
+        assertEquals(menor, pronto().menorSaldo)
 
-        viewModel.abrirNoDia("corrente", esperado.menor.data)
+        viewModel.abrirNoDia(menor.menor.data)
         assertEquals(YearMonth.of(2027, 1), pronto().mes)
-        assertEquals("corrente", pronto().fluxo.conta)
-        assertEquals(esperado.menor.saldoCentavos, pronto().fluxo.saldoFinal)
-        viewModel.abrirNoDia(null, hoje)
-        assertEquals(YearMonth.of(2026, 12), pronto().mes)
         assertNull(pronto().fluxo.conta)
+        assertEquals(menor.menor.saldoCentavos, pronto().fluxo.saldoFinal)
     }
 
     @Test

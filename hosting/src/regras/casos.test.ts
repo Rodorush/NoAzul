@@ -10,7 +10,7 @@ import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from
 import { aberta, type Fatura, faturasDe } from './faturas.ts';
 import { desde, fluxoDoMes } from './fluxoDoMes.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
-import { avisoNoVermelho, type MenorSaldo, type MenoresSaldos } from './menorSaldo.ts';
+import { avisoNoVermelho, type MenorSaldo } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from './modelos.ts';
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
 import { realizado } from './realizar.ts';
@@ -29,7 +29,7 @@ import { validarCompra, validarLancamento } from './validacao.ts';
 type Json = Record<string, unknown>;
 
 const PASTA = new URL('../../../casos/', import.meta.url);
-const DA_CASA = ['hoje', 'pessoas', 'contas', 'cartoes', 'categorias', 'ancoras', 'compras', 'lancamentos', 'noBanco'];
+const DA_CASA = ['hoje', 'pessoas', 'contas', 'cartoes', 'categorias', 'ancoras', 'compras', 'lancamentos'];
 /** O lançamento, a compra, a recorrência e o cadastro das perguntas de validação e de gravação. */
 const DAS_PERGUNTAS = ['lancamento', 'compra', 'recorrencia', 'pessoa', 'conta', 'cartao', 'categoria'];
 
@@ -142,7 +142,7 @@ function resultado(caso: Json, esperado: Json): Json {
     projecao: () => comHoje().faturas.map((f) => projetada(f, comHoje().hoje)),
     saldo: (perguntas: PerguntaDeSaldo[]) => perguntas.map((p) => saldo(movimento, p)),
     fluxo: (perguntas: { mes: Mes; conta?: string }[]) => perguntas.map((p) => fluxo(movimento, p.mes, p.conta ?? null)),
-    menores: () => menores(comHoje().menores, comHoje().hoje, (caso.noBanco ?? {}) as Record<string, number>),
+    menor: () => menor(comHoje().menor, comHoje().hoje, comHoje().conferencia.total),
     conferencia: () => conferencia(comHoje().conferencia),
     aConferir: () => {
       const { semConta, realizadosSemConta } = comHoje().conferencia;
@@ -360,20 +360,14 @@ function fluxo(movimento: Movimento, mes: Mes, conta: string | null) {
   };
 }
 
-function menores(m: MenoresSaldos, hoje: Dia, noBanco: Record<string, number>) {
-  const menor = ({ conta, menor, primeiroNegativo }: MenorSaldo) => ({
-    ...(conta !== null && { conta: conta.id }),
-    menor: [menor.data, menor.saldoCentavos],
-    ...(primeiroNegativo !== null && { negativoEm: primeiroNegativo }),
-  });
+function menor(m: MenorSaldo | null, hoje: Dia, noBanco: number | null) {
+  if (m === null) return null;
+  const aviso = avisoNoVermelho(m, hoje, noBanco);
   return {
     ate: m.ate,
-    contas: m.contas.map(menor),
-    ...(m.total !== null && { total: menor(m.total) }),
-    noVermelho: m.noVermelho.map((v) => {
-      const conta = v.conta?.id ?? null;
-      return [conta, avisoNoVermelho(v, hoje, conta === null ? null : (noBanco[conta] ?? null))];
-    }),
+    menor: [m.menor.data, m.menor.saldoCentavos],
+    ...(m.primeiroNegativo !== null && { negativoEm: m.primeiroNegativo }),
+    ...(aviso !== null && { aviso }),
   };
 }
 

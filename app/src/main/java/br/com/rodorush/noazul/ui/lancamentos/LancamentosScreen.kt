@@ -54,11 +54,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -77,7 +80,6 @@ import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.fluxo.ContaNaConferencia
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.fluxo.MenorSaldo
-import br.com.rodorush.noazul.fluxo.MenoresSaldos
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
@@ -93,6 +95,8 @@ import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_ACEITAR_TODAS
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import br.com.rodorush.noazul.ui.theme.corDoPrevisto
+import br.com.rodorush.noazul.ui.theme.corDoSaldo
+import br.com.rodorush.noazul.ui.theme.corDoValor
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -165,7 +169,7 @@ fun LancamentosRota(
  * sinal.
  * @param onConferirConta grava só a âncora da conta do id, para o saldo dela no banco, em centavos, com
  * sinal.
- * @param onAbrirNoDia mostra a conta do id, ou o total, com `null`, no mês do dia.
+ * @param onAbrirNoDia mostra o total no mês do dia.
  * @param onSalvarCompra grava a compra e devolve o erro que impediu a gravação, ou `null`.
  * @param onAceitarSugestoes grava em cada lançamento a categoria que o app sugere para ele.
  * @param onAceitarSugestoesDasCompras grava em cada compra a categoria que o app sugere para ela.
@@ -183,7 +187,7 @@ fun LancamentosScreen(
     onMesAnterior: () -> Unit,
     onProximoMes: () -> Unit,
     onEscolherConta: (String?) -> Unit,
-    onAbrirNoDia: (String?, LocalDate) -> Unit,
+    onAbrirNoDia: (LocalDate) -> Unit,
     onSalvar: (Lancamento) -> ErroLancamento?,
     onRealizar: (Lancamento) -> Unit,
     onConferir: (Map<String, Long>) -> Unit,
@@ -277,9 +281,7 @@ fun LancamentosScreen(
                             onConferir = { conferindo = estado.fluxo.conta.orEmpty() },
                         )
                         if (estado.pendentes > 0) FaixaCaixaDeEntrada(estado.pendentes, onCaixaDeEntrada)
-                        estado.menores?.let {
-                            FaixaMenorSaldo(it, estado.fluxo.conta, hoje, estado.conferencia, onAbrirNoDia)
-                        }
+                        estado.menorSaldo?.let { FaixaMenorSaldo(it, hoje, estado.conferencia.total, onAbrirNoDia) }
                         SeletorMes(estado.mes, onMesAnterior, onProximoMes)
                     }
                     // Com o celular deitado, o topo fixo não deixaria lugar para a lista: ele rola junto com ela.
@@ -402,7 +404,6 @@ private fun novoEm(mes: YearMonth, hoje: LocalDate): LocalDate =
  */
 @Composable
 private fun FaixaContas(conferencia: Conferencia, escolhida: String?, onEscolher: (String?) -> Unit) {
-    val semConferencia = stringResource(R.string.fluxo_sem_conferencia)
     LazyRow(
         Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp),
@@ -412,19 +413,30 @@ private fun FaixaContas(conferencia: Conferencia, escolhida: String?, onEscolher
             FilterChip(
                 selected = escolhida == null,
                 onClick = { onEscolher(null) },
-                label = { Text(stringResource(R.string.fluxo_todas, conferencia.total?.let(Dinheiro::formatar) ?: semConferencia)) },
+                label = { NomeESaldo(stringResource(R.string.fluxo_todas), conferencia.total) },
             )
         }
         items(conferencia.contas, key = { it.conta.id }) { c ->
             FilterChip(
                 selected = escolhida == c.conta.id,
                 onClick = { onEscolher(c.conta.id) },
-                label = {
-                    Text(stringResource(R.string.fluxo_conta, c.conta.nome, c.esperadoNoBanco?.let(Dinheiro::formatar) ?: semConferencia))
-                },
+                label = { NomeESaldo(c.conta.nome, c.esperadoNoBanco) },
             )
         }
     }
+}
+
+/** O [nome] e o saldo na cor dele, ou "sem conferência", com o [saldo] em `null`. */
+@Composable
+private fun NomeESaldo(nome: String, saldo: Long?) {
+    val semConferencia = stringResource(R.string.fluxo_sem_conferencia)
+    val cor = saldo?.let { corDoSaldo(it) } ?: Color.Unspecified
+    Text(
+        buildAnnotatedString {
+            append("$nome · ")
+            withStyle(SpanStyle(color = cor)) { append(saldo?.let(Dinheiro::formatar) ?: semConferencia) }
+        },
+    )
 }
 
 /**
@@ -471,75 +483,46 @@ private fun FaixaConferencia(conferencia: Conferencia, escolhida: String?, onCon
 }
 
 /**
- * O menor saldo até o fim do mês seguinte, onde o casal lê antes de percorrer a lista. No total, uma linha
- * por conta que fica no vermelho, ou uma só, que diz que nenhuma fica. Com a conta [escolhida], o menor saldo
- * dela, mesmo positivo. A conta sem conferência não tem linha: a faixa da conferência já diz que falta.
+ * O menor saldo do total até o fim do mês seguinte, onde o casal lê antes de percorrer a lista: em vermelho
+ * quando ele fica negativo. Aparece igual com uma conta escolhida.
  *
- * @param onAbrir abre a conta, ou o total, com `null`, no mês do dia do menor saldo.
+ * @param noBanco o que o app espera no banco hoje no total.
+ * @param onAbrir abre o total no mês do dia do menor saldo.
  */
 @Composable
-private fun FaixaMenorSaldo(
-    menores: MenoresSaldos,
-    escolhida: String?,
-    hoje: LocalDate,
-    conferencia: Conferencia,
-    onAbrir: (String?, LocalDate) -> Unit,
-) {
-    val ate = menores.ate.format(FORMATO_DIA)
-    if (escolhida != null) {
-        menores.contas.firstOrNull { it.conta?.id == escolhida }?.let {
-            val valor = Dinheiro.formatar(it.menor.saldoCentavos)
-            LinhaMenorSaldo(stringResource(R.string.menor_saldo_da_conta, ate, valor, textoDoDia(it.menor.data, hoje)), it, onAbrir)
-        }
-        return
-    }
-    val noVermelho = menores.noVermelho
-    if (noVermelho.isEmpty() && menores.contas.isNotEmpty()) {
-        Text(
-            stringResource(if (conferencia.contasSemConferencia > 0) R.string.menor_saldo_nenhuma_conferida else R.string.menor_saldo_nenhuma, ate),
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    noVermelho.forEach { LinhaMenorSaldo(textoNoVermelho(it, hoje, conferencia.noBanco(it.conta?.id)), it, onAbrir) }
-}
-
-/** Uma linha da [FaixaMenorSaldo], em vermelho quando o saldo fica negativo. Tocar abre a conta no mês do [menor]. */
-@Composable
-private fun LinhaMenorSaldo(texto: String, menor: MenorSaldo, onAbrir: (String?, LocalDate) -> Unit) {
+private fun FaixaMenorSaldo(menor: MenorSaldo, hoje: LocalDate, noBanco: Long?, onAbrir: (LocalDate) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button) { onAbrir(menor.conta?.id, menor.menor.data) }
+            .clickable(role = Role.Button) { onAbrir(menor.menor.data) }
             .heightIn(min = 48.dp)
             .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            texto,
+            textoDoMenorSaldo(menor, hoje, noBanco),
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium,
-            color = if (menor.primeiroNegativo != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (menor.primeiroNegativo != null) corDoSaldo(menor.menor.saldoCentavos) else MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        // Só o sinal de que a linha se toca: o texto dela já diz a conta e o dia.
+        // Só o sinal de que a linha se toca: o texto dela já diz o dia.
         Icon(painterResource(R.drawable.ic_proximo), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** A conta que fica no vermelho: quando entra, se ainda piora depois, e o menor saldo com o dia. */
+/** Quando o total entra no vermelho, se ainda piora depois, e o menor saldo com o dia. */
 @Composable
-private fun textoNoVermelho(m: MenorSaldo, hoje: LocalDate, noBanco: Long?): String {
-    val nome = m.conta?.nome ?: stringResource(R.string.menor_saldo_total)
+private fun textoDoMenorSaldo(m: MenorSaldo, hoje: LocalDate, noBanco: Long?): String {
     val valor = Dinheiro.formatar(m.menor.saldoCentavos)
     val dia = textoDoDia(m.menor.data, hoje)
     return when (m.aviso(hoje, noBanco)) {
-        AvisoNoVermelho.JA_ESTA -> stringResource(R.string.menor_saldo_ja_esta, nome, Dinheiro.formatar(noBanco ?: m.menor.saldoCentavos))
-        AvisoNoVermelho.JA_ESTA_E_PIORA -> stringResource(R.string.menor_saldo_ja_no_vermelho, nome, valor, dia)
-        AvisoNoVermelho.FICA_HOJE -> stringResource(R.string.menor_saldo_fica_hoje, nome, valor)
-        AvisoNoVermelho.FICA -> stringResource(R.string.menor_saldo_fica, nome, valor, dia)
+        null -> stringResource(R.string.menor_saldo_no_azul, m.ate.format(FORMATO_DIA), valor, dia)
+        AvisoNoVermelho.JA_ESTA -> stringResource(R.string.menor_saldo_ja_esta, Dinheiro.formatar(noBanco ?: m.menor.saldoCentavos))
+        AvisoNoVermelho.JA_ESTA_E_PIORA -> stringResource(R.string.menor_saldo_ja_no_vermelho, valor, dia)
+        AvisoNoVermelho.FICA_HOJE -> stringResource(R.string.menor_saldo_fica_hoje, valor)
+        AvisoNoVermelho.FICA -> stringResource(R.string.menor_saldo_fica, valor, dia)
         AvisoNoVermelho.ENTRA_E_PIORA ->
-            stringResource(R.string.menor_saldo_entra_e_piora, nome, textoDoDia(m.primeiroNegativo ?: hoje, hoje), valor, dia)
+            stringResource(R.string.menor_saldo_entra_e_piora, textoDoDia(m.primeiroNegativo ?: hoje, hoje), valor, dia)
     }
 }
 
@@ -880,7 +863,7 @@ private fun ListaLancamentos(
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(Dinheiro.formatar(linha.valor), style = MaterialTheme.typography.bodyLarge)
+                            Text(Dinheiro.formatar(linha.valor), style = MaterialTheme.typography.bodyLarge, color = corDoValor(linha.valor))
                             linha.saldo?.let {
                                 Text(Dinheiro.formatar(it), style = MaterialTheme.typography.bodySmall, color = corDoSaldo(it))
                             }
@@ -944,11 +927,6 @@ private fun SaldoAnterior(fluxo: FluxoDoMes) {
     )
 }
 
-/** O saldo negativo em vermelho: é quando o dinheiro sai do azul. */
-@Composable
-private fun corDoSaldo(centavos: Long): Color =
-    if (centavos < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-
 @Composable
 private fun textoColuna(coluna: Coluna): String = stringResource(
     when (coluna) {
@@ -991,7 +969,7 @@ private fun LancamentosScreenPreview() {
             onMesAnterior = {},
             onProximoMes = {},
             onEscolherConta = {},
-            onAbrirNoDia = { _, _ -> },
+            onAbrirNoDia = {},
             onSalvar = { null },
             onRealizar = {},
             onConferir = {},

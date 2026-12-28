@@ -20,7 +20,7 @@ import br.com.rodorush.noazul.fatura.Faturas
 import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
-import br.com.rodorush.noazul.fluxo.MenoresSaldos
+import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
@@ -70,7 +70,8 @@ sealed interface EstadoLancamentos {
      * caixa falhar, e o fluxo de caixa continua.
      * @property sugestao a categoria que o histórico da casa sugere para cada lugar. Fica só com o que as
      * [compras] ensinam se a leitura dos lançamentos com categoria falhar, e o fluxo de caixa continua.
-     * @property menores o menor saldo de cada conta, de hoje ao fim do mês seguinte, qualquer que seja o [mes].
+     * @property menorSaldo o menor saldo do total, de hoje ao fim do mês seguinte, qualquer que seja o [mes] ou a
+     * conta escolhida. `null` sem nenhuma conferência.
      * @property lugares os lugares que o casal já usou, para completar a descrição do lançamento novo.
      */
     data class Pronto(
@@ -84,7 +85,7 @@ sealed interface EstadoLancamentos {
         val faturas: List<Fatura> = emptyList(),
         val pendentes: Int = 0,
         val sugestao: SugestaoDeCategoria = SugestaoDeCategoria(),
-        val menores: MenoresSaldos? = null,
+        val menorSaldo: MenorSaldo? = null,
         val lugares: LugaresConhecidos = LugaresConhecidos(),
     ) : EstadoLancamentos {
 
@@ -185,10 +186,10 @@ class LancamentosViewModel(
         contaEscolhida.value = id
     }
 
-    /** Mostra o dia [dia] no fluxo de caixa da conta [id], ou no total, com `null`. */
-    fun abrirNoDia(id: String?, dia: LocalDate) {
+    /** Mostra o total no mês do [dia], como o aviso do menor saldo. */
+    fun abrirNoDia(dia: LocalDate) {
         mes.value = YearMonth.from(dia)
-        contaEscolhida.value = id
+        contaEscolhida.value = null
     }
 
     /**
@@ -403,7 +404,7 @@ class LancamentosViewModel(
                 faturas = d.faturas,
                 pendentes = n,
                 sugestao = d.sugestao,
-                menores = MenoresSaldos.de(l.ancoras, todos, contas, hoje()),
+                menorSaldo = MenorSaldo.de(l.ancoras, todos, contas, hoje()),
                 lugares = d.lugares,
             )
         }.collect { send(it) }

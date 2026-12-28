@@ -10,7 +10,7 @@ import { Painel } from '../comum/Painel.tsx';
 import { SeletorDeMes } from '../comum/SeletorDeMes.tsx';
 import { usePaineis } from '../comum/usePaineis.ts';
 import type { Vista } from '../fluxo/useVista.ts';
-import { corDoSaldo, reais } from '../formatos.ts';
+import { corDoSaldo, corDoValor, reais } from '../formatos.ts';
 import { Formulario } from '../lancamento/Formulario.tsx';
 import { Medida } from './Medida.tsx';
 import { MesAMes } from './MesAMes.tsx';
@@ -114,6 +114,13 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
   );
 }
 
+/** A cor de cada total. A despesa vem somada sem o sinal, e é ele que dá a cor. */
+const COR: Record<keyof typeof TITULO, (centavos: number) => string | undefined> = {
+  receitas: corDoValor,
+  despesas: (centavos) => corDoValor(0 - centavos),
+  sobra: corDoSaldo,
+};
+
 function Total({ qual, soma, aoAbrir }: { qual: keyof typeof TITULO; soma: Soma; aoAbrir: () => void }) {
   // O previsto da sobra já está dito nos outros dois.
   const previsto = qual === 'sobra' ? null : textoPrevisto(soma.previstoCentavos);
@@ -121,7 +128,7 @@ function Total({ qual, soma, aoAbrir }: { qual: keyof typeof TITULO; soma: Soma;
   return (
     <button type="button" className="total" aria-haspopup="dialog" onClick={aoAbrir}>
       <span>{TITULO[qual]}</span>
-      <strong className={corDoSaldo(soma.valorCentavos)}>{reais(soma.valorCentavos)}</strong>
+      <strong className={COR[qual](soma.valorCentavos)}>{reais(soma.valorCentavos)}</strong>
       {detalhes.map((texto) => (
         <small key={texto}>{texto}</small>
       ))}

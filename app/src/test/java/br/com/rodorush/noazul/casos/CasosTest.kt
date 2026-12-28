@@ -23,7 +23,6 @@ import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.fluxo.MenorSaldo
-import br.com.rodorush.noazul.fluxo.MenoresSaldos
 import br.com.rodorush.noazul.fluxo.SaldoDoDia
 import br.com.rodorush.noazul.fluxo.SaldoProjetado
 import br.com.rodorush.noazul.lancamento.Dinheiro
@@ -93,7 +92,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "projecao" -> JSONArray(projetadas(requireNotNull(hoje) { "falta o hoje" }).map(::projetada))
         "saldo" -> JSONArray(objetos(esperado as JSONArray).map(::saldo))
         "fluxo" -> JSONArray(objetos(esperado as JSONArray).map(::fluxo))
-        "menores" -> menores(requireNotNull(hoje) { "falta o hoje" })
+        "menor" -> menor(requireNotNull(hoje) { "falta o hoje" }) ?: JSONObject.NULL
         "conferencia" -> conferencia(conferenciaDeHoje())
         "aConferir" -> aConferir(conferenciaDeHoje())
         "conferir" -> JSONArray(objetos(esperado as JSONArray).map { conferir(conferenciaDeHoje(), it) })
@@ -326,27 +325,12 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             .put("final", f.saldoFinal)
     }
 
-    private fun menores(hoje: LocalDate): JSONObject {
-        val noBanco = caso.optJSONObject("noBanco") ?: JSONObject()
-        fun menor(m: MenorSaldo) = JSONObject()
-            .put("conta", m.conta?.id)
+    private fun menor(hoje: LocalDate): JSONObject? = MenorSaldo.de(ancoras, comFaturas, contas, hoje)?.let { m ->
+        JSONObject()
+            .put("ate", "${m.ate}")
             .put("menor", dia(m.menor))
             .put("negativoEm", m.primeiroNegativo?.toString())
-
-        val m = MenoresSaldos.de(ancoras, comFaturas, contas, hoje)
-        return JSONObject()
-            .put("ate", "${m.ate}")
-            .put("contas", JSONArray(m.contas.map(::menor)))
-            .put("total", m.total?.let(::menor))
-            .put(
-                "noVermelho",
-                JSONArray(
-                    m.noVermelho.map {
-                        val conta = it.conta?.id
-                        JSONArray(listOf(conta, nomeDe(it.aviso(hoje, if (conta != null && noBanco.has(conta)) noBanco.getLong(conta) else null))))
-                    },
-                ),
-            )
+            .put("aviso", m.aviso(hoje, conferenciaDeHoje().total)?.let(::nomeDe))
     }
 
     private fun conferenciaDeHoje() = Conferencia.de(ancoras, comFaturas, contas, requireNotNull(hoje) { "falta o hoje" })
@@ -603,7 +587,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         }
 
     companion object {
-        private val DA_CASA = setOf("hoje", "pessoas", "contas", "cartoes", "categorias", "ancoras", "compras", "lancamentos", "noBanco")
+        private val DA_CASA = setOf("hoje", "pessoas", "contas", "cartoes", "categorias", "ancoras", "compras", "lancamentos")
 
         // O lançamento, a compra, a recorrência e o cadastro das perguntas de validação e de gravação.
         private val CAMPOS_DO_CASO = DA_CASA +

@@ -17,7 +17,7 @@ import { SeletorDeMes } from '../comum/SeletorDeMes.tsx';
 import { usePaineis } from '../comum/usePaineis.ts';
 import { type Campos, camposNovos, diaDoNovo } from '../lancamento/formulario.ts';
 import { Formulario } from '../lancamento/Formulario.tsx';
-import { AvisosDeSaldo } from './AvisosDeSaldo.tsx';
+import { AvisoDoMenorSaldo } from './AvisoDoMenorSaldo.tsx';
 import { Contas } from './Contas.tsx';
 import { ListaDoMes } from './ListaDoMes.tsx';
 import { PainelDaCaixa } from './PainelDaCaixa.tsx';
@@ -50,7 +50,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
   // O que tem um pedido a caminho do servidor, fora dos formulários: o ✓, a categoria aceita e os botões da caixa de entrada.
   const [gravando, setGravando] = useState<ReadonlySet<string>>(new Set());
 
-  const { faturas, movimento, conferencia, menores } = useMemo(() => casaNoDia(casa, hoje), [casa, hoje]);
+  const { faturas, movimento, conferencia, menor } = useMemo(() => casaNoDia(casa, hoje), [casa, hoje]);
   // A conta que saiu do fluxo de caixa ou foi arquivada volta ao total.
   const conta = conferencia.contas.some((c) => c.conta.id === escolhida) ? escolhida : null;
   const fluxo = useMemo(() => fluxoDoMes(movimento, mes, conta), [movimento, mes, conta]);
@@ -145,8 +145,8 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
       avisos.informar('O aviso foi para leitura. Se ainda faltar algo, ele volta para a caixa.'),
     );
 
-  const abrirNoDia = (id: string | null, dia: Dia) => {
-    escolher(id);
+  const abrirNoDia = (dia: Dia) => {
+    escolher(null);
     mudarMes(mesDe(dia));
   };
 
@@ -159,7 +159,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
           <span aria-hidden="true">›</span>
         </button>
       )}
-      <AvisosDeSaldo menores={menores} conferencia={conferencia} escolhida={conta} hoje={hoje} aoAbrir={abrirNoDia} />
+      {menor && <AvisoDoMenorSaldo menor={menor} noBanco={conferencia.total} hoje={hoje} aoAbrir={abrirNoDia} />}
       <SeletorDeMes mes={mes} aoMudar={mudarMes}>
         <button type="button" className="adicionar" onClick={adicionar}>
           Adicionar

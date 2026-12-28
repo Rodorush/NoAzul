@@ -22,8 +22,7 @@
       { "id": "a2", "cartao": "azul", "data": "2026-12-08", "valorCentavos": -5000 },
       { "id": "a3", "cartao": "azul", "data": "2026-12-01", "valorCentavos": -9000, "parcelas": 3 },
       { "id": "v1", "cartao": "verde", "data": "2026-12-02", "valorCentavos": -6800 }
-    ],
-    "noBanco": { "corrente": 192000, "carteira": 30000 }
+    ]
   },
   "casos": [
     {
@@ -97,15 +96,7 @@
             "final": 27420
           }
         ],
-        "menores": {
-          "ate": "2027-01-31",
-          "contas": [
-            { "conta": "corrente", "menor": ["2027-01-05", -140000], "negativoEm": "2026-12-28" },
-            { "conta": "carteira", "menor": ["2027-01-05", 27420] }
-          ],
-          "total": { "menor": ["2027-01-05", -115080], "negativoEm": "2027-01-05" },
-          "noVermelho": [["corrente", "entraEPiora"]]
-        },
+        "menor": { "ate": "2027-01-31", "menor": ["2027-01-05", -115080], "negativoEm": "2027-01-05", "aviso": "fica" },
         "conferencia": {
           "contas": [["corrente", 192000, "2026-12-10"], ["carteira", 30000, "2026-12-10"]],
           "total": 219500,

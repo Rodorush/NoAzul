@@ -174,36 +174,28 @@ function comSinal(centavos: number): string {
   return `${centavos > 0 ? '+' : ''}${reais(centavos)}`;
 }
 
-/** O menor saldo da conta escolhida, mesmo positivo. */
-export function textoDoMenorSaldo({ menor }: MenorSaldo, ate: Dia, hoje: Dia): string {
-  return `Menor saldo até ${diaEMes(ate)}: ${reais(menor.saldoCentavos)} ${textoDoDia(menor.data, hoje)}`;
-}
-
-export function textoNenhumaNoVermelho(ate: Dia, { contasSemConferencia }: Conferencia): string {
-  const qual = contasSemConferencia > 0 ? 'Nenhuma conta conferida' : 'Nenhuma conta';
-  return `${qual} fica no vermelho até ${diaEMes(ate)}`;
-}
-
 /**
- * A conta que fica no vermelho: quando entra, se ainda piora depois, e o menor saldo com o dia.
+ * Quando o total do fluxo de caixa entra no vermelho, se ainda piora depois, e o menor saldo com o dia. Sem
+ * vermelho, só o menor saldo.
  *
- * @param noBanco o que se espera no banco hoje nela, ou `null` se não se sabe.
+ * @param noBanco o que se espera no banco hoje no total, ou `null` se não se sabe.
  */
-export function textoNoVermelho(m: MenorSaldo, hoje: Dia, noBanco: number | null): string {
-  const nome = m.conta?.nome ?? 'O total das contas';
+export function textoDoMenorSaldo(m: MenorSaldo, hoje: Dia, noBanco: number | null): string {
   const valor = reais(m.menor.saldoCentavos);
   const dia = textoDoDia(m.menor.data, hoje);
   switch (avisoNoVermelho(m, hoje, noBanco)) {
+    case null:
+      return `Não fica no vermelho até ${diaEMes(m.ate)}. Menor saldo: ${valor} ${dia}`;
     case 'jaEsta':
-      return `${nome} já está em ${reais(noBanco ?? m.menor.saldoCentavos)}`;
+      return `O fluxo de caixa já está em ${reais(noBanco ?? m.menor.saldoCentavos)}`;
     case 'jaEstaEPiora':
-      return `${nome} já está no vermelho e chega a ${valor} ${dia}`;
+      return `O fluxo de caixa já está no vermelho e chega a ${valor} ${dia}`;
     case 'ficaHoje':
-      return `${nome} fica em ${valor} hoje, com o que falta pagar`;
+      return `O fluxo de caixa fica em ${valor} hoje, com o que falta pagar`;
     case 'fica':
-      return `${nome} fica em ${valor} ${dia}`;
+      return `O fluxo de caixa fica em ${valor} ${dia}`;
     case 'entraEPiora':
-      return `${nome} entra no vermelho ${textoDoDia(m.primeiroNegativo ?? hoje, hoje)} e chega a ${valor} ${dia}`;
+      return `O fluxo de caixa entra no vermelho ${textoDoDia(m.primeiroNegativo ?? hoje, hoje)} e chega a ${valor} ${dia}`;
   }
 }
 
