@@ -69,4 +69,7 @@ object Dinheiro {
 
     /** O valor sem sinal e sem milhar, para editar: "1234,56". */
     fun paraEditar(centavos: Long): String = BigDecimal.valueOf(centavos, 2).abs().toPlainString().replace('.', ',')
+
+    /** O saldo com o sinal e sem milhar, para editar: "-1234,56". [centavosComSinalDe] o lê de volta. */
+    fun paraEditarSaldo(centavos: Long): String = (if (centavos < 0) "-" else "") + paraEditar(centavos)
 }

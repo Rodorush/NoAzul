@@ -55,3 +55,8 @@ export function paraEditar(centavos: number): string {
   const digitos = String(Math.abs(centavos)).padStart(3, '0');
   return `${digitos.slice(0, -2)},${digitos.slice(-2)}`;
 }
+
+/** O saldo com o sinal e sem milhar, para editar: "-1234,56". [centavosComSinalDe] o lê de volta. */
+export function paraEditarSaldo(centavos: number): string {
+  return `${centavos < 0 ? '-' : ''}${paraEditar(centavos)}`;
+}

@@ -108,6 +108,9 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "valorParaEditar" -> JSONObject().apply {
             for (centavos in campos(esperado as JSONObject)) put(centavos, Dinheiro.paraEditar(centavos.toLong()))
         }
+        "saldoParaEditar" -> JSONObject().apply {
+            for (centavos in campos(esperado as JSONObject)) put(centavos, Dinheiro.paraEditarSaldo(centavos.toLong()))
+        }
         "transferencia" -> JSONArray(objetos(esperado as JSONArray).map(::transferencia))
         "deEPara" -> JSONArray(objetos(esperado as JSONArray).map(::deEPara))
         "validarLancamento" -> JSONArray(objetos(esperado as JSONArray).map(::validarLancamento))

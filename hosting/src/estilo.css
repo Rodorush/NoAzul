@@ -951,7 +951,7 @@ input[aria-invalid='true'] {
   overflow-wrap: anywhere;
 }
 
-:is(.projecao, .diferenca) {
+.projecao {
   display: block;
 }
 

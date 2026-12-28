@@ -181,14 +181,15 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 ### Saldo conferido
 - No topo do fluxo de caixa, cada conta do fluxo mostra o que o app espera no banco hoje, e "Todas", a soma delas. Embaixo fica o dia da última conferência: o da conta escolhida ou, em "Todas", o da conferida há mais tempo. A conta do fluxo que ainda não foi conferida aparece num aviso.
-- **Conferir todas:** em "Todas", um campo por conta ativa do fluxo de caixa, com o nome dela. O casal digita o saldo de cada uma como o app do banco mostra, e o app mostra, antes de gravar, o que espera em cada conta, a diferença de cada uma e a do total. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente, que o botão "+/−" do campo põe e tira.
-  - O Salvar só habilita com todos os campos preenchidos, e a conta zerada vai com 0. Conferir de novo no mesmo dia troca os saldos daquele dia.
+- **Conferir todas:** em "Todas", um campo por conta ativa do fluxo de caixa, com o nome dela. O campo já vem com o saldo que o app espera, e o casal muda só o que o banco mostra diferente. Tocar no campo marca o valor todo, para o próximo dígito o trocar. Antes de gravar, o app mostra a diferença de cada conta que mudou e a do total. A diferença é o que falta lançar ou marcar com ✓. O saldo negativo vai com o "-" na frente, que o botão "+/−" do campo põe e tira.
+  - Salvar confere todas as contas, também as que ficaram como vieram. O campo em que ninguém mexeu acompanha o lançamento que chega com a tela aberta.
+  - A conta que nunca foi conferida vem vazia. O Salvar só habilita com todos os campos preenchidos, e a conta zerada vai com 0. Conferir de novo no mesmo dia troca os saldos daquele dia.
 - **Conferir uma conta:** com uma conta escolhida no topo, o Conferir pede só o saldo dela, e as outras ficam como estão.
   - Embaixo do campo aparecem os realizados sem conta desde a última conferência de todas, menos os do dia dela que ela já descontou. O que é da conta conferida já está no saldo do banco e conta duas vezes no total até ganhar a conta. Tocar nele abre o formulário, e o saldo digitado fica.
   - A lista não trava o Salvar. O de até ontem se corrige ao ganhar a conta depois. O de hoje, só na conferência seguinte da conta, e por isso ele ganha a conta antes de salvar.
 - O realizado sem conta entra no total, fora dos campos. Quando ele explica a diferença de uma conta, o total bate, e basta dar a conta a ele.
 - **No navegador:** a mesma conferência, pelo botão Conferir, com as mesmas diferenças.
-  - O clique fora fecha o painel só enquanto nada foi digitado.
+  - O clique fora fecha o painel só enquanto nada mudou.
   - Os saldos são gravados todos juntos, ou nenhum. Se a gravação falha, a tela diz por quê, e o que foi digitado continua lá.
   - Se a conta que se confere sai do fluxo de caixa em outro aparelho, a tela diz isso e não salva.
 
@@ -607,7 +608,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `aConferir`: a parte do total que não está em conta nenhuma, em `semConta`, e os `lancamentos` sem conta que a última conferência de todas não cobriu.
   - `conferir`: para os `saldos` digitados, as `diferencas`, a `diferencaTotal` e as âncoras que se gravam, em `[conta, data, valor]`. Com `conta`, só a dela.
   - `feriados`, `proximoUtil` e `enesimoUtil`, o dia em que cai cada N-ésimo dia útil do mês.
-  - `valorDigitado`, o texto do campo em centavos, e `valorParaEditar`, o caminho de volta. `saldoDigitado` aceita o sinal, e `trocarSinal` é o botão "+/−".
+  - `valorDigitado`, o texto do campo em centavos, e `valorParaEditar`, o caminho de volta. `saldoDigitado` aceita o sinal, `saldoParaEditar` o traz de volta, e `trocarSinal` é o botão "+/−".
   - `transferencia`, a conta, a contraConta e o valor gravados para um De e um Para, e `deEPara`, o caminho de volta.
   - `validarLancamento`, `validarCompra`, `validarPessoa`, `validarConta`, `validarCartao`, `validarCategoria` e `validarRecorrencia`: em cada pergunta, `com` tem os campos trocados, `gravado`, o que já existia, e `erro`, o que impede de salvar.
   - `realizar`: o que o ✓ grava, com o id do lançamento.

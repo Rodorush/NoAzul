@@ -2,6 +2,8 @@ package br.com.rodorush.noazul.ui.lancamentos
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -551,23 +553,24 @@ private fun FaixaCaixaDeEntrada(pendentes: Int, onAbrir: () -> Unit) {
 }
 
 /**
- * Conferência dos saldos, conta a conta: o casal digita o saldo de cada conta do fluxo de caixa como
- * o banco mostra e vê, antes de gravar, a diferença de cada uma e a do total. Todas as contas entram,
- * e o Salvar só habilita com todos os campos preenchidos.
+ * Conferência dos saldos, conta a conta: cada campo já vem com o que o app espera no banco, e o casal muda só
+ * os que o banco mostra diferentes. Antes de gravar, ele vê a diferença de cada conta que mudou e a do total.
+ * Todas as contas são gravadas, e o Salvar só habilita com todos os campos preenchidos: a conta que nunca foi
+ * conferida vem vazia.
  *
  * @param onConferir recebe o saldo de cada conta, pelo id, em centavos, com sinal.
  */
 @Composable
 private fun DialogoConferencia(conferencia: Conferencia, onConferir: (Map<String, Long>) -> Unit, onFechar: () -> Unit) {
-    // O texto digitado em cada conta, pelo id.
+    // O texto digitado em cada conta, pelo id. A que não está aqui segue o que o app espera, mesmo que mude.
     var textos by rememberSaveable { mutableStateOf(mapOf<String, String>()) }
     val saldos = conferencia.contas
-        .mapNotNull { c -> Dinheiro.centavosComSinalDe(textos[c.conta.id].orEmpty())?.let { c.conta.id to it } }
+        .mapNotNull { c -> Dinheiro.centavosComSinalDe(textoNoCampo(c, textos[c.conta.id]))?.let { c.conta.id to it } }
         .toMap()
     val completo = conferencia.contas.isNotEmpty() && saldos.size == conferencia.contas.size
     val total = conferencia.total
-    val diferencaTotal = conferencia.diferencaTotal(saldos)
-    val algumaDiferenca = diferencaTotal?.let { it != 0L } == true ||
+    val diferencaTotal = conferencia.diferencaTotal(saldos)?.takeIf { it != 0L }
+    val algumaDiferenca = diferencaTotal != null ||
         conferencia.contas.any { c -> saldos[c.conta.id]?.let(c::diferenca)?.let { it != 0L } == true }
 
     AlertDialog(
@@ -586,7 +589,7 @@ private fun DialogoConferencia(conferencia: Conferencia, onConferir: (Map<String
                 conferencia.contas.forEachIndexed { i, c ->
                     CampoDaConta(
                         c,
-                        texto = textos[c.conta.id].orEmpty(),
+                        digitado = textos[c.conta.id],
                         ultimo = i == conferencia.contas.lastIndex,
                         onTexto = { textos = textos + (c.conta.id to it) },
                     )
@@ -598,14 +601,10 @@ private fun DialogoConferencia(conferencia: Conferencia, onConferir: (Map<String
                     Text(stringResource(R.string.conferencia_total, Dinheiro.formatar(total)))
                 }
                 if (diferencaTotal != null) {
-                    if (diferencaTotal == 0L) {
-                        Text(stringResource(R.string.conferencia_total_bate))
-                    } else {
-                        Text(
-                            stringResource(R.string.conferencia_diferenca_total, comSinal(diferencaTotal)),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
+                    Text(
+                        stringResource(R.string.conferencia_diferenca_total, comSinal(diferencaTotal)),
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
                 if (algumaDiferenca) {
                     DicaDaConferencia(R.string.conferencia_dica)
@@ -625,9 +624,9 @@ private fun DialogoConferencia(conferencia: Conferencia, onConferir: (Map<String
 }
 
 /**
- * Conferência do saldo de uma [conta] só: as outras ficam como estão. Os realizados sem conta aparecem
- * embaixo, porque o que é desta conta já está no saldo do banco e continua contando no total até ganhar a
- * conta. A lista avisa e não trava o Salvar.
+ * Conferência do saldo de uma [conta] só, que já vem com o que o app espera: as outras ficam como estão. Os
+ * realizados sem conta aparecem embaixo, porque o que é desta conta já está no saldo do banco e continua
+ * contando no total até ganhar a conta. A lista avisa e não trava o Salvar.
  *
  * @param semConta os realizados sem conta desde a última conferência de todas.
  * @param onAbrir abre o lançamento do id por cima, para receber a conta. O saldo digitado fica.
@@ -641,8 +640,9 @@ private fun DialogoConferenciaDaConta(
     onConferir: (Long) -> Unit,
     onFechar: () -> Unit,
 ) {
-    var texto by rememberSaveable { mutableStateOf("") }
-    val saldo = Dinheiro.centavosComSinalDe(texto)
+    // O que foi digitado, ou `null` enquanto o campo segue o que o app espera.
+    var texto by rememberSaveable { mutableStateOf<String?>(null) }
+    val saldo = Dinheiro.centavosComSinalDe(textoNoCampo(conta, texto))
     val diferenca = saldo?.let(conta::diferenca)
 
     AlertDialog(
@@ -691,24 +691,35 @@ private fun DicaDaConferencia(@StringRes texto: Int) {
     )
 }
 
+/** O que o campo da [conta] mostra: o [digitado] ou, com `null`, o que o app espera. Vazio sem conferência. */
+private fun textoNoCampo(conta: ContaNaConferencia, digitado: String?): String =
+    digitado ?: conta.esperadoNoBanco?.let(Dinheiro::paraEditarSaldo).orEmpty()
+
 /**
- * O campo do saldo de uma conta na conferência, com o nome dela. Embaixo, o que o app espera e,
- * depois de digitar, a diferença.
+ * O campo do saldo de uma conta na conferência, com o nome dela. Embaixo, a diferença para o que o app espera,
+ * só quando há uma. Ao ganhar o foco, o valor fica todo marcado, e digitar o troca.
  *
+ * @param digitado o que o casal digitou, ou `null` se ele ainda não mexeu no campo.
  * @param ultimo se é o último campo: o teclado fecha em vez de passar ao próximo.
  */
 @Composable
-private fun CampoDaConta(conta: ContaNaConferencia, texto: String, ultimo: Boolean, onTexto: (String) -> Unit) {
+private fun CampoDaConta(conta: ContaNaConferencia, digitado: String?, ultimo: Boolean, onTexto: (String) -> Unit) {
+    val texto = textoNoCampo(conta, digitado)
     val saldo = Dinheiro.centavosComSinalDe(texto)
     val invalido = texto.isNotBlank() && saldo == null
-    val esperado = conta.esperadoNoBanco
-    val diferenca = saldo?.let(conta::diferenca)
+    val diferenca = saldo?.let(conta::diferenca)?.takeIf { it != 0L }
     // O cursor fica aqui, e não só o texto: na troca do sinal ele vai para o fim. Parado onde estava, o
     // próximo dígito entraria antes do "-" ou no meio do número.
     var editado by remember { mutableStateOf(noFim(texto)) }
-    val campo = if (editado.text == texto) editado else noFim(texto)
+    // O valor que o app trocou sozinho, com um aviso que chegou, volta todo marcado: o dígito não entra no fim dele.
+    val campo = if (editado.text == texto) editado else if (digitado == null) todoMarcado(texto) else noFim(texto)
+    val interacao = remember { MutableInteractionSource() }
+    val focado by interacao.collectIsFocusedAsState()
+    // Depois do toque que dá o foco, que põe o cursor onde o dedo caiu.
+    LaunchedEffect(focado) { if (focado) editado = todoMarcado(texto) }
     OutlinedTextField(
         value = campo,
+        interactionSource = interacao,
         onValueChange = {
             editado = it
             if (it.text != texto) onTexto(it.text)
@@ -727,20 +738,13 @@ private fun CampoDaConta(conta: ContaNaConferencia, texto: String, ultimo: Boole
             }
         },
         supportingText = {
-            Column {
-                when {
-                    invalido -> Text(stringResource(R.string.conferencia_exemplo))
-                    esperado == null -> Text(stringResource(R.string.conferencia_primeira))
-                    else -> Text(stringResource(R.string.conferencia_esperado, Dinheiro.formatar(esperado)))
-                }
-                when {
-                    diferenca == null -> Unit
-                    diferenca == 0L -> Text(stringResource(R.string.conferencia_bate))
-                    else -> Text(
-                        stringResource(R.string.conferencia_diferenca, comSinal(diferenca)),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+            when {
+                conta.esperadoNoBanco == null && !invalido -> Text(stringResource(R.string.conferencia_primeira))
+                saldo == null -> Text(stringResource(R.string.conferencia_exemplo))
+                diferenca != null -> Text(
+                    stringResource(R.string.conferencia_diferenca, comSinal(diferenca)),
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         },
         keyboardOptions = KeyboardOptions(
@@ -753,6 +757,9 @@ private fun CampoDaConta(conta: ContaNaConferencia, texto: String, ultimo: Boole
 
 /** O [texto] com o cursor depois do último caractere. */
 private fun noFim(texto: String) = TextFieldValue(texto, TextRange(texto.length))
+
+/** O [texto] todo selecionado, para o próximo dígito o trocar. */
+private fun todoMarcado(texto: String) = TextFieldValue(texto, TextRange(0, texto.length))
 
 /** O valor em reais com o "+" na frente do positivo, como uma diferença. */
 private fun comSinal(centavos: Long): String = (if (centavos > 0) "+" else "") + Dinheiro.formatar(centavos)

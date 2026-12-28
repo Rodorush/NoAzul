@@ -5,7 +5,7 @@ import { casaNoDia, movimentoDe } from './casaNoDia.ts';
 import { type Conferencia, diferenca, diferencaTotal, novaAncora, novasAncoras } from './conferencia.ts';
 import type { Dia, Mes } from './dias.ts';
 import { enesimoUtil, feriados, proximoUtil } from './diasUteis.ts';
-import { centavosComSinalDe, centavosDe, paraEditar, trocarSinal } from './dinheiro.ts';
+import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSinal } from './dinheiro.ts';
 import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
 import { aberta, type Fatura, faturasDe } from './faturas.ts';
 import { desde, fluxoDoMes } from './fluxoDoMes.ts';
@@ -153,6 +153,7 @@ function resultado(caso: Json, esperado: Json): Json {
     trocarSinal: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, trocarSinal(texto)])),
     valorDigitado: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, centavosDe(texto)])),
     valorParaEditar: (valores: Json) => Object.fromEntries(Object.keys(valores).map((v) => [v, paraEditar(Number(v))])),
+    saldoParaEditar: (valores: Json) => Object.fromEntries(Object.keys(valores).map((v) => [v, paraEditarSaldo(Number(v))])),
     transferencia: (perguntas: PerguntaDeTransferencia[]) =>
       perguntas.map(({ grava: _, ...p }) => {
         const g = transferencia(p.de, p.para, p.valor, casa.contas, p.gravada === undefined ? null : daGravada(p.gravada));

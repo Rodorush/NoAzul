@@ -11,7 +11,7 @@ import {
   type Saldos,
 } from '../../regras/conferencia.ts';
 import { hojeNoAparelho } from '../../regras/dias.ts';
-import { centavosComSinalDe, trocarSinal } from '../../regras/dinheiro.ts';
+import { centavosComSinalDe, paraEditarSaldo, trocarSinal } from '../../regras/dinheiro.ts';
 import type { Conta, Lancamento } from '../../regras/modelos.ts';
 import type { Movimento } from '../../regras/saldoProjetado.ts';
 import { CampoDeTexto } from '../comum/campos.tsx';
@@ -19,7 +19,7 @@ import { type Alvo, textoSumiu } from '../comum/mensagens.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
 import { diaEMes, reais } from '../formatos.ts';
-import { textoDaDiferenca, textoDaDiferencaTotal, textoDoEsperado } from './textos.ts';
+import { textoDaDiferenca, textoDaDiferencaTotal } from './textos.ts';
 
 const DO_SALDO: Alvo = { parte: 'saldo' };
 
@@ -38,32 +38,34 @@ type Props = {
 };
 
 /**
- * A conferência dos saldos: o casal digita o saldo de cada conta do fluxo de caixa como o banco mostra e vê,
- * antes de gravar, a diferença para o que se espera. A de todas as contas só salva com todos os campos
- * preenchidos. A de uma só deixa as outras como estão e mostra os realizados sem conta: o que é dela já está no
+ * A conferência dos saldos: cada campo já vem com o que se espera no banco, e o casal muda só os que o banco
+ * mostra diferentes. Antes de gravar, ele vê a diferença. A de todas as contas grava todas e só salva com todos os
+ * campos preenchidos: a conta que nunca foi conferida vem vazia. A de uma só deixa as outras como estão e mostra os realizados sem conta: o que é dela já está no
  * saldo do banco e segue no total até ganhar a conta. Essa lista avisa e não trava o Salvar.
  */
 export function PainelDaConferencia({ conta, conferencia, movimento, gravacao, avisar, aoAbrir, aoFechar, children }: Props) {
-  // O texto digitado em cada conta, pelo id.
-  const [textos, setTextos] = useState<Readonly<Record<string, string>>>({});
+  // O texto digitado em cada conta, pelo id. A que não está aqui segue o que se espera, mesmo que mude.
+  const [textos, setTextos] = useState<Textos>({});
   const { enviando, erro, enviar } = useEnvio(avisar, aoFechar);
 
   const contas = conta === null ? conferencia.contas : conferencia.contas.filter((c) => c.conta.id === conta.id);
   const saldos = saldosDe(contas, textos);
   const completo = contas.length > 0 && saldos.size === contas.length;
   const sumiu = conta !== null && contas.length === 0 && enviando === null;
-  const doTotal = conta === null ? diferencaTotal(conferencia, saldos) : null;
-  const algumaDiferenca = [doTotal, ...contas.map((c) => diferencaDe(c, saldos))].some((d) => d !== null && d !== 0);
+  const doTotal = textoDaDiferencaTotal(conta === null ? diferencaTotal(conferencia, saldos) : null);
+  const algumaDiferenca = doTotal !== null || contas.some((c) => textoDaDiferenca(diferencaDe(c, saldos)) !== null);
   const { total, semConta, realizadosSemConta } = conferencia;
+
+  const daConta = (agora: Conferencia, id: string) =>
+    agora.contas
+      .filter((c) => c.conta.id === id)
+      .map((c) => novaAncora(agora, c, saldosDe([c], textos).get(id) ?? 0));
 
   const salvar = () => {
     if (!completo) return;
     // O dia pode ter virado com o painel aberto.
     const agora = conferenciaDe(movimento, hojeNoAparelho());
-    const novas =
-      conta === null
-        ? novasAncoras(agora, saldos)
-        : agora.contas.filter((c) => c.conta.id === conta.id).map((c) => novaAncora(agora, c, saldos.get(conta.id) ?? 0));
+    const novas = conta === null ? novasAncoras(agora, saldosDe(agora.contas, textos)) : daConta(agora, conta.id);
     if (novas !== null) enviar('salvar', DO_SALDO, () => gravacao.conferir(novas));
   };
 
@@ -71,7 +73,7 @@ export function PainelDaConferencia({ conta, conferencia, movimento, gravacao, a
     <Painel
       titulo={conta === null ? 'Conferir os saldos' : `Conferir ${conta.nome}`}
       ocupado={enviando !== null}
-      foraFecha={Object.values(textos).every((texto) => texto.trim() === '')}
+      foraFecha={contas.every((c) => textoNoCampo(c, textos).trim() === textoNoCampo(c, {}))}
       aoFechar={aoFechar}
       aoEnviar={salvar}
     >
@@ -81,7 +83,7 @@ export function PainelDaConferencia({ conta, conferencia, movimento, gravacao, a
           <CampoDoSaldo
             key={c.conta.id}
             conta={c}
-            texto={textos[c.conta.id] ?? ''}
+            texto={textoNoCampo(c, textos)}
             foco={i === 0}
             aoMudar={(texto) => setTextos((atuais) => ({ ...atuais, [c.conta.id]: texto }))}
           />
@@ -91,7 +93,7 @@ export function PainelDaConferencia({ conta, conferencia, movimento, gravacao, a
         <div>
           {semConta !== 0 && <p>Sem conta, desde a última conferência de todas: <span className="numero">{reais(semConta)}</span></p>}
           <p>Total pelo app: <span className="numero">{reais(total)}</span></p>
-          {doTotal !== null && <p className={doTotal === 0 ? undefined : 'negativo'}>{textoDaDiferencaTotal(doTotal)}</p>}
+          {doTotal !== null && <p className="negativo">{doTotal}</p>}
         </div>
       )}
       {algumaDiferenca && (
@@ -139,11 +141,20 @@ export function PainelDaConferencia({ conta, conferencia, movimento, gravacao, a
 
 type PropsDoSaldo = { conta: ContaNaConferencia; texto: string; foco: boolean; aoMudar: (texto: string) => void };
 
-/** O saldo de uma conta no banco. Embaixo, o que se espera e, depois de digitar, a diferença. */
+/**
+ * O saldo de uma conta no banco. Embaixo, a diferença para o que se espera, só quando há uma. Ao ganhar o foco, o
+ * valor fica todo marcado, e digitar o troca.
+ */
 function CampoDoSaldo({ conta, texto, foco, aoMudar }: PropsDoSaldo) {
   const saldo = centavosComSinalDe(texto);
   const invalido = texto.trim() !== '' && saldo === null;
-  const sobra = saldo === null ? null : diferenca(conta, saldo);
+  const sobra = textoDaDiferenca(saldo === null ? null : diferenca(conta, saldo));
+  const primeira = conta.esperadoNoBanco === null && !invalido;
+  const dica = primeira
+    ? 'Primeira conferência: o saldo vira o ponto de partida.'
+    : saldo === null
+      ? 'Exemplo: 1.234,56, ou -50,00 no negativo'
+      : sobra && <span className="negativo">{sobra}</span>;
   return (
     <CampoDeTexto
       rotulo={conta.conta.nome}
@@ -152,12 +163,8 @@ function CampoDoSaldo({ conta, texto, foco, aoMudar }: PropsDoSaldo) {
       invalido={invalido}
       foco={foco}
       aoMudar={aoMudar}
-      dica={
-        <>
-          {invalido ? 'Exemplo: 1.234,56, ou -50,00 no negativo' : textoDoEsperado(conta)}
-          {sobra !== null && <span className={sobra === 0 ? 'diferenca' : 'diferenca negativo'}>{textoDaDiferenca(sobra)}</span>}
-        </>
-      }
+      doCampo={{ onFocus: (e) => e.target.select() }}
+      dica={dica}
       botao={
         // Nem todo teclado de celular tem o "-". O do computador tem, e o Tab vai direto ao próximo saldo.
         <button
@@ -177,17 +184,26 @@ function CampoDoSaldo({ conta, texto, foco, aoMudar }: PropsDoSaldo) {
 }
 
 function instrucao(conta: Conta | null, quantas: number): string {
-  if (conta !== null) return 'Digite o saldo da conta como o app do banco mostra agora. As outras contas ficam como estão.';
+  if (conta !== null) {
+    return 'O saldo já vem como o app espera. Mude se o banco mostra diferente. As outras contas ficam como estão.';
+  }
   if (quantas === 0) return 'Nenhuma conta está no fluxo de caixa. Marque uma em Cadastros.';
-  return 'Digite o saldo de cada conta como o app do banco mostra agora. Todas entram, e a conta zerada vai com 0.';
+  return 'O saldo de cada conta já vem como o app espera. Mude só o que o banco mostra diferente.';
 }
 
-/** Os saldos já digitados. O campo vazio e o que não é um valor ficam de fora. */
-function saldosDe(contas: readonly ContaNaConferencia[], textos: Readonly<Record<string, string>>): Saldos {
+type Textos = Readonly<Record<string, string>>;
+
+/** O que o campo da conta mostra: o digitado ou, sem ele, o que se espera. Vazio na que nunca foi conferida. */
+function textoNoCampo({ conta, esperadoNoBanco }: ContaNaConferencia, textos: Textos): string {
+  return textos[conta.id] ?? (esperadoNoBanco === null ? '' : paraEditarSaldo(esperadoNoBanco));
+}
+
+/** Os saldos dos campos. O campo vazio e o que não é um valor ficam de fora. */
+function saldosDe(contas: readonly ContaNaConferencia[], textos: Textos): Saldos {
   const saldos = new Map<string, number>();
-  for (const { conta } of contas) {
-    const saldo = centavosComSinalDe(textos[conta.id] ?? '');
-    if (saldo !== null) saldos.set(conta.id, saldo);
+  for (const c of contas) {
+    const saldo = centavosComSinalDe(textoNoCampo(c, textos));
+    if (saldo !== null) saldos.set(c.conta.id, saldo);
   }
   return saldos;
 }
