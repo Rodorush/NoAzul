@@ -69,7 +69,7 @@ test.describe('lançar', () => {
     await noBanco(page).click();
     await page.getByRole('button', { name: 'Adicionar' }).click();
     await expect(painel(page).getByRole('heading')).toHaveText('Novo lançamento');
-    await expect(painel(page).getByLabel('Valor')).toBeFocused();
+    await expect(painel(page).getByLabel('Valor', { exact: true })).toBeFocused();
     await expect(painel(page).getByLabel('Data')).toHaveValue('2026-12-10');
     await expect(painel(page).getByLabel('Conta')).toHaveValue('corrente');
     await expect(botao(page, 'Salvar')).toBeDisabled();
@@ -177,7 +177,7 @@ test.describe('editar e apagar', () => {
     await gravar(`${CASA}/transactions/luz`, { ...luz, recorrencia: 'conta-de-luz' });
     await entrar(page, 'Ana');
     await abrir(page, 'Luz');
-    await expect(painel(page).getByLabel('Valor')).toHaveValue('200,00');
+    await expect(painel(page).getByLabel('Valor', { exact: true })).toHaveValue('200,00');
     await expect(painel(page).getByLabel('Categoria')).toHaveValue('casa');
     await expect(painel(page).getByLabel('Cartão')).toHaveCount(0);
     await preencher(page, { Valor: '210,50', Conta: 'Carteira', Categoria: 'Sem categoria' });
@@ -258,7 +258,7 @@ test.describe('editar e apagar', () => {
     await apagar(`${CASA}/transactions/mercado`);
     await expect(painel(page).getByRole('alert')).toHaveText('Este lançamento foi apagado em outro aparelho.');
     await expect(botao(page, 'Salvar')).toBeDisabled();
-    await painel(page).getByLabel('Valor').press('Enter');
+    await painel(page).getByLabel('Valor', { exact: true }).press('Enter');
     await botao(page, 'Cancelar').click();
     expect(Object.keys(await lancamentos())).toEqual(['luz']);
   });
@@ -285,6 +285,26 @@ test.describe('o ✓', () => {
     await expect(noBanco(page)).toContainText(reais(95000 - 20000));
   });
 
+  test('o previsto diz se o valor pode mudar ou está confirmado, e o ✓ tira a marca', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await expect(linha(page, 'Luz')).toContainText('pode mudar');
+    await abrir(page, 'Luz');
+    await expect(painel(page).getByLabel('Pode mudar')).toBeChecked();
+    // O realizado não tem a pergunta.
+    await painel(page).getByLabel('Realizado').check();
+    await expect(painel(page).getByRole('group', { name: 'Valor do previsto' })).toHaveCount(0);
+    await painel(page).getByLabel('Previsto').check();
+    await painel(page).getByLabel('Confirmado').check();
+    await salvar(page);
+    expect((await lancamentos()).luz).toEqual({ ...luz, valorConfirmado: true });
+    await expect(linha(page, 'Luz')).toContainText('confirmado');
+    await expect(linha(page, 'Luz')).not.toContainText('pode mudar');
+
+    await marcar(page, 'Luz').click();
+    await expect(linha(page, 'Luz')).toContainText('pago');
+    expect((await lancamentos()).luz).toEqual({ ...luz, status: 'realizado', data: '2026-12-10' });
+  });
+
   test('a fatura fechada é paga hoje pela soma, e a aberta não tem o ✓', async ({ page }) => {
     await entrar(page, 'Ana');
     await expect(linha(page, 'Fatura Azul')).toContainText('projetada');
@@ -307,7 +327,7 @@ test.describe('a fatura', () => {
   test('aceita o valor do banco e volta às compras, com Desfazer', async ({ page }) => {
     await entrar(page, 'Ana');
     await abrir(page, 'Fatura Azul');
-    await expect(painel(page).getByLabel('Valor')).toHaveValue('90,00');
+    await expect(painel(page).getByLabel('Valor', { exact: true })).toHaveValue('90,00');
     await expect(botao(page, 'Voltar às compras')).toHaveCount(0);
     // Sem mudança, nada é gravado.
     await salvar(page);
@@ -330,6 +350,39 @@ test.describe('a fatura', () => {
     expect((await lancamentos())['fatura-azul-2026-12']).toEqual(gravada);
   });
 
+  test('a soma que já é o valor do banco confirma a fatura', async ({ page }) => {
+    const marca = painel(page).getByLabel('É o valor do banco');
+    await entrar(page, 'Ana');
+    await expect(linha(page, 'Fatura Azul')).toContainText('pode mudar');
+    await abrir(page, 'Fatura Azul');
+    await expect(marca).not.toBeChecked();
+    // O valor trocado já é o do banco, e a paga não muda mais: nos dois a marca sai.
+    await preencher(page, { Valor: '95' });
+    await expect(marca).toHaveCount(0);
+    await preencher(page, { Valor: '90' });
+    await painel(page).getByLabel('Realizado').check();
+    await expect(marca).toHaveCount(0);
+    await painel(page).getByLabel('Previsto').check();
+    await marca.check();
+    await salvar(page);
+    expect((await lancamentos())['fatura-azul-2026-12']).toEqual({ ...gravada, valorCentavos: -9000 });
+    await expect(linha(page, 'Fatura Azul')).toContainText('confirmado');
+    await abrir(page, 'Fatura Azul');
+    await expect(marca).toHaveCount(0);
+  });
+
+  test('a data sozinha não grava a fatura, que ficaria confirmada sem o valor do banco', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await abrir(page, 'Fatura Azul');
+    await preencher(page, { Data: '2026-12-29' });
+    await botao(page, 'Salvar').click();
+    await expect(painel(page)).toContainText('Para mudar a data, ponha o valor do banco.');
+    expect(Object.keys(await lancamentos())).toHaveLength(2);
+    await painel(page).getByLabel('É o valor do banco').check();
+    await salvar(page);
+    expect((await lancamentos())['fatura-azul-2026-12']).toEqual({ ...gravada, valorCentavos: -9000, data: '2026-12-29' });
+  });
+
   test('marcada como realizada antes do vencimento, sai hoje', async ({ page }) => {
     await entrar(page, 'Ana');
     await abrir(page, 'Fatura Azul');
@@ -349,7 +402,7 @@ test.describe('a fatura', () => {
     await preencher(page, { Valor: '80' });
     await botao(page, 'Salvar').click();
     await expect(paineis(page)).toHaveCount(1);
-    await expect(painel(page).getByLabel('Valor')).toHaveValue('80,00');
+    await expect(painel(page).getByLabel('Valor', { exact: true })).toHaveValue('80,00');
     expect((await compras()).loja).toEqual({ ...loja, valorCentavos: -8000 });
   });
 
@@ -495,7 +548,7 @@ test.describe('quando a gravação falha', () => {
     await preencher(page, { Valor: '60' });
     await botao(page, 'Salvar').click();
     await expect(painel(page).getByRole('alert')).toHaveText('Sem conexão. Nada foi salvo.');
-    await expect(painel(page).getByLabel('Valor')).toHaveValue('60');
+    await expect(painel(page).getByLabel('Valor', { exact: true })).toHaveValue('60');
     await botao(page, 'Apagar').click();
     await expect(painel(page).getByRole('alert')).toHaveText('Sem conexão. Nada foi apagado.');
     await botao(page, 'Cancelar').click();
@@ -534,7 +587,7 @@ test.describe('quando a gravação falha', () => {
     const presas = await prender(context, /documents:batchGet/);
     await botao(page, 'Salvar').click();
     await expect(painel(page).getByRole('button', { name: 'Salvando…' })).toBeDisabled();
-    await expect(painel(page).getByLabel('Valor')).toBeDisabled();
+    await expect(painel(page).getByLabel('Valor', { exact: true })).toBeDisabled();
     await expect(painel(page).getByRole('alert')).toHaveText('Sem conexão. Nada foi salvo.', { timeout: 15_000 });
     await presas.soltar();
     await page.waitForTimeout(2_000);
@@ -670,14 +723,14 @@ test.describe('os painéis', () => {
     await preencher(page, { Valor: '95' });
     await page.mouse.click(20, 400);
     await page.waitForTimeout(300);
-    await expect(painel(page).getByLabel('Valor')).toHaveValue('95');
+    await expect(painel(page).getByLabel('Valor', { exact: true })).toHaveValue('95');
     await botao(page, 'Cancelar').click();
     await expect(paineis(page)).toHaveCount(0);
     await abrir(page, 'Mercado');
     await preencher(page, { Valor: '60' });
     await page.mouse.click(20, 400);
     await page.waitForTimeout(300);
-    await expect(painel(page).getByLabel('Valor')).toHaveValue('60');
+    await expect(painel(page).getByLabel('Valor', { exact: true })).toHaveValue('60');
     await page.keyboard.press('Escape');
     await expect(paineis(page)).toHaveCount(0);
     await expect(linhas(page).getByRole('button', { name: 'Mercado', exact: true })).toBeFocused();

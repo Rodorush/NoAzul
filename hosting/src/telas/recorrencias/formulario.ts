@@ -13,6 +13,7 @@ export type Campos = {
   dia: string;
   conta: string;
   categoria: string;
+  valorConfirmado: boolean;
 };
 
 export const CAMPOS_NOVOS: Campos = {
@@ -23,6 +24,7 @@ export const CAMPOS_NOVOS: Campos = {
   dia: '',
   conta: '',
   categoria: '',
+  valorConfirmado: false,
 };
 
 /** Os campos de uma recorrência como está gravada. */
@@ -35,6 +37,7 @@ export function camposDe(r: Recorrencia): Campos {
     dia: String(r.dia),
     conta: r.conta ?? '',
     categoria: r.categoria ?? '',
+    valorConfirmado: r.valorConfirmado,
   };
 }
 
@@ -66,5 +69,6 @@ export function recorrenciaDe(campos: Campos, id: string): Recorrencia {
     categoria: campos.categoria || null,
     geradoAte: null,
     arquivada: false,
+    valorConfirmado: campos.valorConfirmado,
   };
 }

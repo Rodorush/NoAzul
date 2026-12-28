@@ -57,6 +57,8 @@ export type Origem = 'manual' | 'import' | 'captura';
  * @property conta id da conta, ou `null` quando ele conta no caixa como um todo, como na planilha.
  * @property contraConta id da outra conta própria, só na transferência.
  * @property cartao id do cartão, só na fatura que nasce das compras dele.
+ * @property valorConfirmado se o casal disse que o valor do previsto não muda mais. No realizado e na fatura é sempre
+ * `false`.
  */
 export type Lancamento = {
   id: string;
@@ -72,6 +74,7 @@ export type Lancamento = {
   recorrencia: string | null;
   cartao: string | null;
   captura: string | null;
+  valorConfirmado: boolean;
 };
 
 /**
@@ -114,6 +117,7 @@ export type Categoria = { id: string; nome: string; mae: string | null; arquivad
  * @property conta id da conta do fluxo de caixa, ou `null` para o caixa como um todo.
  * @property geradoAte o último mês cujo previsto já nasceu, ou `null` antes da primeira geração. O previsto apagado
  * de um mês já gerado não renasce.
+ * @property valorConfirmado se o previsto dela nasce com o valor confirmado, como o do aluguel.
  */
 export type Recorrencia = {
   id: string;
@@ -126,6 +130,7 @@ export type Recorrencia = {
   categoria: string | null;
   geradoAte: Mes | null;
   arquivada: boolean;
+  valorConfirmado: boolean;
 };
 
 /** O que a página lê da casa, de qualquer data, com os cadastros arquivados. */

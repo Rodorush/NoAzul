@@ -29,6 +29,9 @@ enum class ErroLancamento {
     /** Na fatura, o cartão não é da casa, ou o id e a conta não são os da fatura dele. */
     CARTAO_INVALIDO,
 
+    /** Só a data da fatura mudou, e falta dizer que a soma das compras é o valor do banco, que a grava. */
+    FATURA_SEM_VALOR_DO_BANCO,
+
     /** No importado, o app muda só a categoria: o resto se corrige na planilha. */
     IMPORTADO_IMUTAVEL,
 

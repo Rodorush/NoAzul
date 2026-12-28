@@ -48,7 +48,7 @@ internal fun Seletor(
             OutlinedButton(onClick = { aberto = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                 Text(opcoes.firstOrNull { it.first == escolhido }?.second ?: stringResource(R.string.comum_escolher))
             }
-            DropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }) {
+            DropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }, modifier = Modifier.ignorarToqueNoQueMudou()) {
                 opcoes.forEach { (id, nome) ->
                     DropdownMenuItem(text = { Text(nome) }, onClick = {
                         onEscolher(id)

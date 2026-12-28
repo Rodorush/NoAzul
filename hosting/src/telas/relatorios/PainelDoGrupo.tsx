@@ -5,7 +5,7 @@ import type { Nomes } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { mesPorExtenso, reais } from '../formatos.ts';
 import { MesAMes } from './MesAMes.tsx';
-import { itemNaTela, nomeDaParte, nomeDoGrupo, SOBRE_A_FATURA, textoMedia, textoPrevisto } from './textos.ts';
+import { itemNaTela, nomeDaParte, nomeDoGrupo, SOBRE_A_FATURA, textoMedia } from './textos.ts';
 
 type Props = {
   id: string;
@@ -23,7 +23,7 @@ type Props = {
 
 /** Uma linha do relatório por dentro: o mês a mês, e as subcategorias com o que cada uma tem no mês à vista. */
 export function PainelDoGrupo({ id, relatorio, grupo, casa, nomes, aoAbrirItem, aoFechar, children }: Props) {
-  const previsto = grupo ? textoPrevisto(grupo.previstoCentavos) : null;
+  const podeMudar = grupo?.podeMudarCentavos ?? 0;
   return (
     <Painel titulo={nomeDoGrupo(id, casa.categorias)} ocupado={false} foraFecha aoFechar={aoFechar}>
       {id === 'semCompra' && <p className="fraco">{SOBRE_A_FATURA}</p>}
@@ -32,7 +32,7 @@ export function PainelDoGrupo({ id, relatorio, grupo, casa, nomes, aoAbrirItem, 
       ) : (
         <>
           <MesAMes relatorio={relatorio} soma={grupo} />
-          {previsto && <p className="fraco">{`Em ${mesPorExtenso(relatorio.mes)}, ${previsto}.`}</p>}
+          {podeMudar !== 0 && <p className="fraco">{`Em ${mesPorExtenso(relatorio.mes)}, ${reais(podeMudar)} ainda pode mudar.`}</p>}
           {grupo.partes.map((parte) => (
             <DaParte
               key={parte.categoria ?? 'direto'}

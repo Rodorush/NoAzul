@@ -138,6 +138,31 @@
       }
     },
     {
+      "nome": "o valor confirmado é só do previsto: o realizado o perde, e o que pode mudar não leva o campo",
+      "lancamentos": [
+        { "id": "aluguel", "data": "2026-12-08", "descricao": "Aluguel", "valorCentavos": -150000, "status": "previsto", "conta": "corrente", "valorConfirmado": true }
+      ],
+      "lancamento": { "id": "luz", "data": "2026-12-20", "descricao": "Luz", "valorCentavos": -20000, "status": "previsto" },
+      "esperado": {
+        "realizar": [
+          {
+            "id": "aluguel",
+            "grava": { "data": "2026-12-08", "descricao": "Aluguel", "valorCentavos": -150000, "status": "realizado", "natureza": "despesa", "origem": "manual", "conta": "corrente" }
+          }
+        ],
+        "documento": [
+          {
+            "lancamento": { "valorConfirmado": true },
+            "campos": { "data": "2026-12-20", "descricao": "Luz", "valorCentavos": -20000, "status": "previsto", "natureza": "despesa", "origem": "manual", "valorConfirmado": true }
+          },
+          {
+            "lancamento": { "valorConfirmado": false },
+            "campos": { "data": "2026-12-20", "descricao": "Luz", "valorCentavos": -20000, "status": "previsto", "natureza": "despesa", "origem": "manual" }
+          }
+        ]
+      }
+    },
+    {
       "nome": "a fatura projetada é paga pela soma das compras, e nunca pela estimativa",
       "compras": [
         { "id": "a", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -15000 },

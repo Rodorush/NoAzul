@@ -1,20 +1,23 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { baixas, comBaixa } from './baixa.ts';
 import { BANCOS_DO_CADASTRO, type Cadastro, finaisDigitados, NOME_DO_BANCO, resumoDaPessoa, validarCadastro } from './cadastros.ts';
 import { casaNoDia, movimentoDe } from './casaNoDia.ts';
 import { type Conferencia, diferenca, diferencaTotal, novaAncora, novasAncoras } from './conferencia.ts';
 import type { Dia, Mes } from './dias.ts';
 import { enesimoUtil, feriados, proximoUtil } from './diasUteis.ts';
-import { centavosComSinalDe, centavosDe, paraEditar, trocarSinal } from './dinheiro.ts';
+import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSinal } from './dinheiro.ts';
 import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
 import { aberta, type Fatura, faturasDe } from './faturas.ts';
 import { desde, fluxoDoMes } from './fluxoDoMes.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
-import { avisoNoVermelho, type MenorSaldo, type MenoresSaldos } from './menorSaldo.ts';
+import { avisoNoVermelho, type MenorSaldo } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from './modelos.ts';
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
+import { podeMudar, saldoDoMes } from './previsto.ts';
 import { realizado } from './realizar.ts';
 import { aGerar, aoSalvar, dataEm, ocorrencia, validarRecorrencia } from './recorrencias.ts';
+import { type Bloco, type ItemDoRelatorio, relatorioDoMes, type Soma } from './relatorio.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
 import { lugarDe, nomeDoLugar, sugerida, sugestaoDe } from './sugestaoDeCategoria.ts';
 import { deEPara, transferencia } from './transferencia.ts';
@@ -29,7 +32,7 @@ import { validarCompra, validarLancamento } from './validacao.ts';
 type Json = Record<string, unknown>;
 
 const PASTA = new URL('../../../casos/', import.meta.url);
-const DA_CASA = ['hoje', 'pessoas', 'contas', 'cartoes', 'categorias', 'ancoras', 'compras', 'lancamentos', 'noBanco'];
+const DA_CASA = ['hoje', 'pessoas', 'contas', 'cartoes', 'categorias', 'ancoras', 'compras', 'lancamentos'];
 /** O lançamento, a compra, a recorrência e o cadastro das perguntas de validação e de gravação. */
 const DAS_PERGUNTAS = ['lancamento', 'compra', 'recorrencia', 'pessoa', 'conta', 'cartao', 'categoria'];
 
@@ -86,6 +89,7 @@ const lancamentoDe = (l: Json) =>
     recorrencia: null,
     cartao: null,
     captura: null,
+    valorConfirmado: false,
   });
 
 const recorrenciaDe = (r: Json) =>
@@ -94,6 +98,7 @@ const recorrenciaDe = (r: Json) =>
     categoria: null,
     geradoAte: null,
     arquivada: false,
+    valorConfirmado: false,
   });
 
 function ler(caso: Json) {
@@ -123,6 +128,12 @@ function resultado(caso: Json, esperado: Json): Json {
     return noDia;
   };
 
+  const naLista = (id: string) => {
+    const lancamento = movimento.lancamentos.find((l) => l.id === id);
+    if (lancamento === undefined) throw new Error(`falta ${id} na lista`);
+    return lancamento;
+  };
+
   const validarNaCasa = (cadastroDe: (com: Json) => Cadastro) => (perguntas: PerguntaDeValidacao[]) =>
     perguntas.map((p) => validada(p, validarCadastro(cadastroDe(p.com), casa)));
 
@@ -142,7 +153,7 @@ function resultado(caso: Json, esperado: Json): Json {
     projecao: () => comHoje().faturas.map((f) => projetada(f, comHoje().hoje)),
     saldo: (perguntas: PerguntaDeSaldo[]) => perguntas.map((p) => saldo(movimento, p)),
     fluxo: (perguntas: { mes: Mes; conta?: string }[]) => perguntas.map((p) => fluxo(movimento, p.mes, p.conta ?? null)),
-    menores: () => menores(comHoje().menores, comHoje().hoje, (caso.noBanco ?? {}) as Record<string, number>),
+    menor: () => menor(comHoje().menor, comHoje().hoje, comHoje().conferencia.total),
     conferencia: () => conferencia(comHoje().conferencia),
     aConferir: () => {
       const { semConta, realizadosSemConta } = comHoje().conferencia;
@@ -153,6 +164,7 @@ function resultado(caso: Json, esperado: Json): Json {
     trocarSinal: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, trocarSinal(texto)])),
     valorDigitado: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, centavosDe(texto)])),
     valorParaEditar: (valores: Json) => Object.fromEntries(Object.keys(valores).map((v) => [v, paraEditar(Number(v))])),
+    saldoParaEditar: (valores: Json) => Object.fromEntries(Object.keys(valores).map((v) => [v, paraEditarSaldo(Number(v))])),
     transferencia: (perguntas: PerguntaDeTransferencia[]) =>
       perguntas.map(({ grava: _, ...p }) => {
         const g = transferencia(p.de, p.para, p.valor, casa.contas, p.gravada === undefined ? null : daGravada(p.gravada));
@@ -170,11 +182,19 @@ function resultado(caso: Json, esperado: Json): Json {
         return validada(p, validarCompra(com(p.com), casa, p.gravado ? com(p.gravado) : null));
       }),
     realizar: (perguntas: { id: string }[]) =>
-      perguntas.map(({ id }) => {
-        const naLista = movimento.lancamentos.find((l) => l.id === id);
-        if (naLista === undefined) throw new Error(`falta ${id} na lista`);
-        return { id, grava: documentoDoLancamento(realizado(naLista, comHoje().faturas, comHoje().hoje)) };
+      perguntas.map(({ id }) => ({ id, grava: documentoDoLancamento(realizado(naLista(id), comHoje().faturas, comHoje().hoje)) })),
+    podeMudar: (ids: Json) =>
+      Object.fromEntries(Object.keys(ids).map((id) => [id, podeMudar(naLista(id), semProjecao.find((f) => f.id === id))])),
+    baixas: (ids: Json) => {
+      const achadas = baixas(casa.lancamentos);
+      return Object.fromEntries(Object.keys(ids).map((id) => [id, baixa(achadas.get(id), naLista(id))]));
+    },
+    saldoDoMes: (perguntas: { mes: Mes }[]) =>
+      perguntas.map(({ mes }) => {
+        const saldo = saldoDoMes({ faturas: noDia?.faturas ?? semProjecao, movimento }, mes);
+        return { mes, ...(saldo !== null && { real: saldo.realCentavos, projetado: saldo.projetadoCentavos }) };
       }),
+    relatorio: (perguntas: PerguntaDeRelatorio[]) => perguntas.map((p) => relatorio(casa, comHoje().hoje, p)),
     documento: (perguntas: { lancamento?: Json; compra?: Json }[]) =>
       perguntas.map(({ lancamento, compra }) =>
         compra === undefined
@@ -236,6 +256,42 @@ function resultado(caso: Json, esperado: Json): Json {
   soComOsCampos(esperado, Object.keys(partes));
   return Object.fromEntries(Object.entries(esperado).map(([parte, pedido]) => [parte, partes[parte](pedido as never)]));
 }
+
+/** O que o caso confere do relatório: de cada bloco, só o que ele pede, com a `ordem` das linhas no lugar delas. */
+type PerguntaDeRelatorio = { mes: Mes; mesesDaMedia?: Mes[]; receitas?: Json; despesas?: Json; sobra?: Json };
+
+function relatorio(casa: Casa, hoje: Dia, pergunta: PerguntaDeRelatorio) {
+  const r = relatorioDoMes(casa, pergunta.mes, hoje);
+  const tudo = { ...r, receitas: bloco(r.receitas), despesas: bloco(r.despesas), sobra: soma(r.sobra) };
+  return Object.fromEntries(
+    Object.entries(pergunta).map(([parte, pedido]) => {
+      const obtido = tudo[parte as keyof PerguntaDeRelatorio] as Json;
+      if (parte === 'mes' || parte === 'mesesDaMedia') return [parte, obtido];
+      return [parte, Object.fromEntries(Object.keys(pedido).map((campo) => [campo, obtido[campo]]))];
+    }),
+  );
+}
+
+const soma = (s: Soma) => ({ valor: s.valorCentavos, podeMudar: s.podeMudarCentavos, porMes: s.porMes, media: s.mediaCentavos });
+
+const bloco = (b: Bloco) => ({
+  ...soma(b),
+  ordem: b.grupos.map((g) => g.id),
+  grupos: b.grupos.map((g) => ({
+    id: g.id,
+    ...soma(g),
+    partes: g.partes.map((p) => ({ categoria: p.categoria, ...soma(p), itens: p.itens.map(itemDoRelatorio) })),
+  })),
+});
+
+const itemDoRelatorio = (i: ItemDoRelatorio) => ({
+  id: i.tipo === 'lancamento' ? i.lancamento.id : i.tipo === 'compra' ? i.compra.id : i.fatura.id,
+  valor: i.valorCentavos,
+  ...(i.previsto && { previsto: true }),
+  ...(i.podeMudar && { podeMudar: true }),
+  ...(i.tipo === 'compra' && i.compra.parcelas > 1 && { parcela: i.parcela }),
+  ...(i.tipo === 'fatura' && { compras: i.comprasCentavos }),
+});
 
 type Partes = [conta: string | null, contraConta: string, valorCentavos: number];
 type PerguntaDeTransferencia = { de: string; para: string; valor: number; gravada?: Partes; grava: unknown };
@@ -324,6 +380,9 @@ function projetada(f: Fatura, hoje: Dia) {
   };
 }
 
+const baixa = (previsto: Lancamento | undefined, doBanco: Lancamento) =>
+  previsto === undefined ? null : { previsto: previsto.id, grava: documentoDoLancamento(comBaixa(previsto, doBanco)) };
+
 type PerguntaDeSaldo = { inicio: Dia; fim: Dia; conta?: string };
 
 function saldo(movimento: Movimento, { inicio, fim, conta }: PerguntaDeSaldo) {
@@ -360,20 +419,14 @@ function fluxo(movimento: Movimento, mes: Mes, conta: string | null) {
   };
 }
 
-function menores(m: MenoresSaldos, hoje: Dia, noBanco: Record<string, number>) {
-  const menor = ({ conta, menor, primeiroNegativo }: MenorSaldo) => ({
-    ...(conta !== null && { conta: conta.id }),
-    menor: [menor.data, menor.saldoCentavos],
-    ...(primeiroNegativo !== null && { negativoEm: primeiroNegativo }),
-  });
+function menor(m: MenorSaldo | null, hoje: Dia, noBanco: number | null) {
+  if (m === null) return null;
+  const aviso = avisoNoVermelho(m, hoje, noBanco);
   return {
     ate: m.ate,
-    contas: m.contas.map(menor),
-    ...(m.total !== null && { total: menor(m.total) }),
-    noVermelho: m.noVermelho.map((v) => {
-      const conta = v.conta?.id ?? null;
-      return [conta, avisoNoVermelho(v, hoje, conta === null ? null : (noBanco[conta] ?? null))];
-    }),
+    menor: [m.menor.data, m.menor.saldoCentavos],
+    ...(m.primeiroNegativo !== null && { negativoEm: m.primeiroNegativo }),
+    ...(aviso !== null && { aviso }),
   };
 }
 

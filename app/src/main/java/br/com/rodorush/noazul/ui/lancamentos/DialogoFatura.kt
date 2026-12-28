@@ -56,6 +56,7 @@ import br.com.rodorush.noazul.ui.comum.Opcoes
 import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_ACEITAR_TODAS
 import br.com.rodorush.noazul.ui.comum.Seletor
+import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.comum.opcoesDeCartao
 import java.time.LocalDate
@@ -80,7 +81,8 @@ private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forL
  * O formulário segue a fatura enquanto o casal não mexe nele: a compra editada por cima muda o valor à
  * vista.
  *
- * @param onSalvar grava a fatura e devolve o erro que impediu a gravação, ou `null`.
+ * @param onSalvar grava a fatura e devolve o erro que impediu a gravação, ou `null`. O `true` diz que a soma das
+ * compras é o valor do banco.
  * @param onAbrirCompra abre a compra do id.
  * @param onAceitarSugestoes grava em cada compra a categoria que a [sugestao] tem para ela.
  */
@@ -89,7 +91,7 @@ internal fun DialogoFatura(
     fatura: Fatura,
     cadastros: Cadastros,
     hoje: LocalDate,
-    onSalvar: (Lancamento) -> ErroLancamento?,
+    onSalvar: (Lancamento, Boolean) -> ErroLancamento?,
     onVoltarAsCompras: (Fatura) -> Unit,
     onAbrirCompra: (String) -> Unit,
     onFechar: () -> Unit,
@@ -101,6 +103,7 @@ internal fun DialogoFatura(
     var valorEditado by rememberSaveable { mutableStateOf<String?>(null) }
     var dataEditada by rememberSaveable { mutableStateOf<String?>(null) }
     var statusEscolhido by rememberSaveable { mutableStateOf<StatusLancamento?>(null) }
+    var marcadoDoBanco by rememberSaveable { mutableStateOf(false) }
     var erro by remember { mutableStateOf<ErroLancamento?>(null) }
 
     val valor = valorEditado ?: Dinheiro.paraEditar(atual.valorCentavos)
@@ -110,10 +113,14 @@ internal fun DialogoFatura(
         ?: if (status == StatusLancamento.REALIZADO) minOf(atual.data, hoje) else atual.data
     val centavos = Dinheiro.centavosDe(valor)
     val valorInvalido = valor.isNotBlank() && centavos == null
+    // O valor trocado já grava a fatura, e a gravada já tem o do banco.
+    val confirma = fatura.gravada == null && status == StatusLancamento.PREVISTO && centavos != null && centavos > 0 &&
+        -centavos == atual.valorCentavos
     val nomeDaConta = cadastros.contas.firstOrNull { it.id == atual.conta }?.nome ?: stringResource(R.string.lancamentos_desconhecido)
 
     AlertDialog(
         onDismissRequest = onFechar,
+        modifier = Modifier.ignorarToqueNoQueMudou(),
         title = { Text(Faturas.descricao(fatura.cartao)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -158,6 +165,13 @@ internal fun DialogoFatura(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (confirma) {
+                    LinhaDeMarca(
+                        stringResource(R.string.faturas_valor_do_banco),
+                        stringResource(R.string.faturas_valor_do_banco_dica),
+                        marcadoDoBanco,
+                    ) { marcadoDoBanco = it }
+                }
                 CampoData(dia) { dataEditada = it.toString() }
                 Opcoes(
                     rotulo = stringResource(R.string.lancamentos_status),
@@ -167,6 +181,8 @@ internal fun DialogoFatura(
                         stringResource(if (it == StatusLancamento.PREVISTO) R.string.lancamentos_previsto else R.string.lancamentos_realizado)
                     },
                 ) { statusEscolhido = it }
+                // Antes das compras: embaixo de uma lista longa, o erro fica fora da vista.
+                erro?.let { Text(mensagem(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 Rotulo(stringResource(R.string.faturas_compras))
                 if (fatura.itens.isEmpty()) {
                     Text(stringResource(R.string.faturas_sem_compras), style = MaterialTheme.typography.bodyMedium)
@@ -210,14 +226,14 @@ internal fun DialogoFatura(
                         modifier = Modifier.clickable { onAbrirCompra(compra.id) },
                     )
                 }
-                erro?.let { Text(mensagem(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
                     val novo = atual.copy(valorCentavos = -(centavos ?: 0), data = dia, status = status)
-                    erro = if (novo == atual) null else onSalvar(novo)
+                    val valorDoBanco = confirma && marcadoDoBanco
+                    erro = if (novo == atual && !valorDoBanco) null else onSalvar(novo, valorDoBanco)
                     if (erro == null) onFechar()
                 },
                 enabled = centavos != null && centavos > 0,
@@ -299,18 +315,8 @@ internal fun CamposDaCompra(
  */
 @Composable
 internal fun CampoEstorno(compra: Compra, cartao: Cartao?, hoje: LocalDate, dia: LocalDate?, onDia: (LocalDate?) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .toggleable(value = dia != null, role = Role.Switch, onValueChange = { onDia(if (it) maxOf(hoje, compra.data) else null) })
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.compras_estornada))
-            Rotulo(stringResource(R.string.compras_estornada_dica))
-        }
-        Switch(checked = dia != null, onCheckedChange = null)
+    LinhaDeMarca(stringResource(R.string.compras_estornada), stringResource(R.string.compras_estornada_dica), dia != null) {
+        onDia(if (it) maxOf(hoje, compra.data) else null)
     }
     if (dia == null) return
     CampoData(dia, rotulo = stringResource(R.string.compras_estorno_data), onDia = onDia)
@@ -328,6 +334,24 @@ internal fun CampoEstorno(compra: Compra, cartao: Cartao?, hoje: LocalDate, dia:
             )
         },
     )
+}
+
+/** Uma marca de sim ou não, com a [dica] embaixo do nome dela. */
+@Composable
+private fun LinhaDeMarca(rotulo: String, dica: String, marcada: Boolean, onMarcar: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = marcada, role = Role.Switch, onValueChange = onMarcar)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(rotulo)
+            Rotulo(dica)
+        }
+        Switch(checked = marcada, onCheckedChange = null)
+    }
 }
 
 @Composable

@@ -175,6 +175,7 @@ internal fun CampoData(
         )
         DatePickerDialog(
             onDismissRequest = { escolhendo = false },
+            modifier = Modifier.ignorarToqueNoQueMudou(),
             confirmButton = {
                 TextButton(onClick = {
                     estado.selectedDateMillis?.let { onDia(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
@@ -199,3 +200,16 @@ internal fun textoNatureza(natureza: Natureza): String = stringResource(
         Natureza.TRANSFERENCIA -> R.string.lancamentos_transferencia
     },
 )
+
+/** Se o valor do previsto é certo, como o do aluguel, ou se ainda pode mudar, como o da conta de luz. */
+@Composable
+internal fun OpcoesValorConfirmado(confirmado: Boolean, enabled: Boolean = true, onConfirmado: (Boolean) -> Unit) {
+    Opcoes(
+        rotulo = stringResource(R.string.lancamentos_valor_do_previsto),
+        opcoes = listOf(false, true),
+        escolhida = confirmado,
+        texto = { stringResource(if (it) R.string.lancamentos_confirmado else R.string.lancamentos_pode_mudar) },
+        enabled = enabled,
+        onEscolher = onConfirmado,
+    )
+}

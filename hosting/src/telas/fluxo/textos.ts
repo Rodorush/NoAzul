@@ -1,9 +1,10 @@
-import type { Conferencia, ContaNaConferencia } from '../../regras/conferencia.ts';
+import type { Conferencia } from '../../regras/conferencia.ts';
 import type { Dia } from '../../regras/dias.ts';
 import { aberta, type Fatura, type ItemDaFatura } from '../../regras/faturas.ts';
 import type { Coluna, LinhaDoFluxo } from '../../regras/fluxoDoMes.ts';
 import { avisoNoVermelho, type MenorSaldo } from '../../regras/menorSaldo.ts';
 import type { Motivo, Pendente } from '../../regras/pendente.ts';
+import { podeMudar } from '../../regras/previsto.ts';
 import { deEPara } from '../../regras/transferencia.ts';
 import type { Nomes } from '../comum/opcoes.ts';
 import { diaEMes, diaMesEAno, reais } from '../formatos.ts';
@@ -20,7 +21,8 @@ const TEXTO_DA_COLUNA: Record<Coluna, string> = {
 /**
  * Uma linha do fluxo de caixa como a tela a mostra.
  *
- * @property marcas o que não tem coluna própria na tela larga: o fechamento da fatura, a projeção e a origem.
+ * @property marcas o que não tem coluna própria na tela larga: se o valor do previsto pode mudar, o fechamento da
+ * fatura, a projeção e a origem.
  * @property detalhe tudo numa linha só, como no app, para a tela estreita.
  * @property aRealizar se o ✓ aparece: o previsto lançado à mão. A fatura que os estornos zeraram não tem o que
  * pagar, e a projetada ainda é estimativa.
@@ -47,6 +49,7 @@ export function linhaNaTela(linha: LinhaDoFluxo, faturas: ReadonlyMap<string, Fa
   const previsto = l.status === 'previsto';
   const fatura = l.cartao === null ? undefined : faturas.get(l.id);
   const marcas = [
+    previsto && (podeMudar(l, fatura) ? 'pode mudar' : 'confirmado'),
     fatura && previsto && textoFechamento(fatura, hoje),
     fatura?.projecao && textoProjetada(fatura),
     l.origem === 'import' && 'planilha',
@@ -113,6 +116,9 @@ export function textoDoValor(fatura: Fatura): string {
   return `Valor gravado: a compra nova e o estorno deste ciclo não mudam mais a fatura. As compras somam ${soma}.`;
 }
 
+/** O que impede de salvar a fatura que é a soma das compras só com a data trocada. */
+export const SO_A_DATA_DA_FATURA = 'Para mudar a data, ponha o valor do banco. Se ele é esta soma, marque "É o valor do banco".';
+
 /** Quanto a fatura deve somar no fechamento, ou `null` se ela não tem projeção. */
 export function textoDaProjecao({ projecao }: Fatura): string | null {
   if (projecao === null) return null;
@@ -155,55 +161,41 @@ export function textoSemConferencia({ conferidaEm, contasSemConferencia: n }: Co
   return n === 1 ? '1 conta sem conferência' : `${n} contas sem conferência`;
 }
 
-/** O que se espera no banco na conta que se confere. */
-export function textoDoEsperado({ esperadoNoBanco }: ContaNaConferencia): string {
-  if (esperadoNoBanco === null) return 'Primeira conferência: o saldo vira o ponto de partida.';
-  return `O app espera: ${reais(esperadoNoBanco)}`;
+/** O saldo digitado menos o esperado, com o "+" na sobra, ou `null` se não há diferença ou se ela não se sabe. */
+export function textoDaDiferenca(diferenca: number | null): string | null {
+  return diferenca === null || diferenca === 0 ? null : `Diferença: ${comSinal(diferenca)}`;
 }
 
-/** O saldo digitado menos o esperado, com o "+" na sobra. */
-export function textoDaDiferenca(diferenca: number): string {
-  return diferenca === 0 ? 'Bate com o app.' : `Diferença: ${comSinal(diferenca)}`;
-}
-
-export function textoDaDiferencaTotal(diferenca: number): string {
-  return diferenca === 0 ? 'O total bate com o app.' : `Diferença no total: ${comSinal(diferenca)}`;
+export function textoDaDiferencaTotal(diferenca: number | null): string | null {
+  return diferenca === null || diferenca === 0 ? null : `Diferença no total: ${comSinal(diferenca)}`;
 }
 
 function comSinal(centavos: number): string {
   return `${centavos > 0 ? '+' : ''}${reais(centavos)}`;
 }
 
-/** O menor saldo da conta escolhida, mesmo positivo. */
-export function textoDoMenorSaldo({ menor }: MenorSaldo, ate: Dia, hoje: Dia): string {
-  return `Menor saldo até ${diaEMes(ate)}: ${reais(menor.saldoCentavos)} ${textoDoDia(menor.data, hoje)}`;
-}
-
-export function textoNenhumaNoVermelho(ate: Dia, { contasSemConferencia }: Conferencia): string {
-  const qual = contasSemConferencia > 0 ? 'Nenhuma conta conferida' : 'Nenhuma conta';
-  return `${qual} fica no vermelho até ${diaEMes(ate)}`;
-}
-
 /**
- * A conta que fica no vermelho: quando entra, se ainda piora depois, e o menor saldo com o dia.
+ * Quando o total do fluxo de caixa entra no vermelho, se ainda piora depois, e o menor saldo com o dia. Sem
+ * vermelho, só o menor saldo.
  *
- * @param noBanco o que se espera no banco hoje nela, ou `null` se não se sabe.
+ * @param noBanco o que se espera no banco hoje no total, ou `null` se não se sabe.
  */
-export function textoNoVermelho(m: MenorSaldo, hoje: Dia, noBanco: number | null): string {
-  const nome = m.conta?.nome ?? 'O total das contas';
+export function textoDoMenorSaldo(m: MenorSaldo, hoje: Dia, noBanco: number | null): string {
   const valor = reais(m.menor.saldoCentavos);
   const dia = textoDoDia(m.menor.data, hoje);
   switch (avisoNoVermelho(m, hoje, noBanco)) {
+    case null:
+      return `Não fica no vermelho até ${diaEMes(m.ate)}. Menor saldo: ${valor} ${dia}`;
     case 'jaEsta':
-      return `${nome} já está em ${reais(noBanco ?? m.menor.saldoCentavos)}`;
+      return `O fluxo de caixa já está em ${reais(noBanco ?? m.menor.saldoCentavos)}`;
     case 'jaEstaEPiora':
-      return `${nome} já está no vermelho e chega a ${valor} ${dia}`;
+      return `O fluxo de caixa já está no vermelho e chega a ${valor} ${dia}`;
     case 'ficaHoje':
-      return `${nome} fica em ${valor} hoje, com o que falta pagar`;
+      return `O fluxo de caixa fica em ${valor} hoje, com o que falta pagar`;
     case 'fica':
-      return `${nome} fica em ${valor} ${dia}`;
+      return `O fluxo de caixa fica em ${valor} ${dia}`;
     case 'entraEPiora':
-      return `${nome} entra no vermelho ${textoDoDia(m.primeiroNegativo ?? hoje, hoje)} e chega a ${valor} ${dia}`;
+      return `O fluxo de caixa entra no vermelho ${textoDoDia(m.primeiroNegativo ?? hoje, hoje)} e chega a ${valor} ${dia}`;
   }
 }
 

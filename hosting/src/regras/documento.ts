@@ -3,14 +3,15 @@ import type { Ancora, Compra, Lancamento, Recorrencia } from './modelos.ts';
 
 /*
  * Os documentos do Firestore, com os campos que `firestore.rules` aceita. O id não vai, porque é o do
- * documento, e o campo `null` também não: gravado inteiro, o documento perde o que foi tirado.
+ * documento, e o campo `null` também não: gravado inteiro, o documento perde o que foi tirado. O valor
+ * confirmado só vai quando é `true`: o previsto sem ele é o que pode mudar.
  */
 
 type Valor = string | number | boolean;
 export type Documento = Record<string, Valor>;
 
 export function documentoDoLancamento({ id: _, ...campos }: Lancamento): Documento {
-  return semVazios(campos);
+  return semVazios({ ...campos, valorConfirmado: campos.valorConfirmado || null });
 }
 
 export function documentoDaCompra({ id: _, ...campos }: Compra): Documento {
@@ -18,7 +19,7 @@ export function documentoDaCompra({ id: _, ...campos }: Compra): Documento {
 }
 
 export function documentoDaRecorrencia({ id: _, ...campos }: Recorrencia): Documento {
-  return semVazios(campos);
+  return semVazios({ ...campos, valorConfirmado: campos.valorConfirmado || null });
 }
 
 export function documentoDaAncora(ancora: Ancora): Documento {

@@ -19,6 +19,8 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
 4. **O previsto nasce sozinho**, das recorrências. Valor variável sai da média ou da mediana do histórico.
    - A recorrência cai num dia fixo do mês ou no N-ésimo dia útil, como o salário do quinto dia útil. Dia útil é de segunda a sexta, fora o calendário bancário da ANBIMA: os feriados nacionais, a segunda e a terça de Carnaval, a Sexta-feira Santa e Corpus Christi. Feriado municipal não entra.
    - O previsto nasce até o fim do mês seguinte, só com data de hoje em diante.
+   - O aviso do banco com o valor de um previsto da mesma conta, até 10 dias antes ou depois, paga o previsto em vez de lançar outro. Com o valor parecido e o previsto que pode mudar, o app e a página perguntam. Com dois previstos à mesma distância, também.
+   - O previsto e a recorrência dizem se o valor está confirmado. Sem a marca, ele pode mudar. A fatura só se confirma com o valor do banco.
 5. **O fluxo de caixa soma as contas marcadas com "Fluxo de caixa".** Toda conta é `caixa` (na tela, "conta corrente": corrente, carteira) ou `investimento`, e tem a marca, que não depende do tipo. A conta corrente nasce marcada, o investimento nasce desmarcado, e a marca muda quando o casal quiser.
    - O saldo projetado soma só as contas marcadas, cada uma com o seu saldo, e o total é a soma delas. A conta desmarcada não paga despesa.
    - Patrimônio = todas as contas.
@@ -29,12 +31,13 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - Toda conta e todo cartão têm um titular, que é uma das pessoas da casa. A pessoa existe antes de ter conta no app, e o uid dela se liga quando ela entra.
 6. **Saldo projetado do dia D** = Σ âncoras das contas do fluxo de caixa + Σ realizados depois da âncora + Σ previstos até D.
    - A âncora é o saldo conferido no fim do dia dela: o realizado com data até esse dia já está nela.
-   - O app avisa, conta a conta, a que fica abaixo de zero de hoje até o fim do mês seguinte, com o valor e o dia. A conta sem conferência não tem aviso.
+   - O app avisa quando o total fica abaixo de zero de hoje até o fim do mês seguinte, com o valor e o dia. Conta a conta não há aviso: o dinheiro circula entre elas, e a que fica negativa se cobre com o saldo de outra.
 7. **Categorias têm dois níveis: categoria e subcategoria**, as duas cadastradas pelo usuário. Exemplo: Transporte → Uber, Combustível, Pedágios.
    - O lançamento aponta para uma subcategoria ou só para a categoria.
    - Relatórios, médias e orçamento por categoria somam as subcategorias dela.
    - A sugestão automática propõe o nível mais fundo que o histórico sustenta.
-8. **O relatório do mês soma as receitas e as despesas por categoria, com o previsto junto**, e cada coisa conta uma vez. Ele existe só na página web.
+8. **O relatório do mês soma as receitas e as despesas por categoria, com o previsto junto**, e cada coisa conta uma vez. Ele mostra o real e o projetado, no saldo do fim do mês e nas receitas, despesas e sobra.
+   - Real é o que aconteceu mais o previsto de valor confirmado. Projetado é o real mais o que ainda pode mudar. A média e o mês a mês são do projetado.
    - A compra no cartão conta no mês em que foi feita, e a parcelada, uma parcela por mês a partir dele. A estornada não conta.
    - A fatura não conta. Da que tem o valor do banco, entra a diferença para as compras, no mês em que é paga.
    - A transferência não conta. A estimativa da fatura aberta também não, porque não tem categoria.
@@ -44,7 +47,8 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
 
 - **Dinheiro em centavos, `Long`**, com sinal. Nunca `Double` ou `Float` para valor. Na página web, `number` inteiro, e divisão só pela `dividir` (`hosting/src/regras/centavos.ts`), que corta a fração como o `Long`.
 - **Dia sem hora.** Na página web, o dia é o texto "AAAA-MM-DD" do Firestore, com a conta em `hosting/src/regras/dias.ts`. Nunca um `Date` no fuso do navegador, com uma exceção: o "hoje" sai do relógio do aparelho, pela `hojeNoAparelho` do mesmo arquivo.
-- **Regra que existe no app e na página** (`hosting/src/regras/`) muda nos dois lados e em `casos/` na mesma mudança. O caso vem primeiro, numa casa inventada, com o resultado calculado à parte. Regra que nenhum caso exercita pode divergir sem aviso. A que existe só na página, como a do relatório, tem os casos no `.test.ts` dela: o app lê tudo o que está em `casos/`.
+- **Regra que existe no app e na página** (`hosting/src/regras/`) muda nos dois lados e em `casos/` na mesma mudança. O caso vem primeiro, numa casa inventada, com o resultado calculado à parte. Regra que nenhum caso exercita pode divergir sem aviso. O app lê tudo o que está em `casos/`.
+- **Tela e regra nascem no app e na página na mesma entrega.** Nenhum dos dois fica com uma função que o outro não tem, fora o que só existe num lado por natureza, como a captura de push.
 - **Dado financeiro real nunca entra no repositório**: planilha, notificações capturadas, extratos, nomes e valores da família.
   - Fixtures de teste são sintéticas ou anonimizadas.
   - Captura de tela que entra no repositório sai da demonstração do build debug (`app/src/debug/`), nunca da casa do casal.

@@ -1,10 +1,11 @@
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { previstoDoAviso, type Previsto } from './baixa.js';
 import { classificar } from './classificar.js';
 import { compraDoEstorno, type Compra } from './estorno.js';
 import { cartaoDo, diaDe, lancar, type SemCadastro } from './lancar.js';
 import type { Cartao, Conta, Pessoa } from './tipos.js';
 import { JANELA_PIX_MS, destinoDoPix, lancarSaque, lancarTransferencia } from './transferencia.js';
-import { CARTEIRA_ANTES_MS, CARTEIRA_DEPOIS_MS, carteiraSemPar, parDaCarteira, repeticaoDe, type Vizinha } from './vizinhas.js';
+import { CARTEIRA_ANTES_NO_MESMO_BANCO_MS, CARTEIRA_DEPOIS_MS, carteiraSemPar, parDaCarteira, repeticaoDe, type Vizinha } from './vizinhas.js';
 
 /** A captura ignorada ou duplicada se apaga depois disso, pela política de TTL do campo `expiraEm`. */
 export const VIDA_DA_IGNORADA_MS = 30 * 24 * 60 * 60 * 1000;
@@ -14,13 +15,14 @@ export const VIDA_DA_IGNORADA_MS = 30 * 24 * 60 * 60 * 1000;
  * a captura já pareada com o aviso vizinho, para o par ser de um para um, na Carteira e no Pix. A mais
  * distante é a do outro banco no Pix entre contas da casa, visto da Carteira atrasada.
  */
-const ALCANCE_DAS_VIZINHAS_MS = CARTEIRA_DEPOIS_MS + Math.max(CARTEIRA_ANTES_MS, JANELA_PIX_MS);
+const ALCANCE_DAS_VIZINHAS_MS = CARTEIRA_DEPOIS_MS + Math.max(CARTEIRA_ANTES_NO_MESMO_BANCO_MS, JANELA_PIX_MS);
 
 /**
  * O que aconteceu com a captura, para o log, sem texto nem valor. O `carteira` é o id da captura da
- * Carteira do Google que o aviso do banco absorveu, e o `par`, o do aviso do outro banco sobre o mesmo Pix.
+ * Carteira do Google que o aviso do banco absorveu, o `par`, o do aviso do outro banco sobre o mesmo Pix, e o
+ * `previsto`, o do lançamento previsto que o aviso pagou.
  */
-export type Resultado = { status: string; motivo?: string; carteira?: string; par?: string };
+export type Resultado = { status: string; motivo?: string; carteira?: string; par?: string; previsto?: string };
 
 function contaDe(id: string, d: FirebaseFirestore.DocumentData): Conta {
   return {
@@ -47,6 +49,16 @@ function compraDe(d: FirebaseFirestore.QueryDocumentSnapshot): Compra {
   };
 }
 
+function previstoDe(d: FirebaseFirestore.QueryDocumentSnapshot): Previsto {
+  return {
+    id: d.id,
+    data: String(d.get('data')),
+    natureza: String(d.get('natureza')),
+    origem: String(d.get('origem')),
+    conta: d.get('conta') as string | undefined,
+  };
+}
+
 function vizinhaDe(d: FirebaseFirestore.QueryDocumentSnapshot): Vizinha {
   return {
     id: d.id,
@@ -57,6 +69,7 @@ function vizinhaDe(d: FirebaseFirestore.QueryDocumentSnapshot): Vizinha {
     postedAtMs: (d.get('postedAt') as Timestamp).toMillis(),
     status: String(d.get('status')),
     duplicadaDe: d.get('duplicadaDe') as string | undefined,
+    lancamento: d.get('lancamento') as string | undefined,
   };
 }
 
@@ -122,14 +135,18 @@ export async function deixarNaCaixaDeEntrada(db: Firestore, hid: string, id: str
  * - O aviso reconhecido vira compra ou lançamento com o id `cap-{id}`, criado só se ainda não existe, e
  *   a captura vira `lancada`. Sem a conta ou o cartão, ela vira `semCadastro`, com o `motivo`, e vai
  *   para a caixa de entrada do app.
+ * - O débito, o Pix e a TED de valor igual ao de um previsto da mesma conta, até 10 dias antes ou depois, não lançam:
+ *   eles pagam o previsto (`previstoDoAviso`), que fica realizado no dia do aviso, e a captura vira `lancada`,
+ *   apontando para ele.
  * - O Pix entre contas da casa vira uma transferência só (`destinoDoPix`). O aviso do outro banco sobre
  *   o mesmo Pix, se já chegou e não foi lançado, vira `duplicada` deste na mesma transação, e este vira
  *   `duplicada` dele se ele já foi.
  * - O saque vira uma transferência para a conta Dinheiro (`lancarSaque`).
  * - O estorno não lança: ele grava o dia dele em `estornadaEm` na compra de mesmo valor e mesma loja do
  *   cartão (`compraDoEstorno`), e a captura vira `lancada`, apontando para ela. Sem a compra, ela vira
- *   `semCadastro`. A captura que já apontava para uma compra não marca de novo, nem outra: o que o casal
- *   desmarcou no app não volta.
+ *   `semCadastro`.
+ * - A captura que já apontava para a compra que marcou ou para o previsto que pagou volta a `lancada`, sem marcar nem
+ *   pagar outra vez: o que o casal desfez no app não volta.
  * - O resto vira `naoEntendida`, também para a caixa de entrada.
  * - O aviso do banco lançado, `semCadastro` ou `naoEntendida` absorve a captura da Carteira que chegou
  *   antes dele e ficou sem par (`carteiraSemPar`): ela vira `duplicada` dele, na mesma transação. O Pix
@@ -205,12 +222,13 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
       tx.update(ref, resultado({ status: 'semCadastro', motivo }));
       return { status: 'semCadastro', motivo, ...absorverCarteira() };
     };
+    // O documento que é da própria captura se recria adiante. O outro já existia: é a compra do estorno ou o previsto pago.
+    const anteriorDela = snap.get('lancamento') as string | undefined;
+    if (anteriorDela && !anteriorDela.endsWith(`/cap-${id}`)) {
+      tx.update(ref, resultado({ status: 'lancada', lancamento: anteriorDela }));
+      return { status: 'lancada' };
+    }
     if (aviso.tipo === 'estorno') {
-      const marcada = snap.get('lancamento') as string | undefined;
-      if (marcada) {
-        tx.update(ref, resultado({ status: 'lancada', lancamento: marcada }));
-        return { status: 'lancada' };
-      }
       const cartao = cartaoDo(banco, undefined, cartoes);
       if (typeof cartao === 'string') return semCadastro(cartao);
       const dia = diaDe(postedAt.toDate());
@@ -225,8 +243,8 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
     let pix = destinoDoPix(esta, banco, aviso, vizinhas, pessoas, contas);
     if (pix?.tipo === 'jaLancada') {
       // O par lançado como receita ou despesa, de antes de a pessoa ter o nome completo, só conta o lado
-      // dele: este lança o seu. O que o casal apagou não volta.
-      const doPar = await tx.get(casa.collection('transactions').doc(`cap-${pix.par.id}`));
+      // dele: este lança o seu. O que o casal apagou não volta. O par pode ter pago um previsto, em vez de lançar.
+      const doPar = await tx.get(db.doc(`${casa.path}/${pix.par.lancamento ?? `transactions/cap-${pix.par.id}`}`));
       if (!doPar.exists || doPar.get('natureza') === 'transferencia') {
         tx.update(ref, resultado({ status: 'duplicada', duplicadaDe: pix.par.id, expiraEm }));
         return { status: 'duplicada', par: pix.par.id, ...absorverCarteira() };
@@ -243,7 +261,24 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
     if ('semCadastro' in lancamento) return semCadastro(lancamento.semCadastro);
     const destino = casa.collection(lancamento.colecao).doc(lancamento.id);
     // O reprocessamento não troca o que já foi lançado, nem a categoria posta no app.
-    if (!(await tx.get(destino)).exists) tx.create(destino, lancamento.dados);
+    if (!(await tx.get(destino)).exists) {
+      const { conta, natureza, valorCentavos, data } = lancamento.dados;
+      if (natureza === 'receita' || natureza === 'despesa') {
+        // Duas igualdades, sem ordem: bastam os índices automáticos dos campos.
+        const doValor = await tx.get(
+          casa.collection('transactions').where('status', '==', 'previsto').where('valorCentavos', '==', valorCentavos),
+        );
+        const previsto = previstoDoAviso(doValor.docs.map(previstoDe), String(conta), natureza, String(data));
+        if (previsto) {
+          tx.update(casa.collection('transactions').doc(previsto.id), {
+            status: 'realizado', data, valorConfirmado: FieldValue.delete(),
+          });
+          tx.update(ref, resultado({ status: 'lancada', lancamento: `transactions/${previsto.id}` }));
+          return { status: 'lancada', previsto: previsto.id, ...absorverCarteira() };
+        }
+      }
+      tx.create(destino, lancamento.dados);
+    }
     tx.update(ref, resultado({ status: 'lancada', lancamento: `${lancamento.colecao}/${lancamento.id}` }));
     const par = pix?.tipo === 'transferencia' ? pix.par : undefined;
     if (par) {

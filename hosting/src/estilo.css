@@ -9,6 +9,7 @@
   --texto-fraco: light-dark(#43474e, #c4c6cf);
   --borda: light-dark(#c4c6cf, #43474e);
   --erro: light-dark(#ba1a1a, #ffb4ab);
+  --verde: light-dark(#1b6e20, #81c784);
   /* O amarelo da célula prevista da planilha. */
   --previsto: light-dark(#fff0b3, #4d3f00);
   font-family: system-ui, sans-serif;
@@ -167,6 +168,15 @@ small {
   color: var(--erro);
 }
 
+/* O valor que entra, e o saldo positivo. Leem-se também sobre o amarelo do previsto. */
+.entra {
+  color: var(--verde);
+}
+
+.noAzul {
+  color: var(--azul);
+}
+
 .numero {
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -318,6 +328,13 @@ small {
   gap: 8px;
 }
 
+.saldos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
 .relatorios .total {
   display: grid;
   align-content: start;
@@ -327,7 +344,17 @@ small {
   background: var(--cartao);
 }
 
-.total strong {
+/* O saldo não se abre, e por isso não tem o contorno de um botão. */
+.saldos .total {
+  border-radius: 12px;
+}
+
+.saldos dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+:is(.total strong, .saldos dd) {
   font-size: 1.25rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -335,7 +362,7 @@ small {
 
 /* Um total por linha: três lado a lado não caberiam com os milhões. */
 @media (width < 800px) {
-  .totais {
+  :is(.totais, .saldos) {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -346,7 +373,7 @@ small {
     gap: 0 12px;
   }
 
-  :is(.total strong, .total small) {
+  :is(.total strong, .total small, .saldos dd) {
     grid-column: 2;
     text-align: right;
   }
@@ -435,14 +462,6 @@ small {
 .daParte small {
   grid-column: 1 / -1;
   text-align: right;
-}
-
-.avisos {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .fluxo .aviso {
@@ -949,7 +968,7 @@ input[aria-invalid='true'] {
   overflow-wrap: anywhere;
 }
 
-:is(.projecao, .diferenca) {
+.projecao {
   display: block;
 }
 

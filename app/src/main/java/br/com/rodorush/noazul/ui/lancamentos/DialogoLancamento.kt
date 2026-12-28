@@ -46,8 +46,10 @@ import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.CampoData
 import br.com.rodorush.noazul.ui.comum.DescricaoComLugares
 import br.com.rodorush.noazul.ui.comum.Opcoes
+import br.com.rodorush.noazul.ui.comum.OpcoesValorConfirmado
 import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.Seletor
+import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.comum.opcoesDeCategoria
 import br.com.rodorush.noazul.ui.comum.opcoesDeConta
@@ -66,7 +68,8 @@ import java.time.LocalDate
  * @param dataInicial o dia que o formulário mostra ao abrir.
  * @param contaInicial a conta do lançamento novo ao abrir, ou `null` para sem conta.
  * @param compraOriginal a compra como está gravada, quando o formulário abre uma compra.
- * @param onSalvarCompra grava a compra e devolve o erro que impediu a gravação, ou `null`.
+ * @param onSalvarCompra grava a compra e devolve o erro que impediu a gravação, ou `null`. O `true` diz que o casal
+ * não mexeu no estorno, e fica o que está no servidor.
  * @param descricaoInicial a descrição do lançamento novo ao abrir, como o título do aviso que veio da
  * caixa de entrada.
  * @param aviso o texto da notificação que o lançamento novo resolve, mostrado no topo para o casal ler o
@@ -88,7 +91,7 @@ internal fun DialogoLancamento(
     onFechar: () -> Unit,
     contaInicial: String? = null,
     compraOriginal: Compra? = null,
-    onSalvarCompra: (Compra) -> ErroCompra? = { null },
+    onSalvarCompra: (Compra, Boolean) -> ErroCompra? = { _, _ -> null },
     onApagarCompra: (Compra) -> Unit = {},
     descricaoInicial: String = "",
     aviso: String? = null,
@@ -109,6 +112,8 @@ internal fun DialogoLancamento(
     var descricao by rememberSaveable { mutableStateOf(original?.descricao ?: compraOriginal?.descricao ?: descricaoInicial) }
     // No lançamento novo, o status segue a data até ser escolhido: futuro é previsto.
     var status by rememberSaveable { mutableStateOf(original?.status) }
+    // Só vale no previsto, e fica como foi escolhido se o status vai e volta.
+    var valorConfirmado by rememberSaveable { mutableStateOf(original?.valorConfirmado ?: false) }
     var conta by rememberSaveable { mutableStateOf((if (original != null) original.conta else contaInicial).orEmpty()) }
     var categoria by rememberSaveable { mutableStateOf((original?.categoria ?: compraOriginal?.categoria).orEmpty()) }
     // As pontas da transferência como ela está gravada: o importado pode vir sem conta.
@@ -117,7 +122,10 @@ internal fun DialogoLancamento(
     var para by rememberSaveable { mutableStateOf(pontasOriginais?.second.orEmpty()) }
     var cartao by rememberSaveable { mutableStateOf(compraOriginal?.cartao.orEmpty()) }
     var parcelas by rememberSaveable { mutableStateOf((compraOriginal?.parcelas ?: 1).toString()) }
-    var estornadaEm by rememberSaveable { mutableStateOf(compraOriginal?.estornadaEm?.toString()) }
+    // O estorno que o casal viu ao mexer nele, com "" para sem estorno, ou null sem ter mexido. Até lá, vale o da
+    // compra gravada, que o aviso do banco pode marcar com o formulário aberto.
+    var estornoVisto by rememberSaveable { mutableStateOf<String?>(null) }
+    var estornoEscolhido by rememberSaveable { mutableStateOf("") }
     // A descrição que veio do toque num lugar: a lista só volta quando ela muda.
     var completada by rememberSaveable { mutableStateOf<String?>(null) }
     // O que esse lugar preencheu: o toque em outro limpa só isto, e não o que o casal escolheu.
@@ -131,7 +139,9 @@ internal fun DialogoLancamento(
     val valorInvalido = valor.isNotBlank() && centavos == null
     val transferencia = !naCompra && natureza == Natureza.TRANSFERENCIA
     val numeroDeParcelas = parcelas.trim().toIntOrNull()?.takeIf { it in 1..ValidacaoCompra.PARCELAS_MAX }
-    val estorno = estornadaEm?.let(LocalDate::parse)
+    val estornoGravado = compraOriginal?.estornadaEm?.toString().orEmpty()
+    val manterEstorno = estornoVisto == null
+    val estorno = (if (manterEstorno) estornoGravado else estornoEscolhido).takeIf { it.isNotEmpty() }?.let(LocalDate::parse)
     // O tipo Cartão é a opção null: a compra não é uma natureza de lançamento.
     val tipos: List<Natureza?> = when {
         compraOriginal != null -> listOf(null)
@@ -143,7 +153,7 @@ internal fun DialogoLancamento(
     AlertDialog(
         onDismissRequest = onFechar,
         // O formulário fica acima do teclado, que senão cobre a lista de lugares.
-        modifier = Modifier.safeDrawingPadding(),
+        modifier = Modifier.safeDrawingPadding().ignorarToqueNoQueMudou(),
         properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text(original?.descricao ?: compraOriginal?.descricao ?: stringResource(R.string.lancamentos_novo)) },
         text = {
@@ -222,7 +232,12 @@ internal fun DialogoLancamento(
                             cartao = cadastros.cartoes.firstOrNull { it.id == cartao },
                             hoje = hoje,
                             dia = estorno,
-                        ) { estornadaEm = it?.toString() }
+                        ) {
+                            val visto = estornoVisto ?: estornoGravado
+                            estornoEscolhido = it?.toString().orEmpty()
+                            // Marcar e desmarcar é não ter mexido.
+                            estornoVisto = visto.takeIf { estornoEscolhido != visto }
+                        }
                     }
                 } else {
                     Opcoes(
@@ -234,6 +249,9 @@ internal fun DialogoLancamento(
                         },
                         enabled = editavel,
                     ) { status = it }
+                    if (statusEfetivo == StatusLancamento.PREVISTO) {
+                        OpcoesValorConfirmado(valorConfirmado, editavel) { valorConfirmado = it }
+                    }
                 }
                 if (transferencia) {
                     // Só o importado chega sem conta: o caixa todo, como na planilha.
@@ -291,7 +309,10 @@ internal fun DialogoLancamento(
                 onClick = {
                     val absoluto = centavos ?: 0
                     if (naCompra && compraOriginal != null && doPush) {
-                        erroCompra = onSalvarCompra(compraOriginal.copy(categoria = categoria.ifEmpty { null }, estornadaEm = estorno))
+                        erroCompra = onSalvarCompra(
+                            compraOriginal.copy(categoria = categoria.ifEmpty { null }, estornadaEm = estorno),
+                            manterEstorno,
+                        )
                         if (erroCompra == null) onFechar()
                         return@TextButton
                     }
@@ -308,10 +329,12 @@ internal fun DialogoLancamento(
                                 origem = compraOriginal?.origem ?: Origem.MANUAL,
                                 estornadaEm = estorno,
                             ),
+                            compraOriginal != null && manterEstorno,
                         )
                         if (erroCompra == null) onFechar()
                         return@TextButton
                     }
+                    val confirmado = statusEfetivo == StatusLancamento.PREVISTO && valorConfirmado
                     val novo = when {
                         original != null && soCategoria -> original.copy(categoria = categoria.ifEmpty { null })
                         transferencia -> {
@@ -326,6 +349,7 @@ internal fun DialogoLancamento(
                                 conta = gravacao.conta,
                                 contraConta = gravacao.contraConta,
                                 recorrencia = original?.recorrencia,
+                                valorConfirmado = confirmado,
                             )
                         }
                         else -> Lancamento(
@@ -338,6 +362,7 @@ internal fun DialogoLancamento(
                             conta = conta.ifEmpty { null },
                             categoria = categoria.ifEmpty { null },
                             recorrencia = original?.recorrencia,
+                            valorConfirmado = confirmado,
                         )
                     }
                     erro = onSalvar(novo)
@@ -392,4 +417,5 @@ internal fun mensagem(erro: ErroLancamento): String = when (erro) {
     ErroLancamento.RECORRENCIA_IMUTAVEL -> stringResource(R.string.lancamentos_erro_recorrencia)
     ErroLancamento.INDISPONIVEL -> stringResource(R.string.lancamentos_erro_indisponivel)
     ErroLancamento.CARTAO_INVALIDO -> stringResource(R.string.lancamentos_erro_cartao)
+    ErroLancamento.FATURA_SEM_VALOR_DO_BANCO -> stringResource(R.string.faturas_erro_so_a_data)
 }

@@ -3,11 +3,12 @@ package br.com.rodorush.noazul.demonstracao
 import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
-import br.com.rodorush.noazul.fluxo.MenoresSaldos
+import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.lancamento.baixas
 import br.com.rodorush.noazul.recorrencia.Recorrencias
 import br.com.rodorush.noazul.recorrencia.ValidacaoRecorrencia
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
@@ -75,6 +76,11 @@ class CasaDeDemonstracaoTest {
     }
 
     @Test
+    fun `so o aviso da oficina pode dar baixa num previsto`() = emCadaDia { hoje, casa ->
+        assertEquals("$hoje", mapOf("cap-oficina" to "revisao"), baixas(casa.lancamentos).mapValues { it.value.id })
+    }
+
+    @Test
     fun `sempre ha uma fatura projetada, acima do que ja foi gasto`() = emCadaDia { hoje, casa ->
         val projetadas = casa.faturas.filter { it.projecao != null }
 
@@ -83,12 +89,10 @@ class CasaDeDemonstracaoTest {
     }
 
     @Test
-    fun `o alerta aponta o Itau, no vermelho desde o aluguel ate o salario`() = emCadaDia { hoje, casa ->
-        val alerta = MenoresSaldos.de(casa.ancoras, todos(casa), casa.cadastros.contas, hoje).noVermelho.first { it.conta?.nome == "Itaú" }
-        val mes = YearMonth.from(hoje)
-        val salario = Recorrencias.ocorrencia(casa.recorrencias.first { it.id == "salario-ana" }, mes).data
+    fun `o aviso do menor saldo e de vermelho, o mais tardar no aluguel do mes seguinte`() = emCadaDia { hoje, casa ->
+        val menor = MenorSaldo.de(casa.ancoras, todos(casa), casa.cadastros.contas, hoje)!!
 
-        assertEquals("$hoje", if (hoje.isBefore(salario)) hoje else mes.plusMonths(1).atDay(1), alerta.primeiroNegativo)
+        assertTrue("$hoje", !menor.primeiroNegativo!!.isAfter(YearMonth.from(hoje).plusMonths(1).atDay(1)))
     }
 
     /** Os lançamentos da casa com as faturas que não foram gravadas, como no fluxo de caixa. */

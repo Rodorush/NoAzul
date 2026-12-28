@@ -702,6 +702,18 @@ describe('lançamentos', () => {
     await assertSucceeds(gravar('bia', `${T}/n2`, lancamento({ natureza: 'receita', valorCentavos: 500000, status: 'realizado' })));
   });
 
+  test('o valor confirmado é só do previsto, e a fatura não o tem', async () => {
+    await assertSucceeds(gravar('ana', `${T}/n1`, lancamento({ valorConfirmado: true })));
+    await assertSucceeds(gravar('ana', `${T}/n2`, transferencia({ valorConfirmado: true })));
+    await assertSucceeds(gravar('bia', `${T}/n1`, lancamento({ status: 'realizado' })));
+    await assertFails(gravar('ana', `${T}/n3`, lancamento({ status: 'realizado', valorConfirmado: true })));
+    await assertFails(gravar('ana', `${T}/fatura-cartao1-2027-01`, fatura({ valorConfirmado: true })));
+    for (const valorConfirmado of [false, null, 'true', 1]) {
+      await assertFails(gravar('ana', `${T}/n4`, lancamento({ valorConfirmado })));
+    }
+    await assertFails(updateDoc(doc(db('ana'), `${T}/imp1`), { valorConfirmado: true }));
+  });
+
   test('conta do fluxo de caixa e categoria ou subcategoria são opcionais', async () => {
     await assertSucceeds(gravar('ana', `${T}/n1`, lancamento({ conta: 'corrente', categoria: 'uber' })));
     await assertSucceeds(gravar('ana', `${T}/n2`, lancamento({ categoria: 'transporte' })));
@@ -897,6 +909,22 @@ describe('lançamentos', () => {
   test('o membro apaga o lançado pelo push e o recria, como desfazer', async () => {
     await assertSucceeds(deleteDoc(doc(db('bia'), `${T}/cap-c1`)));
     await assertSucceeds(gravar('ana', `${T}/cap-c1`, lancadoPeloPush({ categoria: 'lazer' })));
+  });
+
+  test('o lançado pelo push dá baixa num previsto num lote só, e o desfazer devolve os dois', async () => {
+    const ana = db('ana');
+    const luz = lancamento({ descricao: 'Luz', valorCentavos: 4800, natureza: 'receita', conta: 'corrente' });
+    await assertSucceeds(gravar('ana', `${T}/luz`, { ...luz, valorConfirmado: true }));
+
+    const baixa = writeBatch(ana);
+    baixa.set(doc(ana, `${T}/luz`), { ...luz, data: '2026-11-18', valorCentavos: 5000, status: 'realizado' });
+    baixa.delete(doc(ana, `${T}/cap-c1`));
+    await assertSucceeds(baixa.commit());
+
+    const volta = writeBatch(ana);
+    volta.set(doc(ana, `${T}/luz`), { ...luz, valorConfirmado: true });
+    volta.set(doc(ana, `${T}/cap-c1`), lancadoPeloPush());
+    await assertSucceeds(volta.commit());
   });
 
   test('o lançado pelo push só se recria com o id cap- de uma captura da casa', async () => {
@@ -1112,6 +1140,14 @@ describe('recorrências', () => {
     );
     await assertSucceeds(gravar('ana', `${R}/r3`, recorrencia({ conta: 'corrente', categoria: 'uber', geradoAte: '2027-01' })));
     await assertSucceeds(gravar('ana', `${R}/r4`, recorrencia({ conta: 'caixinha', categoria: 'transporte' })));
+  });
+
+  test('o valor confirmado é opcional, e só o true vale', async () => {
+    await assertSucceeds(gravar('ana', `${R}/r1`, recorrencia({ valorConfirmado: true })));
+    await assertSucceeds(gravar('ana', `${R}/r1`, recorrencia()));
+    for (const valorConfirmado of [false, null, 'true', 1]) {
+      await assertFails(gravar('ana', `${R}/r2`, recorrencia({ valorConfirmado })));
+    }
   });
 
   test('o membro edita, arquiva e avança o último mês gerado', async () => {

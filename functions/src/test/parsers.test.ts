@@ -231,6 +231,15 @@ describe('Bradesco', () => {
 });
 
 describe('XP', () => {
+  test('Pix recebido, com o nome de quem tem CPF, que pode ser da casa', () => {
+    const pix = (documento: string, valor: string) => xp('Pix recebido', `Você recebeu um Pix de Fulana de Exemplo, ${documento} de R$ ${valor}.`);
+    assert.deepEqual(pix('CPF: ***.123.456-**', '1.234,56'), {
+      tipo: 'entrada', valorCentavos: 123456, descricao: 'Pix de Fulana de Exemplo', pessoa: 'Fulana de Exemplo',
+    });
+    assert.deepEqual(pix('CNPJ: 12.345.678/0001-90', '7'), { tipo: 'entrada', valorCentavos: 700, descricao: 'Pix de Fulana de Exemplo' });
+    assert.equal(xp('Outro título', 'Você recebeu um Pix de Fulana de Exemplo, CPF: ***.123.456-** de R$ 5,00.'), null);
+  });
+
   test('o aviso da fatura é informativo', () => {
     assert.equal(xp('Cartão XP', 'Sua fatura de dezembro possui saldo menor ou igual a R$ 10. Por isso, você não precisará pagá-la.'), 'informativo');
     assert.equal(xp('Cartão XP', 'Outro aviso com R$ 10.'), null);

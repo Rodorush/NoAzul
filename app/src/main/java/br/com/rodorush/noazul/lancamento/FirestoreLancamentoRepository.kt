@@ -39,6 +39,8 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
             lista.sortedBy { it.data }
         }
 
+    override fun todos(hid: String): Flow<List<Lancamento>> = ouvir("todos", colecao(hid).orderBy(DATA))
+
     // Só a igualdade num campo, como em previstos: basta o índice automático.
     override fun faturas(hid: String): Flow<List<Lancamento>> =
         ouvir("faturas", colecao(hid).whereEqualTo(NATUREZA, Natureza.FATURA.valor)).map { lista ->
@@ -90,6 +92,36 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
         }
     }
 
+    override fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoTerminar: (FalhaNaBaixa?) -> Unit) {
+        val refDoPrevisto = colecao(hid).document(previsto.id)
+        val refDoAviso = colecao(hid).document(doBanco.id)
+        val pago = comBaixa(previsto, doBanco)
+        db.runTransaction<PassoDaBaixa> { t ->
+            // Na transação, toda leitura vem antes da primeira escrita.
+            val passo = passoDaBaixa(lancamentoDe(t.get(refDoPrevisto)), t.get(refDoAviso).exists(), pago)
+            if (passo == PassoDaBaixa.GRAVAR) {
+                t.set(refDoPrevisto, camposDoLancamento(pago))
+                t.delete(refDoAviso)
+            }
+            passo
+        }.addOnSuccessListener { passo ->
+            aoTerminar(if (passo == PassoDaBaixa.MUDOU) FalhaNaBaixa.MUDOU else null)
+        }.addOnFailureListener { e ->
+            Log.w(TAG, "darBaixa: falhou (${e::class.java.simpleName}, ${codigo(e)})")
+            val semConexao = (e as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.UNAVAILABLE
+            aoTerminar(if (semConexao) FalhaNaBaixa.SEM_CONEXAO else FalhaNaBaixa.RECUSADA)
+        }
+    }
+
+    override fun desfazerBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoFalhar: () -> Unit) {
+        val lote = db.batch()
+        listOf(previsto, doBanco).forEach { lote.set(colecao(hid).document(it.id), camposDoLancamento(it)) }
+        lote.commit().addOnFailureListener { e ->
+            Log.w(TAG, "desfazerBaixa: falhou (${e::class.java.simpleName}, ${codigo(e)})")
+            aoFalhar()
+        }
+    }
+
     private fun colecao(hid: String): CollectionReference = colecaoDeLancamentos(db, hid)
 
     private fun codigo(e: Exception) = (e as? FirebaseFirestoreException)?.code?.name ?: "-"
@@ -106,6 +138,9 @@ private const val RECORRENCIA = "recorrencia"
 private const val NATUREZA = "natureza"
 private const val CARTAO = "cartao"
 private const val CAPTURA = "captura"
+
+/** Só no previsto e na recorrência de valor certo. Sem o campo, o valor pode mudar. */
+internal const val VALOR_CONFIRMADO = "valorConfirmado"
 
 /** O lançamento do documento, ou `null` se ele não existe ou se algum campo obrigatório falta ou não é reconhecido. */
 internal fun lancamentoDe(d: DocumentSnapshot): Lancamento? {
@@ -129,6 +164,7 @@ internal fun lancamentoDe(d: DocumentSnapshot): Lancamento? {
         recorrencia = d.getString(RECORRENCIA),
         cartao = d.getString(CARTAO),
         captura = d.getString(CAPTURA),
+        valorConfirmado = d.getBoolean(VALOR_CONFIRMADO) ?: false,
     )
 }
 
@@ -153,6 +189,7 @@ internal fun camposDoLancamento(l: Lancamento): Map<String, Any> = buildMap {
     l.recorrencia?.let { put(RECORRENCIA, it) }
     l.cartao?.let { put(CARTAO, it) }
     l.captura?.let { put(CAPTURA, it) }
+    if (l.valorConfirmado) put(VALOR_CONFIRMADO, true)
 }
 
 /**

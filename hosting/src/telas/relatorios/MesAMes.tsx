@@ -14,6 +14,8 @@ type Props = {
 export function MesAMes({ relatorio: { meses, mesesDaMedia }, soma: { porMes, mediaCentavos }, semBarras = false }: Props) {
   const maximo = Math.max(...porMes, mediaCentavos ?? 0);
   const media = textoMedia(mediaCentavos);
+  // A sobra é um saldo. Nas receitas e nas despesas, só o que vai contra o lado delas se destaca.
+  const corDoMes = (centavos: number) => (semBarras || centavos < 0 ? corDoSaldo(centavos) : undefined);
   return (
     <>
       <h3>Mês a mês</h3>
@@ -25,7 +27,7 @@ export function MesAMes({ relatorio: { meses, mesesDaMedia }, soma: { porMes, me
               {i > 0 && porMes[i] !== 0 && mesesDaMedia.length > 0 && !mesesDaMedia.includes(mes) && <small>fora da média</small>}
             </span>
             {!semBarras && <Medida valor={porMes[i]} media={null} maximo={maximo} />}
-            <span className={`numero ${corDoSaldo(porMes[i]) ?? ''}`}>{reais(porMes[i])}</span>
+            <span className={`numero ${corDoMes(porMes[i]) ?? ''}`}>{reais(porMes[i])}</span>
           </li>
         ))}
       </ul>

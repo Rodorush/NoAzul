@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { diaEHora, diaEMes, diaMesEAno, mesPorExtenso, reais } from './formatos.ts';
+import { corDoSaldo, corDoValor, diaEHora, diaEMes, diaMesEAno, mesPorExtenso, reais } from './formatos.ts';
 
 test('os centavos viram reais sem passar por fração', () => {
   const comum = (centavos: number) => reais(centavos).replaceAll('\u00a0', ' ');
@@ -16,6 +16,11 @@ test('os centavos viram reais sem passar por fração', () => {
   ]);
   // Dividido por 100, este já sairia com outros centavos.
   expect(comum(Number.MAX_SAFE_INTEGER)).toBe('R$ 90.071.992.547.409,91');
+});
+
+test('a cor é a do sinal: verde e vermelho no valor, azul e vermelho no saldo, e nenhuma no zero', () => {
+  expect([1, -1, 0].map(corDoValor)).toEqual(['entra', 'negativo', undefined]);
+  expect([1, -1, 0].map(corDoSaldo)).toEqual(['noAzul', 'negativo', undefined]);
 });
 
 test('a hora do aviso é a de Brasília, com o dia dela', () => {

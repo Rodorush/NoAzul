@@ -1,0 +1,479 @@
+{
+  "sobre": "O relatório de um mês, por categoria, com o valor projetado, a parte dele que ainda pode mudar e a média. Hoje é 10/03/2027. O cartão fecha no dia 20 e vence no 28 do mesmo mês.",
+  "casa": {
+    "hoje": "2027-03-10",
+    "contas": [{ "id": "corrente", "tipo": "caixa" }, { "id": "reserva", "tipo": "investimento" }],
+    "cartoes": [{ "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28 }],
+    "categorias": [
+      { "id": "moradia" },
+      { "id": "aluguel", "mae": "moradia" },
+      { "id": "luz", "mae": "moradia", "arquivada": true },
+      { "id": "salario" },
+      { "id": "transporte", "arquivada": true },
+      { "id": "uber", "mae": "transporte" }
+    ]
+  },
+  "casos": [
+    {
+      "nome": "no mês de hoje, os 6 anteriores ao lado, a média só dos encerrados sem o primeiro da casa, e o previsto dentro da soma",
+      "lancamentos": [
+        { "id": "cashback", "data": "2026-12-13", "valorCentavos": 1000, "status": "realizado", "natureza": "receita", "origem": "captura" },
+        { "id": "salario-1", "data": "2027-01-07", "valorCentavos": 500000, "status": "realizado", "natureza": "receita", "categoria": "salario" },
+        { "id": "salario-2", "data": "2027-02-05", "valorCentavos": 500000, "status": "realizado", "natureza": "receita", "categoria": "salario" },
+        { "id": "salario-3", "data": "2027-03-05", "valorCentavos": 520000, "status": "realizado", "natureza": "receita", "categoria": "salario" },
+        { "id": "aluguel-1", "data": "2027-01-15", "valorCentavos": -150000, "status": "realizado", "natureza": "despesa", "categoria": "aluguel" },
+        { "id": "aluguel-2", "data": "2027-02-15", "valorCentavos": -150000, "status": "realizado", "natureza": "despesa", "categoria": "aluguel" },
+        { "id": "aluguel-3", "data": "2027-03-15", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "categoria": "aluguel" },
+        { "id": "condominio", "data": "2027-03-08", "valorCentavos": -40000, "status": "realizado", "natureza": "despesa", "categoria": "moradia" },
+        { "id": "conta de luz", "data": "2027-01-20", "valorCentavos": -12000, "status": "realizado", "natureza": "despesa", "categoria": "luz" },
+        { "id": "aporte", "data": "2027-03-06", "valorCentavos": -70000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" },
+        { "id": "resgate", "data": "2027-03-06", "valorCentavos": 30000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" },
+        { "id": "fatura-azul-2027-01", "data": "2027-01-28", "valorCentavos": -60000, "status": "realizado", "natureza": "fatura", "cartao": "azul" },
+        { "id": "fatura-azul-2027-02", "data": "2027-02-28", "valorCentavos": -56333, "status": "realizado", "natureza": "fatura", "cartao": "azul" },
+        { "id": "fatura-azul-2027-03", "data": "2027-03-28", "valorCentavos": -5000, "status": "realizado", "natureza": "fatura", "cartao": "azul" },
+        { "id": "Cartão da planilha", "data": "2027-01-10", "valorCentavos": -80000, "status": "realizado", "natureza": "fatura", "origem": "import" }
+      ],
+      "compras": [
+        { "id": "geladeira", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -100000, "origem": "captura", "parcelas": 3 },
+        { "id": "tv", "cartao": "azul", "data": "2027-02-25", "valorCentavos": -100001, "origem": "captura", "parcelas": 10 },
+        { "id": "corrida 1", "cartao": "azul", "data": "2027-02-10", "valorCentavos": -3000, "origem": "captura", "categoria": "uber" },
+        { "id": "corrida 2", "cartao": "azul", "data": "2027-03-02", "valorCentavos": -2500, "origem": "captura", "categoria": "uber" },
+        { "id": "devolvida", "cartao": "azul", "data": "2027-03-03", "valorCentavos": -99999, "origem": "captura", "categoria": "uber", "estornadaEm": "2027-03-04" },
+        { "id": "devolvida em 3x", "cartao": "azul", "data": "2027-01-05", "valorCentavos": -60000, "origem": "captura", "parcelas": 3, "estornadaEm": "2027-03-01" }
+      ],
+      "esperado": {
+        "relatorio": [
+          {
+            "mes": "2027-03",
+            "mesesDaMedia": ["2027-02", "2027-01"],
+            "receitas": {
+              "valor": 520000, "podeMudar": 0, "porMes": [520000, 500000, 500000, 1000, 0, 0, 0], "media": 500000,
+              "grupos": [
+                {
+                  "id": "salario", "valor": 520000, "podeMudar": 0, "porMes": [520000, 500000, 500000, 0, 0, 0, 0], "media": 500000,
+                  "partes": [
+                    { "categoria": null, "valor": 520000, "podeMudar": 0, "porMes": [520000, 500000, 500000, 0, 0, 0, 0], "media": 500000, "itens": [{ "id": "salario-3", "valor": 520000 }] }
+                  ]
+                },
+                {
+                  "id": "semCategoria", "valor": 0, "podeMudar": 0, "porMes": [0, 0, 0, 1000, 0, 0, 0], "media": 0,
+                  "partes": [
+                    { "categoria": null, "valor": 0, "podeMudar": 0, "porMes": [0, 0, 0, 1000, 0, 0, 0], "media": 0, "itens": [] }
+                  ]
+                }
+              ]
+            },
+            "despesas": {
+              "valor": 201666, "podeMudar": 150000, "porMes": [201666, 196334, 281999, 33334, 0, 0, 0], "media": 239166,
+              "grupos": [
+                {
+                  "id": "moradia", "valor": 190000, "podeMudar": 150000, "porMes": [190000, 150000, 162000, 0, 0, 0, 0], "media": 156000,
+                  "partes": [
+                    { "categoria": "aluguel", "valor": 150000, "podeMudar": 150000, "porMes": [150000, 150000, 150000, 0, 0, 0, 0], "media": 150000, "itens": [{ "id": "aluguel-3", "valor": 150000, "previsto": true, "podeMudar": true }] },
+                    { "categoria": null, "valor": 40000, "podeMudar": 0, "porMes": [40000, 0, 0, 0, 0, 0, 0], "media": 0, "itens": [{ "id": "condominio", "valor": 40000 }] },
+                    { "categoria": "luz", "valor": 0, "podeMudar": 0, "porMes": [0, 0, 12000, 0, 0, 0, 0], "media": 6000, "itens": [] }
+                  ]
+                },
+                {
+                  "id": "semCategoria", "valor": 10000, "podeMudar": 0, "porMes": [10000, 43334, 33333, 33334, 0, 0, 0], "media": 38333,
+                  "partes": [
+                    { "categoria": null, "valor": 10000, "podeMudar": 0, "porMes": [10000, 43334, 33333, 33334, 0, 0, 0], "media": 38333, "itens": [{ "id": "tv", "parcela": 2, "valor": 10000 }] }
+                  ]
+                },
+                {
+                  "id": "transporte", "valor": 2500, "podeMudar": 0, "porMes": [2500, 3000, 0, 0, 0, 0, 0], "media": 1500,
+                  "partes": [
+                    { "categoria": "uber", "valor": 2500, "podeMudar": 0, "porMes": [2500, 3000, 0, 0, 0, 0, 0], "media": 1500, "itens": [{ "id": "corrida 2", "valor": 2500 }] }
+                  ]
+                },
+                {
+                  "id": "semCompra", "valor": -834, "podeMudar": 0, "porMes": [-834, 0, 86666, 0, 0, 0, 0], "media": 43333,
+                  "partes": [
+                    { "categoria": null, "valor": -834, "podeMudar": 0, "porMes": [-834, 0, 86666, 0, 0, 0, 0], "media": 43333, "itens": [{ "id": "fatura-azul-2027-03", "valor": -834, "compras": -5834 }] }
+                  ]
+                }
+              ]
+            },
+            "sobra": { "valor": 318334, "podeMudar": -150000, "porMes": [318334, 303666, 218001, -32334, 0, 0, 0], "media": 260833 }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "no mês passado, a fatura entra só com o que passa das compras, e a da planilha, inteira",
+      "lancamentos": [
+        { "id": "cashback", "data": "2026-12-13", "valorCentavos": 1000, "status": "realizado", "natureza": "receita", "origem": "captura" },
+        { "id": "salario-1", "data": "2027-01-07", "valorCentavos": 500000, "status": "realizado", "natureza": "receita", "categoria": "salario" },
+        { "id": "salario-2", "data": "2027-02-05", "valorCentavos": 500000, "status": "realizado", "natureza": "receita", "categoria": "salario" },
+        { "id": "salario-3", "data": "2027-03-05", "valorCentavos": 520000, "status": "realizado", "natureza": "receita", "categoria": "salario" },
+        { "id": "aluguel-1", "data": "2027-01-15", "valorCentavos": -150000, "status": "realizado", "natureza": "despesa", "categoria": "aluguel" },
+        { "id": "aluguel-2", "data": "2027-02-15", "valorCentavos": -150000, "status": "realizado", "natureza": "despesa", "categoria": "aluguel" },
+        { "id": "aluguel-3", "data": "2027-03-15", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "categoria": "aluguel" },
+        { "id": "condominio", "data": "2027-03-08", "valorCentavos": -40000, "status": "realizado", "natureza": "despesa", "categoria": "moradia" },
+        { "id": "conta de luz", "data": "2027-01-20", "valorCentavos": -12000, "status": "realizado", "natureza": "despesa", "categoria": "luz" },
+        { "id": "aporte", "data": "2027-03-06", "valorCentavos": -70000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" },
+        { "id": "resgate", "data": "2027-03-06", "valorCentavos": 30000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" },
+        { "id": "fatura-azul-2027-01", "data": "2027-01-28", "valorCentavos": -60000, "status": "realizado", "natureza": "fatura", "cartao": "azul" },
+        { "id": "fatura-azul-2027-02", "data": "2027-02-28", "valorCentavos": -56333, "status": "realizado", "natureza": "fatura", "cartao": "azul" },
+        { "id": "fatura-azul-2027-03", "data": "2027-03-28", "valorCentavos": -5000, "status": "realizado", "natureza": "fatura", "cartao": "azul" },
+        { "id": "Cartão da planilha", "data": "2027-01-10", "valorCentavos": -80000, "status": "realizado", "natureza": "fatura", "origem": "import" }
+      ],
+      "compras": [
+        { "id": "geladeira", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -100000, "origem": "captura", "parcelas": 3 },
+        { "id": "tv", "cartao": "azul", "data": "2027-02-25", "valorCentavos": -100001, "origem": "captura", "parcelas": 10 },
+        { "id": "corrida 1", "cartao": "azul", "data": "2027-02-10", "valorCentavos": -3000, "origem": "captura", "categoria": "uber" },
+        { "id": "corrida 2", "cartao": "azul", "data": "2027-03-02", "valorCentavos": -2500, "origem": "captura", "categoria": "uber" },
+        { "id": "devolvida", "cartao": "azul", "data": "2027-03-03", "valorCentavos": -99999, "origem": "captura", "categoria": "uber", "estornadaEm": "2027-03-04" },
+        { "id": "devolvida em 3x", "cartao": "azul", "data": "2027-01-05", "valorCentavos": -60000, "origem": "captura", "parcelas": 3, "estornadaEm": "2027-03-01" }
+      ],
+      "esperado": {
+        "relatorio": [
+          {
+            "mes": "2027-01",
+            "mesesDaMedia": [],
+            "despesas": {
+              "valor": 281999, "podeMudar": 0, "porMes": [281999, 33334, 0, 0, 0, 0, 0], "media": null,
+              "grupos": [
+                {
+                  "id": "moradia", "valor": 162000, "podeMudar": 0, "porMes": [162000, 0, 0, 0, 0, 0, 0], "media": null,
+                  "partes": [
+                    { "categoria": "aluguel", "valor": 150000, "podeMudar": 0, "porMes": [150000, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "aluguel-1", "valor": 150000 }] },
+                    { "categoria": "luz", "valor": 12000, "podeMudar": 0, "porMes": [12000, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "conta de luz", "valor": 12000 }] }
+                  ]
+                },
+                {
+                  "id": "semCompra", "valor": 86666, "podeMudar": 0, "porMes": [86666, 0, 0, 0, 0, 0, 0], "media": null,
+                  "partes": [
+                    { "categoria": null, "valor": 86666, "podeMudar": 0, "porMes": [86666, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "Cartão da planilha", "valor": 80000, "compras": 0 }, { "id": "fatura-azul-2027-01", "valor": 6666, "compras": -53334 }] }
+                  ]
+                },
+                {
+                  "id": "semCategoria", "valor": 33333, "podeMudar": 0, "porMes": [33333, 33334, 0, 0, 0, 0, 0], "media": null,
+                  "partes": [
+                    { "categoria": null, "valor": 33333, "podeMudar": 0, "porMes": [33333, 33334, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "geladeira", "parcela": 2, "valor": 33333 }] }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a fatura com o valor das compras não tem o que mostrar, e só aparece pela média",
+      "lancamentos": [
+        { "id": "cashback", "data": "2026-12-13", "valorCentavos": 1000, "status": "realizado", "natureza": "receita", "origem": "captura" },
+        { "id": "salario-1", "data": "2027-01-07", "valorCentavos": 500000, "status": "realizado", "natureza": "receita", "categoria": "salario" },
+        { "id": "salario-2", "data": "2027-02-05", "valorCentavos": 500000, "status": "realizado", "natureza": "receita", "categoria": "salario" },
+        { "id": "salario-3", "data": "2027-03-05", "valorCentavos": 520000, "status": "realizado", "natureza": "receita", "categoria": "salario" },
+        { "id": "aluguel-1", "data": "2027-01-15", "valorCentavos": -150000, "status": "realizado", "natureza": "despesa", "categoria": "aluguel" },
+        { "id": "aluguel-2", "data": "2027-02-15", "valorCentavos": -150000, "status": "realizado", "natureza": "despesa", "categoria": "aluguel" },
+        { "id": "aluguel-3", "data": "2027-03-15", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "categoria": "aluguel" },
+        { "id": "condominio", "data": "2027-03-08", "valorCentavos": -40000, "status": "realizado", "natureza": "despesa", "categoria": "moradia" },
+        { "id": "conta de luz", "data": "2027-01-20", "valorCentavos": -12000, "status": "realizado", "natureza": "despesa", "categoria": "luz" },
+        { "id": "aporte", "data": "2027-03-06", "valorCentavos": -70000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" },
+        { "id": "resgate", "data": "2027-03-06", "valorCentavos": 30000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" },
+        { "id": "fatura-azul-2027-01", "data": "2027-01-28", "valorCentavos": -60000, "status": "realizado", "natureza": "fatura", "cartao": "azul" },
+        { "id": "fatura-azul-2027-02", "data": "2027-02-28", "valorCentavos": -56333, "status": "realizado", "natureza": "fatura", "cartao": "azul" },
+        { "id": "fatura-azul-2027-03", "data": "2027-03-28", "valorCentavos": -5000, "status": "realizado", "natureza": "fatura", "cartao": "azul" },
+        { "id": "Cartão da planilha", "data": "2027-01-10", "valorCentavos": -80000, "status": "realizado", "natureza": "fatura", "origem": "import" }
+      ],
+      "compras": [
+        { "id": "geladeira", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -100000, "origem": "captura", "parcelas": 3 },
+        { "id": "tv", "cartao": "azul", "data": "2027-02-25", "valorCentavos": -100001, "origem": "captura", "parcelas": 10 },
+        { "id": "corrida 1", "cartao": "azul", "data": "2027-02-10", "valorCentavos": -3000, "origem": "captura", "categoria": "uber" },
+        { "id": "corrida 2", "cartao": "azul", "data": "2027-03-02", "valorCentavos": -2500, "origem": "captura", "categoria": "uber" },
+        { "id": "devolvida", "cartao": "azul", "data": "2027-03-03", "valorCentavos": -99999, "origem": "captura", "categoria": "uber", "estornadaEm": "2027-03-04" },
+        { "id": "devolvida em 3x", "cartao": "azul", "data": "2027-01-05", "valorCentavos": -60000, "origem": "captura", "parcelas": 3, "estornadaEm": "2027-03-01" }
+      ],
+      "esperado": {
+        "relatorio": [
+          {
+            "mes": "2027-02",
+            "mesesDaMedia": ["2027-01"],
+            "despesas": {
+              "valor": 196334, "podeMudar": 0, "porMes": [196334, 281999, 33334, 0, 0, 0, 0], "media": 281999,
+              "grupos": [
+                {
+                  "id": "moradia", "valor": 150000, "podeMudar": 0, "porMes": [150000, 162000, 0, 0, 0, 0, 0], "media": 162000,
+                  "partes": [
+                    { "categoria": "aluguel", "valor": 150000, "podeMudar": 0, "porMes": [150000, 150000, 0, 0, 0, 0, 0], "media": 150000, "itens": [{ "id": "aluguel-2", "valor": 150000 }] },
+                    { "categoria": "luz", "valor": 0, "podeMudar": 0, "porMes": [0, 12000, 0, 0, 0, 0, 0], "media": 12000, "itens": [] }
+                  ]
+                },
+                {
+                  "id": "semCategoria", "valor": 43334, "podeMudar": 0, "porMes": [43334, 33333, 33334, 0, 0, 0, 0], "media": 33333,
+                  "partes": [
+                    { "categoria": null, "valor": 43334, "podeMudar": 0, "porMes": [43334, 33333, 33334, 0, 0, 0, 0], "media": 33333, "itens": [{ "id": "geladeira", "parcela": 3, "valor": 33333 }, { "id": "tv", "parcela": 1, "valor": 10001 }] }
+                  ]
+                },
+                {
+                  "id": "transporte", "valor": 3000, "podeMudar": 0, "porMes": [3000, 0, 0, 0, 0, 0, 0], "media": 0,
+                  "partes": [
+                    { "categoria": "uber", "valor": 3000, "podeMudar": 0, "porMes": [3000, 0, 0, 0, 0, 0, 0], "media": 0, "itens": [{ "id": "corrida 1", "valor": 3000 }] }
+                  ]
+                },
+                {
+                  "id": "semCompra", "valor": 0, "podeMudar": 0, "porMes": [0, 86666, 0, 0, 0, 0, 0], "media": 86666,
+                  "partes": [
+                    { "categoria": null, "valor": 0, "podeMudar": 0, "porMes": [0, 86666, 0, 0, 0, 0, 0], "media": 86666, "itens": [] }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "no mês que não chegou, a parcela é prevista de valor certo, e o mês de hoje não entra na média",
+      "lancamentos": [
+        { "id": "cashback", "data": "2026-12-13", "valorCentavos": 1000, "status": "realizado", "natureza": "receita", "origem": "captura" },
+        { "id": "salario-1", "data": "2027-01-07", "valorCentavos": 500000, "status": "realizado", "natureza": "receita", "categoria": "salario" },
+        { "id": "salario-2", "data": "2027-02-05", "valorCentavos": 500000, "status": "realizado", "natureza": "receita", "categoria": "salario" },
+        { "id": "salario-3", "data": "2027-03-05", "valorCentavos": 520000, "status": "realizado", "natureza": "receita", "categoria": "salario" },
+        { "id": "aluguel-1", "data": "2027-01-15", "valorCentavos": -150000, "status": "realizado", "natureza": "despesa", "categoria": "aluguel" },
+        { "id": "aluguel-2", "data": "2027-02-15", "valorCentavos": -150000, "status": "realizado", "natureza": "despesa", "categoria": "aluguel" },
+        { "id": "aluguel-3", "data": "2027-03-15", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "categoria": "aluguel" },
+        { "id": "condominio", "data": "2027-03-08", "valorCentavos": -40000, "status": "realizado", "natureza": "despesa", "categoria": "moradia" },
+        { "id": "conta de luz", "data": "2027-01-20", "valorCentavos": -12000, "status": "realizado", "natureza": "despesa", "categoria": "luz" },
+        { "id": "aporte", "data": "2027-03-06", "valorCentavos": -70000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" },
+        { "id": "resgate", "data": "2027-03-06", "valorCentavos": 30000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" },
+        { "id": "fatura-azul-2027-01", "data": "2027-01-28", "valorCentavos": -60000, "status": "realizado", "natureza": "fatura", "cartao": "azul" },
+        { "id": "fatura-azul-2027-02", "data": "2027-02-28", "valorCentavos": -56333, "status": "realizado", "natureza": "fatura", "cartao": "azul" },
+        { "id": "fatura-azul-2027-03", "data": "2027-03-28", "valorCentavos": -5000, "status": "realizado", "natureza": "fatura", "cartao": "azul" },
+        { "id": "Cartão da planilha", "data": "2027-01-10", "valorCentavos": -80000, "status": "realizado", "natureza": "fatura", "origem": "import" }
+      ],
+      "compras": [
+        { "id": "geladeira", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -100000, "origem": "captura", "parcelas": 3 },
+        { "id": "tv", "cartao": "azul", "data": "2027-02-25", "valorCentavos": -100001, "origem": "captura", "parcelas": 10 },
+        { "id": "corrida 1", "cartao": "azul", "data": "2027-02-10", "valorCentavos": -3000, "origem": "captura", "categoria": "uber" },
+        { "id": "corrida 2", "cartao": "azul", "data": "2027-03-02", "valorCentavos": -2500, "origem": "captura", "categoria": "uber" },
+        { "id": "devolvida", "cartao": "azul", "data": "2027-03-03", "valorCentavos": -99999, "origem": "captura", "categoria": "uber", "estornadaEm": "2027-03-04" },
+        { "id": "devolvida em 3x", "cartao": "azul", "data": "2027-01-05", "valorCentavos": -60000, "origem": "captura", "parcelas": 3, "estornadaEm": "2027-03-01" }
+      ],
+      "esperado": {
+        "relatorio": [
+          { "mes": "2027-04", "mesesDaMedia": ["2027-02", "2027-01"], "despesas": { "valor": 10000, "podeMudar": 0, "porMes": [10000, 201666, 196334, 281999, 33334, 0, 0], "media": 239166, "ordem": ["semCategoria", "moradia", "semCompra", "transporte"]} }
+        ]
+      }
+    },
+    {
+      "nome": "o valor real conta o que aconteceu, o previsto confirmado, a compra e a parcela de data futura e a fatura com o valor do banco",
+      "lancamentos": [
+        { "id": "atrasado", "data": "2027-03-01", "valorCentavos": -1000, "status": "previsto", "natureza": "despesa" },
+        { "id": "pago", "data": "2027-03-01", "valorCentavos": -200, "status": "realizado", "natureza": "despesa" },
+        { "id": "aluguel", "data": "2027-03-15", "valorCentavos": -2000, "status": "previsto", "natureza": "despesa", "valorConfirmado": true },
+        { "id": "bônus", "data": "2027-03-12", "valorCentavos": 5000, "status": "previsto", "natureza": "receita" },
+        { "id": "salário", "data": "2027-03-20", "valorCentavos": 300, "status": "previsto", "natureza": "receita", "valorConfirmado": true },
+        { "id": "fatura-azul-2027-03", "data": "2027-03-28", "valorCentavos": -84, "status": "previsto", "natureza": "fatura", "cartao": "azul" },
+        { "id": "fatura da planilha", "data": "2027-03-20", "valorCentavos": -700, "status": "previsto", "natureza": "fatura", "origem": "import" }
+      ],
+      "compras": [
+        { "id": "de hoje", "cartao": "azul", "data": "2027-03-10", "valorCentavos": -30, "origem": "manual" },
+        { "id": "de amanhã", "cartao": "azul", "data": "2027-03-11", "valorCentavos": -4, "origem": "manual" }
+      ],
+      "esperado": {
+        "relatorio": [
+          {
+            "mes": "2027-03",
+            "receitas": {
+              "valor": 5300, "podeMudar": 5000, "porMes": [5300, 0, 0, 0, 0, 0, 0], "media": null,
+              "grupos": [
+                {
+                  "id": "semCategoria", "valor": 5300, "podeMudar": 5000, "porMes": [5300, 0, 0, 0, 0, 0, 0], "media": null,
+                  "partes": [
+                    { "categoria": null, "valor": 5300, "podeMudar": 5000, "porMes": [5300, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "bônus", "valor": 5000, "previsto": true, "podeMudar": true }, { "id": "salário", "valor": 300, "previsto": true }] }
+                  ]
+                }
+              ]
+            },
+            "despesas": {
+              "valor": 3984, "podeMudar": 1700, "porMes": [3984, 0, 0, 0, 0, 0, 0], "media": null,
+              "grupos": [
+                {
+                  "id": "semCategoria", "valor": 3234, "podeMudar": 1000, "porMes": [3234, 0, 0, 0, 0, 0, 0], "media": null,
+                  "partes": [
+                    { "categoria": null, "valor": 3234, "podeMudar": 1000, "porMes": [3234, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "atrasado", "valor": 1000, "previsto": true, "podeMudar": true }, { "id": "pago", "valor": 200 }, { "id": "de hoje", "valor": 30 }, { "id": "de amanhã", "valor": 4, "previsto": true }, { "id": "aluguel", "valor": 2000, "previsto": true }] }
+                  ]
+                },
+                {
+                  "id": "semCompra", "valor": 750, "podeMudar": 700, "porMes": [750, 0, 0, 0, 0, 0, 0], "media": null,
+                  "partes": [
+                    { "categoria": null, "valor": 750, "podeMudar": 700, "porMes": [750, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "fatura da planilha", "valor": 700, "compras": 0, "previsto": true, "podeMudar": true }, { "id": "fatura-azul-2027-03", "valor": 50, "compras": -34, "previsto": true }] }
+                  ]
+                }
+              ]
+            },
+            "sobra": { "valor": 1316, "podeMudar": 3300, "porMes": [1316, 0, 0, 0, 0, 0, 0], "media": null }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a parcelada atravessa o ano, com o resto dos centavos na primeira, e soma a compra",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-11-30", "valorCentavos": -10000, "origem": "manual", "parcelas": 3 }
+      ],
+      "esperado": {
+        "relatorio": [
+          { "mes": "2026-10", "despesas": { "valor": 0} },
+          { "mes": "2026-11", "despesas": { "valor": 3334} },
+          { "mes": "2026-12", "despesas": { "valor": 3333} },
+          { "mes": "2027-01", "despesas": { "valor": 3333} },
+          { "mes": "2027-02", "despesas": { "valor": 0} }
+        ]
+      }
+    },
+    {
+      "nome": "a categoria que não existe mais é como não ter nenhuma, e a subcategoria sem a categoria dela vira uma linha",
+      "categorias": [
+        { "id": "solta", "mae": "sumiu" }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2027-03-01", "valorCentavos": -300, "status": "realizado", "natureza": "despesa", "categoria": "solta" },
+        { "id": "b", "data": "2027-03-01", "valorCentavos": -200, "status": "realizado", "natureza": "despesa", "categoria": "apagada" },
+        { "id": "c", "data": "2027-03-01", "valorCentavos": -100, "status": "realizado", "natureza": "despesa" }
+      ],
+      "esperado": {
+        "relatorio": [
+          {
+            "mes": "2027-03",
+            "despesas": {
+              "grupos": [
+                {
+                  "id": "solta", "valor": 300, "podeMudar": 0, "porMes": [300, 0, 0, 0, 0, 0, 0], "media": null,
+                  "partes": [
+                    { "categoria": null, "valor": 300, "podeMudar": 0, "porMes": [300, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "a", "valor": 300 }] }
+                  ]
+                },
+                {
+                  "id": "semCategoria", "valor": 300, "podeMudar": 0, "porMes": [300, 0, 0, 0, 0, 0, 0], "media": null,
+                  "partes": [
+                    { "categoria": null, "valor": 300, "podeMudar": 0, "porMes": [300, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "b", "valor": 200 }, { "id": "c", "valor": 100 }] }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "no mesmo valor, a linha de maior média vem antes, e depois vale o nome",
+      "categorias": [
+        { "id": "Água" },
+        { "id": "Zelo" },
+        { "id": "Bar" },
+        { "id": "Cinema" }
+      ],
+      "lancamentos": [
+        { "id": "inicio", "data": "2027-01-01", "valorCentavos": 1, "status": "realizado", "natureza": "receita", "origem": "captura" },
+        { "id": "antes", "data": "2027-02-01", "valorCentavos": -500, "status": "realizado", "natureza": "despesa", "categoria": "Cinema" },
+        { "id": "Zelo", "data": "2027-03-01", "valorCentavos": -100, "status": "realizado", "natureza": "despesa", "categoria": "Zelo" },
+        { "id": "Bar", "data": "2027-03-01", "valorCentavos": -100, "status": "realizado", "natureza": "despesa", "categoria": "Bar" },
+        { "id": "Água", "data": "2027-03-01", "valorCentavos": -100, "status": "realizado", "natureza": "despesa", "categoria": "Água" },
+        { "id": "Cinema", "data": "2027-03-01", "valorCentavos": -100, "status": "realizado", "natureza": "despesa", "categoria": "Cinema" },
+        { "id": "sem", "data": "2027-03-01", "valorCentavos": -100, "status": "realizado", "natureza": "despesa" }
+      ],
+      "esperado": {
+        "relatorio": [
+          { "mes": "2027-03", "despesas": { "ordem": ["Cinema", "Água", "Bar", "Zelo", "semCategoria"]} }
+        ]
+      }
+    },
+    {
+      "nome": "casa vazia não tem média",
+      "compras": [],
+      "esperado": {
+        "relatorio": [
+          { "mes": "2027-03", "mesesDaMedia": [], "despesas": { "media": null } }
+        ]
+      }
+    },
+    {
+      "nome": "o mês de hoje e o primeiro da casa não fazem média",
+      "compras": [
+        { "id": "2027-02", "cartao": "azul", "data": "2027-02-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2027-03", "cartao": "azul", "data": "2027-03-15", "valorCentavos": -6000, "origem": "captura" }
+      ],
+      "esperado": {
+        "relatorio": [
+          { "mes": "2027-03", "mesesDaMedia": [], "despesas": { "media": null } }
+        ]
+      }
+    },
+    {
+      "nome": "um mês encerrado depois do primeiro já faz média",
+      "compras": [
+        { "id": "2027-01", "cartao": "azul", "data": "2027-01-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2027-02", "cartao": "azul", "data": "2027-02-15", "valorCentavos": -6000, "origem": "captura" }
+      ],
+      "esperado": {
+        "relatorio": [
+          { "mes": "2027-03", "mesesDaMedia": ["2027-02"], "despesas": { "media": 6000} }
+        ]
+      }
+    },
+    {
+      "nome": "a média vai até 6 meses",
+      "compras": [
+        { "id": "2026-01", "cartao": "azul", "data": "2026-01-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2026-02", "cartao": "azul", "data": "2026-02-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2026-03", "cartao": "azul", "data": "2026-03-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2026-04", "cartao": "azul", "data": "2026-04-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2026-05", "cartao": "azul", "data": "2026-05-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2026-06", "cartao": "azul", "data": "2026-06-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2026-07", "cartao": "azul", "data": "2026-07-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2026-08", "cartao": "azul", "data": "2026-08-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2026-09", "cartao": "azul", "data": "2026-09-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2026-10", "cartao": "azul", "data": "2026-10-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2026-11", "cartao": "azul", "data": "2026-11-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2026-12", "cartao": "azul", "data": "2026-12-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2027-01", "cartao": "azul", "data": "2027-01-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2027-02", "cartao": "azul", "data": "2027-02-15", "valorCentavos": -6000, "origem": "captura" }
+      ],
+      "esperado": {
+        "relatorio": [
+          { "mes": "2027-03", "mesesDaMedia": ["2027-02", "2027-01", "2026-12", "2026-11", "2026-10", "2026-09"], "despesas": { "media": 6000} }
+        ]
+      }
+    },
+    {
+      "nome": "o mês sem gasto nenhum conta como zero na média",
+      "compras": [
+        { "id": "2026-12", "cartao": "azul", "data": "2026-12-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2027-02", "cartao": "azul", "data": "2027-02-15", "valorCentavos": -6000, "origem": "captura" }
+      ],
+      "esperado": {
+        "relatorio": [
+          { "mes": "2027-03", "mesesDaMedia": ["2027-02", "2027-01"], "despesas": { "media": 3000} }
+        ]
+      }
+    },
+    {
+      "nome": "a compra lançada à mão com data de antes do push não puxa o começo para trás",
+      "compras": [
+        { "id": "antiga", "cartao": "azul", "data": "2026-10-05", "valorCentavos": -9000, "origem": "manual", "parcelas": 9 },
+        { "id": "2027-01", "cartao": "azul", "data": "2027-01-15", "valorCentavos": -6000, "origem": "captura" },
+        { "id": "2027-02", "cartao": "azul", "data": "2027-02-15", "valorCentavos": -6000, "origem": "captura" }
+      ],
+      "esperado": {
+        "relatorio": [
+          { "mes": "2027-03", "mesesDaMedia": ["2027-02"], "despesas": { "media": 7000} }
+        ]
+      }
+    },
+    {
+      "nome": "sem nada do push nem da planilha, o começo é o do primeiro lançado à mão",
+      "compras": [
+        { "id": "antiga", "cartao": "azul", "data": "2026-10-05", "valorCentavos": -9000, "origem": "manual", "parcelas": 9 }
+      ],
+      "esperado": {
+        "relatorio": [
+          { "mes": "2027-03", "mesesDaMedia": ["2027-02", "2027-01", "2026-12", "2026-11"], "despesas": { "media": 1000} }
+        ]
+      }
+    }
+  ]
+}

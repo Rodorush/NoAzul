@@ -49,6 +49,7 @@ import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
 import br.com.rodorush.noazul.ui.comum.Mensagem
 import br.com.rodorush.noazul.ui.lancamentos.DialogoLancamento
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
@@ -109,6 +110,7 @@ fun CaixaDeEntradaScreen(
     // Id da captura aberta no formulário, ou null sem formulário.
     var lancando by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
+    val toque = LocalToqueDuplo.current
     val textoAviso = when (aviso) {
         AvisoCaixaDeEntrada.FalhaAoSalvar -> stringResource(R.string.caixa_de_entrada_falha_ao_salvar)
         is AvisoCaixaDeEntrada.Descartada -> stringResource(R.string.caixa_de_entrada_descartada)
@@ -122,7 +124,10 @@ fun CaixaDeEntradaScreen(
             } else {
                 snackbar.showSnackbar(textoAviso)
             }
-            if (resultado == SnackbarResult.ActionPerformed) onDesfazer()
+            if (resultado == SnackbarResult.ActionPerformed) {
+                toque.mudou()
+                onDesfazer()
+            }
             onAvisoVisto()
         }
     }
@@ -174,7 +179,7 @@ fun CaixaDeEntradaScreen(
                 onSalvar = { onLancar(pendente, it) },
                 onApagar = {},
                 onFechar = { lancando = null },
-                onSalvarCompra = { onLancarCompra(pendente, it) },
+                onSalvarCompra = { compra, _ -> onLancarCompra(pendente, compra) },
                 descricaoInicial = pendente.descricaoSugerida,
                 aviso = textoCompleto(pendente),
             )
@@ -216,6 +221,7 @@ private fun CartaoPendente(
     onDescartar: (Pendente) -> Unit,
     onLerDeNovo: (Pendente) -> Unit,
 ) {
+    val toque = LocalToqueDuplo.current
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
@@ -238,9 +244,15 @@ private fun CartaoPendente(
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 if (pendente.status == StatusPendente.SEM_CADASTRO) {
-                    TextButton(onClick = { onLerDeNovo(pendente) }) { Text(stringResource(R.string.caixa_de_entrada_ler_de_novo)) }
+                    TextButton(onClick = {
+                        toque.mudou()
+                        onLerDeNovo(pendente)
+                    }) { Text(stringResource(R.string.caixa_de_entrada_ler_de_novo)) }
                 }
-                TextButton(onClick = { onDescartar(pendente) }) { Text(stringResource(R.string.caixa_de_entrada_descartar)) }
+                TextButton(onClick = {
+                    toque.mudou()
+                    onDescartar(pendente)
+                }) { Text(stringResource(R.string.caixa_de_entrada_descartar)) }
                 TextButton(onClick = { onLancar(pendente) }) { Text(stringResource(R.string.caixa_de_entrada_lancar)) }
             }
         }

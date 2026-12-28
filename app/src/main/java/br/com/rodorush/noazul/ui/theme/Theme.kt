@@ -13,6 +13,10 @@ import androidx.compose.ui.platform.LocalContext
 
 private val Azul = Color(0xFF1565C0)
 private val AzulClaro = Color(0xFF9CC2FF)
+private val Verde = Color(0xFF1B6E20)
+private val VerdeClaro = Color(0xFF81C784)
+private val Vermelho = Color(0xFFBA1A1A)
+private val VermelhoClaro = Color(0xFFFFB4AB)
 
 private val Claro = lightColorScheme(primary = Azul)
 private val Escuro = darkColorScheme(primary = AzulClaro)
@@ -38,3 +42,23 @@ private val AmareloEscuro = Color(0xFF4D3F00)
 /** Fundo do lançamento previsto, o amarelo da célula prevista da planilha, nos dois temas. */
 @Composable
 fun corDoPrevisto(): Color = if (isSystemInDarkTheme()) AmareloEscuro else AmareloClaro
+
+/**
+ * A cor do valor de um lançamento: verde no que entra e vermelho no que sai. As cores do dinheiro são fixas,
+ * porque as do Material seguem o papel de parede no Android 12 ou mais novo. Todas têm contraste de pelo menos
+ * 4,5:1 na tela, no cartão e no amarelo do previsto ([corDoPrevisto]).
+ */
+@Composable
+fun corDoValor(centavos: Long): Color = corDoDinheiro(centavos, positivo = if (isSystemInDarkTheme()) VerdeClaro else Verde)
+
+/** A cor de um saldo: azul no positivo e vermelho no negativo, fixas como as do [corDoValor]. */
+@Composable
+fun corDoSaldo(centavos: Long): Color = corDoDinheiro(centavos, positivo = if (isSystemInDarkTheme()) AzulClaro else Azul)
+
+/** O zero fica na cor do texto em volta. */
+@Composable
+private fun corDoDinheiro(centavos: Long, positivo: Color): Color = when {
+    centavos > 0 -> positivo
+    centavos < 0 -> if (isSystemInDarkTheme()) VermelhoClaro else Vermelho
+    else -> Color.Unspecified
+}

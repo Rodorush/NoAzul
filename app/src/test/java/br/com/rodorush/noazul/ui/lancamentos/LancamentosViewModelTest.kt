@@ -1,36 +1,34 @@
 package br.com.rodorush.noazul.ui.lancamentos
 
-import br.com.rodorush.noazul.auth.AuthRepository
 import br.com.rodorush.noazul.auth.Usuario
-import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
-import br.com.rodorush.noazul.caixadeentrada.Pendente
-import br.com.rodorush.noazul.caixadeentrada.StatusPendente
-import br.com.rodorush.noazul.cadastro.Cadastro
-import br.com.rodorush.noazul.cadastro.CadastroRepository
 import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
-import br.com.rodorush.noazul.cadastro.Pessoa
 import br.com.rodorush.noazul.cadastro.TipoConta
-import br.com.rodorush.noazul.casa.CasaRepository
+import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
+import br.com.rodorush.noazul.caixadeentrada.Pendente
+import br.com.rodorush.noazul.caixadeentrada.StatusPendente
 import br.com.rodorush.noazul.fatura.Compra
-import br.com.rodorush.noazul.fatura.CompraRepository
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fluxo.Ancora
-import br.com.rodorush.noazul.fluxo.AncoraRepository
 import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.fluxo.SaldoDoDia
 import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.FalhaNaBaixa
 import br.com.rodorush.noazul.lancamento.Lancamento
-import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.recorrencia.Recorrencia
-import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
-import br.com.rodorush.noazul.sugestao.LugarConhecido
 import br.com.rodorush.noazul.recorrencia.RegraDoDia
-import br.com.rodorush.noazul.recorrencia.FalhaAoSalvar
+import br.com.rodorush.noazul.sugestao.LugarConhecido
+import br.com.rodorush.noazul.ui.AncoraRepositoryFalso
+import br.com.rodorush.noazul.ui.AuthRepositoryFalso
+import br.com.rodorush.noazul.ui.CadastroRepositoryFalso
+import br.com.rodorush.noazul.ui.CasaRepositoryFalso
+import br.com.rodorush.noazul.ui.CompraRepositoryFalso
+import br.com.rodorush.noazul.ui.LancamentoRepositoryFalso
+import br.com.rodorush.noazul.ui.RecorrenciaRepositoryFalso
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -38,13 +36,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -346,6 +343,64 @@ class LancamentosViewModelTest {
 
         assertTrue(repositorio.apagados.isEmpty())
         assertNull(viewModel.aviso.value)
+    }
+
+    /** O previsto de janeiro e o aviso de hoje que pode pagá-lo, de valor 5% maior. */
+    private val luzDeJaneiro = mercado.copy(
+        id = "luz", data = LocalDate.of(2026, 12, 20), descricao = "Luz", valorCentavos = -20_000, conta = "corrente", recorrencia = "luz",
+    )
+    private val avisoDaLuz = luzDeJaneiro.copy(
+        id = "cap-x9", data = hoje, descricao = "Companhia Exemplo", valorCentavos = -21_000, status = StatusLancamento.REALIZADO,
+        origem = Origem.CAPTURA, captura = "x9", recorrencia = null, categoria = "casa",
+    )
+
+    @Test
+    fun `a baixa espera o servidor, uma vez so, e o desfazer devolve os dois`() = runTest(despachante) {
+        repositorio.lancamentos.value = listOf(luzDeJaneiro, avisoDaLuz)
+        observar()
+        assertEquals(mapOf("cap-x9" to luzDeJaneiro), pronto().baixas)
+
+        viewModel.darBaixa(avisoDaLuz)
+        viewModel.darBaixa(avisoDaLuz)
+        assertEquals(listOf(Triple("casa1", luzDeJaneiro, avisoDaLuz)), repositorio.baixas)
+        assertNull(viewModel.aviso.value)
+        assertEquals(setOf("luz", "cap-x9"), viewModel.emBaixa.value)
+        repositorio.respostasDasBaixas.single()(null)
+        assertTrue(viewModel.emBaixa.value.isEmpty())
+        assertEquals(AvisoLancamentos.BaixaDada(luzDeJaneiro), viewModel.aviso.value)
+
+        viewModel.desfazer()
+        viewModel.desfazer()
+        assertEquals(listOf(Triple("casa1", luzDeJaneiro, avisoDaLuz)), repositorio.baixasDesfeitas)
+    }
+
+    @Test
+    fun `a baixa que nao foi dada diz por que, nao tem desfazer e se pede de novo`() = runTest(despachante) {
+        repositorio.lancamentos.value = listOf(luzDeJaneiro, avisoDaLuz)
+        observar()
+        viewModel.darBaixa(luzDeJaneiro)
+        assertTrue(repositorio.baixas.isEmpty())
+
+        FalhaNaBaixa.entries.forEachIndexed { i, falha ->
+            viewModel.darBaixa(avisoDaLuz)
+            repositorio.respostasDasBaixas[i](falha)
+            assertEquals(AvisoLancamentos.BaixaNaoDada(falha), viewModel.aviso.value)
+        }
+        viewModel.desfazer()
+        assertTrue(repositorio.baixasDesfeitas.isEmpty())
+    }
+
+    @Test
+    fun `o previsto e do aviso mais perto, mesmo com o outro noutro mes`() = runTest(despachante) {
+        val doMesVizinho = luzDeJaneiro.copy(id = "luz", data = LocalDate.of(2027, 1, 2))
+        val maisPerto = avisoDaLuz.copy(id = "cap-y1", data = LocalDate.of(2026, 12, 30), captura = "y1")
+        val outro = avisoDaLuz.copy(id = "cap-y2", data = LocalDate.of(2027, 1, 7), captura = "y2")
+        repositorio.lancamentos.value = listOf(doMesVizinho, maisPerto, outro)
+        observar()
+        viewModel.proximoMes()
+
+        assertEquals(listOf("luz", "cap-y2"), pronto().lancamentos.map { it.id })
+        assertEquals(mapOf("cap-y1" to doMesVizinho), pronto().baixas)
     }
 
     @Test
@@ -781,6 +836,35 @@ class LancamentosViewModelTest {
         assertTrue(repositorio.apagados.isEmpty())
     }
 
+    @Test
+    fun `a soma que ja e o valor do banco grava a fatura sem mudanca`() = runTest(despachante) {
+        comCompras(feira)
+        observar()
+        val derivada = faturaDeDezembro().derivada
+
+        assertNull(viewModel.salvar(derivada, valorDoBanco = true))
+        assertEquals(listOf("casa1" to derivada), repositorio.salvos)
+    }
+
+    @Test
+    fun `a data sozinha nao grava a fatura, que ficaria confirmada sem o valor do banco`() = runTest(despachante) {
+        comCompras(feira)
+        observar()
+        val adiada = faturaDeDezembro().derivada.let { it.copy(data = it.data.plusDays(1)) }
+
+        assertEquals(ErroLancamento.FATURA_SEM_VALOR_DO_BANCO, viewModel.salvar(adiada))
+        assertTrue(repositorio.salvos.isEmpty())
+
+        assertNull(viewModel.salvar(adiada, valorDoBanco = true))
+        val gravada = adiada.copy(valorCentavos = -12_500)
+        assertNull(viewModel.salvar(gravada))
+        repositorio.lancamentos.value = listOf(gravada)
+        // A gravada já tem o valor do banco, e a data dela muda à vontade.
+        val antes = gravada.copy(data = gravada.data.minusDays(2))
+        assertNull(viewModel.salvar(antes))
+        assertEquals(listOf(adiada, gravada, antes), repositorio.salvos.map { it.second })
+    }
+
     /** 20 dias de compras até hoje, 16/12: R$ 200,00, ou R$ 10,00 por dia. Faltam 3 dias, de 17 a 19/12. */
     private val doCicloAberto = Compra("c0", "nu", LocalDate.of(2026, 11, 27), "Mercado", -20_000)
 
@@ -837,7 +921,7 @@ class LancamentosViewModelTest {
     }
 
     @Test
-    fun `o menor saldo de cada conta conta a fatura projetada e nao muda com o mes`() = runTest(despachante) {
+    fun `o menor saldo conta a fatura projetada e nao muda com o mes nem com a conta`() = runTest(despachante) {
         comCompras(doCicloAberto)
         repositorio.lancamentos.value = listOf(
             mercado.copy(id = "aluguel", data = LocalDate.of(2027, 1, 5), valorCentavos = -30_000, conta = "corrente"),
@@ -845,23 +929,18 @@ class LancamentosViewModelTest {
         observar()
 
         // R$ 500,00 menos a fatura de 28/12, de R$ 230,00, e o aluguel. Depois vem a de janeiro, R$ 10,00 por 31 dias.
-        val menores = pronto().menores!!
-        assertEquals(LocalDate.of(2027, 1, 31), menores.ate)
-        val esperado = MenorSaldo(corrente, SaldoDoDia(LocalDate.of(2027, 1, 28), 50_000L - 23_000 - 30_000 - 31_000), LocalDate.of(2027, 1, 5))
-        assertEquals(listOf(esperado), menores.noVermelho)
+        val menor = pronto().menorSaldo!!
+        assertEquals(MenorSaldo(LocalDate.of(2027, 1, 31), SaldoDoDia(LocalDate.of(2027, 1, 28), 50_000L - 23_000 - 30_000 - 31_000), LocalDate.of(2027, 1, 5)), menor)
 
         viewModel.mesAnterior()
-        assertEquals(menores, pronto().menores)
+        assertEquals(menor, pronto().menorSaldo)
         viewModel.escolherConta("corrente")
-        assertEquals(menores, pronto().menores)
+        assertEquals(menor, pronto().menorSaldo)
 
-        viewModel.abrirNoDia("corrente", esperado.menor.data)
+        viewModel.abrirNoDia(menor.menor.data)
         assertEquals(YearMonth.of(2027, 1), pronto().mes)
-        assertEquals("corrente", pronto().fluxo.conta)
-        assertEquals(esperado.menor.saldoCentavos, pronto().fluxo.saldoFinal)
-        viewModel.abrirNoDia(null, hoje)
-        assertEquals(YearMonth.of(2026, 12), pronto().mes)
         assertNull(pronto().fluxo.conta)
+        assertEquals(menor.menor.saldoCentavos, pronto().fluxo.saldoFinal)
     }
 
     @Test
@@ -903,6 +982,10 @@ class LancamentosViewModelTest {
         val estornada = doPush.copy(estornadaEm = LocalDate.of(2026, 12, 18))
         assertNull(viewModel.salvarCompra(estornada))
         assertEquals(listOf("casa1" to estornada), compras.salvas)
+        assertTrue(compras.comOEstornoDoServidor.isEmpty())
+        // Sem mexer no estorno, fica o que está no servidor.
+        assertNull(viewModel.salvarCompra(doPush, manterEstorno = true))
+        assertEquals(listOf("cap-x2"), compras.comOEstornoDoServidor)
 
         compras.lista.value = listOf(estornada, farmacia)
         val linha = pronto().fluxo.linhas.single()
@@ -961,6 +1044,7 @@ class LancamentosViewModelTest {
 
         viewModel.aceitarSugestoesDasCompras(listOf(manual, doPush, farmacia, antiga))
         assertEquals(listOf("casa1" to manual.copy(categoria = "taxi"), "casa1" to doPush.copy(categoria = "taxi")), compras.salvas)
+        assertEquals(listOf("c5", "cap-x2"), compras.comOEstornoDoServidor)
     }
 
     @Test
@@ -1025,112 +1109,6 @@ class LancamentosViewModelTest {
         assertTrue(pronto().lugares.para(mercado.descricao).isEmpty())
     }
 
-    private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {
-        override val usuario = MutableStateFlow(inicial)
-        override suspend fun entrarComGoogle(idToken: String) = Unit
-        override suspend fun sair() = Unit
-    }
-
-    private class CasaRepositoryFalso(val casas: MutableMap<String, String>) : CasaRepository {
-        override suspend fun casaDe(uid: String): String? = casas[uid]
-    }
-
-    private class CadastroRepositoryFalso : CadastroRepository {
-        val contas = MutableStateFlow<List<Conta>>(emptyList())
-        val categorias = MutableStateFlow<List<Categoria>>(emptyList())
-        val cartoes = MutableStateFlow<List<Cartao>>(emptyList())
-
-        override fun pessoas(hid: String): Flow<List<Pessoa>> = emptyFlow()
-        override fun contas(hid: String): Flow<List<Conta>> = contas
-        override fun cartoes(hid: String): Flow<List<Cartao>> = cartoes
-        override fun categorias(hid: String): Flow<List<Categoria>> = categorias
-        override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit) = Unit
-    }
-
-    /** Os lançamentos de todas as casas numa lista só, filtrados pelo mês na consulta. */
-    private class LancamentoRepositoryFalso : LancamentoRepository {
-        val lancamentos = MutableStateFlow<List<Lancamento>>(emptyList())
-        val consultas = mutableListOf<Pair<String, YearMonth>>()
-        val cortes = mutableListOf<Pair<String, LocalDate>>()
-        val salvos = mutableListOf<Pair<String, Lancamento>>()
-        val apagados = mutableListOf<Pair<String, String>>()
-        var falharLeitura = false
-        var falharHistorico = false
-
-        /** O corte de [depoisDe] que falha, ou `null`. */
-        var falharDesde: LocalDate? = null
-        var recusar = false
-
-        override fun doMes(hid: String, mes: YearMonth): Flow<List<Lancamento>> = flow {
-            consultas += hid to mes
-            if (falharLeitura) throw IllegalStateException("leitura falhou")
-            lancamentos.map { lista -> lista.filter { YearMonth.from(it.data) == mes } }.collect { emit(it) }
-        }
-
-        override fun depoisDe(hid: String, data: LocalDate): Flow<List<Lancamento>> = flow {
-            cortes += hid to data
-            if (data == falharDesde) throw IllegalStateException("leitura falhou")
-            lancamentos.map { lista -> lista.filter { it.data.isAfter(data) } }.collect { emit(it) }
-        }
-
-        override fun previstos(hid: String): Flow<List<Lancamento>> =
-            lancamentos.map { lista -> lista.filter { it.status == StatusLancamento.PREVISTO }.sortedBy { it.data } }
-
-        override fun faturas(hid: String): Flow<List<Lancamento>> =
-            lancamentos.map { lista -> lista.filter { it.natureza == Natureza.FATURA && it.cartao != null } }
-
-        override fun comCategoria(hid: String): Flow<List<Lancamento>> = flow {
-            if (falharHistorico) throw IllegalStateException("leitura falhou")
-            lancamentos.map { lista -> lista.filter { it.categoria != null } }.collect { emit(it) }
-        }
-
-        override fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit) {
-            if (recusar) aoFalhar() else salvos += hid to lancamento
-        }
-
-        override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) {
-            if (recusar) aoFalhar() else apagados += hid to id
-        }
-    }
-
-    /** As recorrências, as mesmas para todas as casas. A geração fica pendente até o teste terminá-la. */
-    private class RecorrenciaRepositoryFalso : RecorrenciaRepository {
-        data class Geracao(val hid: String, val id: String, val contas: List<Conta>, val hoje: LocalDate, val aoTerminar: () -> Unit)
-
-        val lista = MutableStateFlow<List<Recorrencia>>(emptyList())
-        val geracoes = mutableListOf<Geracao>()
-        var falharLeitura = false
-
-        override fun todas(hid: String): Flow<List<Recorrencia>> = flow {
-            if (falharLeitura) throw IllegalStateException("leitura falhou")
-            lista.collect { emit(it) }
-        }
-
-        override fun salvar(hid: String, recorrencia: Recorrencia, hoje: LocalDate, aoFalhar: (FalhaAoSalvar) -> Unit) = Unit
-
-        override fun gerar(hid: String, id: String, contas: List<Conta>, hoje: LocalDate, aoTerminar: () -> Unit) {
-            geracoes += Geracao(hid, id, contas, hoje, aoTerminar)
-        }
-    }
-
-    /** As compras, as mesmas para todas as casas. */
-    private class CompraRepositoryFalso : CompraRepository {
-        val lista = MutableStateFlow<List<Compra>>(emptyList())
-        val salvas = mutableListOf<Pair<String, Compra>>()
-        val apagadas = mutableListOf<Pair<String, String>>()
-        var recusar = false
-
-        override fun todas(hid: String): Flow<List<Compra>> = lista
-
-        override fun salvar(hid: String, compra: Compra, aoFalhar: () -> Unit) {
-            if (recusar) aoFalhar() else salvas += hid to compra
-        }
-
-        override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) {
-            if (recusar) aoFalhar() else apagadas += hid to id
-        }
-    }
-
     /** As capturas pendentes, as mesmas para todas as casas. O fluxo de caixa só as conta. */
     private class CaixaDeEntradaRepositoryFalso : CaixaDeEntradaRepository {
         val lista = MutableStateFlow<List<Pendente>>(emptyList())
@@ -1145,18 +1123,5 @@ class LancamentosViewModelTest {
         override fun lancarCompra(hid: String, captura: Pendente, compra: Compra, aoFalhar: () -> Unit) = Unit
         override fun descartar(hid: String, captura: Pendente, aoFalhar: () -> Unit) = Unit
         override fun lerDeNovo(hid: String, id: String, aoFalhar: () -> Unit) = Unit
-    }
-
-    /** As âncoras, as mesmas para todas as casas. */
-    private class AncoraRepositoryFalso : AncoraRepository {
-        val lista = MutableStateFlow<List<Ancora>>(emptyList())
-        val gravadas = mutableListOf<Pair<String, List<Ancora>>>()
-        var recusar = false
-
-        override fun todas(hid: String): Flow<List<Ancora>> = lista
-
-        override fun gravar(hid: String, ancoras: List<Ancora>, aoFalhar: () -> Unit) {
-            if (recusar) aoFalhar() else gravadas += hid to ancoras
-        }
     }
 }

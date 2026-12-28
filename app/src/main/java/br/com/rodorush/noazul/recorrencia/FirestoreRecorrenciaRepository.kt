@@ -3,6 +3,7 @@ package br.com.rodorush.noazul.recorrencia
 import br.com.rodorush.customlogs.Log
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.VALOR_CONFIRMADO
 import br.com.rodorush.noazul.lancamento.camposDoLancamento
 import br.com.rodorush.noazul.lancamento.colecaoDeLancamentos
 import br.com.rodorush.noazul.lancamento.lancamentoDe
@@ -99,6 +100,7 @@ class FirestoreRecorrenciaRepository(private val db: FirebaseFirestore) : Recorr
             categoria = d.getString(CATEGORIA),
             geradoAte = geradoAte,
             arquivada = d.getBoolean(ARQUIVADA) ?: false,
+            valorConfirmado = d.getBoolean(VALOR_CONFIRMADO) ?: false,
         )
     }
 
@@ -127,6 +129,7 @@ internal fun camposDaRecorrencia(r: Recorrencia): Map<String, Any> = buildMap {
     r.conta?.let { put(CONTA, it) }
     r.categoria?.let { put(CATEGORIA, it) }
     r.geradoAte?.let { put(GERADO_ATE, it.toString()) }
+    if (r.valorConfirmado) put(VALOR_CONFIRMADO, true)
 }
 
 private const val DESCRICAO = "descricao"

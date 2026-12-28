@@ -8,7 +8,7 @@ import type { Pendente } from '../../regras/pendente.ts';
 import { type Sugestao, sugerida } from '../../regras/sugestaoDeCategoria.ts';
 import { PARCELAS_MAX, validarCompra, validarLancamento } from '../../regras/validacao.ts';
 import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
-import { CampoDaDescricao, CampoDeData, CampoDeTexto, CampoDoValor, Escolha, Marca, Selecao, STATUS } from '../comum/campos.tsx';
+import { CampoDaDescricao, CampoDeData, CampoDeTexto, CampoDoValor, Escolha, Marca, Selecao, STATUS, ValorConfirmado } from '../comum/campos.tsx';
 import { dataValida } from '../comum/datas.ts';
 import { type Alvo, textoDoErro, textoDoErroDaCompra, textoSumiu } from '../comum/mensagens.ts';
 import { type Nomes, opcoesDeCategoria, opcoesDeConta } from '../comum/opcoes.ts';
@@ -178,13 +178,22 @@ export function Formulario(props: Props) {
             mudar={mudar}
           />
         ) : (
-          <Escolha
-            rotulo="Status"
-            valor={statusDe(campos, hoje)}
-            opcoes={STATUS}
-            disabled={fixo}
-            aoMudar={(status) => mudar({ status })}
-          />
+          <>
+            <Escolha
+              rotulo="Status"
+              valor={statusDe(campos, hoje)}
+              opcoes={STATUS}
+              disabled={fixo}
+              aoMudar={(status) => mudar({ status })}
+            />
+            {statusDe(campos, hoje) === 'previsto' && (
+              <ValorConfirmado
+                valor={campos.valorConfirmado}
+                disabled={fixo}
+                aoMudar={(valorConfirmado) => mudar({ valorConfirmado })}
+              />
+            )}
+          </>
         )}
         {campos.tipo === 'transferencia' && (
           <>

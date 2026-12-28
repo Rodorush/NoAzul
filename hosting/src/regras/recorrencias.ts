@@ -35,6 +35,7 @@ export function ocorrencia(r: Recorrencia, mes: Mes): Lancamento {
     recorrencia: r.id,
     cartao: null,
     captura: null,
+    valorConfirmado: r.valorConfirmado,
   };
 }
 

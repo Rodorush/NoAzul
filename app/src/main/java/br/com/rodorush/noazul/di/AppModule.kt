@@ -31,6 +31,7 @@ import br.com.rodorush.noazul.ui.coletor.ColetorViewModel
 import br.com.rodorush.noazul.ui.lancamentos.LancamentosViewModel
 import br.com.rodorush.noazul.ui.login.LoginViewModel
 import br.com.rodorush.noazul.ui.recorrencias.RecorrenciasViewModel
+import br.com.rodorush.noazul.ui.relatorios.RelatoriosViewModel
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import org.koin.android.ext.koin.androidContext
@@ -62,6 +63,7 @@ val appModule = module {
     viewModelOf(::CadastrosViewModel)
     // Sem o viewModelOf: o dia de hoje fica no valor padrão do construtor.
     viewModel { LancamentosViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { RelatoriosViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel { RecorrenciasViewModel(get(), get(), get(), get()) }
     viewModel { CaixaDeEntradaViewModel(get(), get(), get(), get()) }
 }

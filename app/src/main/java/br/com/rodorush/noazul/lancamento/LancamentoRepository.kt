@@ -4,6 +4,18 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 
+/** Por que a baixa no previsto não foi dada. */
+enum class FalhaNaBaixa {
+    /** Sem rede: a baixa precisa do servidor. */
+    SEM_CONEXAO,
+
+    /** O previsto já foi pago ou apagado, ou o lançamento do aviso já saiu. */
+    MUDOU,
+
+    /** O servidor recusou a gravação. */
+    RECUSADA,
+}
+
 /** Os lançamentos da casa. */
 interface LancamentoRepository {
 
@@ -18,6 +30,11 @@ interface LancamentoRepository {
      * conta o previsto atrasado, mesmo o de antes da âncora. Emite de novo a cada mudança.
      */
     fun previstos(hid: String): Flow<List<Lancamento>>
+
+    /**
+     * Todos os lançamentos da casa [hid], em ordem de data, para os relatórios. Emite de novo a cada mudança.
+     */
+    fun todos(hid: String): Flow<List<Lancamento>>
 
     /**
      * As faturas de cartão gravadas na casa [hid], de qualquer data: as que o casal pagou ou corrigiu
@@ -48,4 +65,21 @@ interface LancamentoRepository {
      * @param aoFalhar chamado se o servidor recusar. O lançamento então volta à lista.
      */
     fun apagar(hid: String, id: String, aoFalhar: () -> Unit)
+
+    /**
+     * Dá baixa no [previsto] da casa [hid] com o lançamento [doBanco], que veio do aviso ([comBaixa]), numa transação:
+     * relê os dois no servidor, grava o previsto pago e apaga o do aviso, tudo ou nada. Assim o previsto que outro
+     * aparelho ou outro aviso já pagou não é pago de novo por cima. Sem rede, a transação falha, e nada é gravado.
+     *
+     * @param aoTerminar chamado com o motivo se nada foi gravado, ou com `null` se a baixa foi dada.
+     */
+    fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoTerminar: (FalhaNaBaixa?) -> Unit)
+
+    /**
+     * Desfaz a baixa: o [previsto] volta a ser como era, e o lançamento [doBanco] volta à lista, tudo ou nada. Não
+     * espera o servidor, como [salvar].
+     *
+     * @param aoFalhar chamado se o servidor recusar. A lista então volta ao que era.
+     */
+    fun desfazerBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoFalhar: () -> Unit)
 }

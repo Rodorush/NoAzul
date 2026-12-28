@@ -21,7 +21,7 @@ import org.koin.dsl.koinApplication
  * As telas usam um Koin à parte, com os repositórios trocados pelos de demonstração. O Koin do app
  * não muda, e o coletor, no mesmo processo, continua gravando as capturas na casa real.
  */
-class DemonstracaoActivity : ComponentActivity() {
+open class DemonstracaoActivity : ComponentActivity() {
 
     private val koin by lazy {
         koinApplication { modules(appModule, moduloDeDemonstracao(CasaDeDemonstracao(LocalDate.now()))) }

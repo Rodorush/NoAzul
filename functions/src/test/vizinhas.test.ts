@@ -2,7 +2,9 @@
 // Fixtures sintéticas, no formato dos avisos reais: nomes, valores e finais são inventados.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { CARTEIRA_ANTES_MS, CARTEIRA_DEPOIS_MS, carteiraSemPar, parDaCarteira, repeticaoDe, valorDoAviso, type Vizinha } from '../vizinhas.js';
+import {
+  CARTEIRA_ANTES_MS, CARTEIRA_ANTES_NO_MESMO_BANCO_MS, CARTEIRA_DEPOIS_MS, carteiraSemPar, parDaCarteira, repeticaoDe, valorDoAviso, type Vizinha,
+} from '../vizinhas.js';
 
 const T0 = Date.UTC(2026, 11, 16, 12, 0, 0);
 
@@ -125,6 +127,26 @@ describe('par da Carteira', () => {
     assert.equal(parDaCarteira(w, [w, banco(-CARTEIRA_DEPOIS_MS)])?.id, 'b');
     assert.equal(parDaCarteira(w, [w, banco(-CARTEIRA_DEPOIS_MS - 1)]), null);
     assert.equal(parDaCarteira(w, [w, nubank('b', 2, '2,31')]), null);
+  });
+
+  test('a que cita o cartão do banco espera por ele mais tempo, nas duas ordens de leitura', () => {
+    const banco = (ms: number) => ({ ...nubank('b', 0), postedAtMs: T0 + ms });
+    const doMercadoPago = (ms: number): Vizinha => ({
+      id: 'mp', pacote: 'com.mercadopago.wallet', titulo: 'Você pagou R$ 4,20 a PADARIA EXEMPLO', texto: 'O valor vai entrar na próxima fatura do seu Cartão Mercado Pago.',
+      canal: '100', postedAtMs: T0 + ms, status: 'lancada',
+    });
+    const w = carteira('w', 0, '4,20', { texto: 'R$\u00a04,20 com Nubank Mastercard Exemplo ••1234' });
+    const naCaixa = { ...w, status: 'naoEntendida' };
+    const limite = CARTEIRA_ANTES_NO_MESMO_BANCO_MS;
+    assert.equal(parDaCarteira(w, [w, banco(limite)])?.id, 'b');
+    assert.equal(parDaCarteira(w, [w, banco(limite + 1)]), null);
+    assert.equal(carteiraSemPar(banco(limite), [naCaixa, banco(limite)])?.id, 'w');
+    assert.equal(carteiraSemPar(banco(limite + 1), [naCaixa, banco(limite + 1)]), null);
+    // A tentativa num banco que não seguiu, e a compra paga em outro 85 s depois.
+    assert.equal(parDaCarteira(w, [w, doMercadoPago(85_000)]), null);
+    assert.equal(carteiraSemPar(doMercadoPago(85_000), [naCaixa, doMercadoPago(85_000)]), null);
+    const noMercadoPago = { ...w, texto: 'R$\u00a04,20 com Cartão Mercado Pago ••5678' };
+    assert.equal(parDaCarteira(noMercadoPago, [noMercadoPago, doMercadoPago(85_000)])?.id, 'mp');
   });
 
   test('a atrasada, que chega 17 min depois do banco', () => {

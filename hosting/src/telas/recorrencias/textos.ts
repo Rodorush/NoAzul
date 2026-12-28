@@ -25,6 +25,7 @@ export function linhasDe(
       detalhe: [
         r.arquivada && 'Arquivada',
         r.regra === 'fixo' ? `todo dia ${r.dia}` : `${r.dia}º dia útil`,
+        r.valorConfirmado && 'valor confirmado',
         contas.find((c) => c.id === r.conta)?.nome,
         r.categoria !== null && nomes.get(r.categoria),
       ]

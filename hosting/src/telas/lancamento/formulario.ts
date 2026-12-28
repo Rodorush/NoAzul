@@ -16,6 +16,7 @@ export type Tipo = Lancamento['natureza'] | 'cartao';
  * Os campos como estão na tela. Os vazios são `''`.
  *
  * @property status `null` até ser escolhido: no lançamento novo, ele segue a data.
+ * @property valorConfirmado só vale no previsto. Ele fica como foi escolhido se o status vai e volta.
  */
 export type Campos = {
   tipo: Tipo;
@@ -30,6 +31,7 @@ export type Campos = {
   cartao: string;
   parcelas: string;
   estornadaEm: string | null;
+  valorConfirmado: boolean;
 };
 
 const VAZIOS: Campos = {
@@ -45,6 +47,7 @@ const VAZIOS: Campos = {
   cartao: '',
   parcelas: '1',
   estornadaEm: null,
+  valorConfirmado: false,
 };
 
 /** Os campos do lançamento novo, com os [iniciais] de quem o abre. O resto começa vazio. */
@@ -64,7 +67,8 @@ export function camposDe({ parte, valor: v }: Item): Campos {
     return { ...comuns, tipo: 'cartao', cartao: v.cartao, parcelas: String(v.parcelas), estornadaEm: v.estornadaEm };
   }
   const pontas = v.natureza === 'transferencia' ? deEPara(v) : { de: null, para: null };
-  return { ...comuns, tipo: v.natureza, status: v.status, conta: v.conta ?? '', de: pontas.de ?? '', para: pontas.para ?? '' };
+  const { natureza: tipo, status, valorConfirmado } = v;
+  return { ...comuns, tipo, status, valorConfirmado, conta: v.conta ?? '', de: pontas.de ?? '', para: pontas.para ?? '' };
 }
 
 /** Troca o tipo. A conta já escolhida vira a origem da transferência. */
@@ -135,13 +139,15 @@ export function itemDe(campos: Campos, id: string, original: Item | null, contas
           contraConta: null,
           categoria,
         };
+  const status = statusDe(campos, hoje);
   const valor: Lancamento = {
     ...comuns,
     ...doTipo,
-    status: statusDe(campos, hoje),
+    status,
     natureza: campos.tipo,
     recorrencia: gravado?.recorrencia ?? null,
     cartao: null,
+    valorConfirmado: status === 'previsto' && campos.valorConfirmado,
   };
   return { parte: 'lancamentos', valor };
 }

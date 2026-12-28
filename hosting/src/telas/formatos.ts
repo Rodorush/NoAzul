@@ -19,9 +19,15 @@ export function reais(centavos: number): string {
   return REAIS.format(`${sinal}${digitos.slice(0, -2)}.${digitos.slice(-2)}` as `${number}`);
 }
 
-/** O saldo negativo em vermelho: é quando o dinheiro sai do azul. */
+/** A classe da cor de um saldo: azul no positivo e vermelho no negativo. O zero fica na cor do texto em volta. */
 export function corDoSaldo(centavos: number): string | undefined {
-  return centavos < 0 ? 'negativo' : undefined;
+  return centavos > 0 ? 'noAzul' : corDoValor(centavos);
+}
+
+/** A classe da cor do valor de um lançamento: verde no que entra e vermelho no que sai. */
+export function corDoValor(centavos: number): string | undefined {
+  if (centavos === 0) return undefined;
+  return centavos > 0 ? 'entra' : 'negativo';
 }
 
 /** "05/12". */

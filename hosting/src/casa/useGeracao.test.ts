@@ -17,6 +17,7 @@ const recorrencia = (id: string, resto: Partial<Recorrencia> = {}): Recorrencia 
   categoria: null,
   geradoAte: null,
   arquivada: false,
+  valorConfirmado: false,
   ...resto,
 });
 const lida = (recorrencias: Recorrencia[], aoVivo = true): CasaLida => {

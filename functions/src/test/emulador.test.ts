@@ -344,6 +344,16 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
       assert.equal((await interpretada('px-e2', nubankRecebe(base + 1_000, '66,00'))).status, 'lancada');
       assert.equal((await lancamentoDe('px-e2'))?.natureza, 'receita');
     });
+
+    test('nem o par que pagou um previsto de despesa', async () => {
+      const base = INSTANTE + 34_200_000;
+      await casa.collection('transactions').doc('mesada').set({
+        data: '2026-12-16', descricao: 'Mesada', valorCentavos: -6900, status: 'realizado', natureza: 'despesa', origem: 'manual', conta: 'brad',
+      });
+      await casa.collection('captures').doc('px-f1').set({ ...bradescoEnvia(base, '69,00'), status: 'lancada', lancamento: 'transactions/mesada' });
+      assert.equal((await interpretada('px-f2', nubankRecebe(base + 1_000, '69,00'))).status, 'lancada');
+      assert.equal((await lancamentoDe('px-f2'))?.natureza, 'receita');
+    });
   });
 
   describe('estorno do Mercado Pago', () => {
@@ -436,6 +446,77 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
       data: '2026-12-16', descricao: 'Saque', valorCentavos: -8000, status: 'realizado',
       natureza: 'transferencia', origem: 'captura', conta: 'brad', contraConta: 'dinheiro', captura: 'sq',
     });
+  });
+
+  describe('com um previsto do mesmo valor na conta', () => {
+    const previsto = (id: string, extra: Record<string, unknown> = {}) => casa.collection('transactions').doc(id).set({
+      data: '2026-12-20', descricao: 'Aluguel', valorCentavos: -150000, status: 'previsto', natureza: 'despesa', origem: 'manual',
+      conta: 'nu', categoria: 'moradia', recorrencia: 'aluguel', valorConfirmado: true, ...extra,
+    });
+    const doLancamento = async (id: string) => (await casa.collection('transactions').doc(id).get()).data();
+    const debito = (valor: string, instante: number) => captura({
+      titulo: 'Compra no débito aprovada',
+      texto: `Compra de R$ ${valor} em ImobiliariaExemplo`,
+      postedAt: Timestamp.fromMillis(instante),
+    });
+
+    test('o aviso paga o previsto no dia dele, sem lançar outro, e a releitura não muda nada', async () => {
+      await previsto('aluguel-2026-12');
+      await previsto('aluguel-2027-01', { data: '2027-01-20' });
+      const d = await interpretada('alug', debito('1.500,00', INSTANTE + 40_000_000));
+      assert.equal(d.status, 'lancada');
+      assert.equal(d.lancamento, 'transactions/aluguel-2026-12');
+      const pago = {
+        data: '2026-12-16', descricao: 'Aluguel', valorCentavos: -150000, status: 'realizado', natureza: 'despesa', origem: 'manual',
+        conta: 'nu', categoria: 'moradia', recorrencia: 'aluguel',
+      };
+      assert.deepEqual(await doLancamento('aluguel-2026-12'), pago);
+      assert.equal((await doLancamento('aluguel-2027-01'))?.status, 'previsto');
+      assert.equal(await doLancamento('cap-alug'), undefined);
+
+      const ref = casa.collection('captures').doc('alug');
+      // O casal desfez a baixa: a releitura não paga de novo.
+      await previsto('aluguel-2026-12');
+      await ref.update({ status: 'nova', reprocessarEm: Timestamp.now() });
+      const relida = await esperar(ref);
+      assert.equal(relida.status, 'lancada');
+      assert.equal(relida.lancamento, 'transactions/aluguel-2026-12');
+      assert.equal((await doLancamento('aluguel-2026-12'))?.status, 'previsto');
+      assert.equal(await doLancamento('cap-alug'), undefined);
+    });
+
+    test('dois previstos à mesma distância ou o previsto longe deixam o aviso lançar', async () => {
+      await previsto('gemeo-1', { valorCentavos: -7700, data: '2026-12-16' });
+      await previsto('gemeo-2', { valorCentavos: -7700, data: '2026-12-16' });
+      await previsto('longe', { valorCentavos: -8800, data: '2026-12-27' });
+      const gemeo = await interpretada('gem', debito('77,00', INSTANTE + 40_100_000));
+      assert.equal(gemeo.lancamento, 'transactions/cap-gem');
+      assert.equal((await doLancamento('gemeo-1'))?.status, 'previsto');
+      assert.equal((await doLancamento('gemeo-2'))?.status, 'previsto');
+      const longe = await interpretada('lon', debito('88,00', INSTANTE + 40_200_000));
+      assert.equal(longe.lancamento, 'transactions/cap-lon');
+      assert.equal((await doLancamento('longe'))?.status, 'previsto');
+    });
+
+    test('o aviso que paga o previsto tira da caixa a Carteira que chegou antes dele', async () => {
+      const instante = INSTANTE + 41_000_000;
+      await previsto('escola', { valorCentavos: -33300, data: '2026-12-15' });
+      assert.equal((await interpretada('esc-w', carteira('333,00', instante - 30_000))).status, 'naoEntendida');
+      assert.equal((await interpretada('esc', debito('333,00', instante))).lancamento, 'transactions/escola');
+      const daCarteira = (await casa.collection('captures').doc('esc-w').get()).data();
+      assert.equal(daCarteira?.status, 'duplicada');
+      assert.equal(daCarteira?.duplicadaDe, 'esc');
+    });
+  });
+
+  test('a Carteira que cita o cartão do banco espera por ele por mais de 60 s', async () => {
+    const instante = INSTANTE + 42_000_000;
+    const texto = 'R$\u00a045,60 com Nubank Mastercard ••1234';
+    assert.equal((await interpretada('adi-w', carteira('45,60', instante - 90_000, { texto }))).status, 'naoEntendida');
+    await interpretada('adi', captura({
+      texto: 'Compra de R$ 45,60 APROVADA em LOJA EXEMPLO para o cartão com final 1234.', postedAt: Timestamp.fromMillis(instante),
+    }));
+    assert.equal((await casa.collection('captures').doc('adi-w').get()).data()?.duplicadaDe, 'adi');
   });
 
   test('o reprocessamento não troca o que já foi lançado, nem a categoria posta', async () => {

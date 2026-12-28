@@ -13,10 +13,12 @@ import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.CompraRepository
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.AncoraRepository
+import br.com.rodorush.noazul.lancamento.FalhaNaBaixa
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.lancamento.comBaixa
 import br.com.rodorush.noazul.recorrencia.FalhaAoSalvar
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
@@ -78,6 +80,7 @@ private class LancamentosDeDemonstracao(casa: CasaDeDemonstracao) : LancamentoRe
     override fun doMes(hid: String, mes: YearMonth) = filtrados { YearMonth.from(it.data) == mes }
     override fun depoisDe(hid: String, data: LocalDate) = filtrados { it.data.isAfter(data) }
     override fun previstos(hid: String) = filtrados { it.status == StatusLancamento.PREVISTO }
+    override fun todos(hid: String) = filtrados { true }
     override fun faturas(hid: String) = filtrados { it.natureza == Natureza.FATURA && it.cartao != null }
     override fun comCategoria(hid: String) = filtrados { it.categoria != null }
 
@@ -88,6 +91,17 @@ private class LancamentosDeDemonstracao(casa: CasaDeDemonstracao) : LancamentoRe
 
     override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) =
         lancamentos.update { lista -> lista.filter { it.id != id } }
+
+    override fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoTerminar: (FalhaNaBaixa?) -> Unit) {
+        trocar(listOf(previsto.id, doBanco.id), listOf(comBaixa(previsto, doBanco)))
+        aoTerminar(null)
+    }
+
+    override fun desfazerBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoFalhar: () -> Unit) =
+        trocar(listOf(previsto.id), listOf(previsto, doBanco))
+
+    private fun trocar(saem: List<String>, entram: List<Lancamento>) =
+        lancamentos.update { lista -> lista.filter { it.id !in saem } + entram }
 
     private fun filtrados(quais: (Lancamento) -> Boolean) = lancamentos.map { lista -> lista.filter(quais).sortedBy { it.data } }
 }
@@ -116,7 +130,7 @@ private class ComprasDeDemonstracao(casa: CasaDeDemonstracao) : CompraRepository
 
     override fun todas(hid: String): Flow<List<Compra>> = compras
 
-    override fun salvar(hid: String, compra: Compra, aoFalhar: () -> Unit) {
+    override fun salvar(hid: String, compra: Compra, manterEstorno: Boolean, aoFalhar: () -> Unit) {
         val gravada = if (compra.id.isEmpty()) compra.copy(id = "nova-${++novas}") else compra
         compras.update { lista -> lista.filter { it.id != gravada.id } + gravada }
     }

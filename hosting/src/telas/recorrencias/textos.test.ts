@@ -13,6 +13,7 @@ const recorrencia = (descricao: string, resto: Partial<Recorrencia> = {}): Recor
   categoria: null,
   geradoAte: null,
   arquivada: false,
+  valorConfirmado: false,
   ...resto,
 });
 const conta = (id: string, nome: string, fluxoDeCaixa: boolean): Conta => ({
@@ -31,7 +32,7 @@ const CASA = {
     { id: 'a', nome: 'Aluguel', mae: 'm', arquivada: false },
   ],
   recorrencias: [
-    recorrencia('Aluguel', { conta: 'c1', categoria: 'a' }),
+    recorrencia('Aluguel', { conta: 'c1', categoria: 'a', valorConfirmado: true }),
     recorrencia('Antiga', { conta: 'c2', arquivada: true }),
     recorrencia('Academia', { conta: 'c2' }),
     recorrencia('Salário', { regra: 'util', dia: 5 }),
@@ -43,7 +44,7 @@ const linhas = (comArquivadas: boolean) =>
 
 test('a linha diz o dia, a conta e a categoria, e se a conta saiu do fluxo de caixa', () => {
   expect(linhas(false)).toEqual([
-    'Aluguel: todo dia 10 · Corrente · Moradia › Aluguel',
+    'Aluguel: todo dia 10 · valor confirmado · Corrente · Moradia › Aluguel',
     'Academia: todo dia 10 · Paralela !',
     'Salário: 5º dia útil',
   ]);

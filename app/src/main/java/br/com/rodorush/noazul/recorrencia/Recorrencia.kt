@@ -30,6 +30,7 @@ enum class RegraDoDia(val valor: String, val diaMax: Int) {
  * @property categoria id da categoria ou da subcategoria, ou `null` para "sem categoria".
  * @property geradoAte o último mês cujo previsto já nasceu, ou `null` antes da primeira geração. A
  * geração segue nos meses depois dele, e o previsto apagado de um mês já gerado não renasce.
+ * @property valorConfirmado se o previsto dela nasce com o valor confirmado, como o do aluguel.
  */
 data class Recorrencia(
     val id: String,
@@ -42,4 +43,5 @@ data class Recorrencia(
     val categoria: String? = null,
     val geradoAte: YearMonth? = null,
     val arquivada: Boolean = false,
+    val valorConfirmado: Boolean = false,
 )

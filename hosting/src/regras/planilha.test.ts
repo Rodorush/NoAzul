@@ -55,6 +55,7 @@ function lancamento(l: Aba['lancamentos'][number], i: number): Lancamento {
     recorrencia: null,
     cartao: null,
     captura: null,
+    valorConfirmado: false,
   };
 }
 

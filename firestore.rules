@@ -222,11 +222,13 @@ service cloud.firestore {
     // entra. A conta, opcional, é do fluxo de caixa (contaDoFluxo). Sem conta,
     // o lançamento conta no caixa como um todo, como na planilha. O previsto
     // gerado por uma recorrência aponta para ela em recorrencia. Só a fatura
-    // tem o cartao, e a importada vem sem ele.
+    // tem o cartao, e a importada vem sem ele. valorConfirmado, só no previsto,
+    // diz que o valor não muda mais. Sem ele, o valor pode mudar. A fatura não o
+    // tem: ela se confirma ao ser gravada com o valor do banco.
     function lancamentoValido(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem'])
-        && d.keys().hasOnly(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem', 'conta', 'categoria', 'contraConta', 'recorrencia', 'cartao', 'captura'])
+        && d.keys().hasOnly(['data', 'descricao', 'valorCentavos', 'status', 'natureza', 'origem', 'conta', 'categoria', 'contraConta', 'recorrencia', 'cartao', 'captura', 'valorConfirmado'])
         && dataValida(d.data)
         && descricaoValida(d.descricao)
         && d.valorCentavos is int && d.valorCentavos != 0
@@ -240,6 +242,8 @@ service cloud.firestore {
         && (!('contraConta' in d) || (idValido(d.contraConta) && exists(doc(hid, 'accounts', d.contraConta))))
         && contaDoFluxo(hid, d)
         && categoriaDaCasa(hid, d)
+        && (!('valorConfirmado' in d)
+          || (d.valorConfirmado == true && d.status == 'previsto' && d.natureza != 'fatura'))
         && (!('recorrencia' in d) || (idValido(d.recorrencia) && exists(doc(hid, 'recurrences', d.recorrencia))))
         && (!('cartao' in d) || (d.natureza == 'fatura' && idValido(d.cartao) && exists(doc(hid, 'cards', d.cartao))));
     }
@@ -286,16 +290,18 @@ service cloud.firestore {
     // receita e despesa recorrem, com o sinal da natureza, como no lançamento.
     // A conta, opcional, é do fluxo de caixa (contaDoFluxo). geradoAte,
     // "AAAA-MM", é o último mês já gerado: o app gera só os meses depois dele.
+    // O previsto dela nasce com o valorConfirmado dela.
     function recorrenciaValida(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['descricao', 'valorCentavos', 'natureza', 'regra', 'dia', 'arquivada'])
-        && d.keys().hasOnly(['descricao', 'valorCentavos', 'natureza', 'regra', 'dia', 'arquivada', 'conta', 'categoria', 'geradoAte'])
+        && d.keys().hasOnly(['descricao', 'valorCentavos', 'natureza', 'regra', 'dia', 'arquivada', 'conta', 'categoria', 'geradoAte', 'valorConfirmado'])
         && descricaoValida(d.descricao)
         && d.valorCentavos is int
         && ((d.natureza == 'receita' && d.valorCentavos > 0) || (d.natureza == 'despesa' && d.valorCentavos < 0))
         && d.dia is int
         && ((d.regra == 'fixo' && d.dia >= 1 && d.dia <= 31) || (d.regra == 'util' && d.dia >= 1 && d.dia <= 23))
         && d.arquivada is bool
+        && (!('valorConfirmado' in d) || d.valorConfirmado == true)
         && (!('geradoAte' in d) || (d.geradoAte is string && d.geradoAte.matches('[0-9]{4}-(0[1-9]|1[0-2])')))
         && contaDoFluxo(hid, d)
         && categoriaDaCasa(hid, d);

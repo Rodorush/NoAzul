@@ -1,6 +1,7 @@
 import type { FluxoDoMes } from '../../regras/fluxoDoMes.ts';
+import type { Lancamento } from '../../regras/modelos.ts';
 import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
-import { corDoSaldo, mesPorExtenso, reais } from '../formatos.ts';
+import { corDoSaldo, corDoValor, diaEMes, mesPorExtenso, reais } from '../formatos.ts';
 import type { SugestaoNaTela } from './sugestoes.ts';
 import type { LinhaNaTela } from './textos.ts';
 
@@ -9,11 +10,14 @@ type Props = {
   linhas: readonly LinhaNaTela[];
   /** A categoria sugerida para o que ainda não tem uma, pelo id. */
   sugestoes: ReadonlyMap<string, SugestaoNaTela>;
-  /** Os ids que esperam o servidor, pelo ✓ ou pela categoria aceita. */
+  /** O previsto em que o lançamento do aviso do banco pode dar baixa, pelo id do lançamento. */
+  baixas: ReadonlyMap<string, Lancamento>;
+  /** Os ids que esperam o servidor, pelo ✓, pela baixa ou pela categoria aceita. */
   gravando: ReadonlySet<string>;
   aoAbrir: (linha: LinhaNaTela) => void;
   aoRealizar: (id: string) => void;
   aoAceitar: (sugestao: SugestaoNaTela) => void;
+  aoDarBaixa: (id: string) => void;
 };
 
 /**
@@ -21,7 +25,7 @@ type Props = {
  * estreita, cada linha é como a do app, com o detalhe embaixo da descrição. Os papéis vão escritos porque o
  * navegador tira os da tabela quando o estilo muda a forma dela.
  */
-export function ListaDoMes({ fluxo, linhas, sugestoes, gravando, aoAbrir, aoRealizar, aoAceitar }: Props) {
+export function ListaDoMes({ fluxo, linhas, sugestoes, baixas, gravando, aoAbrir, aoRealizar, aoAceitar, aoDarBaixa }: Props) {
   return (
     <div className="quadro">
       <table role="table" aria-label={`Lançamentos de ${mesPorExtenso(fluxo.mes)}`}>
@@ -44,10 +48,12 @@ export function ListaDoMes({ fluxo, linhas, sugestoes, gravando, aoAbrir, aoReal
               key={linha.id}
               linha={linha}
               sugestao={sugestoes.get(linha.id)}
+              baixa={baixas.get(linha.id)}
               gravando={gravando.has(linha.id)}
               aoAbrir={() => aoAbrir(linha)}
               aoRealizar={() => aoRealizar(linha.id)}
               aoAceitar={aoAceitar}
+              aoDarBaixa={() => aoDarBaixa(linha.id)}
             />
           ))}
         </tbody>
@@ -86,14 +92,16 @@ function SaldoAnterior({ fluxo: { saldoAnterior, conta } }: { fluxo: FluxoDoMes 
 type PropsDaLinha = {
   linha: LinhaNaTela;
   sugestao: SugestaoNaTela | undefined;
+  baixa: Lancamento | undefined;
   gravando: boolean;
   aoAbrir: () => void;
   aoRealizar: () => void;
   aoAceitar: (sugestao: SugestaoNaTela) => void;
+  aoDarBaixa: () => void;
 };
 
 /** O clique que abre a linha vale nela toda, e o teclado chega pelo botão da descrição. */
-function Linha({ linha, sugestao, gravando, aoAbrir, aoRealizar, aoAceitar }: PropsDaLinha) {
+function Linha({ linha, sugestao, baixa, gravando, aoAbrir, aoRealizar, aoAceitar, aoDarBaixa }: PropsDaLinha) {
   const daSugestao = (onde: string) =>
     sugestao && <BotaoDaSugestao nome={sugestao.nome} className={onde} disabled={gravando} aoAceitar={() => aoAceitar(sugestao)} />;
   return (
@@ -107,6 +115,19 @@ function Linha({ linha, sugestao, gravando, aoAbrir, aoRealizar, aoAceitar }: Pr
         </button>
         {linha.marcas.length > 0 && <small className="larga">{linha.marcas.join(' · ')}</small>}
         <small className="estreita">{linha.detalhe}</small>
+        {baixa && (
+          <button
+            type="button"
+            className="discreto sugestao"
+            disabled={gravando}
+            onClick={(e) => {
+              e.stopPropagation();
+              aoDarBaixa();
+            }}
+          >
+            Dar baixa em {baixa.descricao} de {diaEMes(baixa.data)}?
+          </button>
+        )}
         {daSugestao('estreita')}
       </td>
       <td role="cell" className="larga media">
@@ -119,7 +140,7 @@ function Linha({ linha, sugestao, gravando, aoAbrir, aoRealizar, aoAceitar }: Pr
         {linha.situacao}
       </td>
       <td role="cell" className="numero valor">
-        {reais(linha.valor)}
+        <span className={corDoValor(linha.valor)}>{reais(linha.valor)}</span>
       </td>
       <td role="cell" className="numero saldo">
         {linha.saldo !== null && <span className={corDoSaldo(linha.saldo)}>{reais(linha.saldo)}</span>}

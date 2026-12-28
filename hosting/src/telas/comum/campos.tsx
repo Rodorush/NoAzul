@@ -239,3 +239,20 @@ export function Marca({ rotulo, valor, dica, aoMudar }: PropsDaMarca) {
 }
 
 export const STATUS = { previsto: 'Previsto', realizado: 'Realizado' };
+
+const CERTEZA = { podeMudar: 'Pode mudar', confirmado: 'Confirmado' };
+
+type PropsDoConfirmado = { valor: boolean; disabled?: boolean; aoMudar: (confirmado: boolean) => void };
+
+/** Se o valor do previsto é certo, como o do aluguel, ou se ainda pode mudar, como o da conta de luz. */
+export function ValorConfirmado({ valor, disabled, aoMudar }: PropsDoConfirmado) {
+  return (
+    <Escolha
+      rotulo="Valor do previsto"
+      valor={valor ? 'confirmado' : 'podeMudar'}
+      opcoes={CERTEZA}
+      disabled={disabled}
+      aoMudar={(certeza) => aoMudar(certeza === 'confirmado')}
+    />
+  );
+}

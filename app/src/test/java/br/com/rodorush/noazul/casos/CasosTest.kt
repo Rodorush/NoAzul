@@ -23,7 +23,6 @@ import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.fluxo.MenorSaldo
-import br.com.rodorush.noazul.fluxo.MenoresSaldos
 import br.com.rodorush.noazul.fluxo.SaldoDoDia
 import br.com.rodorush.noazul.fluxo.SaldoProjetado
 import br.com.rodorush.noazul.lancamento.Dinheiro
@@ -33,7 +32,11 @@ import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.lancamento.baixas
 import br.com.rodorush.noazul.lancamento.camposDoLancamento
+import br.com.rodorush.noazul.lancamento.comBaixa
+import br.com.rodorush.noazul.lancamento.SaldoDoMes
+import br.com.rodorush.noazul.lancamento.podeMudar
 import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.DiasUteis
 import br.com.rodorush.noazul.recorrencia.Recorrencia
@@ -41,6 +44,10 @@ import br.com.rodorush.noazul.recorrencia.Recorrencias
 import br.com.rodorush.noazul.recorrencia.RegraDoDia
 import br.com.rodorush.noazul.recorrencia.ValidacaoRecorrencia
 import br.com.rodorush.noazul.recorrencia.camposDaRecorrencia
+import br.com.rodorush.noazul.relatorio.Bloco
+import br.com.rodorush.noazul.relatorio.ItemDoRelatorio
+import br.com.rodorush.noazul.relatorio.Relatorio
+import br.com.rodorush.noazul.relatorio.Soma
 import br.com.rodorush.noazul.sugestao.CamposDoLugar
 import br.com.rodorush.noazul.sugestao.LugarConhecido
 import br.com.rodorush.noazul.sugestao.LugaresConhecidos
@@ -93,7 +100,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "projecao" -> JSONArray(projetadas(requireNotNull(hoje) { "falta o hoje" }).map(::projetada))
         "saldo" -> JSONArray(objetos(esperado as JSONArray).map(::saldo))
         "fluxo" -> JSONArray(objetos(esperado as JSONArray).map(::fluxo))
-        "menores" -> menores(requireNotNull(hoje) { "falta o hoje" })
+        "menor" -> menor(requireNotNull(hoje) { "falta o hoje" }) ?: JSONObject.NULL
         "conferencia" -> conferencia(conferenciaDeHoje())
         "aConferir" -> aConferir(conferenciaDeHoje())
         "conferir" -> JSONArray(objetos(esperado as JSONArray).map { conferir(conferenciaDeHoje(), it) })
@@ -109,11 +116,24 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "valorParaEditar" -> JSONObject().apply {
             for (centavos in campos(esperado as JSONObject)) put(centavos, Dinheiro.paraEditar(centavos.toLong()))
         }
+        "saldoParaEditar" -> JSONObject().apply {
+            for (centavos in campos(esperado as JSONObject)) put(centavos, Dinheiro.paraEditarSaldo(centavos.toLong()))
+        }
         "transferencia" -> JSONArray(objetos(esperado as JSONArray).map(::transferencia))
         "deEPara" -> JSONArray(objetos(esperado as JSONArray).map(::deEPara))
         "validarLancamento" -> JSONArray(objetos(esperado as JSONArray).map(::validarLancamento))
         "validarCompra" -> JSONArray(objetos(esperado as JSONArray).map(::validarCompra))
         "realizar" -> JSONArray(objetos(esperado as JSONArray).map(::realizar))
+        "saldoDoMes" -> JSONArray(objetos(esperado as JSONArray).map(::saldoDoMes))
+        "relatorio" -> JSONArray(objetos(esperado as JSONArray).map(::relatorio))
+        "podeMudar" -> JSONObject().apply {
+            val faturas = Faturas.de(compras, cartoes, lancamentos)
+            for (id in campos(esperado as JSONObject)) put(id, podeMudar(comFaturas.single { it.id == id }, faturas.firstOrNull { it.id == id }))
+        }
+        "baixas" -> JSONObject().apply {
+            val achadas = baixas(lancamentos)
+            for (id in campos(esperado as JSONObject)) put(id, achadas[id]?.let { baixa(it, lancamentos.single { l -> l.id == id }) } ?: JSONObject.NULL)
+        }
         "documento" -> JSONArray(objetos(esperado as JSONArray).map(::documento))
         "avisos" -> JSONArray(objetos(esperado as JSONArray).map(::aviso))
         "statusPendentes" -> JSONArray(StatusPendente.entries.map { it.valor })
@@ -262,6 +282,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             recorrencia = json.textoOuNull("recorrencia"),
             cartao = json.textoOuNull("cartao"),
             captura = json.textoOuNull("captura"),
+            valorConfirmado = json.optBoolean("valorConfirmado"),
         )
     }
 
@@ -326,27 +347,12 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             .put("final", f.saldoFinal)
     }
 
-    private fun menores(hoje: LocalDate): JSONObject {
-        val noBanco = caso.optJSONObject("noBanco") ?: JSONObject()
-        fun menor(m: MenorSaldo) = JSONObject()
-            .put("conta", m.conta?.id)
+    private fun menor(hoje: LocalDate): JSONObject? = MenorSaldo.de(ancoras, comFaturas, contas, hoje)?.let { m ->
+        JSONObject()
+            .put("ate", "${m.ate}")
             .put("menor", dia(m.menor))
             .put("negativoEm", m.primeiroNegativo?.toString())
-
-        val m = MenoresSaldos.de(ancoras, comFaturas, contas, hoje)
-        return JSONObject()
-            .put("ate", "${m.ate}")
-            .put("contas", JSONArray(m.contas.map(::menor)))
-            .put("total", m.total?.let(::menor))
-            .put(
-                "noVermelho",
-                JSONArray(
-                    m.noVermelho.map {
-                        val conta = it.conta?.id
-                        JSONArray(listOf(conta, nomeDe(it.aviso(hoje, if (conta != null && noBanco.has(conta)) noBanco.getLong(conta) else null))))
-                    },
-                ),
-            )
+            .put("aviso", m.aviso(hoje, conferenciaDeHoje().total)?.let(::nomeDe))
     }
 
     private fun conferenciaDeHoje() = Conferencia.de(ancoras, comFaturas, contas, requireNotNull(hoje) { "falta o hoje" })
@@ -433,6 +439,68 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         return copia(pergunta, "id").put("grava", JSONObject(camposDoLancamento(realizado(naLista, projetadas(dia), dia))))
     }
 
+    private fun baixa(previsto: Lancamento, doBanco: Lancamento) = JSONObject()
+        .put("previsto", previsto.id)
+        .put("grava", JSONObject(camposDoLancamento(comBaixa(previsto, doBanco))))
+
+    private fun saldoDoMes(pergunta: JSONObject): JSONObject {
+        val faturas = hoje?.let(::projetadas) ?: Faturas.de(compras, cartoes, lancamentos)
+        val saldo = SaldoDoMes.de(ancoras, comFaturas, contas, faturas, YearMonth.parse(pergunta.getString("mes")))
+        return copia(pergunta, "mes").put("real", saldo?.realCentavos).put("projetado", saldo?.projetadoCentavos)
+    }
+
+    /** O que o caso confere do relatório: de cada bloco, só o que ele pede, com a `ordem` das linhas no lugar delas. */
+    private fun relatorio(pergunta: JSONObject): JSONObject {
+        val dia = requireNotNull(hoje) { "falta o hoje" }
+        val r = Relatorio.de(lancamentos, compras, cartoes, categorias, YearMonth.parse(pergunta.getString("mes")), dia)
+        val obtido = copia(pergunta, "mes")
+        for (parte in campos(pergunta) - "mes") {
+            val tudo = when (parte) {
+                "mesesDaMedia" -> {
+                    obtido.put(parte, JSONArray(r.mesesDaMedia.map { "$it" }))
+                    continue
+                }
+                "receitas" -> bloco(r.receitas)
+                "despesas" -> bloco(r.despesas)
+                "sobra" -> soma(r.sobra)
+                else -> error("o relatório não tem \"$parte\"")
+            }
+            obtido.put(parte, JSONObject(tudo, campos(pergunta.getJSONObject(parte)).toTypedArray()))
+        }
+        return obtido
+    }
+
+    private fun soma(s: Soma) = JSONObject()
+        .put("valor", s.valorCentavos)
+        .put("podeMudar", s.podeMudarCentavos)
+        .put("porMes", JSONArray(s.porMes))
+        .put("media", s.mediaCentavos ?: JSONObject.NULL)
+
+    private fun bloco(b: Bloco) = soma(b.soma)
+        .put("ordem", JSONArray(b.grupos.map { it.id }))
+        .put(
+            "grupos",
+            JSONArray(
+                b.grupos.map { g ->
+                    val partes = g.partes.map { p ->
+                        soma(p.soma).put("categoria", p.categoria ?: JSONObject.NULL).put("itens", JSONArray(p.itens.map(::itemDoRelatorio)))
+                    }
+                    soma(g.soma).put("id", g.id).put("partes", JSONArray(partes))
+                },
+            ),
+        )
+
+    private fun itemDoRelatorio(i: ItemDoRelatorio): JSONObject {
+        val item = JSONObject().put("valor", i.valorCentavos)
+        if (i.previsto) item.put("previsto", true)
+        if (i.podeMudar) item.put("podeMudar", true)
+        return when (i) {
+            is ItemDoRelatorio.DoLancamento -> item.put("id", i.lancamento.id)
+            is ItemDoRelatorio.DaFatura -> item.put("id", i.fatura.id).put("compras", i.comprasCentavos)
+            is ItemDoRelatorio.DaCompra -> item.put("id", i.compra.id).apply { if (i.compra.parcelas > 1) put("parcela", i.parcela) }
+        }
+    }
+
     private fun documento(pergunta: JSONObject): JSONObject {
         val campos = pergunta.optJSONObject("compra")?.let { camposDaCompra(compra(com("compra", it))) }
             ?: camposDoLancamento(lancamento(com("lancamento", pergunta.getJSONObject("lancamento"))))
@@ -456,6 +524,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             categoria = json.textoOuNull("categoria"),
             geradoAte = json.textoOuNull("geradoAte")?.let(YearMonth::parse),
             arquivada = json.optBoolean("arquivada"),
+            valorConfirmado = json.optBoolean("valorConfirmado"),
         )
     }
 
@@ -603,14 +672,14 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         }
 
     companion object {
-        private val DA_CASA = setOf("hoje", "pessoas", "contas", "cartoes", "categorias", "ancoras", "compras", "lancamentos", "noBanco")
+        private val DA_CASA = setOf("hoje", "pessoas", "contas", "cartoes", "categorias", "ancoras", "compras", "lancamentos")
 
         // O lançamento, a compra, a recorrência e o cadastro das perguntas de validação e de gravação.
         private val CAMPOS_DO_CASO = DA_CASA +
             setOf("nome", "esperado", "lancamento", "compra", "pessoa", "conta", "cartao", "categoria", "recorrencia")
         private val CAMPOS_DO_LANCAMENTO = setOf(
             "id", "data", "descricao", "valorCentavos", "status", "natureza", "origem",
-            "conta", "categoria", "contraConta", "recorrencia", "cartao", "captura",
+            "conta", "categoria", "contraConta", "recorrencia", "cartao", "captura", "valorConfirmado",
         )
         private val CAMPOS_DA_COMPRA = setOf(
             "id", "cartao", "data", "descricao", "valorCentavos", "parcelas", "categoria", "origem", "captura", "estornadaEm",
@@ -618,6 +687,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
 
         private val CAMPOS_DA_RECORRENCIA = setOf(
             "id", "descricao", "valorCentavos", "natureza", "regra", "dia", "conta", "categoria", "geradoAte", "arquivada",
+            "valorConfirmado",
         )
 
         /** Cada caso com o arquivo dele no nome. O que o caso não traz vem da `casa` do arquivo. */

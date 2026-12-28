@@ -16,7 +16,8 @@
 // jeito. Num lote só, ele apaga o lançamento ou a compra cap-{id} que veio do
 // push e volta a captura a `nova`. A categoria posta no app e a marca de
 // estorno se perdem, e ele as avisa. A captura do estorno, que aponta para a
-// compra que ela marcou, não se relança. Nada é gravado sem --gravar.
+// compra que ela marcou, e a que pagou um previsto não se relançam. Nada é
+// gravado sem --gravar.
 //
 // Uso:
 //   node scripts/capturas.mjs exportar <hid> [--saida <json>]
@@ -118,6 +119,9 @@ async function relancar(fs, hid, ids, gravar) {
     const caminho = captura.lancamento;
     if (captura.status === 'lancada' && caminho?.startsWith('purchases/') && caminho !== `purchases/cap-${id}`) {
       falhar(`a captura ${id} é um estorno: a compra que ela marcou se desmarca no app`);
+    }
+    if (captura.status === 'lancada' && caminho?.startsWith('transactions/') && caminho !== `transactions/cap-${id}`) {
+      falhar(`a captura ${id} pagou um previsto: ele volta a previsto no app`);
     }
     if (captura.status !== 'lancada' || !/^(transactions|purchases)\/cap-/.test(caminho ?? '') || !caminho.endsWith(`/cap-${id}`)) {
       falhar(`a captura ${id} não está lançada (${captura.status})`);

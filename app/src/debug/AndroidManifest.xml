@@ -9,5 +9,10 @@
             android:exported="true"
             android:permission="android.permission.DUMP"
             android:taskAffinity="br.com.rodorush.noazul.demonstracao" />
+        <activity
+            android:name=".demonstracao.DemonstracaoEscuraActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:taskAffinity="br.com.rodorush.noazul.demonstracao.escura" />
     </application>
 </manifest>

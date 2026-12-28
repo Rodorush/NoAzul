@@ -69,20 +69,26 @@ test.describe('conferir todas', () => {
     await abrirConferencia(page);
     await expect(campo(page, 'Banco da Ana')).toBeFocused();
     await expect(painel(page).getByRole('textbox')).toHaveCount(2);
-    await expect(await embaixo(page, 'Banco da Ana')).toHaveText(`O app espera: ${reais(95000)}`);
+    // Cada campo já vem com o que o app espera, e só a diferença aparece embaixo dele.
+    await expect(campo(page, 'Banco da Ana')).toHaveValue('950,00');
+    await expect(campo(page, 'Carteira')).toHaveValue('20,00');
+    await expect(campo(page, 'Banco da Ana')).not.toHaveAttribute('aria-describedby');
+    await expect(painel(page)).not.toContainText('O app espera:');
     await expect(painel(page)).toContainText(`Sem conta, desde a última conferência de todas: ${reais(-1700)}`);
     await expect(painel(page)).toContainText(`Total pelo app: ${reais(95300)}`);
-    await expect(painel(page)).not.toContainText('Diferença no total');
+    // Os sem conta saem do total ao salvar, e o painel diz isso antes.
+    await expect(painel(page)).toContainText(`Diferença no total: +${reais(1700)}`);
     await expect(painel(page)).not.toContainText('Lançamentos sem conta');
 
     await preencher(page, { 'Banco da Ana': '940' });
-    await expect(await embaixo(page, 'Banco da Ana')).toHaveText(`O app espera: ${reais(95000)}Diferença: ${reais(-1000)}`);
+    await expect(await embaixo(page, 'Banco da Ana')).toHaveText(`Diferença: ${reais(-1000)}`);
+    await preencher(page, { Carteira: '' });
     await expect(botao(page, 'Salvar')).toBeDisabled();
     await preencher(page, { Carteira: '30' });
     await expect(await embaixo(page, 'Carteira')).toContainText(`Diferença: +${reais(1000)}`);
     await expect(painel(page)).toContainText(`Diferença no total: +${reais(1700)}`);
     await preencher(page, { Carteira: '13' });
-    await expect(painel(page)).toContainText('O total bate com o app.');
+    await expect(painel(page)).not.toContainText('Diferença no total');
     await expect(painel(page)).toContainText('A diferença é o que falta lançar ou marcar com ✓. A diferença de uma conta pode ser um lançamento sem conta');
     await salvar(page);
 
@@ -105,12 +111,10 @@ test.describe('conferir todas', () => {
     await preencher(page, { 'Banco da Ana': '940', Carteira: '13' });
     await salvar(page);
     await abrirConferencia(page);
-    // O que foi salvo não volta preenchido, e o sem conta já descontado sai da conta.
-    await expect(campo(page, 'Banco da Ana')).toHaveValue('');
+    // O que foi salvo volta preenchido, e o sem conta já descontado sai da conta.
+    await expect(campo(page, 'Banco da Ana')).toHaveValue('940,00');
     await expect(painel(page)).not.toContainText('Sem conta, desde');
-    await preencher(page, { 'Banco da Ana': '940' });
-    await expect(await embaixo(page, 'Banco da Ana')).toContainText('Bate com o app.');
-    await expect(painel(page)).not.toContainText('A diferença é o que falta');
+    await expect(painel(page)).not.toContainText('Diferença');
     await preencher(page, { 'Banco da Ana': '900', Carteira: '0' });
     // O Enter num campo salva.
     await campo(page, 'Carteira').press('Enter');
@@ -124,11 +128,35 @@ test.describe('conferir todas', () => {
     await expect(saldoDe(page, 'Carteira')).toContainText(reais(0));
   });
 
+  test('mudar só uma conta mantém o saldo das outras, e o campo não tocado acompanha o aviso que chega', async ({ page }) => {
+    await apagar(`${CASA}/transactions/feira`);
+    await apagar(`${CASA}/transactions/padaria`);
+    await entrar(page, 'Ana');
+    await abrirConferencia(page);
+    // O foco marca o valor todo, e o que se digita entra no lugar dele.
+    await page.keyboard.type('940');
+    await expect(campo(page, 'Banco da Ana')).toHaveValue('940');
+    await gravar(`${CASA}/transactions/pao`, { ...manual, data: '2026-12-10', descricao: 'Pão', valorCentavos: -300, conta: 'carteira' });
+    await expect(campo(page, 'Carteira')).toHaveValue('17,00');
+    await expect(campo(page, 'Banco da Ana')).toHaveValue('940');
+    await salvar(page);
+    expect(await ancoras()).toEqual({
+      ...ANTES,
+      'conta-corrente-2026-12-09': ancora(99000, 'corrente'),
+      'conta-carteira-2026-12-09': ancora(2000, 'carteira'),
+      'caixa-2026-12-09': ancora(0),
+    });
+    await expect(saldoDe(page, 'Banco da Ana')).toContainText(reais(94000));
+    await expect(saldoDe(page, 'Carteira')).toContainText(reais(1700));
+  });
+
   test('a primeira conferência vira o ponto de partida', async ({ page }) => {
     await Promise.all([...Object.keys(ANTES).map((id) => apagar(`${CASA}/anchors/${id}`)), apagar(`${CASA}/transactions/padaria`)]);
     await entrar(page, 'Ana');
     await expect(page.getByText('Nenhum saldo conferido', { exact: true })).toBeVisible();
     await abrirConferencia(page);
+    await expect(campo(page, 'Banco da Ana')).toHaveValue('');
+    await expect(botao(page, 'Salvar')).toBeDisabled();
     await preencher(page, { 'Banco da Ana': '1.234,56', Carteira: '-0' });
     await expect(await embaixo(page, 'Banco da Ana')).toHaveText('Primeira conferência: o saldo vira o ponto de partida.');
     await expect(painel(page)).not.toContainText('Total pelo app');
@@ -197,7 +225,7 @@ test.describe('conferir uma conta', () => {
     await expect(paineis(page)).toHaveCount(1);
     await expect(itens).toHaveCount(1);
     await expect(campo(page, 'Banco da Ana')).toHaveValue('943');
-    await expect(await embaixo(page, 'Banco da Ana')).toContainText('Bate com o app.');
+    await expect(campo(page, 'Banco da Ana')).not.toHaveAttribute('aria-describedby');
 
     // O apagado por engano volta pelo Desfazer, que aparece no próprio painel.
     await painel(page).getByRole('button', { name: 'Feira' }).click();
@@ -252,7 +280,7 @@ test.describe('o que se digita', () => {
     await expect(botao(page, 'Cancelar')).toBeFocused();
   });
 
-  test('o clique fora fecha só enquanto nada foi digitado, e o cancelado não volta', async ({ page }) => {
+  test('o clique fora fecha só enquanto nada mudou, e o cancelado não volta', async ({ page }) => {
     await entrar(page, 'Ana');
     await abrirConferencia(page);
     await page.mouse.click(20, 400);
@@ -266,7 +294,7 @@ test.describe('o que se digita', () => {
     await page.goBack();
     await expect(paineis(page)).toHaveCount(0);
     await abrirConferencia(page);
-    await expect(campo(page, 'Carteira')).toHaveValue('');
+    await expect(campo(page, 'Carteira')).toHaveValue('20,00');
     await page.keyboard.press('Escape');
     await expect(paineis(page)).toHaveCount(0);
     expect(await ancoras()).toEqual(ANTES);
@@ -305,7 +333,7 @@ test.describe('a conta que sai do fluxo de caixa em outro aparelho', () => {
   test('na de todas, o campo dela some, e o resto fica', async ({ page }) => {
     await entrar(page, 'Ana');
     await abrirConferencia(page);
-    await preencher(page, { 'Banco da Ana': '940' });
+    await preencher(page, { 'Banco da Ana': '940', Carteira: '' });
     await expect(botao(page, 'Salvar')).toBeDisabled();
     await gravar(`${CASA}/accounts/carteira`, { ...carteira, arquivada: true });
     await expect(painel(page).getByRole('textbox')).toHaveCount(1);
@@ -391,7 +419,7 @@ test.describe('quando a gravação falha', () => {
       'O servidor não respondeu, e não dá para saber se salvou. Tente de novo: nada se repete.', { timeout: 20_000 },
     );
     // A escuta já traz o saldo gravado.
-    await expect(await embaixo(page, 'Banco da Ana')).toHaveText(`O app espera: ${reais(94000)}Bate com o app.`);
+    await expect(campo(page, 'Banco da Ana')).not.toHaveAttribute('aria-describedby');
     await context.unroute(/documents:commit/);
     await salvar(page);
     expect(await ancoras()).toEqual(DEPOIS);
