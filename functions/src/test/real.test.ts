@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { CARTEIRA } from '../bancos.js';
 import { classificar } from '../classificar.js';
 import { JANELA_PIX_MS } from '../transferencia.js';
-import { parDaCarteira, repeticaoDe, type Vizinha } from '../vizinhas.js';
+import { parDaCarteira, repeticaoDe, valorDoAviso, type Vizinha } from '../vizinhas.js';
 
 const ARQUIVO = path.resolve(process.cwd(), '..', 'dados-reais', 'capturas.json');
 const SEM_ARQUIVO = !existsSync(ARQUIVO) && 'sem dados-reais/capturas.json';
@@ -43,7 +43,10 @@ test('as capturas reais se classificam, e todo aviso de dinheiro movido é recon
   assert.deepEqual(perdidas, [], 'avisos de dinheiro movido sem reconhecimento');
 });
 
-test('nas capturas reais, todo aviso da Carteira do Google acha o aviso do banco', { skip: SEM_ARQUIVO }, () => {
+/** Até quanto antes ou depois se procura o aviso do banco que a Carteira devia ter achado. */
+const PERTO_MS = 60 * 60_000;
+
+test('nas capturas reais, o aviso da Carteira do Google acha o do banco, quando o banco avisou', { skip: SEM_ARQUIVO }, () => {
   const capturas: { id: string; pacote: string; titulo?: string; texto: string; canal?: string; postedAt: string; status: string }[] =
     JSON.parse(readFileSync(ARQUIVO, 'utf8'));
   // Como no reprocessamento: a Carteira volta a nova e é lida em ordem, com todos os avisos do banco já gravados.
@@ -53,7 +56,7 @@ test('nas capturas reais, todo aviso da Carteira do Google acha o aviso do banco
   let pares = 0;
   let repetidas = 0;
   let maiorIntervaloMs = 0;
-  const semPar: string[] = [];
+  const semPar: Vizinha[] = [];
   for (const w of vizinhas.filter((v) => v.pacote === CARTEIRA && classificar(v).status === 'carteira')) {
     if (repeticaoDe(w, vizinhas)) {
       repetidas++;
@@ -61,7 +64,7 @@ test('nas capturas reais, todo aviso da Carteira do Google acha o aviso do banco
     }
     const par = parDaCarteira(w, vizinhas);
     if (!par) {
-      semPar.push(w.id);
+      semPar.push(w);
       continue;
     }
     pares++;
@@ -69,7 +72,16 @@ test('nas capturas reais, todo aviso da Carteira do Google acha o aviso do banco
     Object.assign(w, { status: 'duplicada', duplicadaDe: par.id });
   }
   console.log(`  Carteira: ${pares} com par, ${repetidas} repetidas, ${semPar.length} sem par, maior intervalo ${maiorIntervaloMs / 1000} s`);
-  assert.deepEqual(semPar, [], 'avisos da Carteira sem o aviso do banco');
+  // Sem par nenhum, a Carteira avisou o que o banco não avisou, e ela fica para o casal ver. O erro é haver perto
+  // dela um aviso do banco com o mesmo valor que também ficou sem par.
+  const comCarteira = new Set(vizinhas.filter((v) => v.pacote === CARTEIRA).map((v) => v.duplicadaDe));
+  const perdidas = semPar.filter((w) => {
+    const r = classificar(w);
+    return r.status === 'carteira' && vizinhas.some((b) =>
+      b.status !== 'duplicada' && !comCarteira.has(b.id) && valorDoAviso(b) === r.valorCentavos
+      && Math.abs(b.postedAtMs - w.postedAtMs) <= PERTO_MS);
+  });
+  assert.deepEqual(perdidas.map((w) => w.id), [], 'avisos da Carteira que não acharam o do banco');
 });
 
 test('nas capturas reais, o intervalo entre os dois bancos que avisam o mesmo Pix', { skip: SEM_ARQUIVO }, () => {

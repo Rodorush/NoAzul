@@ -585,8 +585,9 @@ O banco sai do pacote da notificação (`functions/src/bancos.ts`), com o mesmo 
 | Inter | compra no crédito, com o final | | | | |
 | Mercado Pago | pagamento na fatura do cartão, sem o final | dinheiro devolvido pela loja | | cashback e Pix recebido | |
 | Bradesco | | | compra no débito | Pix e TED recebidos | Pix enviado e saque |
+| XP | | | | Pix recebido | |
 
-São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do canal geral do Mercado Pago, a compra negada do Nubank e a tentativa de compra que o Inter pede para reconhecer. A transferência do Nubank que traz o CNPJ é da conta de uma empresa: ela é receita, mesmo com o nome de uma pessoa da casa. Os outros bancos da allowlist ainda não têm parser.
+São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do canal geral do Mercado Pago, a compra negada do Nubank e a tentativa de compra que o Inter pede para reconhecer. A transferência do Nubank que traz o CNPJ é da conta de uma empresa: ela é receita, mesmo com o nome de uma pessoa da casa. O Pix da XP também é, porque o aviso traz o CPF ou o CNPJ junto do nome. Os outros bancos da allowlist ainda não têm parser.
 
 **O status da captura:** `lancada`, `ignorada` (com o `motivo`: `propaganda`, `informativo` ou `teste`), `duplicada` (com o `duplicadaDe`: a captura repetida, o aviso do banco, na da Carteira do Google, ou o do outro banco, no Pix da casa), `semCadastro` (com o `motivo`: `semCartao`, `cartaoAmbiguo`, `semConta`, `contaAmbigua`, `contaForaDoFluxo`, `contraContaAmbigua`, `semContaDinheiro`, `semCompra` ou `falhaNaLeitura`) e `naoEntendida`. A Function grava também o `processadaEm`. A cada leitura, a captura fica só com os campos do resultado novo: a reprocessada perde o motivo, a origem da duplicata, o lançamento e o `expiraEm` do resultado anterior.
 
