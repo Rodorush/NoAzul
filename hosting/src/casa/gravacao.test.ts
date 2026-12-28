@@ -133,24 +133,21 @@ describe('salvar', () => {
   });
 
   test('o estorno que o aviso do banco marcou com o formulário aberto continua', async () => {
-    const doPush = compra({ origem: 'captura', categoria: null });
     documentos.set(K1, { intocado: true, estornadaEm: '2026-12-12' });
-    await gravacao.salvar(compra({ origem: 'captura' }), false, doPush);
+    await gravacao.salvar(compra({ origem: 'captura' }), false, true);
     expect(documentos.get(K1)).toEqual({ intocado: true, categoria: 'casa', estornadaEm: '2026-12-12' });
 
     const { id: _, captura: __, ...camposDaLoja } = loja;
     documentos.set(K1, { ...camposDaLoja, estornadaEm: '2026-12-12' });
-    await gravacao.salvar(compra({ descricao: 'Loja nova' }), false, compra());
+    await gravacao.salvar(compra({ descricao: 'Loja nova' }), false, true);
     expect(documentos.get(K1)).toEqual({ ...camposDaLoja, descricao: 'Loja nova', estornadaEm: '2026-12-12' });
   });
 
-  test('o estorno que o casal marcou, mudou ou tirou no formulário vale sobre o do servidor', async () => {
-    const semEstorno = compra({ origem: 'captura' });
-    const estornada = compra({ origem: 'captura', estornadaEm: '2026-12-12' });
+  test('o estorno que o casal mudou ou tirou no formulário vale sobre o do servidor', async () => {
     documentos.set(K1, { estornadaEm: '2026-12-12' });
-    await gravacao.salvar(compra({ origem: 'captura', estornadaEm: '2026-12-11' }), false, semEstorno);
+    await gravacao.salvar(compra({ origem: 'captura', estornadaEm: '2026-12-11' }), false, false);
     expect(documentos.get(K1)).toEqual({ categoria: 'casa', estornadaEm: '2026-12-11' });
-    await gravacao.salvar(semEstorno, false, estornada);
+    await gravacao.salvar(compra({ origem: 'captura' }), false, false);
     expect(documentos.get(K1)).toEqual({ categoria: 'casa', estornadaEm: 'APAGAR' });
   });
 });

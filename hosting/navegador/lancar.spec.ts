@@ -379,12 +379,49 @@ test.describe('a fatura', () => {
     await entrar(page, 'Ana');
     await abrir(page, 'Fatura Azul');
     await painel(page).getByRole('button', { name: 'Farmácia' }).click();
+    await expect(painel(page).getByLabel('Estornada')).not.toBeChecked();
     await gravar(`${CASA}/purchases/cap-x2`, { ...doPush, estornadaEm: '2026-12-10' });
-    await passarOToqueDuplo(page);
+    await expect(painel(page).getByLabel('Data do estorno')).toHaveValue('2026-12-10');
     await preencher(page, { Categoria: 'casa' });
     await botao(page, 'Salvar').click();
     await expect(paineis(page)).toHaveCount(1);
     expect((await compras())['cap-x2']).toEqual({ ...doPush, categoria: 'casa', estornadaEm: '2026-12-10' });
+  });
+
+  test('a data nova que passa do estorno marcado com o formulário aberto é recusada com o motivo', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await abrir(page, 'Fatura Azul');
+    await painel(page).getByRole('button', { name: 'Loja' }).click();
+    await gravar(`${CASA}/purchases/loja`, { ...loja, estornadaEm: '2026-12-05' });
+    await expect(painel(page).getByLabel('Estornada')).toBeChecked();
+    await preencher(page, { Data: '2026-12-08' });
+    await botao(page, 'Salvar').click();
+    await expect(painel(page).getByRole('alert')).toHaveText('O estorno não pode ser de antes da compra.');
+    await preencher(page, { Data: '2026-12-01' });
+    await botao(page, 'Salvar').click();
+    await expect(paineis(page)).toHaveCount(1);
+    expect((await compras()).loja).toEqual({ ...loja, data: '2026-12-01', estornadaEm: '2026-12-05' });
+  });
+
+  test('desmarcar o estorno depois da resposta perdida o tira do servidor', async ({ page, context }) => {
+    await entrar(page, 'Ana');
+    await abrir(page, 'Fatura Azul');
+    await painel(page).getByRole('button', { name: 'Loja' }).click();
+    await passarOToqueDuplo(page);
+    await painel(page).getByLabel('Estornada').check();
+    // O servidor grava, e a resposta não volta.
+    await context.route(/documents:commit/, async (rota) => {
+      await rota.fetch();
+      await rota.abort();
+    });
+    await botao(page, 'Salvar').click();
+    await expect(painel(page).getByRole('alert')).toContainText('não dá para saber se salvou', { timeout: 15_000 });
+    expect((await compras()).loja).toEqual({ ...loja, estornadaEm: '2026-12-10' });
+    await context.unroute(/documents:commit/);
+    await painel(page).getByLabel('Estornada').uncheck();
+    await botao(page, 'Salvar').click();
+    await expect(paineis(page)).toHaveCount(1);
+    expect((await compras()).loja).toEqual(loja);
   });
 
   test('o estorno risca a compra, ou vira crédito quando a fatura já fechou', async ({ page }) => {

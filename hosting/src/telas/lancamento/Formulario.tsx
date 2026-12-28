@@ -64,16 +64,21 @@ export function Formulario(props: Props) {
   const { id, abertoCom, aviso, avisoNaCaixa = false, casa, nomes, sugestao, lugares, hoje, gravacao, avisar, aoApagar, aoFechar } = props;
   const aoAbrir = 'parte' in abertoCom ? abertoCom : null;
   const novo = aoAbrir === null;
-  const [campos, setCampos] = useState<Campos>(() => ('parte' in abertoCom ? camposDe(abertoCom) : abertoCom));
+  const [digitados, setDigitados] = useState<Campos>(() => ('parte' in abertoCom ? camposDe(abertoCom) : abertoCom));
   // A descrição em que a lista de lugares foi usada ou dispensada: ela só volta quando o texto muda.
   const [completada, setCompletada] = useState<string | null>(null);
   // O que o último lugar tocado preencheu: o toque em outro limpa só isto, e não o que o casal escolheu.
   const [doLugar, setDoLugar] = useState(SEM_LUGAR);
+  // Se o casal mexeu no estorno. Até lá, vale o do servidor, que o aviso do banco pode marcar com o formulário aberto.
+  const [mexeuNoEstorno, setMexeuNoEstorno] = useState(false);
   const { enviando, erro, incerto, recusar, enviar } = useEnvio(avisar, aoFechar);
 
-  const mudar = (mudanca: Partial<Campos>) => setCampos((c) => ({ ...c, ...mudanca }));
+  const mudar = (mudanca: Partial<Campos>) => {
+    setDigitados((c) => ({ ...c, ...mudanca }));
+    if ('estornadaEm' in mudanca) setMexeuNoEstorno(true);
+  };
 
-  const naCompra = campos.tipo === 'cartao';
+  const naCompra = digitados.tipo === 'cartao';
   const naCasa = achar(casa, naCompra ? 'compras' : 'lancamentos', id);
   // O apagado em outro aparelho continua à vista, com o que ele tinha.
   const original = novo ? naCasa : (naCasa ?? aoAbrir);
@@ -84,6 +89,7 @@ export function Formulario(props: Props) {
   const importado = fixo && original?.valor.origem === 'import';
   const deLancamento = original?.parte === 'lancamentos' ? original.valor : null;
   const deCompra = original?.parte === 'compras' ? original.valor : null;
+  const campos = novo || mexeuNoEstorno || !deCompra ? digitados : { ...digitados, estornadaEm: deCompra.estornadaEm };
   const pontas = aoAbrir ? camposDe(aoAbrir) : null;
   // Só o importado chega sem conta: o caixa todo, como na planilha.
   const semPonta = importado ? 'Sem conta' : 'Escolha a conta';
@@ -108,7 +114,7 @@ export function Formulario(props: Props) {
     const item = itemEm(agora);
     const erro = erroDe(item, original, casa, agora);
     if (erro !== null) return recusar(erro);
-    enviar('salvar', alvo, () => (aviso ? gravacao.lancarAviso(aviso.id, item) : gravacao.salvar(item, novo, aoAbrir)));
+    enviar('salvar', alvo, () => (aviso ? gravacao.lancarAviso(aviso.id, item) : gravacao.salvar(item, novo, !mexeuNoEstorno)));
   };
 
   const apagar = () => {
