@@ -1,5 +1,5 @@
 {
-  "sobre": "O previsto confirmado e o que ainda pode mudar. O realizado nunca pode mudar, e a fatura do cartão só não pode com o valor do banco, que a grava.",
+  "sobre": "O previsto confirmado e o que ainda pode mudar, e o saldo do fim do mês com e sem ele. O realizado nunca pode mudar, e a fatura do cartão só não pode com o valor do banco, que a grava.",
   "casa": {
     "contas": [{ "id": "corrente", "tipo": "caixa" }, { "id": "reserva", "tipo": "investimento" }],
     "cartoes": [
@@ -32,6 +32,16 @@
           "fatura-verde-2027-01": false,
           "fatura da planilha": true
         }
+      }
+    },
+    {
+      "nome": "o saldo real do fim do mês não conta o que ainda pode mudar, e sem conferência até lá não há saldo",
+      "esperado": {
+        "saldoDoMes": [
+          { "mes": "2026-12" },
+          { "mes": "2027-01", "real": 513000, "projetado": 488000 },
+          { "mes": "2027-02", "real": 513000, "projetado": 487700 }
+        ]
       }
     }
   ]

@@ -1,6 +1,6 @@
 import { type Dia, mesDe } from '../../regras/dias.ts';
 import type { Categoria } from '../../regras/modelos.ts';
-import type { Grupo, ItemDoRelatorio, Relatorio } from '../../regras/relatorio.ts';
+import type { Grupo, ItemDoRelatorio, Relatorio, Soma } from '../../regras/relatorio.ts';
 import type { Nomes } from '../comum/opcoes.ts';
 import { diaMesEAno, mesPorExtenso, reais } from '../formatos.ts';
 
@@ -9,6 +9,11 @@ import { diaMesEAno, mesPorExtenso, reais } from '../formatos.ts';
 export type Lado = 'receitas' | 'despesas';
 
 export const TITULO: Record<Lado | 'sobra', string> = { receitas: 'Receitas', despesas: 'Despesas', sobra: 'Sobra' };
+
+export const SOBRE_O_SALDO =
+  'O real tem o que já aconteceu e o previsto de valor confirmado. O projetado tem também o que ainda pode mudar, como a conta de luz e a fatura sem o valor do banco.';
+
+export const SEM_SALDO = 'Sem conferência até o fim deste mês, não há saldo.';
 
 export const SEM_NADA: Record<Lado, string> = {
   receitas: 'Nenhuma receita neste mês nem nos 6 anteriores.',
@@ -51,9 +56,9 @@ export function textoMedia(centavos: number | null): string | null {
   return centavos === null ? null : `média ${reais(centavos)}`;
 }
 
-/** Quanto da soma ainda não aconteceu, ou `null` se tudo já aconteceu. */
-export function textoPrevisto(centavos: number): string | null {
-  return centavos === 0 ? null : `${reais(centavos)} previsto`;
+/** "real R$ 90,00", sem o que ainda pode mudar, ou `null` quando ele é o próprio valor projetado. */
+export function textoReal({ valorCentavos, podeMudarCentavos }: Soma): string | null {
+  return podeMudarCentavos === 0 ? null : `real ${reais(valorCentavos - podeMudarCentavos)}`;
 }
 
 /**
@@ -65,6 +70,7 @@ export type ItemNaTela = { chave: string; id: string | null; nome: string; detal
 
 export function itemNaTela(item: ItemDoRelatorio, nomes: Nomes): ItemNaTela {
   const { data, valorCentavos, previsto } = item;
+  const certeza = previsto && (item.podeMudar ? 'pode mudar' : 'confirmado');
   const juntas = (...partes: (string | false | null)[]) => partes.filter((parte) => parte).join(' · ');
   const dia = diaMesEAno(data);
   if (item.tipo === 'fatura') {
@@ -77,7 +83,7 @@ export function itemNaTela(item: ItemDoRelatorio, nomes: Nomes): ItemNaTela {
       chave: id,
       id: null,
       nome: descricao,
-      detalhe: juntas(dia, previsto && 'prevista', origem === 'import' && 'planilha', detalhe),
+      detalhe: juntas(dia, previsto && 'prevista', certeza, origem === 'import' && 'planilha', detalhe),
       valorCentavos,
     };
   }
@@ -99,6 +105,7 @@ export function itemNaTela(item: ItemDoRelatorio, nomes: Nomes): ItemNaTela {
     detalhe: juntas(
       dia,
       previsto && 'previsto',
+      certeza,
       l.origem === 'import' && 'planilha',
       l.origem === 'captura' && 'push',
       l.recorrencia !== null && 'recorrente',

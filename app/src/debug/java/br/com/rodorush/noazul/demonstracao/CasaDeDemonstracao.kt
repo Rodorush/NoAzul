@@ -162,6 +162,8 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         dia = dia,
         conta = conta,
         categoria = categoria,
+        // As contas de consumo vêm num valor por mês.
+        valorConfirmado = id !in setOf("condominio", "luz"),
         geradoAte = Recorrencias.horizonte(hoje),
     )
 
@@ -189,7 +191,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
     private fun doMesAnteriorAteHoje() = listOf(mes.minusMonths(1), mes)
         .flatMap { m -> recorrencias.map { Recorrencias.ocorrencia(it, m) } }
         .filter { it.data.isBefore(hoje) }
-        .map { it.copy(status = StatusLancamento.REALIZADO) }
+        .map { it.copy(status = StatusLancamento.REALIZADO, valorConfirmado = false) }
 
     private fun previstos() = recorrencias.flatMap {
         Recorrencias.aGerar(it.copy(geradoAte = null), cadastros.contas, hoje)?.lancamentos.orEmpty()

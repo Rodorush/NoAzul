@@ -13,9 +13,10 @@ import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, luga
 import { avisoNoVermelho, type MenorSaldo } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from './modelos.ts';
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
-import { podeMudar } from './previsto.ts';
+import { podeMudar, saldoDoMes } from './previsto.ts';
 import { realizado } from './realizar.ts';
 import { aGerar, aoSalvar, dataEm, ocorrencia, validarRecorrencia } from './recorrencias.ts';
+import { type Bloco, type ItemDoRelatorio, relatorioDoMes, type Soma } from './relatorio.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
 import { lugarDe, nomeDoLugar, sugerida, sugestaoDe } from './sugestaoDeCategoria.ts';
 import { deEPara, transferencia } from './transferencia.ts';
@@ -183,6 +184,12 @@ function resultado(caso: Json, esperado: Json): Json {
       perguntas.map(({ id }) => ({ id, grava: documentoDoLancamento(realizado(naLista(id), comHoje().faturas, comHoje().hoje)) })),
     podeMudar: (ids: Json) =>
       Object.fromEntries(Object.keys(ids).map((id) => [id, podeMudar(naLista(id), semProjecao.find((f) => f.id === id))])),
+    saldoDoMes: (perguntas: { mes: Mes }[]) =>
+      perguntas.map(({ mes }) => {
+        const saldo = saldoDoMes({ faturas: noDia?.faturas ?? semProjecao, movimento }, mes);
+        return { mes, ...(saldo !== null && { real: saldo.realCentavos, projetado: saldo.projetadoCentavos }) };
+      }),
+    relatorio: (perguntas: PerguntaDeRelatorio[]) => perguntas.map((p) => relatorio(casa, comHoje().hoje, p)),
     documento: (perguntas: { lancamento?: Json; compra?: Json }[]) =>
       perguntas.map(({ lancamento, compra }) =>
         compra === undefined
@@ -244,6 +251,42 @@ function resultado(caso: Json, esperado: Json): Json {
   soComOsCampos(esperado, Object.keys(partes));
   return Object.fromEntries(Object.entries(esperado).map(([parte, pedido]) => [parte, partes[parte](pedido as never)]));
 }
+
+/** O que o caso confere do relatório: de cada bloco, só o que ele pede, com a `ordem` das linhas no lugar delas. */
+type PerguntaDeRelatorio = { mes: Mes; mesesDaMedia?: Mes[]; receitas?: Json; despesas?: Json; sobra?: Json };
+
+function relatorio(casa: Casa, hoje: Dia, pergunta: PerguntaDeRelatorio) {
+  const r = relatorioDoMes(casa, pergunta.mes, hoje);
+  const tudo = { ...r, receitas: bloco(r.receitas), despesas: bloco(r.despesas), sobra: soma(r.sobra) };
+  return Object.fromEntries(
+    Object.entries(pergunta).map(([parte, pedido]) => {
+      const obtido = tudo[parte as keyof PerguntaDeRelatorio] as Json;
+      if (parte === 'mes' || parte === 'mesesDaMedia') return [parte, obtido];
+      return [parte, Object.fromEntries(Object.keys(pedido).map((campo) => [campo, obtido[campo]]))];
+    }),
+  );
+}
+
+const soma = (s: Soma) => ({ valor: s.valorCentavos, podeMudar: s.podeMudarCentavos, porMes: s.porMes, media: s.mediaCentavos });
+
+const bloco = (b: Bloco) => ({
+  ...soma(b),
+  ordem: b.grupos.map((g) => g.id),
+  grupos: b.grupos.map((g) => ({
+    id: g.id,
+    ...soma(g),
+    partes: g.partes.map((p) => ({ categoria: p.categoria, ...soma(p), itens: p.itens.map(itemDoRelatorio) })),
+  })),
+});
+
+const itemDoRelatorio = (i: ItemDoRelatorio) => ({
+  id: i.tipo === 'lancamento' ? i.lancamento.id : i.tipo === 'compra' ? i.compra.id : i.fatura.id,
+  valor: i.valorCentavos,
+  ...(i.previsto && { previsto: true }),
+  ...(i.podeMudar && { podeMudar: true }),
+  ...(i.tipo === 'compra' && i.compra.parcelas > 1 && { parcela: i.parcela }),
+  ...(i.tipo === 'fatura' && { compras: i.comprasCentavos }),
+});
 
 type Partes = [conta: string | null, contraConta: string, valorCentavos: number];
 type PerguntaDeTransferencia = { de: string; para: string; valor: number; gravada?: Partes; grava: unknown };

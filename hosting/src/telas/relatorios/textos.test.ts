@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { Categoria, Compra, Lancamento } from '../../regras/modelos.ts';
 import type { ItemDoRelatorio, Relatorio } from '../../regras/relatorio.ts';
 import type { Nomes } from '../comum/opcoes.ts';
-import { itemNaTela, nomeDaParte, nomeDoGrupo, textoDaMedia, textoMedia, textoPrevisto } from './textos.ts';
+import { itemNaTela, nomeDaParte, nomeDoGrupo, textoDaMedia, textoMedia, textoReal } from './textos.ts';
 
 const HOJE = '2027-03-10';
 
@@ -43,16 +43,17 @@ const compra: Compra = {
 };
 
 describe('um item', () => {
-  const comuns = { mes: '2027-03', data: '2027-03-05', valorCentavos: 150000, previsto: false };
+  const comuns = { mes: '2027-03', data: '2027-03-05', valorCentavos: 150000, previsto: false, podeMudar: false };
   const naTela = (item: ItemDoRelatorio) => {
     const { id, nome, detalhe } = itemNaTela(item, nomes);
     return [id, nome, comum(detalhe)];
   };
 
   test('o lançamento diz o dia, o que falta acontecer, de onde veio e a conta', () => {
-    const l = (resto: Partial<Lancamento>, previsto = false) => naTela({ ...comuns, previsto, tipo: 'lancamento', lancamento: lancamento(resto) });
+    const l = (resto: Partial<Lancamento>, falta = {}) => naTela({ ...comuns, ...falta, tipo: 'lancamento', lancamento: lancamento(resto) });
     expect(l({})).toEqual(['l1', 'Aluguel', '05/03/2027 · Corrente']);
-    expect(l({ recorrencia: 'r1' }, true)).toEqual(['l1', 'Aluguel', '05/03/2027 · previsto · recorrente · Corrente']);
+    expect(l({ recorrencia: 'r1' }, { previsto: true })).toEqual(['l1', 'Aluguel', '05/03/2027 · previsto · confirmado · recorrente · Corrente']);
+    expect(l({}, { previsto: true, podeMudar: true })).toEqual(['l1', 'Aluguel', '05/03/2027 · previsto · pode mudar · Corrente']);
     expect(l({ origem: 'import', conta: null })).toEqual(['l1', 'Aluguel', '05/03/2027 · planilha']);
     expect(l({ origem: 'captura' })).toEqual(['l1', 'Aluguel', '05/03/2027 · push · Corrente']);
   });
@@ -102,7 +103,9 @@ test('de que meses é a média, e o que fica fora da soma no mês que não acabo
   );
 });
 
-test('a média e o previsto só aparecem quando há', () => {
+test('a média só aparece quando há, e o real, quando não é o projetado', () => {
   expect([textoMedia(null), textoMedia(0), textoMedia(9000)].map(comum)).toEqual([null, 'média R$ 0,00', 'média R$ 90,00']);
-  expect([textoPrevisto(0), textoPrevisto(-9000)].map(comum)).toEqual([null, '-R$ 90,00 previsto']);
+  const real = (valorCentavos: number, podeMudarCentavos: number) =>
+    comum(textoReal({ valorCentavos, podeMudarCentavos, porMes: [valorCentavos], mediaCentavos: null }));
+  expect([real(9000, 0), real(9000, 9000), real(9000, -1000)]).toEqual([null, 'real R$ 0,00', 'real R$ 100,00']);
 });

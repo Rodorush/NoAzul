@@ -61,13 +61,18 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 | Fluxo de caixa | Fatura do cartão | Conferência |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o aviso de que o saldo entra no vermelho e o saldo negativo no aluguel e na fatura projetada, de volta ao positivo no salário"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, uma compra estornada, riscada, e duas com a categoria sugerida num botão"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com uma conta que bate com o app e outra com diferença"> |
-| O saldo depois de cada lançamento e o aviso de quando ele fica no vermelho | As compras que formam a fatura, com parcela, estorno e a categoria sugerida | O saldo de cada conta no banco e a diferença |
+| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o aviso de que o saldo total entra no vermelho, os valores em verde ou vermelho e o saldo em azul ou vermelho, negativo no aluguel e na fatura e de volta ao positivo no salário"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, uma compra estornada, riscada, e uma com a categoria sugerida num botão"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com cada campo já no saldo que o app espera e a diferença da conta que mudou"> |
+| O saldo depois de cada lançamento e o aviso de quando ele fica no vermelho | As compras que formam a fatura, com parcela, estorno e a categoria sugerida | O saldo de cada conta, já preenchido, e a diferença do que mudou |
 
 | Caixa de entrada | Recorrências | Cadastros |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/caixa-de-entrada.png" width="240" alt="Caixa de entrada com dois avisos de banco, cada um com o motivo de não ter sido lançado e os botões Lançar e Descartar"> | <img src="docs/screenshots/recorrencias.png" width="240" alt="Lista de recorrências, com o dia do mês ou o dia útil, a conta, a categoria e o valor de cada uma"> | <img src="docs/screenshots/cadastros.png" width="240" alt="Cadastro das contas, com duas contas correntes no fluxo de caixa e uma reserva de investimento fora dele"> |
+| <img src="docs/screenshots/caixa-de-entrada.png" width="240" alt="Caixa de entrada com dois avisos de banco, cada um com o motivo de não ter sido lançado e os botões Lançar e Descartar"> | <img src="docs/screenshots/recorrencias.png" width="240" alt="Lista de recorrências, com o dia do mês ou o dia útil, a conta, a categoria, o valor de cada uma e se ele está confirmado"> | <img src="docs/screenshots/cadastros.png" width="240" alt="Cadastro das contas, com duas contas correntes no fluxo de caixa e uma reserva de investimento fora dele"> |
 | O aviso do banco que não virou lançamento sozinho | O que gera o previsto do mês seguinte | As contas, com a marca do fluxo de caixa |
+
+| Relatórios | Uma categoria |
+|:---:|:---:|
+| <img src="docs/screenshots/relatorios.png" width="240" alt="Relatório de janeiro, com o saldo real e o projetado no fim do mês, as receitas, as despesas e a sobra, e as despesas por categoria"> | <img src="docs/screenshots/relatorio-da-categoria.png" width="240" alt="A categoria Moradia mês a mês, com quanto ainda pode mudar e os lançamentos de cada subcategoria"> |
+| O saldo real e o projetado no fim do mês, e para onde o dinheiro vai | O mês a mês e o que há em cada subcategoria |
 
 ---
 
@@ -195,14 +200,19 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - Se a conta que se confere sai do fluxo de caixa em outro aparelho, a tela diz isso e não salva.
 
 ### Relatórios
-- Só no navegador, na tela Relatórios do menu: as receitas, as despesas e a sobra de um mês, e uma linha por categoria, da maior para a menor, com a média dos meses anteriores ao lado. O mês é o mesmo do fluxo de caixa.
-- **O que conta, uma vez só** (`hosting/src/regras/relatorio.ts`):
-  - A receita e a despesa, no mês da data. O previsto soma junto, também o atrasado, e a tela diz quanto dele há na soma.
-  - A compra no cartão, no mês em que foi feita. A parcelada conta uma parcela por mês a partir dele, com o resto dos centavos na primeira. A estornada não conta em mês nenhum.
+- No app, pelo botão da tela inicial ou pelo do topo do fluxo de caixa. No navegador, na tela Relatórios do menu, com os mesmos números. Mostram um mês: o saldo no fim dele, as receitas, as despesas e a sobra, e uma linha por categoria, da maior para a menor, com a média dos meses anteriores ao lado. No app, o mês começa no de hoje. No navegador, é o mesmo do fluxo de caixa.
+- **O saldo real e o projetado**, das contas do fluxo de caixa no fim do mês (`lancamento/Previsto.kt` e, na página, `regras/previsto.ts`):
+  - O real parte da última conferência e soma o que aconteceu e o previsto de valor confirmado, com a fatura que tem o valor do banco.
+  - O projetado soma também o que ainda pode mudar: o previsto sem a marca, a fatura sem o valor do banco e a estimativa dela. É o saldo final do fluxo de caixa.
+  - O mês que acabou antes da primeira conferência não tem saldo, e a tela diz isso.
+- **As receitas, as despesas e a sobra** são as projetadas. Quando há algo que pode mudar, a tela mostra ao lado o real, sem ele.
+- **O que conta, uma vez só** (`relatorio/Relatorio.kt` e, na página, `regras/relatorio.ts`):
+  - A receita e a despesa, no mês da data. O previsto soma junto, também o atrasado.
+  - A compra no cartão, no mês em que foi feita. A parcelada conta uma parcela por mês a partir dele, com o resto dos centavos na primeira, e a parcela que ainda vai chegar está no real, porque o valor dela é certo. A estornada não conta em mês nenhum.
   - A fatura não conta, porque as compras dela já contam. Da que tem o valor do banco, entra só a diferença para as compras, na linha "Fatura sem compra lançada", no mês em que é paga. Quando o banco cobra menos que as compras, a diferença é negativa.
   - A transferência, com o aporte, o resgate e o saque, não conta: não é gasto nem ganho.
 - **A média** é a dos meses que já acabaram, até 6. O primeiro mês da casa, que é o da primeira captura ou do primeiro lançamento da planilha, fica de fora, porque começou no meio.
-- **Tocar numa categoria** mostra quanto ela somou no mês e em cada um dos 6 anteriores, as subcategorias e os lançamentos e compras de cada uma. Tocar num deles abre o formulário, e a categoria escolhida ali muda o relatório na hora. Tocar num total mostra o mês a mês dele.
+- **Tocar numa categoria** mostra quanto ela somou no mês e em cada um dos 6 anteriores, quanto do mês ainda pode mudar, as subcategorias e os lançamentos e compras de cada uma. Tocar num deles abre o formulário, e a categoria escolhida ali muda o relatório na hora. Tocar num total mostra o mês a mês dele.
 - A categoria sem nada no mês aparece com zero, se teve algo num dos 6 anteriores. A arquivada continua com o que já tem.
 
 ### Recorrências
@@ -465,6 +475,7 @@ NoAzul/
 │   │   ├── fluxo/                Saldo projetado, menor saldo, fluxo do mês, conferência e âncoras
 │   │   ├── fatura/               Compras no cartão, faturas e a validação da compra
 │   │   ├── recorrencia/          Recorrências, dias úteis e a geração do previsto
+│   │   ├── relatorio/            As receitas e as despesas do mês por categoria
 │   │   ├── sugestao/             A categoria sugerida e os lugares que completam a descrição
 │   │   ├── di/                   Módulos do Koin
 │   │   └── ui/                   Telas em Compose
@@ -488,7 +499,7 @@ NoAzul/
 │   │   ├── firebase.ts           A configuração, o cache só em memória e os emuladores
 │   │   ├── sessao/               Login, busca da casa e a escolha da tela
 │   │   ├── casa/                 Leitura da casa ao vivo, uma escuta por coleção, a gravação e a geração do previsto
-│   │   ├── regras/               Saldo, faturas, menor saldo, saldo no banco, lançamento, recorrências e cadastros, com os mesmos resultados do app, e o relatório, só daqui
+│   │   ├── regras/               Saldo, faturas, menor saldo, saldo no banco, lançamento, recorrências, cadastros e relatório, com os mesmos resultados do app
 │   │   ├── telas/                Uma tela por situação, com `fluxo/`, `relatorios/`, `recorrencias/`, `cadastros/`, o formulário em `lancamento/` e o que elas usam em `comum/`
 │   │   └── estilo.css            As cores do app, no claro e no escuro
 │   ├── navegador/                Testes com navegador, nos emuladores
@@ -584,7 +595,7 @@ São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do ca
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, do menor saldo, da conferência, dos dias úteis, da geração do previsto, das faturas, da projeção delas, da categoria sugerida, dos lugares já usados, das capturas pendentes, dos view models e da casa inventada da demonstração, em cada dia de um ano.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, do menor saldo, da conferência, dos dias úteis, da geração do previsto, das faturas, da projeção delas, da categoria sugerida, dos lugares já usados, das capturas pendentes, do relatório, dos view models e da casa inventada da demonstração, em cada dia de um ano.
 
 O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final, a última linha do fluxo do mês e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
 
@@ -596,7 +607,7 @@ O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar o
 
 ### Casos do app e da página
 
-O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a categoria sugerida, os lugares já usados, o que a caixa de entrada tira do aviso, o previsto das recorrências e as recusas delas e dos cadastros existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
+O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a categoria sugerida, os lugares já usados, o que a caixa de entrada tira do aviso, o previsto das recorrências, as recusas delas e dos cadastros e o relatório, com o saldo real e o projetado, existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
 
 Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso traz o `nome`, os dados que faltam ou trocam os da `casa` e o `esperado`:
 
@@ -617,6 +628,8 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `realizar`: o que o ✓ grava, com o id do lançamento.
   - `documento`: os campos exatos que vão para o Firestore.
   - `podeMudar`: se o valor de cada lançamento ainda pode mudar.
+  - `saldoDoMes`: o saldo no fim de cada `mes`, `real` e `projetado`, os dois de fora sem conferência até lá.
+  - `relatorio`: num `mes`, os meses da média e, nas `receitas`, nas `despesas` e na `sobra`, o `valor`, o que `podeMudar`, o `porMes` e a `media`. A `ordem` das categorias vem inteira, e os `grupos`, só os que o caso confere.
   - `diasDaRecorrencia`, o dia dela em cada mês, e `previstoDaRecorrencia`, o id e os campos do previsto de um mês.
   - `gerar`: o previsto que falta nascer, em `[id, dia]`, e o novo `geradoAte`. Sem `nascem`, nada falta.
   - `salvarRecorrencia`: o documento que se `grava` e, do previsto já nascido, os que `trocam` e os que `somem`. `gravada` é a que está no servidor.
@@ -682,6 +695,8 @@ No build debug, `adb shell cmd notification post -S bigtext -t 'Título' tag 'te
 adb shell am start -n br.com.rodorush.noazul/.demonstracao.DemonstracaoActivity
 ```
 
+A `.demonstracao.DemonstracaoEscuraActivity` abre a mesma casa no tema escuro.
+
 As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Os dois cartões fecham em dias diferentes, para sempre haver uma fatura projetada. Os lançamentos, as compras e as conferências mudam só na memória, até a demonstração fechar. O resto é só de leitura: salvar e apagar não mudam nada.
 
 ---
@@ -737,8 +752,9 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
 - O realizado sem conta que a conferência de todas já descontou, por ser do dia dela, deixa o total errado pelo valor dele se depois ganhar uma conta e ela for conferida sozinha. O saldo da conta fica certo, e a conferência seguinte de todas acerta o total. A conferência de uma conta não o lista, mas ele pode voltar à lista quando os sem conta daquele dia mudam depois da de todas, como um que ganha a conta ou outro que entra: o app compara só a soma deles.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
-- Os relatórios existem só na página. A compra que ainda vai ser feita não entra neles, nem como estimativa, e por isso o mês corrente cresce até acabar.
-- O relatório e o fluxo de caixa do mesmo mês não dão o mesmo total: um conta a compra no mês em que foi feita, e o outro, a fatura no mês em que vence.
+- A compra que ainda vai ser feita não entra nas receitas e despesas dos relatórios, nem como estimativa, e por isso o mês corrente cresce até acabar.
+- A fatura sem o valor do banco fica fora do saldo real, mesmo com compras já feitas. Com a fatura alta, o real fica melhor do que vai ser, até ela ser confirmada.
+- As receitas e despesas do relatório e o fluxo de caixa do mesmo mês não dão o mesmo total: um conta a compra no mês em que foi feita, e o outro, a fatura no mês em que vence.
 - A página web precisa de internet: sem cópia dos dados no navegador, ela não abre a casa nem grava sem rede. Se a conexão cai com ela aberta, os números ficam, com o aviso de que são de antes.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.

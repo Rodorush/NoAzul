@@ -33,6 +33,7 @@ import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.lancamento.camposDoLancamento
+import br.com.rodorush.noazul.lancamento.SaldoDoMes
 import br.com.rodorush.noazul.lancamento.podeMudar
 import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.DiasUteis
@@ -41,6 +42,10 @@ import br.com.rodorush.noazul.recorrencia.Recorrencias
 import br.com.rodorush.noazul.recorrencia.RegraDoDia
 import br.com.rodorush.noazul.recorrencia.ValidacaoRecorrencia
 import br.com.rodorush.noazul.recorrencia.camposDaRecorrencia
+import br.com.rodorush.noazul.relatorio.Bloco
+import br.com.rodorush.noazul.relatorio.ItemDoRelatorio
+import br.com.rodorush.noazul.relatorio.Relatorio
+import br.com.rodorush.noazul.relatorio.Soma
 import br.com.rodorush.noazul.sugestao.CamposDoLugar
 import br.com.rodorush.noazul.sugestao.LugarConhecido
 import br.com.rodorush.noazul.sugestao.LugaresConhecidos
@@ -117,6 +122,8 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "validarLancamento" -> JSONArray(objetos(esperado as JSONArray).map(::validarLancamento))
         "validarCompra" -> JSONArray(objetos(esperado as JSONArray).map(::validarCompra))
         "realizar" -> JSONArray(objetos(esperado as JSONArray).map(::realizar))
+        "saldoDoMes" -> JSONArray(objetos(esperado as JSONArray).map(::saldoDoMes))
+        "relatorio" -> JSONArray(objetos(esperado as JSONArray).map(::relatorio))
         "podeMudar" -> JSONObject().apply {
             val faturas = Faturas.de(compras, cartoes, lancamentos)
             for (id in campos(esperado as JSONObject)) put(id, podeMudar(comFaturas.single { it.id == id }, faturas.firstOrNull { it.id == id }))
@@ -424,6 +431,64 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         val dia = requireNotNull(hoje) { "falta o hoje" }
         val naLista = comFaturas.single { it.id == pergunta.getString("id") }
         return copia(pergunta, "id").put("grava", JSONObject(camposDoLancamento(realizado(naLista, projetadas(dia), dia))))
+    }
+
+    private fun saldoDoMes(pergunta: JSONObject): JSONObject {
+        val faturas = hoje?.let(::projetadas) ?: Faturas.de(compras, cartoes, lancamentos)
+        val saldo = SaldoDoMes.de(ancoras, comFaturas, contas, faturas, YearMonth.parse(pergunta.getString("mes")))
+        return copia(pergunta, "mes").put("real", saldo?.realCentavos).put("projetado", saldo?.projetadoCentavos)
+    }
+
+    /** O que o caso confere do relatório: de cada bloco, só o que ele pede, com a `ordem` das linhas no lugar delas. */
+    private fun relatorio(pergunta: JSONObject): JSONObject {
+        val dia = requireNotNull(hoje) { "falta o hoje" }
+        val r = Relatorio.de(lancamentos, compras, cartoes, categorias, YearMonth.parse(pergunta.getString("mes")), dia)
+        val obtido = copia(pergunta, "mes")
+        for (parte in campos(pergunta) - "mes") {
+            val tudo = when (parte) {
+                "mesesDaMedia" -> {
+                    obtido.put(parte, JSONArray(r.mesesDaMedia.map { "$it" }))
+                    continue
+                }
+                "receitas" -> bloco(r.receitas)
+                "despesas" -> bloco(r.despesas)
+                "sobra" -> soma(r.sobra)
+                else -> error("o relatório não tem \"$parte\"")
+            }
+            obtido.put(parte, JSONObject(tudo, campos(pergunta.getJSONObject(parte)).toTypedArray()))
+        }
+        return obtido
+    }
+
+    private fun soma(s: Soma) = JSONObject()
+        .put("valor", s.valorCentavos)
+        .put("podeMudar", s.podeMudarCentavos)
+        .put("porMes", JSONArray(s.porMes))
+        .put("media", s.mediaCentavos ?: JSONObject.NULL)
+
+    private fun bloco(b: Bloco) = soma(b.soma)
+        .put("ordem", JSONArray(b.grupos.map { it.id }))
+        .put(
+            "grupos",
+            JSONArray(
+                b.grupos.map { g ->
+                    val partes = g.partes.map { p ->
+                        soma(p.soma).put("categoria", p.categoria ?: JSONObject.NULL).put("itens", JSONArray(p.itens.map(::itemDoRelatorio)))
+                    }
+                    soma(g.soma).put("id", g.id).put("partes", JSONArray(partes))
+                },
+            ),
+        )
+
+    private fun itemDoRelatorio(i: ItemDoRelatorio): JSONObject {
+        val item = JSONObject().put("valor", i.valorCentavos)
+        if (i.previsto) item.put("previsto", true)
+        if (i.podeMudar) item.put("podeMudar", true)
+        return when (i) {
+            is ItemDoRelatorio.DoLancamento -> item.put("id", i.lancamento.id)
+            is ItemDoRelatorio.DaFatura -> item.put("id", i.fatura.id).put("compras", i.comprasCentavos)
+            is ItemDoRelatorio.DaCompra -> item.put("id", i.compra.id).apply { if (i.compra.parcelas > 1) put("parcela", i.parcela) }
+        }
     }
 
     private fun documento(pergunta: JSONObject): JSONObject {

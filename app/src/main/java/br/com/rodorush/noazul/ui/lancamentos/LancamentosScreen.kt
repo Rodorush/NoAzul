@@ -32,10 +32,8 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -95,6 +93,7 @@ import br.com.rodorush.noazul.ui.comum.FaixaSugestoes
 import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
 import br.com.rodorush.noazul.ui.comum.Mensagem
 import br.com.rodorush.noazul.ui.comum.Rotulo
+import br.com.rodorush.noazul.ui.comum.SeletorMes
 import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_ACEITAR_TODAS
 import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
@@ -109,7 +108,6 @@ import java.util.Locale
 import org.koin.compose.viewmodel.koinViewModel
 
 private val BRASIL: Locale = Locale.forLanguageTag("pt-BR")
-private val FORMATO_MES = DateTimeFormatter.ofPattern("LLLL 'de' yyyy", BRASIL)
 
 /** Abaixo desta altura, a de um celular deitado, o topo do fluxo de caixa rola com a lista. */
 private const val ALTURA_DO_TOPO_FIXO_DP = 480
@@ -120,6 +118,7 @@ internal val FORMATO_DIA: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM
 fun LancamentosRota(
     onVoltar: () -> Unit,
     onRecorrencias: () -> Unit,
+    onRelatorios: () -> Unit,
     onCaixaDeEntrada: () -> Unit,
     viewModel: LancamentosViewModel = koinViewModel(),
 ) {
@@ -131,6 +130,7 @@ fun LancamentosRota(
         hoje = LocalDate.now(),
         onVoltar = onVoltar,
         onRecorrencias = onRecorrencias,
+        onRelatorios = onRelatorios,
         onCaixaDeEntrada = onCaixaDeEntrada,
         onMesAnterior = viewModel::mesAnterior,
         onProximoMes = viewModel::proximoMes,
@@ -158,7 +158,7 @@ fun LancamentosRota(
  * o saldo depois dele, e o previsto destacado como a célula amarela. Lança à mão, marca o previsto
  * como realizado e apaga o manual, com desfazer. No topo, o saldo de hoje no banco no total e em
  * cada conta do fluxo de caixa, que escolhe o que a lista mostra, e a conferência, de todas as contas ou
- * só da escolhida. A barra leva às recorrências, de onde o previsto nasce sozinho. Com aviso do push à
+ * só da escolhida. A barra leva aos relatórios e às recorrências, de onde o previsto nasce sozinho. Com aviso do push à
  * espera, uma faixa leva à caixa de entrada.
  *
  * A compra no cartão entra pelo mesmo botão de adicionar e não vira linha: a linha é a fatura do
@@ -192,6 +192,7 @@ fun LancamentosScreen(
     hoje: LocalDate,
     onVoltar: () -> Unit,
     onRecorrencias: () -> Unit,
+    onRelatorios: () -> Unit,
     onCaixaDeEntrada: () -> Unit,
     onMesAnterior: () -> Unit,
     onProximoMes: () -> Unit,
@@ -220,34 +221,7 @@ fun LancamentosScreen(
     // Id da conta na conferência: vazio para todas, null sem diálogo.
     var conferindo by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
-    val toque = LocalToqueDuplo.current
-    val textoAviso = when (aviso) {
-        AvisoLancamentos.FalhaAoSalvar -> stringResource(R.string.lancamentos_falha_ao_salvar)
-        AvisoLancamentos.FalhaAoApagar -> stringResource(R.string.lancamentos_falha_ao_apagar)
-        AvisoLancamentos.FalhaAoConferir -> stringResource(R.string.lancamentos_falha_ao_conferir)
-        is AvisoLancamentos.Apagado -> stringResource(R.string.lancamentos_apagado)
-        is AvisoLancamentos.CompraApagada -> stringResource(R.string.lancamentos_compra_apagada)
-        is AvisoLancamentos.VoltouAsCompras -> stringResource(R.string.faturas_voltou_as_compras)
-        is AvisoLancamentos.NaoRealizado -> mensagem(aviso.erro)
-        null -> null
-    }
-    val desfazer = stringResource(R.string.lancamentos_desfazer)
-    LaunchedEffect(aviso) {
-        if (textoAviso != null) {
-            val desfazivel = aviso is AvisoLancamentos.Apagado || aviso is AvisoLancamentos.CompraApagada ||
-                aviso is AvisoLancamentos.VoltouAsCompras
-            val resultado = if (desfazivel) {
-                snackbar.showSnackbar(textoAviso, actionLabel = desfazer, duration = SnackbarDuration.Long)
-            } else {
-                snackbar.showSnackbar(textoAviso)
-            }
-            if (resultado == SnackbarResult.ActionPerformed) {
-                toque.mudou()
-                onDesfazer()
-            }
-            onAvisoVisto()
-        }
-    }
+    MostrarAviso(aviso, snackbar, onDesfazer, onAvisoVisto)
     val pronto = estado as? EstadoLancamentos.Pronto
 
     Scaffold(
@@ -260,6 +234,9 @@ fun LancamentosScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onRelatorios) {
+                        Icon(painterResource(R.drawable.ic_relatorios), stringResource(R.string.relatorios_titulo))
+                    }
                     IconButton(onClick = onRecorrencias) {
                         Icon(painterResource(R.drawable.ic_recorrencias), stringResource(R.string.lancamentos_recorrencias))
                     }
@@ -778,29 +755,6 @@ private fun todoMarcado(texto: String) = TextFieldValue(texto, TextRange(0, text
 /** O valor em reais com o "+" na frente do positivo, como uma diferença. */
 private fun comSinal(centavos: Long): String = (if (centavos > 0) "+" else "") + Dinheiro.formatar(centavos)
 
-@Composable
-private fun SeletorMes(mes: YearMonth, onMesAnterior: () -> Unit, onProximoMes: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onMesAnterior) {
-            Icon(painterResource(R.drawable.ic_anterior), stringResource(R.string.lancamentos_mes_anterior))
-        }
-        Text(
-            mes.format(FORMATO_MES),
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-        IconButton(onClick = onProximoMes) {
-            Icon(painterResource(R.drawable.ic_proximo), stringResource(R.string.lancamentos_proximo_mes))
-        }
-    }
-}
-
 /**
  * O fluxo de caixa do mês: o saldo anterior e cada lançamento com a coluna da planilha em que cai
  * e o saldo depois dele.
@@ -993,6 +947,7 @@ private fun LancamentosScreenPreview() {
             hoje = dia,
             onVoltar = {},
             onRecorrencias = {},
+            onRelatorios = {},
             onCaixaDeEntrada = {},
             onMesAnterior = {},
             onProximoMes = {},

@@ -1,0 +1,155 @@
+package br.com.rodorush.noazul.ui.relatorios
+
+import br.com.rodorush.noazul.auth.Usuario
+import br.com.rodorush.noazul.cadastro.Cartao
+import br.com.rodorush.noazul.cadastro.Categoria
+import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.TipoConta
+import br.com.rodorush.noazul.fatura.Compra
+import br.com.rodorush.noazul.fatura.ErroCompra
+import br.com.rodorush.noazul.fluxo.Ancora
+import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.SaldoDoMes
+import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.ui.AncoraRepositoryFalso
+import br.com.rodorush.noazul.ui.AuthRepositoryFalso
+import br.com.rodorush.noazul.ui.CadastroRepositoryFalso
+import br.com.rodorush.noazul.ui.CasaRepositoryFalso
+import br.com.rodorush.noazul.ui.CompraRepositoryFalso
+import br.com.rodorush.noazul.ui.LancamentoRepositoryFalso
+import br.com.rodorush.noazul.ui.lancamentos.AvisoLancamentos
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** As contas do relatório estão em `casos/relatorio.json`. Aqui fica o que a tela junta e grava. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class RelatoriosViewModelTest {
+
+    private val despachante = UnconfinedTestDispatcher()
+    private val hoje = LocalDate.of(2027, 3, 10)
+    private val casas = CasaRepositoryFalso(mutableMapOf("ana" to "casa1"))
+    private val cadastros = CadastroRepositoryFalso()
+    private val repositorio = LancamentoRepositoryFalso()
+    private val ancoras = AncoraRepositoryFalso()
+    private val compras = CompraRepositoryFalso()
+    private val viewModel by lazy {
+        RelatoriosViewModel(AuthRepositoryFalso(Usuario("ana", null)), casas, cadastros, repositorio, ancoras, compras) { hoje }
+    }
+
+    private val aluguel = Lancamento(
+        "aluguel", LocalDate.of(2027, 3, 15), "Aluguel", -150_000, StatusLancamento.PREVISTO, Natureza.DESPESA,
+        conta = "corrente", valorConfirmado = true,
+    )
+    private val luz = aluguel.copy(id = "luz", descricao = "Luz", valorCentavos = -20_000, valorConfirmado = false)
+    private val feira = Compra("feira", "azul", LocalDate.of(2027, 3, 2), "Feira", -5_000)
+
+    @Before
+    fun prepara() {
+        Dispatchers.setMain(despachante)
+        cadastros.contas.value = listOf(Conta("corrente", "Corrente", TipoConta.CAIXA, "p1", fluxoDeCaixa = true))
+        cadastros.cartoes.value = listOf(Cartao("azul", "Azul", "p1", "corrente", diaFechamento = 20, diaVencimento = 28))
+        cadastros.categorias.value = listOf(Categoria("casa", "Casa"))
+        ancoras.lista.value = listOf(Ancora("corrente", LocalDate.of(2027, 3, 1), 1_000_000))
+        repositorio.lancamentos.value = listOf(luz, aluguel)
+        compras.lista.value = listOf(feira)
+    }
+
+    @After
+    fun limpa() = Dispatchers.resetMain()
+
+    /** O estado só anda com alguém olhando, como a tela. */
+    private fun TestScope.observar() {
+        backgroundScope.launch { viewModel.estado.collect {} }
+    }
+
+    private fun pronto() = viewModel.estado.value as EstadoRelatorios.Pronto
+
+    @Test
+    fun `comeca no mes de hoje, com o saldo real e o projetado`() = runTest(despachante) {
+        observar()
+        assertEquals(YearMonth.of(2027, 3), pronto().relatorio.mes)
+        // No real ficam de fora a luz e a fatura sem o valor do banco, de R$ 50,00 em compras.
+        assertEquals(SaldoDoMes(850_000, 825_000), pronto().saldo)
+        assertEquals(175_000L, pronto().relatorio.despesas.soma.valorCentavos)
+        assertEquals(155_000L, pronto().relatorio.despesas.soma.realCentavos)
+
+        viewModel.mesAnterior()
+        assertEquals(YearMonth.of(2027, 2), pronto().relatorio.mes)
+        assertNull(pronto().saldo)
+        viewModel.proximoMes()
+        viewModel.proximoMes()
+        assertEquals(YearMonth.of(2027, 4), pronto().relatorio.mes)
+    }
+
+    @Test
+    fun `a categoria se poe pelo relatorio, no lancamento e na compra`() = runTest(despachante) {
+        observar()
+        assertNull(viewModel.salvar(luz.copy(categoria = "casa", descricao = " Luz ")))
+        assertEquals(listOf("casa1" to luz.copy(categoria = "casa")), repositorio.salvos)
+        assertNull(viewModel.salvarCompra(feira.copy(categoria = "casa"), manterEstorno = true))
+        assertEquals(listOf("casa1" to feira.copy(categoria = "casa")), compras.salvas)
+        assertEquals(listOf("feira"), compras.comOEstornoDoServidor)
+
+        assertEquals(ErroLancamento.CATEGORIA_INVALIDA, viewModel.salvar(luz.copy(categoria = "nenhuma")))
+        repositorio.recusar = true
+        assertNull(viewModel.salvar(luz))
+        assertEquals(AvisoLancamentos.FalhaAoSalvar, viewModel.aviso.value)
+    }
+
+    @Test
+    fun `o relatorio nao cria nada, e o que sumiu nao se salva`() = runTest(despachante) {
+        observar()
+        assertEquals(ErroLancamento.INDISPONIVEL, viewModel.salvar(luz.copy(id = "")))
+        assertEquals(ErroLancamento.INDISPONIVEL, viewModel.salvar(luz.copy(id = "sumiu")))
+        assertEquals(ErroCompra.INDISPONIVEL, viewModel.salvarCompra(feira.copy(id = ""), manterEstorno = false))
+        assertEquals(ErroCompra.INDISPONIVEL, viewModel.salvarCompra(feira.copy(id = "sumiu"), manterEstorno = false))
+        assertTrue(repositorio.salvos.isEmpty() && compras.salvas.isEmpty())
+    }
+
+    @Test
+    fun `o apagado volta com o desfazer`() = runTest(despachante) {
+        observar()
+        viewModel.apagar(luz)
+        assertEquals(listOf("casa1" to "luz"), repositorio.apagados)
+        assertEquals(AvisoLancamentos.Apagado(luz), viewModel.aviso.value)
+        viewModel.avisoVisto()
+        assertNull(viewModel.aviso.value)
+        viewModel.desfazer()
+        assertEquals(listOf("casa1" to luz), repositorio.salvos)
+
+        viewModel.apagarCompra(feira)
+        assertEquals(listOf("casa1" to "feira"), compras.apagadas)
+        viewModel.desfazer()
+        assertEquals(listOf("casa1" to feira), compras.salvas)
+    }
+
+    @Test
+    fun `sem casa avisa, e a falha na leitura vira erro ate tentar de novo`() = runTest(despachante) {
+        casas.casas.clear()
+        observar()
+        assertEquals(EstadoRelatorios.SemCasa, viewModel.estado.value)
+        casas.casas["ana"] = "casa1"
+        repositorio.falharLeitura = true
+        viewModel.tentarDeNovo()
+        assertEquals(EstadoRelatorios.Erro, viewModel.estado.value)
+        repositorio.falharLeitura = false
+        viewModel.tentarDeNovo()
+        assertEquals(YearMonth.of(2027, 3), pronto().relatorio.mes)
+    }
+}

@@ -2,6 +2,7 @@ import { dividir, somar } from './centavos.ts';
 import { type Dia, maisMeses, type Mes, mesDe } from './dias.ts';
 import { faturasDe, valoresDasParcelas } from './faturas.ts';
 import type { Casa, Categoria, Compra, Lancamento } from './modelos.ts';
+import { podeMudar } from './previsto.ts';
 
 /** Quantos meses antes do que está à vista o relatório mostra, e no máximo quantos a média junta. */
 const MESES_ANTES = 6;
@@ -13,11 +14,12 @@ const MESES_ANTES = 6;
  * negativa, quando o banco cobrou menos que as compras lançadas.
  * @property previsto se ainda não aconteceu: o lançamento previsto, a compra com data futura e a parcela de um mês
  * que não chegou.
+ * @property podeMudar se o valor ainda não é certo. O da compra e o da parcela já é, mesmo antes do dia.
  * @property parcela qual das parcelas da compra ela é, a partir de 1.
  * @property comprasCentavos o que as compras lançadas somam na [fatura], negativo como ela. É 0 na que não tem nenhuma,
  * como a da planilha.
  */
-export type ItemDoRelatorio = { mes: Mes; data: Dia; valorCentavos: number; previsto: boolean } & (
+export type ItemDoRelatorio = { mes: Mes; data: Dia; valorCentavos: number; previsto: boolean; podeMudar: boolean } & (
   | { tipo: 'lancamento'; lancamento: Lancamento }
   | { tipo: 'compra'; compra: Compra; parcela: number }
   | { tipo: 'fatura'; fatura: Lancamento; comprasCentavos: number }
@@ -26,11 +28,12 @@ export type ItemDoRelatorio = { mes: Mes; data: Dia; valorCentavos: number; prev
 /**
  * Uma soma no mês à vista e nos outros.
  *
- * @property previstoCentavos a parte de [valorCentavos] que ainda não aconteceu.
+ * @property valorCentavos o valor projetado, com tudo o que é previsto.
+ * @property podeMudarCentavos a parte de [valorCentavos] que ainda pode mudar. O resto dele é o valor real.
  * @property porMes a soma em cada um dos meses do relatório, na ordem deles.
  * @property mediaCentavos a média dos meses que contam nela, ou `null` quando nenhum conta.
  */
-export type Soma = { valorCentavos: number; previstoCentavos: number; porMes: number[]; mediaCentavos: number | null };
+export type Soma = { valorCentavos: number; podeMudarCentavos: number; porMes: number[]; mediaCentavos: number | null };
 
 /** Os [itens] do mês à vista numa subcategoria ou, com a [categoria] `null`, direto na categoria do grupo. */
 export type Parte = Soma & { categoria: string | null; itens: ItemDoRelatorio[] };
@@ -57,7 +60,7 @@ export type Bloco = Soma & { grupos: Grupo[] };
 export type Relatorio = { mes: Mes; meses: Mes[]; mesesDaMedia: Mes[]; receitas: Bloco; despesas: Bloco; sobra: Soma };
 
 /**
- * O relatório do [mes], com o previsto junto. Cada coisa conta uma vez:
+ * O relatório do [mes], com o previsto junto, e quanto dele ainda pode mudar. Cada coisa conta uma vez:
  *
  * - A receita e a despesa contam no mês da data.
  * - A compra no cartão conta no mês em que foi feita, e a parcelada, uma parcela por mês a partir dele. A estornada não
@@ -72,15 +75,15 @@ export function relatorioDoMes(casa: Casa, mes: Mes, hoje: Dia): Relatorio {
   const meses = Array.from({ length: MESES_ANTES + 1 }, (_, i) => maisMeses(mes, -i));
   const inicio = primeiroMes(casa);
   const mesesDaMedia = meses.slice(1).filter((m) => inicio !== null && m > inicio && m < mesDe(hoje));
-  const somaDe = (porMes: number[], previstoCentavos: number): Soma => {
+  const somaDe = (porMes: number[], podeMudarCentavos: number): Soma => {
     const naMedia = porMes.filter((_, i) => mesesDaMedia.includes(meses[i]));
     const mediaCentavos = naMedia.length === 0 ? null : dividir(somar(naMedia), naMedia.length);
-    return { valorCentavos: porMes[0], previstoCentavos, porMes, mediaCentavos };
+    return { valorCentavos: porMes[0], podeMudarCentavos, porMes, mediaCentavos };
   };
   const somados = (itens: readonly ItemDoRelatorio[]) =>
     somaDe(
       meses.map((m) => somar(itens.filter((i) => i.mes === m).map((i) => i.valorCentavos))),
-      somar(itens.filter((i) => i.mes === mes && i.previsto).map((i) => i.valorCentavos)),
+      somar(itens.filter((i) => i.mes === mes && i.podeMudar).map((i) => i.valorCentavos)),
     );
 
   const categorias = new Map(casa.categorias.map((c) => [c.id, c]));
@@ -104,7 +107,7 @@ export function relatorioDoMes(casa: Casa, mes: Mes, hoje: Dia): Relatorio {
   const despesas = bloco(itens.filter((i) => !ehReceita(i)));
   const sobra = somaDe(
     receitas.porMes.map((valor, i) => valor - despesas.porMes[i]),
-    receitas.previstoCentavos - despesas.previstoCentavos,
+    receitas.podeMudarCentavos - despesas.podeMudarCentavos,
   );
   return { mes, meses, mesesDaMedia, receitas, despesas, sobra };
 }
@@ -122,11 +125,17 @@ function agrupar<C>(itens: readonly ItemDoRelatorio[], chaveDe: (item: ItemDoRel
 
 /** Tudo o que conta na [casa], em qualquer mês. */
 function itensDe({ lancamentos, compras, cartoes }: Casa, hoje: Dia): ItemDoRelatorio[] {
-  const doLancamento = (l: Lancamento) => ({ mes: mesDe(l.data), data: l.data, previsto: l.status === 'previsto' });
-  // A soma das compras em cada fatura que o casal gravou.
   const gravadas = new Map(
-    faturasDe(compras, cartoes, lancamentos).flatMap((f) => (f.gravada === null ? [] : [[f.gravada.id, f.somaCentavos] as const])),
+    faturasDe(compras, cartoes, lancamentos)
+      .filter((f) => f.gravada !== null)
+      .map((f) => [f.id, f]),
   );
+  const doLancamento = (l: Lancamento) => ({
+    mes: mesDe(l.data),
+    data: l.data,
+    previsto: l.status === 'previsto',
+    podeMudar: podeMudar(l, gravadas.get(l.id)),
+  });
   return [
     ...lancamentos.flatMap((l): ItemDoRelatorio[] => {
       switch (l.natureza) {
@@ -135,7 +144,7 @@ function itensDe({ lancamentos, compras, cartoes }: Casa, hoje: Dia): ItemDoRela
         case 'despesa':
           return [{ tipo: 'lancamento', ...doLancamento(l), valorCentavos: 0 - l.valorCentavos, lancamento: l }];
         case 'fatura': {
-          const comprasCentavos = gravadas.get(l.id) ?? 0;
+          const comprasCentavos = gravadas.get(l.id)?.somaCentavos ?? 0;
           const valorCentavos = comprasCentavos - l.valorCentavos;
           return valorCentavos === 0 ? [] : [{ tipo: 'fatura', ...doLancamento(l), valorCentavos, fatura: l, comprasCentavos }];
         }
@@ -149,7 +158,7 @@ function itensDe({ lancamentos, compras, cartoes }: Casa, hoje: Dia): ItemDoRela
         valoresDasParcelas(compra).map((valor, i): ItemDoRelatorio => {
           const mes = maisMeses(mesDe(compra.data), i);
           const previsto = compra.data > hoje || mes > mesDe(hoje);
-          return { tipo: 'compra', mes, data: compra.data, valorCentavos: 0 - valor, previsto, compra, parcela: i + 1 };
+          return { tipo: 'compra', mes, data: compra.data, valorCentavos: 0 - valor, previsto, podeMudar: false, compra, parcela: i + 1 };
         }),
       ),
   ];

@@ -127,13 +127,17 @@ object Faturas {
      * pelas parcelas, e o resto dos centavos vai na primeira.
      */
     fun parcelas(compra: Compra, cartao: Cartao): List<Pair<YearMonth, ItemDaFatura>> {
+        val primeira = mesDaCompra(cartao, compra.data)
+        return valoresDasParcelas(compra).mapIndexed { i, valor ->
+            primeira.plusMonths(i.toLong()) to ItemDaFatura(compra, i + 1, valor)
+        }
+    }
+
+    /** O valor de cada parcela da [compra], com o resto dos centavos na primeira. */
+    fun valoresDasParcelas(compra: Compra): List<Long> {
         val n = compra.parcelas.coerceAtLeast(1)
         val base = compra.valorCentavos / n
-        val resto = compra.valorCentavos - base * n
-        val primeira = mesDaCompra(cartao, compra.data)
-        return (1..n).map { i ->
-            primeira.plusMonths(i - 1L) to ItemDaFatura(compra, i, if (i == 1) base + resto else base)
-        }
+        return List(n) { i -> if (i == 0) compra.valorCentavos - base * (n - 1) else base }
     }
 
     /**

@@ -25,11 +25,12 @@ import br.com.rodorush.noazul.ui.home.HomeScreen
 import br.com.rodorush.noazul.ui.lancamentos.LancamentosRota
 import br.com.rodorush.noazul.ui.login.LoginScreen
 import br.com.rodorush.noazul.ui.recorrencias.RecorrenciasRota
+import br.com.rodorush.noazul.ui.relatorios.RelatoriosRota
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Telas do app depois do login. */
-private enum class Tela { INICIO, CADASTROS, LANCAMENTOS, RECORRENCIAS, CAIXA_DE_ENTRADA }
+private enum class Tela { INICIO, CADASTROS, LANCAMENTOS, RECORRENCIAS, CAIXA_DE_ENTRADA, RELATORIOS }
 
 class MainActivity : ComponentActivity() {
 
@@ -58,11 +59,17 @@ internal fun NoAzulNavegacao() {
     } else {
         // A troca de conta volta ao início.
         var tela by rememberSaveable(atual.uid) { mutableStateOf(Tela.INICIO) }
+        // Os relatórios se abrem pelo início e pelo fluxo de caixa, e o voltar leva a quem os abriu.
+        var antesDosRelatorios by rememberSaveable(atual.uid) { mutableStateOf(Tela.INICIO) }
         val toque = LocalToqueDuplo.current
         // A tela nova já está debaixo do dedo no segundo toque de um duplo.
         val ir = { nova: Tela ->
             toque.mudou()
             tela = nova
+        }
+        val abrirRelatorios = {
+            antesDosRelatorios = tela
+            ir(Tela.RELATORIOS)
         }
         Box(Modifier.fillMaxSize().ignorarToqueNoQueMudou()) {
             when (tela) {
@@ -71,6 +78,7 @@ internal fun NoAzulNavegacao() {
                     onSair = sessao::sair,
                     onCadastros = { ir(Tela.CADASTROS) },
                     onLancamentos = { ir(Tela.LANCAMENTOS) },
+                    onRelatorios = abrirRelatorios,
                 ) { ColetorSecaoRota() }
                 Tela.CADASTROS -> {
                     BackHandler { ir(Tela.INICIO) }
@@ -81,8 +89,13 @@ internal fun NoAzulNavegacao() {
                     LancamentosRota(
                         onVoltar = { ir(Tela.INICIO) },
                         onRecorrencias = { ir(Tela.RECORRENCIAS) },
+                        onRelatorios = abrirRelatorios,
                         onCaixaDeEntrada = { ir(Tela.CAIXA_DE_ENTRADA) },
                     )
+                }
+                Tela.RELATORIOS -> {
+                    BackHandler { ir(antesDosRelatorios) }
+                    RelatoriosRota(onVoltar = { ir(antesDosRelatorios) })
                 }
                 // As recorrências se abrem pelo fluxo de caixa, e o voltar leva a ele.
                 Tela.RECORRENCIAS -> {

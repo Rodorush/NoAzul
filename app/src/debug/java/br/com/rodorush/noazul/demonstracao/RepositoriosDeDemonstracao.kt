@@ -78,6 +78,7 @@ private class LancamentosDeDemonstracao(casa: CasaDeDemonstracao) : LancamentoRe
     override fun doMes(hid: String, mes: YearMonth) = filtrados { YearMonth.from(it.data) == mes }
     override fun depoisDe(hid: String, data: LocalDate) = filtrados { it.data.isAfter(data) }
     override fun previstos(hid: String) = filtrados { it.status == StatusLancamento.PREVISTO }
+    override fun todos(hid: String) = filtrados { true }
     override fun faturas(hid: String) = filtrados { it.natureza == Natureza.FATURA && it.cartao != null }
     override fun comCategoria(hid: String) = filtrados { it.categoria != null }
 

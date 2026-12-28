@@ -39,6 +39,8 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
             lista.sortedBy { it.data }
         }
 
+    override fun todos(hid: String): Flow<List<Lancamento>> = ouvir("todos", colecao(hid).orderBy(DATA))
+
     // Só a igualdade num campo, como em previstos: basta o índice automático.
     override fun faturas(hid: String): Flow<List<Lancamento>> =
         ouvir("faturas", colecao(hid).whereEqualTo(NATUREZA, Natureza.FATURA.valor)).map { lista ->

@@ -11,6 +11,7 @@
     <string name="home_sair">Sair</string>
     <string name="home_cadastros">Cadastros</string>
     <string name="home_lancamentos">Fluxo de caixa</string>
+    <string name="home_relatorios">Relatórios</string>
 
     <string name="comum_escolher">Escolher</string>
     <string name="comum_tentar_de_novo">Tentar de novo</string>
@@ -359,4 +360,43 @@
     <string name="caixa_de_entrada_desfazer">Desfazer</string>
     <string name="caixa_de_entrada_falha_ao_salvar">O servidor recusou a gravação, e o aviso voltou à caixa.</string>
     <string name="caixa_de_entrada_aviso">Aviso do banco</string>
+
+    <string name="relatorios_titulo">Relatórios</string>
+    <string name="relatorios_saldo">Saldo no fim do mês</string>
+    <string name="relatorios_real">Real</string>
+    <string name="relatorios_projetado">Projetado</string>
+    <string name="relatorios_sobre_o_saldo">O real tem o que já aconteceu e o previsto de valor confirmado. O projetado tem também o que ainda pode mudar, como a conta de luz e a fatura sem o valor do banco.</string>
+    <string name="relatorios_sem_saldo">Sem conferência até o fim deste mês, não há saldo.</string>
+    <string name="relatorios_no_mes">No mês</string>
+    <string name="relatorios_receitas">Receitas</string>
+    <string name="relatorios_despesas">Despesas</string>
+    <string name="relatorios_sobra">Sobra</string>
+    <!-- Embaixo do valor projetado, só quando os dois são diferentes. -->
+    <string name="relatorios_valor_real">real %1$s</string>
+    <string name="relatorios_media">média %1$s</string>
+    <string name="relatorios_sem_media">Sem média ainda: ela precisa de um mês inteiro antes deste, e o primeiro mês da casa não conta.</string>
+    <string name="relatorios_media_de_um_mes">A média é de 1 mês: %1$s.</string>
+    <!-- Com 2 a 6 meses, do primeiro ao último. -->
+    <string name="relatorios_media_de_meses">A média é de %1$d meses: de %2$s a %3$s.</string>
+    <string name="relatorios_previsto_na_soma">O previsto está na soma, menos as compras no cartão que ainda vão ser feitas.</string>
+    <string name="relatorios_despesas_por_categoria">Despesas por categoria</string>
+    <string name="relatorios_receitas_por_categoria">Receitas por categoria</string>
+    <string name="relatorios_sem_despesa">Nenhuma despesa neste mês nem nos 6 anteriores.</string>
+    <string name="relatorios_sem_receita">Nenhuma receita neste mês nem nos 6 anteriores.</string>
+    <string name="relatorios_sem_categoria">Sem categoria</string>
+    <string name="relatorios_sem_compra">Fatura sem compra lançada</string>
+    <string name="relatorios_sobre_a_fatura">O que as faturas com o valor do banco cobraram além das compras lançadas: tarifa, juros ou compra que faltou lançar. Com o sinal de menos, o banco cobrou menos que as compras.</string>
+    <string name="relatorios_nada">Nada aqui neste mês nem nos 6 anteriores.</string>
+    <string name="relatorios_mes_a_mes">Mês a mês</string>
+    <string name="relatorios_fora_da_media">fora da média</string>
+    <!-- "Em março de 2027, R$ 180,00 ainda pode mudar." -->
+    <string name="relatorios_pode_mudar">Em %1$s, %2$s ainda pode mudar.</string>
+    <string name="relatorios_lancamentos">Lançamentos</string>
+    <string name="relatorios_sem_subcategoria">Sem subcategoria</string>
+    <string name="relatorios_nada_no_mes">Nada neste mês.</string>
+    <string name="relatorios_previsto">previsto</string>
+    <!-- A compra e a fatura. -->
+    <string name="relatorios_prevista">prevista</string>
+    <string name="relatorios_fatura_sem_compra">nenhuma compra lançada</string>
+    <string name="relatorios_fatura_cobrou">o banco cobrou %1$s, e as compras somam %2$s</string>
 </resources>

@@ -18,16 +18,12 @@ import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.fatura.Faturas
 import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
-import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
-import br.com.rodorush.noazul.lancamento.Natureza
-import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
-import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
@@ -41,7 +37,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
@@ -156,11 +151,8 @@ class LancamentosViewModel(
             .flatMapLatest { uid -> if (uid == null) flowOf(EstadoLancamentos.SemCasa) else daConta(uid) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), EstadoLancamentos.Carregando)
 
-    private val _aviso = MutableStateFlow<AvisoLancamentos?>(null)
-    val aviso: StateFlow<AvisoLancamentos?> = _aviso.asStateFlow()
-
-    /** Devolve o último lançamento, compra ou valor de fatura apagado, na casa de onde saiu. */
-    private var desfazerApagado: (() -> Unit)? = null
+    private val edicao = EdicaoDeLancamentos(repositorio, compras, hoje)
+    val aviso: StateFlow<AvisoLancamentos?> = edicao.aviso
 
     /** A conta do último [EstadoLancamentos.Pronto] emitido. */
     private var uidDoPronto: String? = null
@@ -213,9 +205,7 @@ class LancamentosViewModel(
         } else {
             if (limpo.id.isEmpty()) null else pronto.lancamento(limpo.id) ?: return ErroLancamento.INDISPONIVEL
         }
-        ValidacaoLancamento.validar(limpo, pronto.cadastros, original, hoje())?.let { return it }
-        repositorio.salvar(pronto.hid, limpo) { _aviso.value = AvisoLancamentos.FalhaAoSalvar }
-        return null
+        return edicao.salvar(pronto.hid, limpo, pronto.cadastros, original)
     }
 
     /**
@@ -227,12 +217,7 @@ class LancamentosViewModel(
      */
     fun salvarCompra(compra: Compra, manterEstorno: Boolean = false): ErroCompra? {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return ErroCompra.INDISPONIVEL
-        val limpa = compra.copy(descricao = compra.descricao.trim())
-        val original = pronto.compras.firstOrNull { it.id == limpa.id && limpa.id.isNotEmpty() }
-        if (limpa.id.isNotEmpty() && original == null) return ErroCompra.INDISPONIVEL
-        ValidacaoCompra.validar(limpa, pronto.cadastros, original)?.let { return it }
-        compras.salvar(pronto.hid, limpa, manterEstorno) { _aviso.value = AvisoLancamentos.FalhaAoSalvar }
-        return null
+        return edicao.salvarCompra(pronto.hid, compra, pronto.cadastros, pronto.compras, manterEstorno)
     }
 
     /**
@@ -253,12 +238,7 @@ class LancamentosViewModel(
     /** Apaga a compra manual ou a do push e avisa com a opção de desfazer. */
     fun apagarCompra(compra: Compra) {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return
-        if (compra.origem !in APAGAVEIS || compra.id.isEmpty()) return
-        val hid = pronto.hid
-        desfazerApagado = { compras.salvar(hid, compra) { _aviso.value = AvisoLancamentos.FalhaAoSalvar } }
-        // O aviso vem antes: a recusa do servidor chega depois e toma o lugar dele.
-        _aviso.value = AvisoLancamentos.CompraApagada(compra)
-        compras.apagar(hid, compra.id) { _aviso.value = AvisoLancamentos.FalhaAoApagar }
+        edicao.apagarCompra(pronto.hid, compra)
     }
 
     /**
@@ -267,11 +247,7 @@ class LancamentosViewModel(
      */
     fun voltarAsCompras(fatura: Fatura) {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return
-        val gravada = fatura.gravada ?: return
-        val hid = pronto.hid
-        desfazerApagado = { repositorio.salvar(hid, gravada) { _aviso.value = AvisoLancamentos.FalhaAoSalvar } }
-        _aviso.value = AvisoLancamentos.VoltouAsCompras(gravada)
-        repositorio.apagar(hid, gravada.id) { _aviso.value = AvisoLancamentos.FalhaAoApagar }
+        edicao.voltarAsCompras(pronto.hid, fatura.gravada ?: return)
     }
 
     /**
@@ -281,7 +257,7 @@ class LancamentosViewModel(
     fun realizar(lancamento: Lancamento): ErroLancamento? {
         val faturas = (estado.value as? EstadoLancamentos.Pronto)?.faturas.orEmpty()
         return salvar(realizado(lancamento, faturas, hoje()))?.also {
-            _aviso.value = AvisoLancamentos.NaoRealizado(it)
+            edicao.avisar(AvisoLancamentos.NaoRealizado(it))
         }
     }
 
@@ -291,20 +267,11 @@ class LancamentosViewModel(
      */
     fun apagar(lancamento: Lancamento) {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return
-        if (lancamento.origem !in APAGAVEIS || lancamento.id.isEmpty() || ehFatura(lancamento)) return
-        val hid = pronto.hid
-        desfazerApagado = { repositorio.salvar(hid, lancamento) { _aviso.value = AvisoLancamentos.FalhaAoSalvar } }
-        // O aviso vem antes: a recusa do servidor chega depois e toma o lugar dele.
-        _aviso.value = AvisoLancamentos.Apagado(lancamento)
-        repositorio.apagar(hid, lancamento.id) { _aviso.value = AvisoLancamentos.FalhaAoApagar }
+        edicao.apagar(pronto.hid, lancamento)
     }
 
     /** Devolve o último lançamento, compra ou valor de fatura apagado, com o mesmo id, na casa de onde saiu. */
-    fun desfazer() {
-        val acao = desfazerApagado ?: return
-        desfazerApagado = null
-        acao()
-    }
+    fun desfazer() = edicao.desfazer()
 
     /**
      * Grava as âncoras da conferência de hoje de todas as contas para os [saldos] no banco, um por conta.
@@ -334,13 +301,11 @@ class LancamentosViewModel(
     private fun gravarAncoras(novas: (Conferencia) -> List<Ancora>?): Boolean {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return false
         val lista = novas(pronto.conferencia) ?: return false
-        ancoras.gravar(pronto.hid, lista) { _aviso.value = AvisoLancamentos.FalhaAoConferir }
+        ancoras.gravar(pronto.hid, lista) { edicao.avisar(AvisoLancamentos.FalhaAoConferir) }
         return true
     }
 
-    fun avisoVisto() {
-        _aviso.value = null
-    }
+    fun avisoVisto() = edicao.avisoVisto()
 
     private fun daConta(uid: String): Flow<EstadoLancamentos> = channelFlow {
         // A volta à tela, depois de a lista parar de ouvir, recomeça daqui. Sem o carregando, a
@@ -422,9 +387,6 @@ class LancamentosViewModel(
         }
     }
 
-    /** Se [l] é a fatura de um cartão, que nasce das compras dele. */
-    private fun ehFatura(l: Lancamento) = l.natureza == Natureza.FATURA && l.cartao != null
-
     /**
      * Os cartões da casa, as compras neles, as faturas que nascem delas, os lançamentos com categoria, a
      * sugestão, que aprende com as compras e com eles, e os lugares já usados.
@@ -448,8 +410,5 @@ class LancamentosViewModel(
     private companion object {
         /** Fora da tela por mais que isso, as listas param de ouvir o Firestore. */
         const val PARADA_MS = 5_000L
-
-        /** O que o app apaga: o lançado à mão e o que veio do push. O importado sai só pelo import. */
-        val APAGAVEIS = setOf(Origem.MANUAL, Origem.CAPTURA)
     }
 }

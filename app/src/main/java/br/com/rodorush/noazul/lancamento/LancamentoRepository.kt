@@ -20,6 +20,11 @@ interface LancamentoRepository {
     fun previstos(hid: String): Flow<List<Lancamento>>
 
     /**
+     * Todos os lançamentos da casa [hid], em ordem de data, para os relatórios. Emite de novo a cada mudança.
+     */
+    fun todos(hid: String): Flow<List<Lancamento>>
+
+    /**
      * As faturas de cartão gravadas na casa [hid], de qualquer data: as que o casal pagou ou corrigiu
      * com o valor do banco. Ficam de fora a fatura importada, sem cartão, e a que ainda é só a soma das
      * compras, que não é gravada. Emite de novo a cada mudança.
