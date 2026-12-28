@@ -113,7 +113,7 @@ test('a fatura mostra as compras dela e se fecha pelo botão, pelo Esc, pelo fun
   await entrar(page, 'Ana');
   const abrir = linhas(page).getByRole('button', { name: 'Fatura Azul' });
   // O clique vale em qualquer lugar da linha.
-  await linhas(page).filter({ has: abrir }).getByRole('cell').last().click();
+  await linhas(page).filter({ hasText: 'Fatura Azul' }).getByRole('cell').last().click();
   await expect(painel(page).getByRole('heading', { name: 'Fatura Azul' })).toBeVisible();
   await expect(painel(page)).toContainText('fecha em 20/12 · vence em 28/12/2026 · debitada em Banco da Ana');
   await expect(painel(page)).toContainText(/Projetada em R\$\s320,00 até fechar: R\$\s10,00 por dia nos 9 dias que faltam\./);

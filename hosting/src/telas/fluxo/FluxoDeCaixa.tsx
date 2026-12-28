@@ -172,7 +172,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
     <section className="tela fluxo" aria-label="Fluxo de caixa">
       <Contas
         conferencia={conferencia}
-        faturas={porPagar(faturas, hoje)}
+        faturas={porPagar(faturas, casa.contas, hoje)}
         nomes={nomes}
         escolhida={conta}
         aoEscolher={escolher}

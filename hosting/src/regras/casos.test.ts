@@ -175,7 +175,7 @@ function resultado(caso: Json, esperado: Json): Json {
       ),
     faturas: () => semProjecao.map(fatura),
     porPagar: () =>
-      porPagar(comHoje().faturas, comHoje().hoje).map(({ id, lancamento: l }) => [id, l.data, l.valorCentavos]),
+      porPagar(comHoje().faturas, casa.contas, comHoje().hoje).map(({ id, lancamento: l }) => [id, l.data, l.valorCentavos]),
     projecao: () => comHoje().faturas.map((f) => projetada(f, comHoje().hoje)),
     saldo: (perguntas: PerguntaDeSaldo[]) => perguntas.map((p) => saldo(movimento, p)),
     fluxo: (perguntas: { mes: Mes; conta?: string }[]) => perguntas.map((p) => fluxo(movimento, p.mes, p.conta ?? null)),

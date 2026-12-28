@@ -482,6 +482,24 @@
         { "id": "devolvida", "cartao": "azul", "data": "2027-03-05", "valorCentavos": -500, "estornadaEm": "2027-03-06" }
       ],
       "esperado": { "porPagar": [["fatura-azul-2027-03", "2027-03-29", 0]] }
+    },
+    {
+      "nome": "a fatura que fechou em zero e a que debita fora do fluxo de caixa não ficam por pagar",
+      "hoje": "2027-04-10",
+      "contas": [
+        { "id": "corrente", "tipo": "caixa" },
+        { "id": "parada", "tipo": "caixa", "fluxoDeCaixa": false }
+      ],
+      "cartoes": [
+        { "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28 },
+        { "id": "cinza", "nome": "Cinza", "contaDebito": "parada", "diaFechamento": 20, "diaVencimento": 28, "arquivada": true }
+      ],
+      "compras": [
+        { "id": "devolvida", "cartao": "azul", "data": "2027-03-05", "valorCentavos": -500, "estornadaEm": "2027-03-06" },
+        { "id": "de abril", "cartao": "azul", "data": "2027-04-01", "valorCentavos": -250 },
+        { "id": "de fora", "cartao": "cinza", "data": "2027-04-01", "valorCentavos": -300 }
+      ],
+      "esperado": { "porPagar": [["fatura-azul-2027-04", "2027-04-28", -250]] }
     }
   ]
 }

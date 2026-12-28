@@ -102,7 +102,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "faturas" -> JSONArray(Faturas.de(compras, cartoes, lancamentos).map(::fatura))
         "porPagar" -> {
             val dia = requireNotNull(hoje) { "falta o hoje" }
-            JSONArray(Faturas.porPagar(projetadas(dia), dia).map { JSONArray(listOf(it.id, "${it.lancamento.data}", it.lancamento.valorCentavos)) })
+            JSONArray(Faturas.porPagar(projetadas(dia), contas, dia).map { JSONArray(listOf(it.id, "${it.lancamento.data}", it.lancamento.valorCentavos)) })
         }
         "projecao" -> JSONArray(projetadas(requireNotNull(hoje) { "falta o hoje" }).map(::projetada))
         "saldo" -> JSONArray(objetos(esperado as JSONArray).map(::saldo))

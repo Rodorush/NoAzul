@@ -267,7 +267,7 @@ fun LancamentosScreen(
                     val topo: @Composable () -> Unit = {
                         FaixaContas(
                             estado.conferencia,
-                            Faturas.porPagar(estado.faturas, hoje),
+                            Faturas.porPagar(estado.faturas, estado.cadastros.contas, hoje),
                             nomesDasContas(estado.cadastros.contas),
                             estado.fluxo.conta,
                             onEscolherConta,
