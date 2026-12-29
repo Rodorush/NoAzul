@@ -94,11 +94,15 @@ import org.koin.compose.viewmodel.koinViewModel
 
 private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
 
-/** Os três totais do mês. A [SOBRA] não tem linhas por categoria. */
-private enum class Total(@StringRes val nome: Int) {
-    RECEITAS(R.string.relatorios_receitas),
-    DESPESAS(R.string.relatorios_despesas),
-    SOBRA(R.string.relatorios_sobra),
+/**
+ * Os três totais do mês. A [SOBRA] não tem linhas por categoria.
+ *
+ * @property pergunta a que o total responde, embaixo do nome dele.
+ */
+private enum class Total(@StringRes val nome: Int, @StringRes val pergunta: Int) {
+    RECEITAS(R.string.relatorios_receitas, R.string.relatorios_pergunta_das_receitas),
+    DESPESAS(R.string.relatorios_despesas, R.string.relatorios_pergunta_das_despesas),
+    SOBRA(R.string.relatorios_sobra, R.string.relatorios_pergunta_da_sobra),
 }
 
 /** Os relatórios ligados ao [RelatoriosViewModel]. */
@@ -264,19 +268,27 @@ private fun VisaoGeral(pronto: EstadoRelatorios.Pronto, hoje: LocalDate, rolagem
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        porCategoria(r.despesas, R.string.relatorios_despesas_por_categoria, R.string.relatorios_sem_despesa, pronto.cadastros) {
-            onAbrir(Total.DESPESAS, it)
-        }
-        porCategoria(r.receitas, R.string.relatorios_receitas_por_categoria, R.string.relatorios_sem_receita, pronto.cadastros) {
-            onAbrir(Total.RECEITAS, it)
-        }
+        porCategoria(
+            r.despesas,
+            R.string.relatorios_despesas_por_categoria,
+            R.string.relatorios_pergunta_por_despesa,
+            R.string.relatorios_sem_despesa,
+            pronto.cadastros,
+        ) { onAbrir(Total.DESPESAS, it) }
+        porCategoria(
+            r.receitas,
+            R.string.relatorios_receitas_por_categoria,
+            R.string.relatorios_pergunta_por_receita,
+            R.string.relatorios_sem_receita,
+            pronto.cadastros,
+        ) { onAbrir(Total.RECEITAS, it) }
     }
 }
 
 /** O caminho do saldo inicial ao final das contas do fluxo de caixa, sem e com o que ainda pode mudar. */
 @Composable
 private fun ComoFecha(fechamento: FechamentoDoMes?) {
-    Titulo(stringResource(R.string.relatorios_como_fecha))
+    Titulo(stringResource(R.string.relatorios_como_fecha), stringResource(R.string.relatorios_pergunta_do_fechamento))
     val notas = if (fechamento == null) {
         listOf(R.string.relatorios_sem_saldo)
     } else {
@@ -359,7 +371,12 @@ private fun LinhaDoTotal(qual: Total, soma: Soma, onAbrir: () -> Unit) {
     val detalhe = listOfNotNull(textoReal(soma), textoMedia(soma.mediaCentavos))
     ListItem(
         headlineContent = { Text(stringResource(qual.nome)) },
-        supportingContent = if (detalhe.isEmpty()) null else ({ Text(detalhe.joinToString(" · ")) }),
+        supportingContent = {
+            Column {
+                Text(stringResource(qual.pergunta))
+                if (detalhe.isNotEmpty()) Text(detalhe.joinToString(" · "))
+            }
+        },
         trailingContent = { Text(Dinheiro.formatar(valor), style = MaterialTheme.typography.titleMedium, color = cor) },
         modifier = Modifier.clickable(onClick = onAbrir),
     )
@@ -369,12 +386,13 @@ private fun LinhaDoTotal(qual: Total, soma: Soma, onAbrir: () -> Unit) {
 private fun LazyListScope.porCategoria(
     bloco: Bloco,
     @StringRes titulo: Int,
+    @StringRes pergunta: Int,
     @StringRes vazio: Int,
     cadastros: Cadastros,
     onAbrir: (String) -> Unit,
 ) {
     val maximo = bloco.grupos.maxOfOrNull { maxOf(it.soma.valorCentavos, it.soma.mediaCentavos ?: 0) } ?: 0
-    item { Titulo(stringResource(titulo)) }
+    item { Titulo(stringResource(titulo), stringResource(pergunta)) }
     if (bloco.grupos.isEmpty()) {
         item { Text(stringResource(vazio), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium) }
     }
@@ -499,14 +517,11 @@ private fun MesAMes(r: Relatorio, soma: Soma, comBarras: Boolean) {
 }
 
 @Composable
-private fun Titulo(texto: String) {
-    Text(
-        texto,
-        Modifier
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
-            .semantics { heading() },
-        style = MaterialTheme.typography.titleSmall,
-    )
+private fun Titulo(texto: String, pergunta: String? = null) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+        Text(texto, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+        if (pergunta != null) Rotulo(pergunta)
+    }
 }
 
 @Composable

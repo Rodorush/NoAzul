@@ -22,6 +22,7 @@ import {
   linhasDoFechamento,
   nomeDoGrupo,
   notasDoFechamento,
+  PERGUNTA,
   SEM_NADA,
   SEM_SALDO,
   textoDaMedia,
@@ -135,7 +136,10 @@ function ComoFecha({ fechamento }: { fechamento: FechamentoDoMes | null }) {
   const id = useId();
   return (
     <>
-      <h3 id={id}>Como o mês fecha</h3>
+      <hgroup>
+        <h3 id={id}>Como o mês fecha</h3>
+        <p className="fraco">{PERGUNTA.fechamento}</p>
+      </hgroup>
       {fechamento === null ? (
         <p className="fraco">{SEM_SALDO}</p>
       ) : (
@@ -193,6 +197,7 @@ function Total({ qual, soma, aoAbrir }: { qual: keyof typeof TITULO; soma: Soma;
   return (
     <button type="button" className="total" aria-haspopup="dialog" onClick={aoAbrir}>
       <span>{TITULO[qual]}</span>
+      <small className="pergunta">{PERGUNTA[qual]}</small>
       <strong className={COR[qual](soma.valorCentavos)}>{reais(soma.valorCentavos)}</strong>
       {detalhes.map((texto) => (
         <small key={texto}>{texto}</small>
@@ -209,7 +214,10 @@ function PorCategoria({ lado, bloco: { grupos }, casa, aoAbrir }: PropsDoBloco) 
   const maximo = Math.max(0, ...grupos.flatMap((g) => [g.valorCentavos, g.mediaCentavos ?? 0]));
   return (
     <>
-      <h3>{titulo}</h3>
+      <hgroup>
+        <h3>{titulo}</h3>
+        <p className="fraco">{lado === 'despesas' ? PERGUNTA.porDespesa : PERGUNTA.porReceita}</p>
+      </hgroup>
       {grupos.length === 0 ? (
         <p className="fraco">{SEM_NADA[lado]}</p>
       ) : (

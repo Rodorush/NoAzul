@@ -387,6 +387,12 @@
 
     <string name="relatorios_titulo">Relatórios</string>
     <string name="relatorios_como_fecha">Como o mês fecha</string>
+    <string name="relatorios_pergunta_do_fechamento">Quanto tínhamos, o que mudou e quanto fica no fim do mês?</string>
+    <string name="relatorios_pergunta_das_receitas">Quanto ganhamos neste mês?</string>
+    <string name="relatorios_pergunta_das_despesas">Quanto gastamos neste mês?</string>
+    <string name="relatorios_pergunta_da_sobra">Quanto ganhamos a mais do que gastamos neste mês?</string>
+    <string name="relatorios_pergunta_por_despesa">Em que gastamos?</string>
+    <string name="relatorios_pergunta_por_receita">De onde veio o dinheiro?</string>
     <string name="relatorios_saldo_inicial">Saldo inicial</string>
     <string name="relatorios_transferencias">Transferências</string>
     <string name="relatorios_fora_do_saldo">Fora do saldo</string>

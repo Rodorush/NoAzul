@@ -413,6 +413,16 @@ small {
     grid-column: 2;
     text-align: right;
   }
+
+  .total strong {
+    grid-row: 1;
+  }
+
+  /* Na largura toda, embaixo do título e do valor: ao lado dos milhões, ela quebraria a cada palavra. */
+  .total .pergunta {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
 }
 
 /* O nome, a barra, o valor e a média. As colunas são da lista, e não de cada linha: as barras têm todas a mesma escala. */

@@ -84,9 +84,9 @@ test('o mês tem os totais e uma linha por categoria, da maior para a menor, com
   await expect(titulo(page, '2027-03')).toBeVisible();
   // Aluguel 1.500, reparo 200 e a fatura de março, com a farmácia, 80, e a 2ª parcela da loja. O aporte e a devolvida ficam fora.
   await expect(totais(page)).toHaveText([
-    `Receitas${reais(500000)}média ${reais(450000)}`,
-    `Despesas${reais(188000)}real ${reais(20000)}média ${reais(171250)}`,
-    `Sobra${reais(312000)}real ${reais(480000)}média ${reais(278750)}`,
+    `ReceitasQuanto ganhamos neste mês?${reais(500000)}média ${reais(450000)}`,
+    `DespesasQuanto gastamos neste mês?${reais(188000)}real ${reais(20000)}média ${reais(171250)}`,
+    `SobraQuanto ganhamos a mais do que gastamos neste mês?${reais(312000)}real ${reais(480000)}média ${reais(278750)}`,
   ]);
   await expect(page.getByText('A média é de 2 meses: de janeiro de 2027 a fevereiro de 2027.')).toBeVisible();
   await expect(grupos(page, 'Despesas')).toHaveText([
@@ -113,7 +113,7 @@ test('o mês fecha do saldo inicial ao final, e o previsto confirmado passa para
   await gravar(`${CASA}/transactions/aluguel3`, { ...DOCUMENTOS['transactions/aluguel3'], valorConfirmado: true });
   await expect(fechamento(page).last()).toHaveText(fecha('Saldo final', 360000, 342000));
   // Falta só a fatura.
-  await expect(totais(page).nth(1)).toHaveText(`Despesas${reais(188000)}real ${reais(170000)}média ${reais(171250)}`);
+  await expect(totais(page).nth(1)).toHaveText(`DespesasQuanto gastamos neste mês?${reais(188000)}real ${reais(170000)}média ${reais(171250)}`);
   await seta(page, 'Mês anterior').click();
   await expect(page.getByText('Sem conferência até o fim deste mês, não há saldo.')).toBeVisible();
   await expect(fechamento(page)).toHaveCount(0);
@@ -202,7 +202,7 @@ test('cada total se abre mês a mês', async ({ page }) => {
 test('a parcela conta no mês em que a fatura dela é paga, e o mês sem nada diz isso', async ({ page }) => {
   await abrirRelatorios(page);
   await seta(page, 'Próximo mês').click();
-  await expect(totais(page).nth(1)).toHaveText(`Despesas${reais(10000)}real ${reais(0)}média ${reais(171250)}`);
+  await expect(totais(page).nth(1)).toHaveText(`DespesasQuanto gastamos neste mês?${reais(10000)}real ${reais(0)}média ${reais(171250)}`);
   await grupo(page, 'Sem categoria').first().click();
   await expect(itens(page, 'Lançamentos')).toHaveText([`Loja 3/310/02/2027 · pode mudar · fatura Azul de 28/04${reais(10000)}`]);
   await botao(page, 'Fechar').click();
@@ -217,7 +217,7 @@ test('a compra feita depois do fechamento conta no mês seguinte, e a estimativa
   // Com a farmácia, são 170 em 17 dias: 10 por dia nos 9 que faltam para fechar.
   await gravar(`${CASA}/purchases/padaria`, compra('2027-02-22', 'Padaria', -9000));
   await abrirRelatorios(page);
-  await expect(totais(page).nth(1)).toHaveText(`Despesas${reais(206000)}real ${reais(20000)}média ${reais(171250)}`);
+  await expect(totais(page).nth(1)).toHaveText(`DespesasQuanto gastamos neste mês?${reais(206000)}real ${reais(20000)}média ${reais(171250)}`);
   await expect(page.getByText('A compra no cartão conta no mês em que a fatura dela é paga.')).toBeVisible();
   await expect(grupos(page, 'Despesas').filter({ hasText: 'Estimativa' })).toHaveText(linha('Estimativa das faturas abertas', 9000, 0));
   await grupo(page, 'Estimativa das faturas abertas').click();

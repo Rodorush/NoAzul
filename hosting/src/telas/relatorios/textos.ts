@@ -12,6 +12,16 @@ export type Lado = 'receitas' | 'despesas';
 
 export const TITULO: Record<Lado | 'sobra', string> = { receitas: 'Receitas', despesas: 'Despesas', sobra: 'Sobra' };
 
+/** A pergunta que cada parte do relatório responde, embaixo do título dela. */
+export const PERGUNTA = {
+  fechamento: 'Quanto tínhamos, o que mudou e quanto fica no fim do mês?',
+  receitas: 'Quanto ganhamos neste mês?',
+  despesas: 'Quanto gastamos neste mês?',
+  sobra: 'Quanto ganhamos a mais do que gastamos neste mês?',
+  porDespesa: 'Em que gastamos?',
+  porReceita: 'De onde veio o dinheiro?',
+};
+
 const SOBRE_O_SALDO =
   'O real tem o que já aconteceu e o previsto de valor confirmado. O projetado tem também o que ainda pode mudar, como a conta de luz e a fatura sem o valor do banco.';
 
