@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { mesPorExtenso, reais } from '../src/telas/formatos.ts';
+import { mesCurto, mesPorExtenso, reais } from '../src/telas/formatos.ts';
 import { apagar, criarContaGoogle, gravar } from './emuladores.ts';
 import { cabe, entrar, test } from './pagina.ts';
 
@@ -10,7 +10,16 @@ import { cabe, entrar, test } from './pagina.ts';
  */
 
 type Json = Record<string, string | number | boolean>;
-type Fluxo = { mes: string; conta?: string; anterior: number; calculado?: boolean; linhas: [string, number, number, string][] };
+type Fluxo = {
+  mes: string;
+  conta?: string;
+  anterior: number;
+  calculado?: boolean;
+  linhas: [string, number, number, string][];
+  final: number;
+  /** De onde o saldo passa a ser projeção: o anterior ou uma das linhas. */
+  projecaoDesde?: string;
+};
 const { casa, casos } = JSON.parse(readFileSync('../casos/casa-inteira.json', 'utf8')) as {
   casa: { hoje: string } & Record<'contas' | 'cartoes' | 'ancoras' | 'compras', Json[]>;
   casos: { lancamentos: Json[]; esperado: { fluxo: Fluxo[]; conferencia: { contas: [string, number, string][]; total: number } } }[];
@@ -57,8 +66,12 @@ async function abrirOMes(page: Page, mes: string) {
   while (!(await titulo.isVisible())) await page.getByRole('button', { name: 'Próximo mês' }).click();
 }
 
-/** Confere cada linha da tabela: a descrição, a situação, o valor e o saldo. */
-async function conferirOFluxo(page: Page, { anterior, calculado, linhas: esperadas }: Fluxo) {
+/** A cor do saldo: verde ou vermelho no real, e azul ou laranja na projeção. */
+const corDe = (centavos: number, projecao: boolean) =>
+  centavos === 0 ? /^$/ : new RegExp(`^${projecao ? (centavos > 0 ? 'noAzul' : 'noLaranja') : centavos > 0 ? 'entra' : 'negativo'}$`);
+
+/** Confere cada linha da tabela: a descrição, a situação, o valor e o saldo, com a cor dele. */
+async function conferirOFluxo(page: Page, { mes, anterior, calculado, linhas: esperadas, projecaoDesde }: Fluxo) {
   const situacoes: Record<string, string> = {
     aReceber: 'a receber',
     recebido: 'recebido',
@@ -69,6 +82,9 @@ async function conferirOFluxo(page: Page, { anterior, calculado, linhas: esperad
   await expect(linhas(page)).toHaveCount(esperadas.length + 1);
   const nota = calculado ? 'calculado pelos lançamentos, sem conferência antes deste mês' : '';
   await expect(linhas(page).first()).toHaveText(`Saldo anterior${nota}${reais(anterior)}`);
+  // O fim de um mês que ainda não acabou é projeção mesmo sem previsto dentro.
+  let projecao = projecaoDesde === 'anterior' || mes > casa.hoje.slice(0, 7);
+  await expect(linhas(page).first().getByText(reais(anterior))).toHaveClass(corDe(anterior, projecao));
   for (const [i, [id, valor, saldo, coluna]] of esperadas.entries()) {
     const linha = linhas(page).nth(i + 1);
     const nome = id.startsWith('fatura-azul') ? 'Fatura Azul' : id.startsWith('fatura-verde') ? 'Fatura Verde' : id;
@@ -76,6 +92,8 @@ async function conferirOFluxo(page: Page, { anterior, calculado, linhas: esperad
     await expect(linha.getByRole('cell').nth(4)).toHaveText(situacoes[coluna]);
     await expect(linha.getByRole('cell').nth(5)).toHaveText(reais(valor));
     await expect(linha.getByRole('cell').nth(6)).toHaveText(reais(saldo));
+    projecao ||= id === projecaoDesde;
+    await expect(linha.getByRole('cell').nth(6).locator('span')).toHaveClass(corDe(saldo, projecao));
   }
 }
 
@@ -88,13 +106,22 @@ test('cada mês, no total e por conta, tem as linhas e os saldos esperados', asy
     await contas(page).filter({ hasText: fluxo.conta ? NOMES[fluxo.conta] : 'Todas' }).click();
     await abrirOMes(page, fluxo.mes);
     await conferirOFluxo(page, fluxo);
+    // O topo já traz o saldo do fim da lista, de todas e da conta escolhida.
+    const noFim = contas(page).and(page.locator('[aria-pressed=true]')).locator('.doTopo').last();
+    await expect(noFim).toHaveText(`fim de ${mesCurto(fluxo.mes)} ${reais(fluxo.final)}`);
+    await expect(noFim.locator('strong')).toHaveClass(corDe(fluxo.final, true));
   }
 });
 
-test('o topo mostra o saldo no banco de cada conta, o dia da conferência e o aviso do total, que abre o mês dele', async ({ page }) => {
+test('o topo mostra o saldo de hoje e o do fim do mês em cada conta, o dia da conferência e o aviso do total, que abre o mês dele', async ({ page }) => {
   await entrar(page, 'Ana');
   const { contas: saldos, total } = esperado.conferencia;
-  await expect(contas(page)).toHaveText([`Todas${reais(total)}`, ...saldos.map(([id, saldo]) => NOMES[id] + reais(saldo))]);
+  const final = (conta?: string) => esperado.fluxo.find((f) => f.mes === '2026-12' && f.conta === conta)?.final ?? NaN;
+  await expect(contas(page)).toHaveText([
+    `Todashoje ${reais(total)}fim de dez ${reais(final())}`,
+    ...saldos.map(([id, saldo]) => `${NOMES[id]}hoje ${reais(saldo)}fim de dez ${reais(final(id))}`),
+  ]);
+  await expect(contas(page).nth(1).locator('strong')).toHaveClass(['entra', 'noLaranja']);
   await expect(page.getByText('No banco hoje, pelo app. Conferido em 10/12.')).toBeVisible();
   await expect(contas(page).first()).toHaveAttribute('aria-pressed', 'true');
 
@@ -103,9 +130,13 @@ test('o topo mostra o saldo no banco de cada conta, o dia da conferência e o av
   const aviso = page.getByRole('button', { name: /vermelho|O fluxo de caixa/ });
   await expect(aviso).toHaveCount(1);
   await expect(aviso).toHaveText(/^O fluxo de caixa fica em -R\$\s1\.150,80 em 05\/01/);
+  // O banco ainda não está negativo: é uma projeção.
+  await expect(aviso).toHaveClass('aviso noLaranja');
   await aviso.click();
   await expect(page.getByRole('heading', { name: 'janeiro de 2027' })).toBeVisible();
   await expect(contas(page).first()).toHaveAttribute('aria-pressed', 'true');
+  // O saldo de hoje é o mesmo, e o projetado acompanha o mês à vista.
+  await expect(contas(page).first()).toHaveText(`Todashoje ${reais(total)}fim de jan ${reais(350920)}`);
   await page.getByRole('button', { name: 'Mês anterior' }).click();
   await expect(page.getByRole('heading', { name: 'dezembro de 2026' })).toBeVisible();
 });
@@ -145,9 +176,13 @@ test('a fatura mostra as compras dela e se fecha pelo botão, pelo Esc, pelo fun
   expect(page.url()).toBe('http://127.0.0.1:5000/');
 });
 
-test('o topo tem um botão por fatura a pagar, com o gasto até agora, que a abre em qualquer mês', async ({ page }) => {
+test('o topo tem um botão por fatura a pagar, com o gasto até agora e o projetado, que a abre em qualquer mês', async ({ page }) => {
   await entrar(page, 'Ana');
-  await expect(aPagar(page)).toHaveText([`Fatura Azul 28/12${reais(23000)}`, `Fatura Verde 05/01${reais(6800)}`]);
+  await expect(aPagar(page)).toHaveText([
+    `Fatura Azul 28/12até agora ${reais(23000)}ao fechar ${reais(32000)}`,
+    `Fatura Verde 05/01até agora ${reais(6800)}ao fechar ${reais(12580)}`,
+  ]);
+  await expect(aPagar(page).first().locator('strong')).toHaveClass(['negativo', 'noLaranja']);
   // A verde só tem linha em janeiro. Com uma conta escolhida, as faturas são as mesmas.
   await contas(page).filter({ hasText: 'Carteira' }).click();
   await aPagar(page).filter({ hasText: 'Verde' }).click();
@@ -238,7 +273,8 @@ test('o dia que vira com a página aberta muda o que ela mostra', async ({ page 
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(fatura).toContainText('fechada em 20/12');
   // A que fechou espera o vencimento, e a seguinte já recebe compras.
-  await expect(aPagar(page)).toHaveText([/^Fatura Azul 28\/12/, /^Fatura Verde 05\/01/, /^Fatura Azul 28\/01/]);
+  // A que fechou não tem mais projeção.
+  await expect(aPagar(page)).toHaveText([`Fatura Azul 28/12a pagar ${reais(23000)}`, /^Fatura Verde 05\/01até agora/, /^Fatura Azul 28\/01/]);
 });
 
 test('a casa vazia e o mês sem lançamento dizem isso', async ({ page }) => {
@@ -273,6 +309,13 @@ for (const largura of [1280, 1050, 1049, 360]) {
       await entrar(page, 'Ana');
       await expect(linhas(page).filter({ hasText: comprido })).toBeVisible();
       expect(await cabe(page)).toBe(true);
+      // No cartão do topo, o nome fica em cima dos dois valores, e nenhum deles se corta.
+      const [nome, hoje, noFim] = await contas(page).first().locator(':scope > span').all();
+      expect(await nome.evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+      const alturas = await Promise.all([nome, hoje, noFim].map(async (n) => (await n.boundingBox())!));
+      expect(alturas[0].y + alturas[0].height).toBeLessThanOrEqual(alturas[1].y);
+      expect(alturas[1].y + alturas[1].height).toBeLessThanOrEqual(alturas[2].y);
+      expect(alturas[2].height).toBe(alturas[1].height);
       // O quadro esconde o que passa dele, e a coluna cortada não apareceria na conta da página.
       expect(await page.locator('.quadro').evaluate((q) => q.scrollWidth <= q.clientWidth)).toBe(true);
       await foto('fluxo', true);

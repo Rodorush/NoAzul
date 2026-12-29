@@ -217,7 +217,11 @@
     <string name="lancamentos_falha_ao_conferir">O servidor recusou o saldo conferido.</string>
 
     <string name="fluxo_todas">Todas</string>
-    <string name="fluxo_fatura_a_pagar">%1$s %2$s · %3$s</string>
+    <string name="fluxo_hoje">hoje</string>
+    <string name="fluxo_fim_do_mes">fim de %1$s</string>
+    <string name="fluxo_ate_agora">até agora</string>
+    <string name="fluxo_ao_fechar">ao fechar</string>
+    <string name="fluxo_fatura_a_pagar">%1$s %2$s</string>
     <string name="fluxo_sem_conferencia">sem conferência</string>
     <string name="fluxo_saldo_anterior">Saldo anterior</string>
     <string name="fluxo_saldo_calculado">calculado pelos lançamentos, sem conferência antes deste mês</string>

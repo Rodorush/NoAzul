@@ -10,6 +10,7 @@
   --borda: light-dark(#c4c6cf, #43474e);
   --erro: light-dark(#ba1a1a, #ffb4ab);
   --verde: light-dark(#1b6e20, #81c784);
+  --laranja: light-dark(#a84300, #ffb74d);
   /* O fundo do previsto: o amarelo da planilha no que ainda pode mudar, e o azul no confirmado. O realizado não tem. */
   --pode-mudar: light-dark(#fff0b3, #4d3f00);
   --confirmado: light-dark(#d9e8ff, #163661);
@@ -197,13 +198,20 @@ small {
   color: var(--erro);
 }
 
-/* O valor que entra, e o saldo positivo. Leem-se também sobre o fundo do previsto, com contraste de pelo menos 4,5. */
+/*
+ * O valor que entra e o saldo real positivo, em verde, e a projeção, em azul ou laranja. Leem-se também sobre o fundo
+ * do previsto, com contraste de pelo menos 4,5.
+ */
 .entra {
   color: var(--verde);
 }
 
 .noAzul {
   color: var(--azul);
+}
+
+.noLaranja {
+  color: var(--laranja);
 }
 
 .numero {
@@ -257,9 +265,21 @@ small {
   background: var(--cartao);
 }
 
+.conta .nome {
+  font-weight: 600;
+}
+
+/* O que é o valor à esquerda, e ele à direita: os dois de um cartão ficam um embaixo do outro. */
+.conta .doTopo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  white-space: nowrap;
+}
+
 .conta strong {
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .fluxo .conta[aria-pressed='true'] {
@@ -574,9 +594,13 @@ small {
   border-color: var(--borda);
 }
 
-.fluxo .aviso.negativo {
+.fluxo .aviso:is(.negativo, .noLaranja) {
   border-color: currentcolor;
   color: var(--erro);
+}
+
+.fluxo .aviso.noLaranja {
+  color: var(--laranja);
 }
 
 .fluxo .daCaixa {
@@ -898,10 +922,11 @@ tbody tr {
 
   .conta {
     flex-shrink: 0;
-    max-width: 70vw;
   }
 
-  .conta span {
+  /* Só o nome se corta: os valores aparecem sempre inteiros. */
+  .conta .nome {
+    max-width: 70vw;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

@@ -1,5 +1,5 @@
 import type { Dia } from '../../regras/dias.ts';
-import type { MenorSaldo } from '../../regras/menorSaldo.ts';
+import { avisoNoVermelho, type MenorSaldo } from '../../regras/menorSaldo.ts';
 import { textoDoMenorSaldo } from './textos.ts';
 
 type Props = {
@@ -12,16 +12,14 @@ type Props = {
 };
 
 /**
- * O menor saldo do total até o fim do mês seguinte, em vermelho quando ele fica negativo. Aparece igual com uma
- * conta escolhida.
+ * O menor saldo do total até o fim do mês seguinte: em vermelho quando o do banco já é negativo, e em laranja quando
+ * ele ainda vai ficar. Aparece igual com uma conta escolhida.
  */
 export function AvisoDoMenorSaldo({ menor, noBanco, hoje, aoAbrir }: Props) {
+  const aviso = avisoNoVermelho(menor, hoje, noBanco);
+  const cor = aviso === null ? '' : aviso === 'jaEsta' || aviso === 'jaEstaEPiora' ? 'negativo' : 'noLaranja';
   return (
-    <button
-      type="button"
-      className={menor.primeiroNegativo === null ? 'aviso' : 'aviso negativo'}
-      onClick={() => aoAbrir(menor.menor.data)}
-    >
+    <button type="button" className={`aviso ${cor}`} onClick={() => aoAbrir(menor.menor.data)}>
       <span>{semQuebrarValor(textoDoMenorSaldo(menor, hoje, noBanco))}</span>
       <span aria-hidden="true">›</span>
     </button>

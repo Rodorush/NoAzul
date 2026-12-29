@@ -2,6 +2,7 @@ import { useId, useMemo } from 'react';
 import type { Gravacao, Item } from '../../casa/gravacao.ts';
 import { useHoje } from '../../casa/useHoje.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
+import { mesDe } from '../../regras/dias.ts';
 import { type FechamentoDoMes, fechamentoDoMes } from '../../regras/fechamentoDoMes.ts';
 import type { Casa, Categoria } from '../../regras/modelos.ts';
 import { type Bloco, confirmadoDe, relatorioDoMes, type Soma } from '../../regras/relatorio.ts';
@@ -69,7 +70,7 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
       <ComoFecha fechamento={fechamento} />
       <div role="group" aria-label="Totais" className="totais">
         {(['receitas', 'despesas', 'resultado'] as const).map((qual) => (
-          <Total key={qual} qual={qual} soma={relatorio[qual]} aoAbrir={() => abrir({ tipo: 'total', qual })} />
+          <Total key={qual} qual={qual} soma={relatorio[qual]} encerrado={mes < mesDe(hoje)} aoAbrir={() => abrir({ tipo: 'total', qual })} />
         ))}
       </div>
       <p className="fraco">{textoDaMedia(relatorio, hoje)}</p>
@@ -139,7 +140,7 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
         }
         return (
           <Painel key={painel.qual} titulo={TITULO[painel.qual]} ocupado={false} foraFecha aoFechar={aoFechar}>
-            <MesAMes relatorio={relatorio} soma={relatorio[painel.qual]} semBarras={painel.qual === 'resultado'} />
+            <MesAMes relatorio={relatorio} soma={relatorio[painel.qual]} saldoDesde={painel.qual === 'resultado' ? mesDe(hoje) : undefined} />
             <footer className="acoes">
               <button type="button" className="discreto" onClick={aoFechar}>
                 Fechar
@@ -192,7 +193,8 @@ function ComoFecha({ fechamento }: { fechamento: FechamentoDoMes | null }) {
                         key={COLUNAS[i]}
                         role="cell"
                         data-coluna={COLUNAS[i]}
-                        className={nome.startsWith('Saldo') ? corDoSaldo(centavos) : corDoValor(centavos)}
+                        // Só o realizado é saldo real: as outras colunas têm previsto dentro.
+                        className={nome.startsWith('Saldo') ? corDoSaldo(centavos, i > 0) : corDoValor(centavos)}
                       >
                         {reais(centavos)}
                       </td>
@@ -213,22 +215,22 @@ function ComoFecha({ fechamento }: { fechamento: FechamentoDoMes | null }) {
   );
 }
 
-/** A cor de cada total. A despesa vem somada sem o sinal, e é ele que dá a cor. */
-const COR: Record<keyof typeof TITULO, (centavos: number) => string | undefined> = {
+/** A cor de cada total. A despesa vem somada sem o sinal, e é ele que dá a cor. O resultado é projeção até o mês encerrar. */
+const COR: Record<keyof typeof TITULO, (centavos: number, encerrado: boolean) => string | undefined> = {
   receitas: corDoValor,
   despesas: (centavos) => corDoValor(0 - centavos),
-  resultado: corDoSaldo,
+  resultado: (centavos, encerrado) => corDoSaldo(centavos, !encerrado),
 };
 
 /** Um total do mês: o confirmado em destaque e, quando algo ainda pode mudar, o projetado embaixo. */
-function Total({ qual, soma, aoAbrir }: { qual: keyof typeof TITULO; soma: Soma; aoAbrir: () => void }) {
+function Total({ qual, soma, encerrado, aoAbrir }: { qual: keyof typeof TITULO; soma: Soma; encerrado: boolean; aoAbrir: () => void }) {
   const confirmado = confirmadoDe(soma);
   const detalhes = [textoProjetado(soma), textoMedia(soma.mediaCentavos)].filter((texto) => texto !== null);
   return (
     <button type="button" className="total" aria-haspopup="dialog" onClick={aoAbrir}>
       <span>{TITULO[qual]}</span>
       <small className="pergunta">{PERGUNTA[qual]}</small>
-      <strong className={COR[qual](confirmado)}>{reais(confirmado)}</strong>
+      <strong className={COR[qual](confirmado, encerrado)}>{reais(confirmado)}</strong>
       {detalhes.map((texto) => (
         <small key={texto}>{texto}</small>
       ))}

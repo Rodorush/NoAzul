@@ -17,6 +17,8 @@ private val Verde = Color(0xFF1B6E20)
 private val VerdeClaro = Color(0xFF81C784)
 private val Vermelho = Color(0xFFBA1A1A)
 private val VermelhoClaro = Color(0xFFFFB4AB)
+private val Laranja = Color(0xFFA84300)
+private val LaranjaClaro = Color(0xFFFFB74D)
 
 private val Claro = lightColorScheme(primary = Azul)
 private val Escuro = darkColorScheme(primary = AzulClaro)
@@ -57,16 +59,17 @@ fun corDoPrevisto(podeMudar: Boolean): Color = when {
  * 4,5:1 na tela, no cartão e nos dois fundos do previsto ([corDoPrevisto]).
  */
 @Composable
-fun corDoValor(centavos: Long): Color = corDoDinheiro(centavos, positivo = if (isSystemInDarkTheme()) VerdeClaro else Verde)
-
-/** A cor de um saldo: azul no positivo e vermelho no negativo, fixas como as do [corDoValor]. */
-@Composable
-fun corDoSaldo(centavos: Long): Color = corDoDinheiro(centavos, positivo = if (isSystemInDarkTheme()) AzulClaro else Azul)
-
-/** O zero fica na cor do texto em volta. */
-@Composable
-private fun corDoDinheiro(centavos: Long, positivo: Color): Color = when {
-    centavos > 0 -> positivo
+fun corDoValor(centavos: Long): Color = when {
+    centavos > 0 -> if (isSystemInDarkTheme()) VerdeClaro else Verde
     centavos < 0 -> if (isSystemInDarkTheme()) VermelhoClaro else Vermelho
+    // O zero fica na cor do texto em volta.
     else -> Color.Unspecified
+}
+
+/** A cor de um saldo: a do [corDoValor] no real, e azul no positivo e laranja no negativo da [projecao], fixas também. */
+@Composable
+fun corDoSaldo(centavos: Long, projecao: Boolean): Color = when {
+    !projecao || centavos == 0L -> corDoValor(centavos)
+    centavos > 0 -> if (isSystemInDarkTheme()) AzulClaro else Azul
+    else -> if (isSystemInDarkTheme()) LaranjaClaro else Laranja
 }

@@ -1,21 +1,26 @@
+import type { Mes } from '../../regras/dias.ts';
 import type { Relatorio, Soma } from '../../regras/relatorio.ts';
-import { corDoSaldo, mesPorExtenso, reais } from '../formatos.ts';
+import { corDoSaldo, corDoValor, mesPorExtenso, reais } from '../formatos.ts';
 import { Medida } from './Medida.tsx';
 import { textoMedia } from './textos.ts';
 
 type Props = {
   relatorio: Relatorio;
   soma: Soma;
-  /** Sem as barras, na soma que pode ser negativa em qualquer mês. */
-  semBarras?: boolean;
+  /** O mês de hoje, no resultado, que é um saldo: real no mês encerrado e projeção nos outros. Ele vai sem as barras. */
+  saldoDesde?: Mes;
 };
 
 /** Quanto a [soma] foi no mês à vista e em cada um dos anteriores, com a média. */
-export function MesAMes({ relatorio: { meses, mesesDaMedia }, soma: { porMes, mediaCentavos }, semBarras = false }: Props) {
+export function MesAMes({ relatorio: { meses, mesesDaMedia }, soma: { porMes, mediaCentavos }, saldoDesde }: Props) {
+  const semBarras = saldoDesde !== undefined;
   const maximo = Math.max(...porMes, mediaCentavos ?? 0);
   const media = textoMedia(mediaCentavos);
-  // O resultado é um saldo. Nas receitas e nas despesas, só o que vai contra o lado delas se destaca.
-  const corDoMes = (centavos: number) => (semBarras || centavos < 0 ? corDoSaldo(centavos) : undefined);
+  const corDoMes = (centavos: number, mes: Mes) => {
+    if (saldoDesde !== undefined) return corDoSaldo(centavos, mes >= saldoDesde);
+    // Nas receitas e nas despesas, só o que vai contra o lado delas se destaca.
+    return centavos < 0 ? corDoValor(centavos) : undefined;
+  };
   return (
     <>
       <h3>Mês a mês</h3>
@@ -27,7 +32,7 @@ export function MesAMes({ relatorio: { meses, mesesDaMedia }, soma: { porMes, me
               {i > 0 && porMes[i] !== 0 && mesesDaMedia.length > 0 && !mesesDaMedia.includes(mes) && <small>fora da média</small>}
             </span>
             {!semBarras && <Medida valor={porMes[i]} media={null} maximo={maximo} />}
-            <span className={`numero ${corDoMes(porMes[i]) ?? ''}`}>{reais(porMes[i])}</span>
+            <span className={`numero ${corDoMes(porMes[i], mes) ?? ''}`}>{reais(porMes[i])}</span>
           </li>
         ))}
       </ul>

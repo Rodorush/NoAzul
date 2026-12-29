@@ -30,6 +30,7 @@ import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.fluxo.LinhaDoFluxo
 import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.fluxo.SaldoDoDia
+import br.com.rodorush.noazul.fluxo.SaldoNoFim
 import br.com.rodorush.noazul.fluxo.SaldoProjetado
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.Lancamento
@@ -356,6 +357,9 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     private fun fluxo(pergunta: JSONObject): JSONObject {
         val mes = YearMonth.parse(pergunta.getString("mes"))
         val f = FluxoDoMes.de(ancoras, comFaturas, contas, mes, pergunta.textoOuNull("conta"))
+        // Em todo caso, o saldo no fim do mês, que o topo mostra, é o da última linha.
+        val noFim = f.saldoFinal?.let { SaldoNoFim(mes.atEndOfMonth(), it, f.linhas.lastOrNull()?.temPrevisto ?: f.anteriorTemPrevisto) }
+        assertEquals(noFim, FluxoDoMes.saldoNoFim(ancoras, comFaturas, contas, mes, f.conta))
         return JSONObject()
             .put("mes", "${f.mes}")
             .put("conta", f.conta)
@@ -364,6 +368,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             .put("calculado", true.takeIf { f.calculado })
             .put("linhas", JSONArray(f.linhas.map { JSONArray(listOf(deQue(it), it.valor, it.saldo, coluna(it))) }))
             .put("final", f.saldoFinal)
+            .put("projecaoDesde", if (f.anteriorTemPrevisto) "anterior" else f.linhas.firstOrNull { it.temPrevisto }?.let(::deQue))
     }
 
     private fun menor(hoje: LocalDate): JSONObject? = MenorSaldo.de(ancoras, comFaturas, contas, hoje)?.let { m ->

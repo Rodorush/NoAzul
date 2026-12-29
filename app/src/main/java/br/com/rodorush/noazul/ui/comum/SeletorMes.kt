@@ -22,6 +22,11 @@ import java.util.Locale
 /** "março de 2027". */
 internal val FORMATO_MES: DateTimeFormatter = DateTimeFormatter.ofPattern("LLLL 'de' yyyy", Locale.forLanguageTag("pt-BR"))
 
+private val FORMATO_MES_CURTO: DateTimeFormatter = DateTimeFormatter.ofPattern("LLL", Locale.forLanguageTag("pt-BR"))
+
+/** "dez". */
+internal fun mesCurto(mes: YearMonth): String = mes.format(FORMATO_MES_CURTO).removeSuffix(".")
+
 /** O mês à vista, entre as setas que levam ao anterior e ao seguinte. */
 @Composable
 internal fun SeletorMes(mes: YearMonth, onMesAnterior: () -> Unit, onProximoMes: () -> Unit) {

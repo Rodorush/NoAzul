@@ -8,7 +8,7 @@ import type { Motivo, Pendente } from '../../regras/pendente.ts';
 import { podeConfirmar, podeMudar, podeRealizar } from '../../regras/previsto.ts';
 import { deEPara } from '../../regras/transferencia.ts';
 import type { Nomes } from '../comum/opcoes.ts';
-import { corDoValor, diaEMes, diaMesEAno, reais } from '../formatos.ts';
+import { corDoSaldo, corDoValor, diaEMes, diaMesEAno, reais } from '../formatos.ts';
 
 /* Os textos do fluxo de caixa, com as palavras do app (`strings.xml`). */
 
@@ -27,6 +27,7 @@ const TEXTO_DA_COLUNA: Record<Coluna, string> = {
  * fatura, a projeção e a origem.
  * @property detalhe tudo numa linha só, como no app, para a tela estreita.
  * @property cor a classe da cor do valor. A transferência entre contas do fluxo fica na cor do texto em volta.
+ * @property corDoSaldo a classe da cor do saldo, que é uma projeção quando há previsto dentro dele.
  * @property fundo a classe do fundo da linha, no previsto. O realizado não a tem.
  * @property aRealizar se o ✓ aparece.
  * @property aConfirmar se o botão que confirma o valor aparece, ao lado do ✓.
@@ -43,6 +44,7 @@ export type LinhaNaTela = {
   valor: number;
   cor: string | undefined;
   saldo: number | null;
+  corDoSaldo: string | undefined;
   fundo: 'podeMudar' | 'confirmado' | undefined;
   ehFatura: boolean;
   aRealizar: boolean;
@@ -86,6 +88,7 @@ export function linhaNaTela(linha: LinhaDeLancamento, faturas: ReadonlyMap<strin
     valor: linha.valor,
     cor: linha.coluna === 'entreContas' ? undefined : corDoValor(linha.valor),
     saldo: linha.saldo,
+    corDoSaldo: corDoSaldo(linha.saldo ?? 0, linha.temPrevisto),
     fundo: previsto ? (incerto ? 'podeMudar' : 'confirmado') : undefined,
     ehFatura: fatura !== undefined,
     aRealizar: podeRealizar(l, fatura),
@@ -107,6 +110,11 @@ export function textoDasSugestoes(quantas: number): string {
 /** "fecha em 15/12" enquanto a fatura recebe compras, e "fechada em 15/12" depois. */
 export function textoFechamento(fatura: Fatura, hoje: Dia): string {
   return `${aberta(fatura, hoje) ? 'fecha' : 'fechada'} em ${diaEMes(fatura.fechamento)}`;
+}
+
+/** O que é o valor da [fatura] no topo: o gasto até agora, na que ainda soma as compras, ou o que falta pagar. */
+export function textoDoGasto(fatura: Fatura, hoje: Dia): string {
+  return fatura.gravada === null && aberta(fatura, hoje) ? 'até agora' : 'a pagar';
 }
 
 /** O que da fatura projetada já foi gasto: o resto do valor da linha é estimativa. */

@@ -24,6 +24,7 @@ import br.com.rodorush.noazul.fluxo.AncoraRepository
 import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.fluxo.MenorSaldo
+import br.com.rodorush.noazul.fluxo.SaldoNoFim
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
 import br.com.rodorush.noazul.lancamento.Lancamento
@@ -64,6 +65,8 @@ sealed interface EstadoLancamentos {
      *
      * @property fluxo o fluxo de caixa do [mes], no total ou na conta escolhida, com as faturas dos
      * cartões. A conta que saiu do fluxo de caixa ou foi arquivada volta ao total.
+     * @property noFim o saldo no fim do [mes] de cada conta ativa do fluxo de caixa, pelo id dela, e o do total, em `null`.
+     * Fica de fora quem não tem conferência até lá.
      * @property compras as compras no cartão da casa, de qualquer data.
      * @property faturas as faturas dos cartões, de qualquer mês, que nascem das [compras], com a projeção na
      * que está aberta hoje e nas próximas.
@@ -83,6 +86,7 @@ sealed interface EstadoLancamentos {
         val cadastros: Cadastros,
         val conferencia: Conferencia,
         val fluxo: FluxoDoMes,
+        val noFim: Map<String?, SaldoNoFim> = emptyMap(),
         val compras: List<Compra> = emptyList(),
         val faturas: List<Fatura> = emptyList(),
         val pendentes: Int = 0,
@@ -423,6 +427,9 @@ class LancamentosViewModel(
                 cadastros = Cadastros(contas = contas, cartoes = d.cartoes, categorias = categorias),
                 conferencia = Conferencia.de(l.ancoras, l.posteriores, contas, hoje()),
                 fluxo = FluxoDoMes.de(l.ancoras, todos, contas, m, escolhida?.takeIf { it in ativas }),
+                noFim = buildMap {
+                    for (conta in ativas + null) FluxoDoMes.saldoNoFim(l.ancoras, todos, contas, m, conta)?.let { put(conta, it) }
+                },
                 compras = d.compras,
                 faturas = d.faturas,
                 pendentes = n,

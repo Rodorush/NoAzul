@@ -229,7 +229,7 @@ fun RelatoriosScreen(
                         SeletorMes(r.mes, onMesAnterior, onProximoMes)
                         VisaoGeral(estado, hoje, rolagem, abrir)
                     } else {
-                        Detalhe(estado, aberto, idDoGrupo, onAbrir = { editando = it })
+                        Detalhe(estado, hoje, aberto, idDoGrupo, onAbrir = { editando = it })
                     }
                 }
             }
@@ -269,7 +269,7 @@ private fun VisaoGeral(pronto: EstadoRelatorios.Pronto, hoje: LocalDate, rolagem
     LazyColumn(Modifier.fillMaxSize(), rolagem, contentPadding = PaddingValues(bottom = 24.dp)) {
         item { ComoFecha(pronto.fechamento) }
         item { Titulo(stringResource(R.string.relatorios_no_mes)) }
-        items(Total.entries) { qual -> LinhaDoTotal(qual, r.soma(qual)) { onAbrir(qual, null) } }
+        items(Total.entries) { qual -> LinhaDoTotal(qual, r.soma(qual), encerrado = r.mes < YearMonth.from(hoje)) { onAbrir(qual, null) } }
         item {
             Text(
                 textoDaMedia(r, hoje),
@@ -383,19 +383,21 @@ private fun QuadroDoFechamento(linhas: List<LinhaDoFechamento>) {
                         .clearAndSetSemantics { contentDescription = (listOf(nome) + leitura).joinToString() },
                 ) {
                     Text(nome, style = normal, fontWeight = peso)
-                    val valor: @Composable (Long, Modifier) -> Unit = { centavos, modifier ->
-                        val cor = if (linha.ehSaldo) corDoSaldo(centavos) else corDoValor(centavos)
+                    val valor: @Composable (Int, Modifier) -> Unit = { coluna, modifier ->
+                        val centavos = linha.valores[coluna]
+                        // Só o realizado, a primeira coluna, é saldo real: as outras têm previsto dentro.
+                        val cor = if (linha.ehSaldo) corDoSaldo(centavos, projecao = coluna > 0) else corDoValor(centavos)
                         Text(Dinheiro.formatar(centavos), modifier, cor, style = estilo ?: normal, fontWeight = peso, textAlign = TextAlign.End)
                     }
                     if (estilo != null) {
                         Row(horizontalArrangement = Arrangement.spacedBy(ENTRE_AS_COLUNAS)) {
-                            for (centavos in linha.valores) valor(centavos, Modifier.weight(1f))
+                            for (coluna in colunas.indices) valor(coluna, Modifier.weight(1f))
                         }
                     } else {
-                        for ((coluna, centavos) in colunas.zip(linha.valores)) {
+                        colunas.forEachIndexed { coluna, titulo ->
                             Row(horizontalArrangement = Arrangement.spacedBy(ENTRE_AS_COLUNAS)) {
-                                Text(coluna, style = normal, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                valor(centavos, Modifier.weight(1f))
+                                Text(titulo, style = normal, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                valor(coluna, Modifier.weight(1f))
                             }
                         }
                     }
@@ -407,15 +409,19 @@ private fun QuadroDoFechamento(linhas: List<LinhaDoFechamento>) {
 
 private val ENTRE_AS_COLUNAS = 8.dp
 
-/** Um total do mês: o confirmado em destaque e, quando algo ainda pode mudar, o projetado embaixo. */
+/**
+ * Um total do mês: o confirmado em destaque e, quando algo ainda pode mudar, o projetado embaixo.
+ *
+ * @param encerrado se o mês já passou. Até lá, o resultado é uma projeção.
+ */
 @Composable
-private fun LinhaDoTotal(qual: Total, soma: Soma, onAbrir: () -> Unit) {
+private fun LinhaDoTotal(qual: Total, soma: Soma, encerrado: Boolean, onAbrir: () -> Unit) {
     val valor = soma.confirmadoCentavos
     // A despesa vem somada sem o sinal, e é ele que dá a cor.
     val cor = when (qual) {
         Total.RECEITAS -> corDoValor(valor)
         Total.DESPESAS -> corDoValor(-valor)
-        Total.RESULTADO -> corDoSaldo(valor)
+        Total.RESULTADO -> corDoSaldo(valor, projecao = !encerrado)
     }
     val detalhe = listOfNotNull(textoProjetado(soma), textoMedia(soma.mediaCentavos))
     ListItem(
@@ -462,7 +468,7 @@ private fun LazyListScope.porCategoria(
 
 /** Um total ou uma linha dele por dentro: o mês a mês e, na linha, o que cada subcategoria tem no mês à vista. */
 @Composable
-private fun Detalhe(pronto: EstadoRelatorios.Pronto, total: Total, idDoGrupo: String?, onAbrir: (String) -> Unit) {
+private fun Detalhe(pronto: EstadoRelatorios.Pronto, hoje: LocalDate, total: Total, idDoGrupo: String?, onAbrir: (String) -> Unit) {
     val r = pronto.relatorio
     val grupo = idDoGrupo?.let { id -> r.bloco(total)?.grupos?.firstOrNull { it.id == id } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -480,7 +486,7 @@ private fun Detalhe(pronto: EstadoRelatorios.Pronto, total: Total, idDoGrupo: St
             return@LazyColumn
         }
         val soma = grupo?.soma ?: r.soma(total)
-        item { MesAMes(r, soma, comBarras = total != Total.RESULTADO) }
+        item { MesAMes(r, soma, saldoDesde = YearMonth.from(hoje).takeIf { total == Total.RESULTADO }) }
         if (soma.podeMudarCentavos != 0L) {
             item {
                 Text(
@@ -538,10 +544,11 @@ private fun LazyListScope.daParte(parte: Parte, sozinha: Boolean, cadastros: Cad
 /**
  * Quanto a [soma] foi no mês à vista e em cada um dos anteriores, com a média.
  *
- * @param comBarras `false` na soma que pode ser negativa em qualquer mês.
+ * @param saldoDesde o mês de hoje, no resultado, que é um saldo: real no mês encerrado e projeção nos outros. Ele vai sem
+ * as barras. `null` nas outras somas.
  */
 @Composable
-private fun MesAMes(r: Relatorio, soma: Soma, comBarras: Boolean) {
+private fun MesAMes(r: Relatorio, soma: Soma, saldoDesde: YearMonth?) {
     val maximo = maxOf(soma.porMes.max(), soma.mediaCentavos ?: 0)
     Titulo(stringResource(R.string.relatorios_mes_a_mes))
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -552,10 +559,14 @@ private fun MesAMes(r: Relatorio, soma: Soma, comBarras: Boolean) {
                     .fillMaxWidth()
                     .semantics(mergeDescendants = true) {},
             ) {
-                // O resultado é um saldo. Nas receitas e nas despesas, só o que vai contra o lado delas se destaca.
-                val cor = if (!comBarras || valor < 0) corDoSaldo(valor) else Color.Unspecified
+                val cor = when {
+                    saldoDesde != null -> corDoSaldo(valor, projecao = mes >= saldoDesde)
+                    // Nas receitas e nas despesas, só o que vai contra o lado delas se destaca.
+                    valor < 0 -> corDoValor(valor)
+                    else -> Color.Unspecified
+                }
                 NomeEValor(mes.format(FORMATO_MES), valor, if (i == 0) FontWeight.Bold else null, cor)
-                if (comBarras) Medida(valor, null, maximo)
+                if (saldoDesde == null) Medida(valor, null, maximo)
                 if (i > 0 && valor != 0L && r.mesesDaMedia.isNotEmpty() && mes !in r.mesesDaMedia) {
                     Rotulo(stringResource(R.string.relatorios_fora_da_media))
                 }

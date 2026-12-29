@@ -14,13 +14,13 @@ import {
 import { type CasaNoDia, casaNoDia, movimentoDe } from './casaNoDia.ts';
 import { somar } from './centavos.ts';
 import { type Conferencia, conferenciaDaConta, diferenca, diferencaTotal, novaAncora, novasAncoras } from './conferencia.ts';
-import type { Dia, Mes } from './dias.ts';
+import { type Dia, fimDoMes, type Mes } from './dias.ts';
 import { enesimoUtil, feriados, proximoUtil } from './diasUteis.ts';
 import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSinal } from './dinheiro.ts';
 import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
 import { aberta, type Fatura, faturasDe, porPagar } from './faturas.ts';
 import { type Fechamento, type FechamentoDoMes, fechamentoDoMes } from './fechamentoDoMes.ts';
-import { desde, fluxoDoMes } from './fluxoDoMes.ts';
+import { desde, fluxoDoMes, type LinhaDoFluxo, saldoNoFim } from './fluxoDoMes.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
 import { avisoNoVermelho, type MenorSaldo } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from './modelos.ts';
@@ -482,16 +482,25 @@ function saldo(movimento: Movimento, { inicio, fim, conta }: PerguntaDeSaldo) {
 function fluxo(movimento: Movimento, mes: Mes, conta: string | null) {
   const f = fluxoDoMes(movimento, mes, conta);
   const inicio = desde(movimento.ancoras, movimento.contas, mes);
+  // Em todo caso, o saldo no fim do mês, que o topo mostra, é o da última linha.
+  const temPrevisto = f.linhas.at(-1)?.temPrevisto ?? f.anteriorTemPrevisto;
+  const noFim = f.saldoFinal === null ? null : { data: fimDoMes(mes), saldoCentavos: f.saldoFinal, temPrevisto };
+  expect(saldoNoFim(movimento, mes, conta)).toEqual(noFim);
+  const projetada = f.linhas.find((l) => l.temPrevisto);
+  const projecaoDesde = f.anteriorTemPrevisto ? 'anterior' : projetada && deQue(projetada);
   return {
     mes: f.mes,
     ...(f.conta !== null && { conta: f.conta }),
     ...(inicio !== null && { desde: inicio }),
     ...(f.saldoAnterior !== null && { anterior: f.saldoAnterior }),
     ...(f.calculado && { calculado: true }),
-    linhas: f.linhas.map((l) => [l.lancamento === null ? l.data : l.lancamento.id, l.valor, l.saldo, l.coluna]),
+    linhas: f.linhas.map((l) => [deQue(l), l.valor, l.saldo, l.coluna]),
     ...(f.saldoFinal !== null && { final: f.saldoFinal }),
+    ...(projecaoDesde !== undefined && { projecaoDesde }),
   };
 }
+
+const deQue = (linha: LinhaDoFluxo) => (linha.lancamento === null ? linha.data : linha.lancamento.id);
 
 function menor(m: MenorSaldo | null, hoje: Dia, noBanco: number | null) {
   if (m === null) return null;

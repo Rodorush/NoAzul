@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Gravacao, Item, Resultado } from '../../casa/gravacao.ts';
 import { useHoje } from '../../casa/useHoje.ts';
 import { baixas as baixasDe } from '../../regras/baixa.ts';
@@ -6,7 +6,7 @@ import { casaNoDia } from '../../regras/casaNoDia.ts';
 import { conferenciaDe } from '../../regras/conferencia.ts';
 import { type Dia, hojeNoAparelho, mesDe } from '../../regras/dias.ts';
 import { porPagar } from '../../regras/faturas.ts';
-import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
+import { fluxoDoMes, saldoNoFim } from '../../regras/fluxoDoMes.ts';
 import { lugaresConhecidos } from '../../regras/lugaresConhecidos.ts';
 import type { Casa, Categoria, Conta, Lancamento } from '../../regras/modelos.ts';
 import { descricaoSugerida, diaDoAviso, idDoLancamento, type Pendente } from '../../regras/pendente.ts';
@@ -64,6 +64,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
   // A conta que saiu do fluxo de caixa ou foi arquivada volta ao total.
   const conta = conferencia.contas.some((c) => c.conta.id === escolhida) ? escolhida : null;
   const fluxo = useMemo(() => fluxoDoMes(movimento, mes, conta), [movimento, mes, conta]);
+  const noFim = useCallback((id: string | null) => saldoNoFim(movimento, mes, id), [movimento, mes]);
   const nomes = useMemo(() => nomesDe(casa), [casa]);
   const linhas = useMemo(() => {
     const porId = new Map(faturas.map((f) => [f.id, f]));
@@ -188,6 +189,9 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
     <section className="tela fluxo" aria-label="Fluxo de caixa">
       <Contas
         conferencia={conferencia}
+        hoje={hoje}
+        mes={mes}
+        noFim={noFim}
         faturas={porPagar(faturas, casa.contas, hoje)}
         nomes={nomes}
         escolhida={conta}
@@ -210,6 +214,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
       <FaixaDeSugestoes sugestoes={sugestoes} gravando={gravando} aoVer={() => abrir({ tipo: 'sugestoes', fatura: null })} />
       <ListaDoMes
         fluxo={fluxo}
+        hoje={hoje}
         linhas={linhas}
         sugestoes={sugestoes}
         baixas={baixas}
