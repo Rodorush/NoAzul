@@ -163,9 +163,13 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - A baixa precisa de rede. Sem conexão, ou com o previsto já pago em outro aparelho, nada é gravado, e o app e a página avisam.
 - **Apagar:** o lançamento feito à mão ou vindo do push se apaga, e o aviso oferece Desfazer.
 - **Previsto da recorrência:** nasce das [Recorrências](#recorrências), com a marca "recorrente", e se realiza, se edita e se apaga como o lançado à mão. O botão de repetir, na barra, leva às recorrências.
-- **Lançamento do push:** vem do aviso do banco ([Lançamento pelo push](#lançamento-pelo-push)), realizado, com a marca "push". Aqui muda só a categoria: valor, data e descrição são os do aviso. Ele se apaga, com Desfazer.
+- **Lançamento do push:** vem do aviso do banco ([Lançamento pelo push](#lançamento-pelo-push)), realizado, com a marca "push". Aqui mudam só o nome do lugar e a categoria: o valor e a data são os do aviso. Ele se apaga, com Desfazer.
+- **Nome do lugar:** o banco às vezes manda um nome que não lembra o lugar. No formulário do que veio do push, compra no cartão inclusive, o campo "Nome do lugar" dá outro, que vale para tudo o que já veio e o que ainda vier dele (`sugestao/NomesDosLugares.kt` e, na página, `regras/nomesDosLugares.ts`).
+  - O nome dado aparece no fluxo de caixa, na fatura, nas sugestões, na conferência e nos relatórios. O do banco continua gravado como chegou e aparece no detalhe, como "push: JOTASILVA", para conferir com o app do banco.
+  - O campo vazio, ou com o texto do banco, tira o nome. Ele tem até 60 caracteres.
+  - O lançado à mão, o importado, a transferência e a fatura ficam com a descrição deles.
 - **Categoria sugerida:** o lançamento sem categoria, de um lugar que já teve uma, mostra a que o app sugere num botão, como "Transporte › Uber?". Um toque a grava, e sem ele nada muda. Com duas ou mais à vista, o topo da lista diz quantas são, e o toque abre a janela com o dia, a descrição, o valor e a categoria de cada uma. Elas abrem marcadas, e só as marcadas são aceitas. No formulário, o botão só preenche o campo, e o Salvar grava.
-  - O lugar é a descrição, sem diferença de acento nem de maiúscula, e sem o que os bancos põem em volta do nome: o `DL*` ou `MP*` no começo, o `* PENDING` ou o código da cobrança no fim e a palavra repetida (`sugestao/SugestaoDeCategoria.kt` e, na página, `regras/sugestaoDeCategoria.ts`).
+  - O lugar é a descrição, sem diferença de acento nem de maiúscula, e sem o que os bancos põem em volta do nome: o `DL*` ou `MP*` no começo, o `* PENDING` ou o código da cobrança no fim e a palavra repetida (`sugestao/SugestaoDeCategoria.kt` e, na página, `regras/sugestaoDeCategoria.ts`). O texto do banco e o nome que o casal deu são o mesmo lugar, e dois lugares com o mesmo nome também.
   - Valem os 5 usos mais recentes do lugar que têm categoria, somando os lançamentos e as compras no cartão. Se todos estão na mesma subcategoria, ela é a sugerida. Se estão em subcategorias diferentes da mesma categoria, só a categoria. Se estão em categorias diferentes, nada.
   - O que entra e o que sai aprendem separados. A categoria arquivada não é sugerida.
   - A transferência e a fatura ficam sem sugestão. O previsto da recorrência também, até ser realizado: a categoria dele vem da recorrência.
@@ -197,7 +201,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - A linha projetada não tem o ✓ nem o cadeado, porque a estimativa nunca é gravada. Para pagar antes de fechar, abrir a fatura, marcar Realizado e salvar: a data passa para hoje, e o valor é a soma das compras ou o do banco.
   - No dia do fechamento, a fatura volta à soma das compras, e a seguinte passa a ser a aberta.
 - **A fatura que ainda não abriu também é projetada**, se vence até o fim do mês seguinte: a média por dia vezes os dias do ciclo dela, mais as parcelas já lançadas nela.
-- **Tocar na fatura** mostra o fechamento, o vencimento, a conta de débito, a soma das compras, a projeção com a média por dia e as compras, com a parcela e a categoria de cada uma. A compra sem categoria mostra a sugerida, como no [Fluxo de caixa](#fluxo-de-caixa). Tocar numa compra a abre para editar ou apagar, com Desfazer. A compra do push tem a marca "push", e nela mudam só a categoria e o estorno.
+- **Tocar na fatura** mostra o fechamento, o vencimento, a conta de débito, a soma das compras, a projeção com a média por dia e as compras, com a parcela e a categoria de cada uma. A compra sem categoria mostra a sugerida, como no [Fluxo de caixa](#fluxo-de-caixa). Tocar numa compra a abre para editar ou apagar, com Desfazer. A compra do push tem a marca "push", e nela mudam só o [nome do lugar](#fluxo-de-caixa), a categoria e o estorno.
 - **Setas ‹ ›:** no alto da fatura, em volta do mês em que ela vence, levam à anterior e à seguinte do mesmo cartão. O mês sem compra, sem valor gravado e sem projeção se pula. Com uma mudança por salvar, elas travam.
 - **Limite:** no cartão com o limite cadastrado, a fatura diz o limite, quanto dele está usado e quanto resta. O usado é a soma de tudo o que está em fatura ainda não paga, com as parcelas dos meses seguintes e o valor do banco onde houver. A estimativa não conta, porque ainda não foi gasta.
 - **Compra estornada:** a que o aviso do banco ou a chave "Estornada", no formulário da compra, marca com o dia do estorno.
@@ -373,6 +377,7 @@ A fatura de cada cartão nasce pelo `fatura/Faturas.kt`, e a compra fica em `hou
 - **A projeção da fatura aberta e das próximas** sai do `fatura/ProjecaoDaFatura.kt` a cada leitura e muda só o valor que vai para o fluxo de caixa. O formulário e o que se grava continuam na soma das compras.
 - **A fatura gravada** fica em `transactions`, com o id `fatura-{cartão}-AAAA-MM`, do mês do vencimento, e o campo `cartao`. Ela nasce do ✓, do cadeado ou do valor do banco e toma o lugar da soma das compras. O id fixo deixa uma fatura por cartão por mês, mesmo com os dois celulares gravando.
 - **O valor da compra** é a compra inteira, negativo como a despesa, e a parcela sai da divisão pelo número de parcelas.
+- **O nome do lugar** fica à parte, em `households/{hid}/places`, um documento por lugar, com a chave que se compara (`lugar`) e o `nome`. O id é a chave em base64 de URL, para o mesmo lugar ter um nome só. A compra e o lançamento continuam com o texto do banco, que é por onde o estorno acha a compra.
 - **O estorno** é só o dia dele, no campo `estornadaEm` da compra, que mantém o valor. O app compara esse dia com o fechamento da fatura de cada parcela e decide se a risca ou se a devolve como crédito.
 
 ---
@@ -534,7 +539,7 @@ NoAzul/
 │   │   ├── fatura/               Compras no cartão, faturas e a validação da compra
 │   │   ├── recorrencia/          Recorrências, dias úteis e a geração do previsto
 │   │   ├── relatorio/            As receitas e as despesas do mês por categoria
-│   │   ├── sugestao/             A categoria sugerida e os lugares que completam a descrição
+│   │   ├── sugestao/             A categoria sugerida, o nome dos lugares e os que completam a descrição
 │   │   ├── di/                   Módulos do Koin
 │   │   └── ui/                   Telas em Compose
 │   ├── src/debug/                Demonstração: o app com uma casa inventada, só no build debug
@@ -670,7 +675,7 @@ O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar o
 
 ### Casos do app e da página
 
-O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a baixa no previsto pelo que veio do push, a categoria sugerida, os lugares já usados, o que a caixa de entrada tira do aviso, o previsto das recorrências, as recusas delas e dos cadastros, o relatório, o fechamento do mês e o que forma cada valor dele existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
+O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a baixa no previsto pelo que veio do push, a categoria sugerida, o nome dos lugares, os lugares já usados, o que a caixa de entrada tira do aviso, o previsto das recorrências, as recusas delas e dos cadastros, o relatório, o fechamento do mês e o que forma cada valor dele existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
 
 Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso traz o `nome`, os dados que faltam ou trocam os da `casa` e o `esperado`:
 
@@ -707,6 +712,8 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `salvarRecorrencia`: o documento que se `grava` e, do previsto já nascido, os que `trocam` e os que `somem`. `gravada` é a que está no servidor.
   - `nomeDoLugar`: para cada descrição, o nome que se compara e o que se mostra.
   - `sugeridas`: a categoria sugerida para os lançamentos e as compras do caso, pelo id. `sugeridaPara` pergunta por uma `descricao`, numa compra ou num lançamento com a `natureza`.
+  - `nomeDado`: para cada lançamento e cada compra, pelo id, o nome que o casal deu ao lugar, em `nomesDosLugares`, ou nenhum.
+  - `darNome`: o que se `grava` com um texto `digitado` no formulário do `item`. O `nome` nulo tira o que havia, e `longo` diz que ele não cabe.
   - `lugares`: para cada texto digitado, as linhas que aparecem. Sem a `natureza`, a linha é a compra no cartão.
   - `tocar`: o que fica nos campos do formulário depois de tocar em cada um dos lugares de `toques`, um depois do outro.
   - `avisos`: cada aviso da caixa de entrada como chegou, com o `dia`, a `descricao`, o `lancamento` que ele vira e o `expiraEm` do descartado.
@@ -781,6 +788,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
   - Só os membros leem a casa.
   - O cliente cria captura no formato do coletor e em nome de quem grava, e ninguém apaga. A captura pendente, `naoEntendida` ou `semCadastro`, o membro resolve na caixa de entrada mudando só o status e os campos do resultado. A lançada à mão aponta para o lançamento ou a compra `cap-{id}` gravado no mesmo lote. A descartada leva o motivo `descartada` e o `expiraEm` de 30 dias depois do aviso. A descartada volta a ser a pendente que era, e só a `semCadastro` volta a `nova`. O texto do aviso não muda, e a lançada não volta.
   - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que a marca do fluxo de caixa é booleana, que o cartão debita numa conta corrente do fluxo de caixa, que a subconta é um investimento dentro de uma conta corrente, que só ela recebe o cashback, que o cheque especial é um valor maior que zero numa conta corrente, o formato do banco e dos finais, que o limite do cartão é um valor maior que zero e que a subcategoria fica sob outra categoria, de primeiro nível. O nome completo da pessoa é opcional, com até 100 caracteres. O uid dela só o admin grava.
+  - Nos nomes dos lugares, o membro lê, dá, troca e tira. A regra confere que o id é a chave do lugar em base64 de URL e que o nome tem de 1 a 60 caracteres.
   - Nos lançamentos, o membro cria, altera e apaga o manual, de receita, despesa ou transferência. A transferência manual tem as duas contas, diferentes, e a conta do lado do fluxo de caixa. No importado, muda só a categoria, e só o import o grava e o remove. No que veio do push, muda só a categoria, e o membro o apaga e o recria só com o id `cap-{captura}` de uma captura da casa, que é o Desfazer. A transferência do push volta com as duas contas, diferentes. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é do fluxo de caixa, que a categoria existe e que o vínculo com a recorrência aponta para uma recorrência da casa e não muda. O lançamento que já estava numa conta que saiu do fluxo continua se alterando, sem trocar de conta. O membro grava também a fatura do cartão, com o cartão da casa, a conta e o id `fatura-{cartão}-AAAA-MM`, e só a fatura tem o cartão.
   - Nas compras no cartão, o membro lê, cria, altera e apaga a que lançou à mão. A regra confere o cartão da casa, a data, a descrição, o valor inteiro e negativo, as parcelas de 1 a 48, com pelo menos um centavo cada, que a categoria existe e que o dia do estorno, opcional, não é de antes da compra. Na compra do push, o membro muda só a categoria e o estorno e a apaga, e a recria só com o id `cap-{captura}` de uma captura da casa, que é o Desfazer.
   - Nas recorrências, o membro lê, cria e altera, e ninguém apaga. A regra confere a descrição, o valor inteiro com o sinal da natureza, que só receita e despesa se repetem, o dia no intervalo da regra, o último mês gerado no formato AAAA-MM, que a conta é do fluxo de caixa e que a categoria existe.
@@ -814,7 +822,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O aviso do menor saldo só conhece o que está no app: sem o salário e as contas do mês nas recorrências, ele conta só as saídas já lançadas e as faturas.
 - A projeção não conhece a parcelada de antes do app até ela ser lançada com as parcelas que faltam. A média segue o gasto recente: uma compra grande ou um mês atípico a puxam até sair dos 60 dias.
 - O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje. Lê também todos os lançamentos com categoria, para sugerir a de cada lugar, e os dos últimos 90 dias, para completar a descrição.
-- O lugar que cada banco escreve de um jeito, fora os formatos já tratados, conta como lugares diferentes, e cada nome aprende a sua categoria.
+- O lugar que cada banco escreve de um jeito, fora os formatos já tratados, conta como lugares diferentes, e cada nome aprende a sua categoria. Dar o mesmo nome a eles os junta.
 - A caixa de entrada não sugere categoria nem completa a descrição: o formulário dela abre com o título do aviso, e não com o nome do lugar. O que sai dela recebe a sugestão no fluxo de caixa.
 - O Pix entre contas da casa avisado por um banco só supõe que o dinheiro saiu da conta corrente que a outra pessoa tem no app. Se ele saiu de uma conta fora do app, o saldo dela fica errado: apagar a transferência e lançar a receita à mão. O Nubank não avisa o Pix enviado, e o Bradesco avisa os dois lados.
 - O Pix da casa cujos dois avisos chegam com mais de 5 min entre eles pode contar duas vezes, quando cada pessoa tem uma conta corrente só. Com mais de uma, o segundo aviso vai para a caixa de entrada.

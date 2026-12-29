@@ -144,12 +144,16 @@ export type Recorrencia = {
   valorConfirmado: boolean;
 };
 
+/** O nome que o casal deu a um lugar. O [lugar] é a chave que se compara, e não o texto do banco. */
+export type NomeDeLugar = { lugar: string; nome: string };
+
 /** O que a página lê da casa, de qualquer data, com os cadastros arquivados. */
 export type Casa = {
   pessoas: readonly Pessoa[];
   contas: readonly Conta[];
   cartoes: readonly Cartao[];
   categorias: readonly Categoria[];
+  nomesDosLugares: readonly NomeDeLugar[];
   lancamentos: readonly Lancamento[];
   compras: readonly Compra[];
   recorrencias: readonly Recorrencia[];

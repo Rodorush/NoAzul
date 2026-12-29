@@ -16,6 +16,8 @@ import br.com.rodorush.noazul.recorrencia.FalhaAoSalvar
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
 import br.com.rodorush.noazul.recorrencia.RegraDoDia
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
@@ -194,6 +196,8 @@ class RecorrenciasViewModelTest {
         override fun contas(hid: String): Flow<List<Conta>> = contas
         override fun cartoes(hid: String): Flow<List<Cartao>> = emptyFlow()
         override fun categorias(hid: String): Flow<List<Categoria>> = categorias
+        override fun nomesDosLugares(hid: String): Flow<NomesDosLugares> = error("a tela não os usa")
+        override fun darNome(hid: String, mudanca: MudancaDeNome, aoFalhar: () -> Unit) = error("a tela não o grava")
         override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit) = cadastro.id
     }
 

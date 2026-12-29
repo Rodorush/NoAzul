@@ -154,6 +154,7 @@
     <string name="lancamentos_planilha">planilha</string>
     <string name="lancamentos_recorrente">recorrente</string>
     <string name="lancamentos_do_push">push</string>
+    <string name="lancamentos_do_push_como">push: %1$s</string>
     <string name="lancamentos_recorrencias">Recorrências</string>
     <string name="lancamentos_realizar">Marcar como realizado</string>
     <string name="lancamentos_confirmar">Confirmar o valor</string>
@@ -174,6 +175,8 @@
     <string name="lancamentos_valor_exemplo">Exemplo: 1.234,56</string>
     <string name="lancamentos_data">Data</string>
     <string name="lancamentos_descricao">Descrição</string>
+    <string name="lancamentos_nome_do_lugar">Nome do lugar</string>
+    <string name="lancamentos_nome_do_lugar_dica">No aviso do banco: %1$s. O nome vale para tudo deste lugar.</string>
     <string name="lancamentos_status">Status</string>
     <string name="lancamentos_conta">Conta</string>
     <string name="lancamentos_sem_conta">Sem conta</string>
@@ -198,7 +201,6 @@
     <string name="sugestoes_instrucao">Desmarque a que não serve. Ela continua sem categoria.</string>
     <string name="sugestoes_nenhuma">Nenhuma categoria sugerida agora.</string>
     <!-- O dia e a categoria. -->
-    <string name="sugestoes_detalhe">%1$s · %2$s</string>
     <string name="sugestoes_aceitar">Aceitar selecionadas (%1$d)</string>
     <!-- O previsto e o dia dele. -->
     <string name="confirmar_mudou">Este previsto já foi pago, mudou ou foi apagado em outro aparelho. Nada foi salvo.</string>
@@ -207,8 +209,9 @@
     <string name="baixa_dada">Baixa dada em %1$s.</string>
     <string name="baixa_mudou">O previsto ou o lançamento do aviso mudou em outro aparelho. Nada foi salvo.</string>
     <string name="baixa_sem_conexao">Sem conexão, a baixa não foi dada. Ela precisa de rede, para não pagar duas vezes o mesmo previsto.</string>
-    <string name="lancamentos_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui muda só a categoria.</string>
-    <string name="compras_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui mudam só a categoria e o estorno.</string>
+    <string name="transferencia_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui muda só a categoria.</string>
+    <string name="lancamentos_veio_do_push">Veio do aviso do banco. Valor e data vêm dele, e aqui mudam só o nome do lugar e a categoria.</string>
+    <string name="compras_veio_do_push">Veio do aviso do banco. Valor e data vêm dele, e aqui mudam só o nome do lugar, a categoria e o estorno.</string>
     <string name="lancamentos_importado">Veio da planilha. Data, valor e status se corrigem nela, e aqui muda só a categoria.</string>
     <string name="lancamentos_contador">%1$d/%2$d</string>
     <string name="lancamentos_salvar">Salvar</string>
@@ -330,6 +333,7 @@
 
     <string name="lancamentos_erro_descricao_vazia">Escreva a descrição.</string>
     <string name="lancamentos_erro_descricao_longa">A descrição tem até %1$d caracteres.</string>
+    <string name="lancamentos_erro_nome_longo">O nome tem até %1$d caracteres.</string>
     <string name="lancamentos_erro_valor">Digite um valor maior que zero.</string>
     <string name="lancamentos_erro_realizado_futuro">O realizado já está no banco: a data vai até hoje.</string>
     <string name="lancamentos_erro_conta">Escolha uma conta do fluxo de caixa.</string>

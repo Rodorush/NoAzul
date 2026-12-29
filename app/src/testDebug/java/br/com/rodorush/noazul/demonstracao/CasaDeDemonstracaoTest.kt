@@ -61,7 +61,7 @@ class CasaDeDemonstracaoTest {
 
     @Test
     fun `a lista e a fatura tem categoria sugerida`() = emCadaDia { hoje, casa ->
-        val sugestao = SugestaoDeCategoria.de(casa.lancamentos, casa.compras, casa.cadastros.categorias)
+        val sugestao = SugestaoDeCategoria.de(casa.lancamentos, casa.compras, casa.cadastros.categorias, casa.cadastros.nomes)
 
         assertEquals(
             "$hoje",

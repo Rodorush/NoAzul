@@ -217,3 +217,8 @@ internal fun OpcoesValorConfirmado(confirmado: Boolean, enabled: Boolean = true,
         onEscolher = onConfirmado,
     )
 }
+
+/** Como a linha diz que veio do push: com o [textoDoBanco], quando ela mostra o nome que o casal deu ao lugar. */
+@Composable
+internal fun marcaDoPush(textoDoBanco: String?): String =
+    if (textoDoBanco == null) stringResource(R.string.lancamentos_do_push) else stringResource(R.string.lancamentos_do_push_como, textoDoBanco)

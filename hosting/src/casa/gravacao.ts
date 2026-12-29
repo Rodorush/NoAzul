@@ -23,6 +23,7 @@ import {
 } from '../regras/documento.ts';
 import type { Dia } from '../regras/dias.ts';
 import type { Ancora, Compra, Conta, Lancamento, Recorrencia } from '../regras/modelos.ts';
+import type { MudancaDeNome } from '../regras/nomesDosLugares.ts';
 import { expiraEm, type Pendente, STATUS_PENDENTES } from '../regras/pendente.ts';
 import { confirmado } from '../regras/previsto.ts';
 import { aGerar, aoSalvar, mesesGerados, ocorrencia } from '../regras/recorrencias.ts';
@@ -61,8 +62,9 @@ export type Gravacao = {
    * @param novo o item pode não existir ainda. Sem isso, o que foi apagado em outro aparelho não volta.
    * @param manterEstorno o casal não mexeu no estorno da compra, e fica o que está no servidor. O aviso do banco pode
    * tê-lo marcado agora mesmo, e nada o marcaria de novo.
+   * @param nome o nome que o casal deu ao lugar do [item], ou tirou dele. Os dois são gravados, ou nenhum.
    */
-  salvar: (item: Item, novo: boolean, manterEstorno?: boolean) => Promise<Resultado>;
+  salvar: (item: Item, novo: boolean, manterEstorno?: boolean, nome?: MudancaDeNome | null) => Promise<Resultado>;
   /**
    * Confirma o valor do [previsto]: grava só a marca ou, na fatura, a soma das compras, que a tela mostra. O que já foi
    * pago, ou está com outro valor, como em outro aparelho, fica como está.
@@ -177,7 +179,7 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
 
   return {
     novoId: () => doc(colecao('lancamentos')).id,
-    salvar: (doFormulario, novo, manterEstorno = false) =>
+    salvar: (doFormulario, novo, manterEstorno = false, mudanca = null) =>
       transacao(refDe(doFormulario), (t, gravado) => {
         if (!gravado.exists() && !novo) return 'sumiu';
         const item = manterEstorno ? comOEstornoDoServidor(doFormulario, gravado) : doFormulario;
@@ -185,6 +187,12 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
         if (origem === 'manual') t.set(gravado.ref, documentoDe(item));
         else if (item.parte === 'lancamentos') t.update(gravado.ref, { categoria: categoria ?? deleteField() });
         else t.update(gravado.ref, { categoria: categoria ?? deleteField(), estornadaEm: item.valor.estornadaEm ?? deleteField() });
+        if (mudanca !== null) {
+          const { id, lugar, nome } = mudanca;
+          const refDoLugar = doc(colecao('nomesDosLugares'), id);
+          if (nome === null) t.delete(refDoLugar);
+          else t.set(refDoLugar, { lugar, nome });
+        }
         return 'feito';
       }),
     confirmar: (previsto) =>

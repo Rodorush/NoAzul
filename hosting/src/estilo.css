@@ -1192,8 +1192,8 @@ input[aria-invalid='true'] {
   font-size: 1rem;
 }
 
-/* O nome da conta é do casal, e pode ser uma palavra comprida. */
-:is(.conteudo h2, .campo label) {
+/* O nome da conta é do casal, e o do lugar, do banco: qualquer um pode ser uma palavra comprida. */
+:is(.conteudo h2, .campo label, .campo small) {
   overflow-wrap: anywhere;
 }
 

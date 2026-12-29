@@ -84,6 +84,7 @@ import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.lancamento.podeConfirmar
 import br.com.rodorush.noazul.lancamento.podeMudar
 import br.com.rodorush.noazul.lancamento.podeRealizar
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
 import br.com.rodorush.noazul.ui.comum.BotaoBaixa
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.CampoDaConta
@@ -97,6 +98,7 @@ import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_A_FAIXA
 import br.com.rodorush.noazul.ui.comum.SeletorMes
 import br.com.rodorush.noazul.ui.comum.comSinal
 import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
+import br.com.rodorush.noazul.ui.comum.marcaDoPush
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.comum.mesCurto
 import br.com.rodorush.noazul.ui.comum.textoNoCampo
@@ -152,6 +154,7 @@ fun LancamentosRota(
         onAceitarSugestoesDasCompras = viewModel::aceitarSugestoesDasCompras,
         onApagarCompra = viewModel::apagarCompra,
         onCadastrarCategoria = viewModel::cadastrarCategoria,
+        onDarNome = viewModel::darNome,
         onVoltarAsCompras = viewModel::voltarAsCompras,
         onDesfazer = viewModel::desfazer,
         onTentarDeNovo = viewModel::tentarDeNovo,
@@ -193,6 +196,7 @@ fun LancamentosRota(
  * @param onAceitarSugestoes grava em cada lançamento a categoria que o app sugere para ele.
  * @param onAceitarSugestoesDasCompras grava em cada compra a categoria que o app sugere para ela.
  * @param onCadastrarCategoria grava a categoria cadastrada pelo formulário e devolve o id dela, ou o erro.
+ * @param onDarNome grava o nome dado, no formulário, ao lugar do que veio do push.
  * @param onVoltarAsCompras apaga o valor gravado da fatura, que volta à soma das compras.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -223,6 +227,7 @@ fun LancamentosScreen(
     onAceitarSugestoesDasCompras: (List<Compra>) -> Unit,
     onApagarCompra: (Compra) -> Unit,
     onCadastrarCategoria: (Categoria) -> NovaCategoria,
+    onDarNome: (MudancaDeNome) -> Unit,
     onVoltarAsCompras: (Fatura) -> Unit,
     onDesfazer: () -> Unit,
     onTentarDeNovo: () -> Unit,
@@ -343,6 +348,7 @@ fun LancamentosScreen(
                         fechar()
                     },
                     onFechar = fechar,
+                    nomes = pronto.cadastros.nomes,
                 )
             }
         }
@@ -380,6 +386,7 @@ fun LancamentosScreen(
                     onCadastrarCategoria,
                     fechar,
                     sugestao = pronto.sugestao,
+                    onDarNome = onDarNome,
                 )
             }
         }
@@ -422,6 +429,7 @@ fun LancamentosScreen(
                 onSalvarCompra = onSalvarCompra,
                 onApagarCompra = onApagarCompra,
                 sugestao = pronto.sugestao,
+                onDarNome = onDarNome,
             )
         }
     }
@@ -755,15 +763,16 @@ private fun ListaLancamentos(
     val recorrente = stringResource(R.string.lancamentos_recorrente)
     val incerto = stringResource(R.string.fluxo_pode_mudar)
     val confirmado = stringResource(R.string.fluxo_confirmado)
-    val doPush = stringResource(R.string.lancamentos_do_push)
     val semConta = stringResource(R.string.lancamentos_sem_conta)
     val desconhecido = stringResource(R.string.lancamentos_desconhecido)
     val dePara = stringResource(R.string.lancamentos_de_para)
     val nomes = nomesDasCategorias(pronto.cadastros.categorias)
+    val dados = pronto.cadastros.nomes
     val sugestoes = fluxo.lancamentos.mapNotNull { linha ->
         val l = linha.lancamento
         val categoria = pronto.sugestao.para(l) ?: return@mapNotNull null
-        nomes[categoria]?.let { SugestaoNaLista(l.id, l.data, l.descricao, linha.valor, categoria, it) }
+        val dado = dados.dado(l)
+        nomes[categoria]?.let { SugestaoNaLista(l.id, l.data, dado ?: l.descricao, linha.valor, categoria, it, l.descricao.takeIf { dado != null }) }
     }
     var vendoSugestoes by rememberSaveable { mutableStateOf(false) }
     val contas = nomesDasContas(pronto.cadastros.contas)
@@ -798,6 +807,8 @@ private fun ListaLancamentos(
             val livre = l.id !in aCaminho
             val fatura = faturas[l.id]?.takeIf { l.cartao != null }
             val podeMudar = podeMudar(l, fatura)
+            val dado = dados.dado(l)
+            val doPush = marcaDoPush(l.descricao.takeIf { dado != null })
             val detalhe = listOfNotNull(
                 l.data.format(FORMATO_DIA),
                 textoColuna(linha.coluna),
@@ -817,7 +828,7 @@ private fun ListaLancamentos(
             ).joinToString(" · ")
             val sugerida = pronto.sugestao.para(l)?.let { nomes[it] }
             ListItem(
-                headlineContent = { Text(l.descricao) },
+                headlineContent = { Text(dado ?: l.descricao) },
                 supportingContent = {
                     Column {
                         Text(detalhe)
@@ -1003,6 +1014,7 @@ private fun LancamentosScreenPreview() {
             onAceitarSugestoesDasCompras = {},
             onApagarCompra = {},
             onCadastrarCategoria = { NovaCategoria.Gravada("nova") },
+            onDarNome = {},
             onVoltarAsCompras = {},
             onDesfazer = {},
             onTentarDeNovo = {},

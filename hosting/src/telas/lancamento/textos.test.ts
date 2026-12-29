@@ -50,6 +50,7 @@ const nomes = nomesDe({
     { id: 't', nome: 'Transporte', mae: null, arquivada: false },
     { id: 'u', nome: 'Uber', mae: 't', arquivada: false },
   ],
+  nomesDosLugares: [],
 });
 
 describe('o lugar já usado', () => {

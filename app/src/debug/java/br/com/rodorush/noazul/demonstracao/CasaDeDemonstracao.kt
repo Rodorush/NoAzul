@@ -22,6 +22,9 @@ import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.Recorrencias
 import br.com.rodorush.noazul.recorrencia.RegraDoDia
+import br.com.rodorush.noazul.sugestao.NomeDeLugar
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
+import br.com.rodorush.noazul.sugestao.lugarDe
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
@@ -73,6 +76,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
             Categoria("saude", "Saúde"),
             Categoria("salario", "Salário"),
         ),
+        nomes = NomesDosLugares(listOf(NomeDeLugar(lugarDe("JOTASILVA"), "Lava Rápido do Jota"))),
     )
 
     /** Com o previsto já gerado até o mês seguinte, para o fluxo de caixa não pedir a geração. */
@@ -94,6 +98,8 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         compra("padaria", 1, "Padaria do Bairro", -32_50, "alimentacao"),
         compra("posto", 2, "Posto Avenida", -180_00, categoria = null),
         compra("mercado", 4, "Supermercado Boa Compra", -412_80, categoria = null),
+        // O banco manda um nome que não lembra o lugar, e o casal deu outro.
+        compra("lavagem", 5, "JOTASILVA", -70_00, "transporte"),
         compra("livraria", 6, "Livraria Página Um", -89_90, "educacao").copy(estornadaEm = hoje.minusDays(3)),
         compra("farmacia", 9, "Farmácia da Praça", -64_30, "saude", doPush = false),
         compra("mercado-anterior", 32, "Supermercado Boa Compra", -438_20, "mercado"),

@@ -21,7 +21,7 @@ const recorrencia = (id: string, resto: Partial<Recorrencia> = {}): Recorrencia 
   ...resto,
 });
 const lida = (recorrencias: Recorrencia[], aoVivo = true): CasaLida => {
-  const casa: Casa = { pessoas: [], contas: [], cartoes: [], categorias: [], lancamentos: [], compras: [], recorrencias, ancoras: [] };
+  const casa: Casa = { pessoas: [], contas: [], cartoes: [], categorias: [], nomesDosLugares: [], lancamentos: [], compras: [], recorrencias, ancoras: [] };
   return { casa, pendentes: [], aoVivo };
 };
 

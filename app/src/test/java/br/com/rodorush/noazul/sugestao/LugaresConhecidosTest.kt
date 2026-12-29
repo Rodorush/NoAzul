@@ -55,7 +55,8 @@ class LugaresConhecidosTest {
         compras,
         contas,
         listOf(cartaoNu, cartaoVelho),
-        SugestaoDeCategoria.de(lancamentos.toList(), compras, categorias),
+        SugestaoDeCategoria.de(lancamentos.toList(), compras, categorias, NomesDosLugares()),
+        NomesDosLugares(),
     )
 
     private fun despesa(nome: String, conta: String? = "nu", categoria: String? = null) =

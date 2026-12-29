@@ -213,14 +213,14 @@ test.describe('editar e apagar', () => {
     await expect(barra(page)).toBeEmpty({ timeout: 12_000 });
   });
 
-  test('no que veio do push, só a categoria muda, e o apagado volta como era', async ({ page }) => {
+  test('no que veio do push, só o nome do lugar e a categoria mudam, e o apagado volta como era', async ({ page }) => {
     const pix = { ...mercado, descricao: 'Pix recebido', valorCentavos: 7000, natureza: 'receita', origem: 'captura', captura: 'x1' };
     await gravar(`${CASA}/captures/x1`, { pacote: 'banco', texto: 'aviso' });
     await gravar(`${CASA}/transactions/cap-x1`, pix);
     await entrar(page, 'Ana');
     await abrir(page, 'Pix recebido');
-    await expect(painel(page)).toContainText('Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui muda só a categoria.');
-    for (const campo of ['Valor', 'Data', 'Descrição', 'Conta']) await expect(painel(page).getByLabel(campo)).toBeDisabled();
+    await expect(painel(page)).toContainText('Veio do aviso do banco. Valor e data vêm dele, e aqui mudam só o nome do lugar e a categoria.');
+    for (const campo of ['Valor', 'Data', 'Conta']) await expect(painel(page).getByLabel(campo)).toBeDisabled();
     await preencher(page, { Categoria: 'Casa' });
     await salvar(page);
     expect((await lancamentos())['cap-x1']).toEqual({ ...pix, categoria: 'casa' });
@@ -793,7 +793,7 @@ test.describe('a fatura', () => {
     await page.getByRole('button', { name: 'Mês anterior' }).click();
     await abrir(page, 'Fatura Azul');
     await painel(page).getByRole('button', { name: 'Farmácia' }).click();
-    await expect(painel(page)).toContainText('aqui mudam só a categoria e o estorno');
+    await expect(painel(page)).toContainText('aqui mudam só o nome do lugar, a categoria e o estorno');
     await passarOToqueDuplo(page);
     await painel(page).getByLabel('Estornada').check();
     await expect(painel(page)).toContainText(/já tinha fechado nesse dia: o crédito de R\$\s90,00 entra na que vence em 28\/12\/2026/);

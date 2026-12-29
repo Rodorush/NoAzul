@@ -741,6 +741,46 @@ describe('cartões', () => {
   });
 });
 
+describe('nomes dos lugares', () => {
+  const P = `${CASA}/places`;
+  const idDe = (lugar) => Buffer.from(lugar, 'utf8').toString('base64url');
+  const dar = (uid, lugar, resto = {}) => gravar(uid, `${P}/${idDe(lugar)}`, { lugar, nome: 'Lava Rápido', ...resto });
+
+  test('o membro lê, dá, troca e tira o nome', async () => {
+    await assertSucceeds(dar('ana', 'JOTASILVA'));
+    await assertSucceeds(dar('bia', 'JOTASILVA', { nome: 'Lava Rápido do Jota' }));
+    await assertSucceeds(getDocs(collection(db('bia'), P)));
+    await assertSucceeds(deleteDoc(doc(db('ana'), `${P}/${idDe('JOTASILVA')}`)));
+    // O que já não existe também: outro aparelho pode tê-lo tirado antes.
+    await assertSucceeds(deleteDoc(doc(db('ana'), `${P}/${idDe('JOTASILVA')}`)));
+  });
+
+  test('o id é a chave do lugar em base64 de URL, com qualquer letra e tamanho', async () => {
+    // Os três dão, no base64 comum, um "+", uma "/" e cada número de "=" no fim.
+    const chaves = ['A', 'AB', 'ABC', 'LOJA/2 >>> ???', 'CAFÉ ☕ 😀', 'ÿ~~?>', '日本', 'X'.repeat(200)];
+    assert.ok(chaves.some((c) => idDe(c).includes('-')) && chaves.some((c) => idDe(c).includes('_')));
+    for (const chave of chaves) await assertSucceeds(dar('ana', chave));
+    await assertFails(gravar('ana', `${P}/JOTASILVA`, { lugar: 'JOTASILVA', nome: 'Lava Rápido' }));
+    await assertFails(gravar('ana', `${P}/${idDe('OUTRO')}`, { lugar: 'JOTASILVA', nome: 'Lava Rápido' }));
+  });
+
+  test('o nome tem de 1 a 60 caracteres, e nenhum campo a mais', async () => {
+    await assertSucceeds(dar('ana', 'JOTASILVA', { nome: 'x'.repeat(60) }));
+    for (const nome of ['', '  ', 'x'.repeat(61), 7, null]) await assertFails(dar('ana', 'JOTASILVA', { nome }));
+    await assertFails(dar('ana', 'JOTASILVA', { categoria: 'lazer' }));
+    await assertFails(gravar('ana', `${P}/${idDe('JOTASILVA')}`, { nome: 'Lava Rápido' }));
+    await assertFails(dar('ana', 'X'.repeat(201)));
+    await assertFails(gravar('ana', `${P}/vazio`, { lugar: '', nome: 'Lava Rápido' }));
+  });
+
+  test('quem não é membro não lê, não dá nem tira', async () => {
+    await dar('ana', 'JOTASILVA');
+    await assertFails(getDocs(collection(db('caio'), P)));
+    await assertFails(dar('caio', 'OUTRO'));
+    await assertFails(deleteDoc(doc(db('caio'), `${P}/${idDe('JOTASILVA')}`)));
+  });
+});
+
 describe('categorias', () => {
   test('o membro cria a categoria e a subcategoria', async () => {
     await assertSucceeds(gravar('ana', `${CASA}/categories/saude`, { nome: 'Saúde', arquivada: false }));

@@ -51,6 +51,18 @@ service cloud.firestore {
       return /databases/$(database)/documents/households/$(hid)/$(colecao)/$(id);
     }
 
+    // O nome que o casal deu a um lugar. O id sai da chave dele, em base64 de
+    // URL, para o mesmo lugar nunca ter dois nomes. O lançamento e a compra
+    // continuam com o texto do banco.
+    function lugarValido(lugarId) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['lugar', 'nome'])
+        && d.keys().hasOnly(['lugar', 'nome'])
+        && textoAte(d.lugar, 200) && d.lugar.size() > 0
+        && lugarId == d.lugar.toUtf8().toBase64().replace('[+]', '-').replace('/', '_').replace('=', '')
+        && textoAte(d.nome, 60) && d.nome.trim().size() > 0;
+    }
+
     // Nome visível de um cadastro: não vazio e até 60 caracteres. O
     // arquivamento troca o apagar, para o histórico não perder a referência.
     function cadastroValido(d) {
@@ -390,6 +402,12 @@ service cloud.firestore {
       match /categories/{categoriaId} {
         allow read: if membro(hid);
         allow create, update: if membro(hid) && categoriaValida(hid, categoriaId);
+      }
+
+      // Nomes dos lugares: o membro lê, dá, troca e tira.
+      match /places/{lugarId} {
+        allow read, delete: if membro(hid);
+        allow create, update: if membro(hid) && lugarValido(lugarId);
       }
 
       // Lançamentos: o membro lê, cria, altera e apaga o manual. O importado

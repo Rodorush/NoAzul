@@ -24,6 +24,9 @@ import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RegraDoDia
 import br.com.rodorush.noazul.sugestao.LugarConhecido
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.sugestao.NomeDeLugar
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.ui.AncoraRepositoryFalso
 import br.com.rodorush.noazul.ui.AuthRepositoryFalso
 import br.com.rodorush.noazul.ui.CadastroRepositoryFalso
@@ -321,6 +324,28 @@ class LancamentosViewModelTest {
         cadastros.recusar = true
         viewModel.cadastrarCategoria(Categoria("", "Viagem"))
         assertEquals(AvisoLancamentos.FalhaAoCadastrar, viewModel.aviso.value)
+    }
+
+    @Test
+    fun `o nome do lugar vai para a casa, e vale na tela, na sugestao e na descricao do lancamento novo`() = runTest(despachante) {
+        val jota = NomeDeLugar("JOTASILVA", "Lava Rápido do Jota")
+        cadastros.categorias.value = listOf(Categoria("casa", "Casa"))
+        repositorio.lancamentos.value = listOf(mercado.copy(descricao = "JotaSilva", categoria = "casa", origem = Origem.CAPTURA))
+        cadastros.nomes.value = NomesDosLugares(listOf(jota))
+        observar()
+
+        val pronto = viewModel.estado.value as EstadoLancamentos.Pronto
+        assertEquals("Lava Rápido do Jota", pronto.cadastros.nomes.dado(pronto.lancamentos.single()))
+        assertEquals("casa", pronto.sugestao.paraCompra("Lava Rápido do Jota"))
+        assertEquals(listOf("Lava Rápido do Jota"), pronto.lugares.para("lava").map { it.nome })
+
+        val mudanca = MudancaDeNome("id", "JOTASILVA", "Lava Rápido")
+        viewModel.darNome(mudanca)
+        assertEquals(listOf("casa1" to mudanca), cadastros.nomesDados)
+        assertNull(viewModel.aviso.value)
+        cadastros.recusar = true
+        viewModel.darNome(mudanca.copy(nome = null))
+        assertEquals(AvisoLancamentos.FalhaAoSalvar, viewModel.aviso.value)
     }
 
     @Test

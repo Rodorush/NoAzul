@@ -14,7 +14,7 @@ import { centavosComSinalDe, paraEditarSaldo, trocarSinal } from '../../regras/d
 import type { Conta, Lancamento } from '../../regras/modelos.ts';
 import { CampoDeTexto } from '../comum/campos.tsx';
 import { type Alvo, textoSumiu } from '../comum/mensagens.ts';
-import type { Nomes } from '../comum/opcoes.ts';
+import { marcaDoPush, type Nomes } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
 import { diaEMes, reais } from '../formatos.ts';
@@ -113,9 +113,9 @@ export function PainelDaConferencia({ conta, conferencia, nomes, conferirEm, gra
               <li key={l.id} onClick={() => enviando === null && aoAbrir?.(l)}>
                 <div>
                   <button type="button" className="abrir" aria-haspopup="dialog">
-                    {l.descricao}
+                    {nomes.lugar(l) ?? l.descricao}
                   </button>
-                  <small>{diaEMes(l.data)}</small>
+                  <small>{nomes.lugar(l) === null ? diaEMes(l.data) : `${diaEMes(l.data)} · ${marcaDoPush(l, nomes)}`}</small>
                 </div>
                 <span className="numero">{reais(l.valorCentavos)}</span>
               </li>

@@ -13,7 +13,8 @@ import java.time.LocalDate
  * Um lugar que a casa já usou e a forma como o dinheiro andou nele. O valor fica de fora: ele muda de um
  * uso para o outro, e quem o digita é o casal.
  *
- * @property nome a descrição do uso mais recente do lugar, sem o que os bancos põem em volta ([nomeDoLugar]).
+ * @property nome o que o casal deu ao lugar ou, sem ele, a descrição do uso mais recente, sem o que os bancos põem em
+ * volta ([nomeDoLugar]).
  * @property natureza a do lançamento, ou `null` na compra no cartão, que não é uma natureza de lançamento.
  * @property conta id da conta ou, na transferência, da conta de onde o dinheiro sai. `null` na compra, no
  * lançamento sem conta e no da conta que não se escolhe mais.
@@ -69,6 +70,7 @@ data class LugaresConhecidos(private val lugares: List<LugarConhecido> = emptyLi
          * @param contas as contas da casa. A arquivada não se escolhe mais, e o lugar aparece sem ela.
          * @param cartoes os cartões da casa. O arquivado sai do lugar do mesmo jeito.
          * @param sugestao de onde vem a categoria de cada lugar.
+         * @param dados os nomes que o casal deu aos lugares.
          */
         fun de(
             lancamentos: List<Lancamento>,
@@ -76,7 +78,9 @@ data class LugaresConhecidos(private val lugares: List<LugarConhecido> = emptyLi
             contas: List<Conta>,
             cartoes: List<Cartao>,
             sugestao: SugestaoDeCategoria,
+            dados: NomesDosLugares,
         ): LugaresConhecidos {
+            val nomeDe = { descricao: String -> dados.dado(descricao) ?: nomeDoLugar(descricao) }
             val ativas = contas.filter { !it.arquivada }.map { it.id }.toSet()
             val doFluxo = contas.filter { !it.arquivada && it.fluxoDeCaixa }.map { it.id }.toSet()
             val caixa = SaldoProjetado.contasDoFluxo(contas)
@@ -89,25 +93,25 @@ data class LugaresConhecidos(private val lugares: List<LugarConhecido> = emptyLi
                     val lugar = if (l.natureza == Natureza.TRANSFERENCIA) {
                         val (de, para) = Transferencia.deEPara(l)
                         val vale = de in ativas && para in ativas && (de in doFluxo || para in doFluxo)
-                        LugarConhecido(nomeDoLugar(l.descricao), l.natureza, de.takeIf { vale }, para.takeIf { vale })
+                        LugarConhecido(nomeDe(l.descricao), l.natureza, de.takeIf { vale }, para.takeIf { vale })
                     } else {
                         LugarConhecido(
-                            nomeDoLugar(l.descricao),
+                            nomeDe(l.descricao),
                             l.natureza,
                             l.conta.takeIf { it in doFluxo },
                             categoria = sugestao.paraLancamento(l.descricao, l.natureza),
                         )
                     }
-                    Uso(lugarDe(l.descricao), l.data, l.id, lugar)
+                    Uso(dados.lugarNomeado(l.descricao), l.data, l.id, lugar)
                 }
             val dasCompras = compras.map { c ->
                 val lugar = LugarConhecido(
-                    nomeDoLugar(c.descricao),
+                    nomeDe(c.descricao),
                     natureza = null,
                     cartao = c.cartao.takeIf { it in cartoesAtivos },
                     categoria = sugestao.paraCompra(c.descricao),
                 )
-                Uso(lugarDe(c.descricao), c.data, c.id, lugar)
+                Uso(dados.lugarNomeado(c.descricao), c.data, c.id, lugar)
             }
             // O id desempata os do mesmo dia, para a ordem não mudar de uma leitura para a outra.
             val recentesPrimeiro = (dosLancamentos + dasCompras).sortedWith(compareByDescending<Uso> { it.data }.thenBy { it.id })

@@ -24,6 +24,7 @@ import br.com.rodorush.noazul.recorrencia.GeracaoDoPrevisto
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
 import br.com.rodorush.noazul.relatorio.ItensDoFechamento
 import br.com.rodorush.noazul.relatorio.Relatorio
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import br.com.rodorush.noazul.ui.lancamentos.AvisoLancamentos
 import br.com.rodorush.noazul.ui.lancamentos.EdicaoDeLancamentos
@@ -131,6 +132,12 @@ class RelatoriosViewModel(
         return edicao.salvarCompra(pronto.hid, compra, pronto.cadastros, pronto.compras, manterEstorno)
     }
 
+    /** Dá, troca ou tira o nome do lugar de um lançamento ou de uma compra do push. A recusa do servidor chega em [aviso]. */
+    fun darNome(mudanca: MudancaDeNome) {
+        val pronto = estado.value as? EstadoRelatorios.Pronto ?: return
+        cadastros.darNome(pronto.hid, mudanca) { edicao.avisar(AvisoLancamentos.FalhaAoSalvar) }
+    }
+
     /** Cadastra a [categoria] que falta no formulário. A recusa do servidor chega depois, em [aviso]. */
     fun cadastrarCategoria(categoria: Categoria): NovaCategoria {
         val pronto = estado.value as? EstadoRelatorios.Pronto ?: return NovaCategoria.Recusada(ErroCadastro.INDISPONIVEL)
@@ -161,15 +168,16 @@ class RelatoriosViewModel(
         }
         val contasDaCasa = cadastros.contas(hid)
         launch { geracao.manter(hid, contasDaCasa) }
-        val doCadastro = combine(contasDaCasa, cadastros.cartoes(hid), cadastros.categorias(hid)) { contas, cartoes, categorias ->
-            Cadastros(contas = contas, cartoes = cartoes, categorias = categorias)
+        val doCadastro = combine(contasDaCasa, cadastros.cartoes(hid), cadastros.categorias(hid), cadastros.nomesDosLugares(hid)) {
+                contas, cartoes, categorias, nomes ->
+            Cadastros(contas = contas, cartoes = cartoes, categorias = categorias, nomes = nomes)
         }
         val lidos = combine(repositorio.todos(hid), compras.todas(hid), ancoras.todas(hid), doCadastro) { lancamentos, lista, a, c ->
             val dia = hoje()
             val faturas = ProjecaoDaFatura.projetar(Faturas.de(lista, c.cartoes, lancamentos), lista, c.cartoes, dia)
             // A fatura ainda não gravada entra no saldo como prevista. A gravada já é um lançamento.
             val noSaldo = lancamentos + faturas.filter { it.gravada == null }.map { it.noFluxo }
-            val sugestao = SugestaoDeCategoria.de(lancamentos.filter { it.categoria != null }, lista, c.categorias);
+            val sugestao = SugestaoDeCategoria.de(lancamentos.filter { it.categoria != null }, lista, c.categorias, c.nomes);
             { m: YearMonth ->
                 val relatorio = Relatorio.de(lancamentos, faturas, c.categorias, c.contas, m, dia)
                 EstadoRelatorios.Pronto(

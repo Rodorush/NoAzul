@@ -29,6 +29,7 @@ import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.ui.comum.FORMATO_DIA
 import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
 import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
+import br.com.rodorush.noazul.ui.comum.marcaDoPush
 import br.com.rodorush.noazul.ui.theme.corDoValor
 import java.time.LocalDate
 
@@ -38,6 +39,7 @@ import java.time.LocalDate
  * @property id o do lançamento ou da compra.
  * @property categoria o id da sugerida.
  * @property nome o dela, "Transporte › Uber".
+ * @property doBanco o texto do aviso do banco, quando a [descricao] é o nome que o casal deu ao lugar.
  */
 internal data class SugestaoNaLista(
     val id: String,
@@ -46,6 +48,7 @@ internal data class SugestaoNaLista(
     val valorCentavos: Long,
     val categoria: String,
     val nome: String,
+    val doBanco: String? = null,
 )
 
 /**
@@ -110,7 +113,7 @@ private fun LinhaDaSugestao(sugestao: SugestaoNaLista, marcada: Boolean, onMarca
         Column(Modifier.weight(1f)) {
             Text(sugestao.descricao, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             Text(
-                stringResource(R.string.sugestoes_detalhe, sugestao.dia.format(FORMATO_DIA), sugestao.nome),
+                listOfNotNull(sugestao.dia.format(FORMATO_DIA), sugestao.doBanco?.let { marcaDoPush(it) }, sugestao.nome).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }

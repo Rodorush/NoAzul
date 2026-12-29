@@ -15,10 +15,14 @@ import br.com.rodorush.noazul.fluxo.ColunaDoFechamento
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RegraDoDia
 import br.com.rodorush.noazul.relatorio.LinhaDoFechamento
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.sugestao.NomeDeLugar
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.ui.AncoraRepositoryFalso
 import br.com.rodorush.noazul.ui.AuthRepositoryFalso
 import br.com.rodorush.noazul.ui.CadastroRepositoryFalso
@@ -194,6 +198,23 @@ class RelatoriosViewModelTest {
         cadastros.recusar = true
         viewModel.cadastrarCategoria(Categoria("", "Viagem"))
         assertEquals(AvisoLancamentos.FalhaAoCadastrar, viewModel.aviso.value)
+    }
+
+    @Test
+    fun `o nome do lugar vai para a casa, e a recusa vira aviso`() = runTest(despachante) {
+        val mudanca = MudancaDeNome("id", "JOTASILVA", "Lava Rápido")
+        viewModel.darNome(mudanca)
+        assertTrue(cadastros.nomesDados.isEmpty())
+        cadastros.nomes.value = NomesDosLugares(listOf(NomeDeLugar("JOTASILVA", "Lava Rápido")))
+        observar()
+        assertEquals(cadastros.nomes.value, (viewModel.estado.value as EstadoRelatorios.Pronto).cadastros.nomes)
+
+        viewModel.darNome(mudanca)
+        assertEquals(listOf("casa1" to mudanca), cadastros.nomesDados)
+        assertNull(viewModel.aviso.value)
+        cadastros.recusar = true
+        viewModel.darNome(mudanca)
+        assertEquals(AvisoLancamentos.FalhaAoSalvar, viewModel.aviso.value)
     }
 
     @Test

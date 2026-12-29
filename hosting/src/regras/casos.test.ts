@@ -33,7 +33,8 @@ import { anteriorDe, desde, ehProjecao, fluxoDoMes, type LinhaDoFluxo, saldoNoFi
 import { type GrupoDoFechamento, type ItensDoFechamento, itensDoFechamento, type LinhaDoFechamento } from './itensDoFechamento.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
 import { avisoNoVermelho, foraDoChequeEspecial, type MenorSaldo } from './menorSaldo.ts';
-import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from './modelos.ts';
+import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, NomeDeLugar, Pessoa, Recorrencia } from './modelos.ts';
+import { mudancaDeNome, nomeDado, nomeLongo, nomesPorLugar } from './nomesDosLugares.ts';
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
 import { confirmado, podeConfirmar, podeMudar } from './previsto.ts';
 import { realizado } from './realizar.ts';
@@ -53,7 +54,7 @@ import { validarCompra, validarLancamento } from './validacao.ts';
 type Json = Record<string, unknown>;
 
 const PASTA = new URL('../../../casos/', import.meta.url);
-const DA_CASA = ['hoje', 'pessoas', 'contas', 'cartoes', 'categorias', 'ancoras', 'compras', 'lancamentos'];
+const DA_CASA = ['hoje', 'pessoas', 'contas', 'cartoes', 'categorias', 'nomesDosLugares', 'ancoras', 'compras', 'lancamentos'];
 /** O lançamento, a compra, a recorrência e o cadastro das perguntas de validação e de gravação. */
 const DAS_PERGUNTAS = ['lancamento', 'compra', 'recorrencia', 'pessoa', 'conta', 'cartao', 'categoria'];
 
@@ -97,6 +98,8 @@ const cartaoDe = (c: Json) =>
 
 const categoriaDe = (c: Json) => lido<Categoria>(c, ['id'], { nome: c.id, mae: null, arquivada: false });
 
+const nomeDeLugarDe = (n: Json) => lido<NomeDeLugar>(n, ['lugar', 'nome'], {});
+
 const ancoraDe = (a: Json) => lido<Ancora>(a, ['data', 'valorCentavos'], { conta: null });
 
 const compraDe = (c: Json) =>
@@ -138,6 +141,7 @@ function ler(caso: Json) {
     contas: lista(caso, 'contas').map(contaDe),
     cartoes: lista(caso, 'cartoes').map(cartaoDe),
     categorias: lista(caso, 'categorias').map(categoriaDe),
+    nomesDosLugares: lista(caso, 'nomesDosLugares').map(nomeDeLugarDe),
     lancamentos: lista(caso, 'lancamentos').map(lancamentoDe),
     compras: lista(caso, 'compras').map(compraDe),
     // Nenhuma regra sobre a casa inteira as lê: a recorrência do caso vem nas perguntas.
@@ -291,6 +295,16 @@ function resultado(caso: Json, esperado: Json): Json {
     bancos: () => ({ ...BANCOS }),
     nomeDoLugar: (textos: Json) =>
       Object.fromEntries(Object.keys(textos).map((texto) => [texto, [lugarDe(texto), nomeDoLugar(texto)]])),
+    nomeDado: (ids: Json) => {
+      const nomes = nomesPorLugar(casa.nomesDosLugares);
+      return Object.fromEntries(Object.keys(ids).map((id) => [id, nomeDado(nomes, itemPeloId(casa, id).valor)]));
+    },
+    darNome: (perguntas: { item: string; digitado: string }[]) =>
+      perguntas.map(({ item, digitado }) => {
+        const { valor } = itemPeloId(casa, item);
+        if (nomeLongo(valor, digitado)) return { item, digitado, longo: true };
+        return { item, digitado, grava: mudancaDeNome(nomesPorLugar(casa.nomesDosLugares), valor, digitado) };
+      }),
     sugeridaPara: (perguntas: PerguntaDeSugestao[]) => perguntas.map((p) => sugeridaPara(casa, p)),
     sugeridas: (ids: Json) => Object.fromEntries(Object.keys(ids).map((id) => [id, sugeridaPeloId(casa, id)])),
     lugares: (textos: Json) => {
@@ -469,12 +483,14 @@ function sugeridaPara(casa: Casa, { descricao, natureza }: PerguntaDeSugestao) {
     : { descricao, natureza, categoria: sugerida(sugestao, { parte: 'lancamentos', valor: { ...novo, natureza } }) };
 }
 
-function sugeridaPeloId(casa: Casa, id: string): string | null {
+const sugeridaPeloId = (casa: Casa, id: string) => sugerida(sugestaoDe(casa), itemPeloId(casa, id));
+
+function itemPeloId(casa: Casa, id: string) {
   const lancamento = casa.lancamentos.find((l) => l.id === id);
-  if (lancamento) return sugerida(sugestaoDe(casa), { parte: 'lancamentos', valor: lancamento });
+  if (lancamento) return { parte: 'lancamentos', valor: lancamento } as const;
   const compra = casa.compras.find((c) => c.id === id);
   if (compra === undefined) throw new Error(`falta ${id} no caso`);
-  return sugerida(sugestaoDe(casa), { parte: 'compras', valor: compra });
+  return { parte: 'compras', valor: compra } as const;
 }
 
 type PerguntaDeToque = { campos: Json; contaInicial?: string; anterior?: Json; toques: Json[]; ficam: unknown };

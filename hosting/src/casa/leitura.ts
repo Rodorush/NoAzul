@@ -1,7 +1,7 @@
 import { Timestamp } from 'firebase/firestore';
 import { BANCOS_DO_CADASTRO } from '../regras/cadastros.ts';
 import { ehDia, ehMes } from '../regras/dias.ts';
-import type { Ancora, Cartao, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from '../regras/modelos.ts';
+import type { Ancora, Cartao, Categoria, Compra, Conta, Lancamento, NomeDeLugar, Pessoa, Recorrencia } from '../regras/modelos.ts';
 import { MOTIVOS, type Pendente, STATUS_PENDENTES } from '../regras/pendente.ts';
 
 /*
@@ -68,6 +68,13 @@ export function cartaoDe(id: string, d: Campos): Cartao | null {
 export function categoriaDe(id: string, d: Campos): Categoria | null {
   const nome = texto(d.nome);
   return nome === null ? null : { id, nome, mae: texto(d.mae), arquivada: d.arquivada === true };
+}
+
+/** O nome dado a um lugar. O id do documento só repete a chave dele. */
+export function nomeDeLugarDe(_id: string, d: Campos): NomeDeLugar | null {
+  const lugar = texto(d.lugar);
+  const nome = texto(d.nome);
+  return lugar === null || nome === null ? null : { lugar, nome };
 }
 
 export function lancamentoDe(id: string, d: Campos): Lancamento | null {

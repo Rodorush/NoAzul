@@ -1,0 +1,174 @@
+{
+  "sobre": "O nome que o casal deu a cada lugar, em \"nomesDosLugares\", pela chave que se compara. \"nomeDado\" é, pelo id de cada lançamento e de cada compra, o nome que a tela mostra no lugar do texto do banco. \"darNome\" é o que se grava com um texto digitado no formulário do item: o \"nome\" nulo tira o que havia, \"grava\" nulo é não gravar nada, e \"longo\" diz que ele não cabe.",
+  "casa": {
+    "hoje": "2026-12-16",
+    "contas": [{ "id": "nu", "tipo": "caixa" }],
+    "cartoes": [{ "id": "visa", "nome": "Visa", "contaDebito": "nu", "diaFechamento": 20, "diaVencimento": 28 }],
+    "categorias": [{ "id": "carro" }, { "id": "lavagem", "mae": "carro" }, { "id": "combustivel", "mae": "carro" }, { "id": "lazer" }],
+    "nomesDosLugares": [
+      { "lugar": "JOTASILVA", "nome": "Lava Rápido do Jota" },
+      { "lugar": "POSTO 12", "nome": "Posto da Praça" },
+      { "lugar": "POSTO 15", "nome": "Posto da Praça" }
+    ]
+  },
+  "casos": [
+    {
+      "nome": "o nome aparece em tudo o que veio do push do lugar, com qualquer enfeite do banco",
+      "compras": [
+        { "id": "do push", "cartao": "visa", "descricao": "JotaSilva", "data": "2026-12-01", "valorCentavos": -5000, "origem": "captura" },
+        { "id": "com enfeite", "cartao": "visa", "descricao": "DL*Jotasilva X4AB7", "data": "2026-12-08", "valorCentavos": -5000, "origem": "captura" },
+        { "id": "à mão", "cartao": "visa", "descricao": "JotaSilva", "data": "2026-12-08", "valorCentavos": -5000 },
+        { "id": "sem nome", "cartao": "visa", "descricao": "Posto 18", "data": "2026-12-08", "valorCentavos": -5000, "origem": "captura" }
+      ],
+      "lancamentos": [
+        { "id": "débito", "descricao": "JOTASILVA", "data": "2026-12-02", "valorCentavos": -5000, "status": "realizado", "origem": "captura" },
+        { "id": "recebido", "descricao": "JOTASILVA", "data": "2026-12-02", "valorCentavos": 5000, "status": "realizado", "origem": "captura" },
+        { "id": "entre contas", "descricao": "JOTASILVA", "data": "2026-12-02", "valorCentavos": -5000, "status": "realizado", "natureza": "transferencia", "origem": "captura" },
+        { "id": "da planilha", "descricao": "JOTASILVA", "data": "2026-12-02", "valorCentavos": -5000, "status": "realizado", "origem": "import" }
+      ],
+      "esperado": {
+        "nomeDado": {
+          "do push": "Lava Rápido do Jota",
+          "com enfeite": "Lava Rápido do Jota",
+          "à mão": null,
+          "sem nome": null,
+          "débito": "Lava Rápido do Jota",
+          "recebido": "Lava Rápido do Jota",
+          "entre contas": null,
+          "da planilha": null
+        }
+      }
+    },
+    {
+      "nome": "o vazio e o texto do banco tiram o nome, e o igual ao que já é não grava nada",
+      "compras": [
+        { "id": "nomeada", "cartao": "visa", "descricao": "JotaSilva", "data": "2026-12-01", "valorCentavos": -5000, "origem": "captura" },
+        { "id": "padaria", "cartao": "visa", "descricao": "Padaria ", "data": "2026-12-01", "valorCentavos": -5000, "origem": "captura" }
+      ],
+      "esperado": {
+        "darNome": [
+          { "item": "nomeada", "digitado": " Lava Rápido ", "grava": { "id": "Sk9UQVNJTFZB", "lugar": "JOTASILVA", "nome": "Lava Rápido" } },
+          { "item": "nomeada", "digitado": "Lava Rápido do Jota", "grava": null },
+          { "item": "nomeada", "digitado": "", "grava": { "id": "Sk9UQVNJTFZB", "lugar": "JOTASILVA", "nome": null } },
+          { "item": "nomeada", "digitado": "JotaSilva", "grava": { "id": "Sk9UQVNJTFZB", "lugar": "JOTASILVA", "nome": null } },
+          { "item": "nomeada", "digitado": "Jotasilva", "grava": { "id": "Sk9UQVNJTFZB", "lugar": "JOTASILVA", "nome": "Jotasilva" } },
+          { "item": "padaria", "digitado": "Padaria", "grava": null },
+          { "item": "padaria", "digitado": "  ", "grava": null },
+          { "item": "padaria", "digitado": "Padaria da Esquina", "grava": { "id": "UEFEQVJJQQ", "lugar": "PADARIA", "nome": "Padaria da Esquina" } }
+        ]
+      }
+    },
+    {
+      "nome": "o id é a chave em base64 de URL, sem o que o Firestore não aceita",
+      "compras": [
+        { "id": "maior", "cartao": "visa", "descricao": "Bar ?>>", "data": "2026-12-01", "valorCentavos": -5000, "origem": "captura" },
+        { "id": "outra escrita", "cartao": "visa", "descricao": "Café 日本?>~", "data": "2026-12-01", "valorCentavos": -5000, "origem": "captura" }
+      ],
+      "esperado": {
+        "darNome": [
+          { "item": "maior", "digitado": "Bar", "grava": { "id": "QkFSID8-Pg", "lugar": "BAR ?>>", "nome": "Bar" } },
+          { "item": "outra escrita", "digitado": "Café", "grava": { "id": "Q0FGRSDml6XmnKw_Pn4", "lugar": "CAFE 日本?>~", "nome": "Café" } }
+        ]
+      }
+    },
+    {
+      "nome": "o nome tem até 60 caracteres, e o texto do banco, que pode ser maior, não conta",
+      "compras": [
+        {
+          "id": "comprida",
+          "cartao": "visa",
+          "descricao": "Uma loja com um nome bem mais comprido do que os que cabem no campo",
+          "data": "2026-12-01",
+          "valorCentavos": -5000,
+          "origem": "captura"
+        }
+      ],
+      "esperado": {
+        "darNome": [
+          { "item": "comprida", "digitado": "Uma loja com um nome bem mais comprido do que os que cabem no campo", "grava": null },
+          { "item": "comprida", "digitado": "Uma loja com um nome bem mais comprido do que os que cabem aqui", "longo": true }
+        ]
+      }
+    },
+    {
+      "nome": "o texto do banco e o nome dado são o mesmo lugar na sugestão, e dois lugares com o mesmo nome aprendem juntos",
+      "compras": [
+        { "id": "lavagem paga", "cartao": "visa", "descricao": "JotaSilva", "data": "2026-12-01", "valorCentavos": -5000, "origem": "captura", "categoria": "lavagem" },
+        { "id": "lavagem nova", "cartao": "visa", "descricao": "JotaSilva", "data": "2026-12-08", "valorCentavos": -5000, "origem": "captura" },
+        { "id": "lavagem à mão", "cartao": "visa", "descricao": "lava rapido do JOTA", "data": "2026-12-09", "valorCentavos": -5000 },
+        { "id": "posto 12", "cartao": "visa", "descricao": "Posto 12", "data": "2026-12-02", "valorCentavos": -9000, "origem": "captura", "categoria": "combustivel" },
+        { "id": "posto 15", "cartao": "visa", "descricao": "Posto 15", "data": "2026-12-10", "valorCentavos": -9000, "origem": "captura" },
+        { "id": "posto 18", "cartao": "visa", "descricao": "Posto 18", "data": "2026-12-10", "valorCentavos": -9000, "origem": "captura" }
+      ],
+      "lancamentos": [
+        { "id": "posto à mão", "descricao": "Posto da Praça", "data": "2026-12-11", "valorCentavos": -9000, "status": "realizado" },
+        { "id": "troco do posto", "descricao": "Posto da Praça", "data": "2026-12-11", "valorCentavos": 500, "status": "realizado" }
+      ],
+      "esperado": {
+        "sugeridas": {
+          "lavagem nova": "lavagem",
+          "lavagem à mão": "lavagem",
+          "posto 15": "combustivel",
+          "posto 18": null,
+          "posto à mão": "combustivel",
+          "troco do posto": null
+        },
+        "sugeridaPara": [
+          { "descricao": "JOTASILVA", "natureza": "despesa", "categoria": "lavagem" },
+          { "descricao": "Lava Rápido do Jota", "categoria": "lavagem" }
+        ]
+      }
+    },
+    {
+      "nome": "o que se lançou à mão com o nome dado ensina o que vem do push, e também o contradiz",
+      "compras": [
+        { "id": "à mão", "cartao": "visa", "descricao": "Lava Rápido do Jota", "data": "2026-12-01", "valorCentavos": -5000, "categoria": "lavagem" },
+        { "id": "do push", "cartao": "visa", "descricao": "JotaSilva", "data": "2026-12-08", "valorCentavos": -5000, "origem": "captura" },
+        { "id": "posto à mão", "cartao": "visa", "descricao": "Posto da Praça", "data": "2026-12-01", "valorCentavos": -5000, "categoria": "lazer" },
+        { "id": "posto do push", "cartao": "visa", "descricao": "Posto 12", "data": "2026-12-02", "valorCentavos": -5000, "origem": "captura", "categoria": "combustivel" },
+        { "id": "posto novo", "cartao": "visa", "descricao": "Posto 12", "data": "2026-12-08", "valorCentavos": -5000, "origem": "captura" }
+      ],
+      "esperado": { "sugeridas": { "do push": "lavagem", "posto novo": null } }
+    },
+    {
+      "nome": "o nome de um lugar que é o texto do banco de outro não junta os dois",
+      "nomesDosLugares": [
+        { "lugar": "ALFA", "nome": "Beta" },
+        { "lugar": "BETA", "nome": "Gama" }
+      ],
+      "compras": [
+        { "id": "alfa paga", "cartao": "visa", "descricao": "Alfa", "data": "2026-12-01", "valorCentavos": -5000, "origem": "captura", "categoria": "lazer" },
+        { "id": "alfa nova", "cartao": "visa", "descricao": "Alfa", "data": "2026-12-08", "valorCentavos": -5000, "origem": "captura" },
+        { "id": "beta paga", "cartao": "visa", "descricao": "Beta", "data": "2026-12-01", "valorCentavos": -5000, "origem": "captura", "categoria": "combustivel" },
+        { "id": "beta nova", "cartao": "visa", "descricao": "Beta", "data": "2026-12-08", "valorCentavos": -5000, "origem": "captura" },
+        { "id": "gama à mão", "cartao": "visa", "descricao": "Gama", "data": "2026-12-08", "valorCentavos": -5000 }
+      ],
+      "esperado": {
+        "nomeDado": { "alfa nova": "Beta", "beta nova": "Gama" },
+        "sugeridas": { "alfa nova": "lazer", "beta nova": "combustivel", "gama à mão": "combustivel" }
+      }
+    },
+    {
+      "nome": "a descrição do lançamento novo se completa com o nome dado, e as formas do lugar se juntam nele",
+      "compras": [
+        { "id": "c1", "cartao": "visa", "descricao": "JotaSilva", "data": "2026-12-10", "valorCentavos": -5000, "origem": "captura", "categoria": "lavagem" },
+        { "id": "p1", "cartao": "visa", "descricao": "Posto 12", "data": "2026-12-04", "valorCentavos": -9000, "origem": "captura" },
+        { "id": "p2", "cartao": "visa", "descricao": "POSTO 15", "data": "2026-12-03", "valorCentavos": -9000, "origem": "captura" }
+      ],
+      "lancamentos": [
+        { "id": "l1", "descricao": "JOTASILVA", "data": "2026-12-12", "valorCentavos": -5000, "status": "realizado", "origem": "captura", "conta": "nu" },
+        { "id": "l2", "descricao": "Lava Rápido do Jota", "data": "2026-12-05", "valorCentavos": -5000, "status": "realizado", "conta": "nu" }
+      ],
+      "esperado": {
+        "lugares": {
+          "lava": [
+            { "nome": "Lava Rápido do Jota", "natureza": "despesa", "conta": "nu", "categoria": "lavagem" },
+            { "nome": "Lava Rápido do Jota", "cartao": "visa", "categoria": "lavagem" }
+          ],
+          "jotas": [],
+          "posto": [{ "nome": "Posto da Praça", "cartao": "visa" }]
+        }
+      }
+    }
+  ]
+}

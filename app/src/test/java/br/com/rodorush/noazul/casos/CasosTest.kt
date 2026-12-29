@@ -63,6 +63,8 @@ import br.com.rodorush.noazul.relatorio.Soma
 import br.com.rodorush.noazul.sugestao.CamposDoLugar
 import br.com.rodorush.noazul.sugestao.LugarConhecido
 import br.com.rodorush.noazul.sugestao.LugaresConhecidos
+import br.com.rodorush.noazul.sugestao.NomeDeLugar
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import br.com.rodorush.noazul.sugestao.lugarDe
 import br.com.rodorush.noazul.sugestao.nomeDoLugar
@@ -179,6 +181,8 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "nomeDoLugar" -> JSONObject().apply {
             for (texto in campos(esperado as JSONObject)) put(texto, JSONArray(listOf(lugarDe(texto), nomeDoLugar(texto))))
         }
+        "nomeDado" -> JSONObject().apply { for (id in campos(esperado as JSONObject)) put(id, nomeDado(id) ?: JSONObject.NULL) }
+        "darNome" -> JSONArray(objetos(esperado as JSONArray).map(::darNome))
         "sugeridaPara" -> JSONArray(objetos(esperado as JSONArray).map(::sugeridaPara))
         "sugeridas" -> JSONObject().apply { for (id in campos(esperado as JSONObject)) put(id, sugerida(id) ?: JSONObject.NULL) }
         "lugares" -> JSONObject().apply {
@@ -223,7 +227,11 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
 
     private val lancamentos = objetos(caso.optJSONArray("lancamentos") ?: JSONArray()).map(::lancamento)
 
-    private val cadastros = Cadastros(pessoas, contas, cartoes, categorias)
+    private val nomesDosLugares = NomesDosLugares(
+        lista("nomesDosLugares", "lugar", "nome") { NomeDeLugar(it.getString("lugar"), it.getString("nome")) },
+    )
+
+    private val cadastros = Cadastros(pessoas, contas, cartoes, categorias, nomesDosLugares)
 
     private fun pessoa(json: JSONObject): Pessoa {
         soComOsCampos(json, setOf("id", "nome", "nomeCompleto", "entrouNoApp", "arquivada"))
@@ -797,7 +805,22 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             .put("expiraEm", "${p.expiraEm}")
     }
 
-    private val sugestao get() = SugestaoDeCategoria.de(lancamentos, compras, categorias)
+    private val sugestao get() = SugestaoDeCategoria.de(lancamentos, compras, categorias, nomesDosLugares)
+
+    private fun nomeDado(id: String): String? {
+        lancamentos.firstOrNull { it.id == id }?.let { return nomesDosLugares.dado(it) }
+        return nomesDosLugares.dado(compras.first { it.id == id })
+    }
+
+    private fun darNome(pergunta: JSONObject): JSONObject {
+        val descricao = compras.first { it.id == pergunta.getString("item") }.descricao
+        val digitado = pergunta.getString("digitado")
+        val obtido = copia(pergunta, "item", "digitado")
+        if (NomesDosLugares.longo(descricao, digitado)) return obtido.put("longo", true)
+        val mudanca = nomesDosLugares.mudanca(descricao, digitado) ?: return obtido.put("grava", JSONObject.NULL)
+        val grava = JSONObject().put("id", mudanca.id).put("lugar", mudanca.lugar).put("nome", mudanca.nome ?: JSONObject.NULL)
+        return obtido.put("grava", grava)
+    }
 
     /** Sem a "natureza", a pergunta é pela compra no cartão. */
     private fun sugeridaPara(pergunta: JSONObject): JSONObject {
@@ -817,7 +840,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         get() {
             val desde = requireNotNull(hoje) { "falta o hoje" }.minusDays(LugaresConhecidos.JANELA_DIAS)
             val lidos = lancamentos.filter { it.categoria != null || it.data.isAfter(desde) }
-            return LugaresConhecidos.de(lidos, compras, contas, cartoes, sugestao)
+            return LugaresConhecidos.de(lidos, compras, contas, cartoes, sugestao, nomesDosLugares)
         }
 
     private fun lugar(l: LugarConhecido) = JSONObject()
@@ -881,7 +904,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         }
 
     companion object {
-        private val DA_CASA = setOf("hoje", "pessoas", "contas", "cartoes", "categorias", "ancoras", "compras", "lancamentos")
+        private val DA_CASA = setOf("hoje", "pessoas", "contas", "cartoes", "categorias", "nomesDosLugares", "ancoras", "compras", "lancamentos")
 
         private val CAMPOS_DA_CONTA = setOf(
             "id", "nome", "tipo", "titular", "banco", "fluxoDeCaixa", "arquivada", "mae", "recebeCashback", "chequeEspecialCentavos",

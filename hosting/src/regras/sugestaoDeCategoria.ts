@@ -26,18 +26,21 @@ type Uso = { chave: string; data: string; id: string; categoria: Categoria };
  * - Com eles em categorias diferentes, nada.
  *
  * O lugar é a descrição, sem o que os bancos acrescentam ([lugarDe]). O dinheiro que entra e o que sai aprendem
- * separados. A compra no cartão e a despesa na conta aprendem juntas, porque o mesmo lugar aparece nas duas. A
- * subcategoria arquivada dá lugar à categoria dela, e a categoria arquivada não é sugerida.
+ * separados. A compra no cartão e a despesa na conta aprendem juntas, porque o mesmo lugar aparece nas duas. O texto
+ * do banco e o nome que o casal deu são o mesmo lugar, e dois lugares com o mesmo nome também. A subcategoria
+ * arquivada dá lugar à categoria dela, e a categoria arquivada não é sugerida.
  */
-export function sugestaoDe({ lancamentos, compras, categorias }: Pick<Casa, 'lancamentos' | 'compras' | 'categorias'>): Sugestao {
+export function sugestaoDe(casa: Pick<Casa, 'lancamentos' | 'compras' | 'categorias' | 'nomesDosLugares'>): Sugestao {
+  const { lancamentos, compras, categorias, nomesDosLugares } = casa;
   const porId = new Map(categorias.map((c) => [c.id, c]));
+  const nomeado = lugarNomeado(nomesDosLugares);
   const uso = (chave: string, { data, id, categoria }: Lancamento | Compra): Uso[] => {
     const usada = porId.get(categoria ?? '');
     return usada === undefined ? [] : [{ chave, data, id, categoria: usada }];
   };
   const usos = [
-    ...lancamentos.filter(temSugestao).flatMap((l) => uso(chaveDe(l.descricao, l.natureza === 'receita'), l)),
-    ...compras.flatMap((c) => uso(chaveDe(c.descricao, false), c)),
+    ...lancamentos.filter(temSugestao).flatMap((l) => uso(chaveDe(nomeado(l.descricao), l.natureza === 'receita'), l)),
+    ...compras.flatMap((c) => uso(chaveDe(nomeado(c.descricao), false), c)),
   ];
   const porLugar = new Map<string, Categoria[]>();
   for (const { chave, categoria } of usos.sort(recentesPrimeiro)) {
@@ -49,7 +52,25 @@ export function sugestaoDe({ lancamentos, compras, categorias }: Pick<Casa, 'lan
     const comum = nivelComum(usadas, porId);
     if (comum !== null) sugestao.set(chave, comum.id);
   }
-  return sugestao;
+  // Quem pergunta tem só o texto do banco: a chave dele responde pelo nome.
+  const comOBanco = new Map(sugestao);
+  for (const { lugar, nome } of nomesDosLugares) {
+    for (const entrada of [true, false]) {
+      const doNome = sugestao.get(chaveDe(lugarDe(nome), entrada));
+      if (doNome === undefined) comOBanco.delete(chaveDe(lugar, entrada));
+      else comOBanco.set(chaveDe(lugar, entrada), doNome);
+    }
+  }
+  return comOBanco;
+}
+
+/** O lugar de uma descrição, já pelo nome que o casal deu a ele em [nomes]: o texto do banco e o nome dão o mesmo. */
+export function lugarNomeado(nomes: Casa['nomesDosLugares']): (descricao: string) => string {
+  const porLugar = new Map(nomes.map(({ lugar, nome }) => [lugar, lugarDe(nome)]));
+  return (descricao) => {
+    const lugar = lugarDe(descricao);
+    return porLugar.get(lugar) ?? lugar;
+  };
 }
 
 /**
@@ -59,10 +80,10 @@ export function sugestaoDe({ lancamentos, compras, categorias }: Pick<Casa, 'lan
  */
 export function sugerida(sugestao: Sugestao, item: ASugerir): string | null {
   if (item.valor.categoria !== null) return null;
-  if (item.parte === 'compras') return sugestao.get(chaveDe(item.valor.descricao, false)) ?? null;
+  if (item.parte === 'compras') return sugestao.get(chaveDe(lugarDe(item.valor.descricao), false)) ?? null;
   const { descricao, natureza, recorrencia, status } = item.valor;
   if (!temSugestao({ natureza }) || (recorrencia !== null && status === 'previsto')) return null;
-  return sugestao.get(chaveDe(descricao, natureza === 'receita')) ?? null;
+  return sugestao.get(chaveDe(lugarDe(descricao), natureza === 'receita')) ?? null;
 }
 
 /** O mais recente antes. O id desempata os do mesmo dia, para a ordem não mudar de uma leitura para a outra. */
@@ -73,7 +94,7 @@ export function recentesPrimeiro(a: { data: string; id: string }, b: { data: str
 
 const temSugestao = ({ natureza }: Pick<Lancamento, 'natureza'>) => natureza === 'receita' || natureza === 'despesa';
 
-const chaveDe = (descricao: string, entrada: boolean) => (entrada ? '+' : '-') + lugarDe(descricao);
+const chaveDe = (lugar: string, entrada: boolean) => (entrada ? '+' : '-') + lugar;
 
 /** A categoria ativa mais funda em que cabem todas as [usadas], ou `null` se elas não têm uma em comum. */
 function nivelComum(usadas: readonly Categoria[], porId: ReadonlyMap<string, Categoria>): Categoria | null {

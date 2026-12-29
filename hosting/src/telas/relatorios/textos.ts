@@ -4,7 +4,7 @@ import type { Fatura } from '../../regras/faturas.ts';
 import type { ItemDoFechamento, LinhaDoFechamento } from '../../regras/itensDoFechamento.ts';
 import type { Categoria } from '../../regras/modelos.ts';
 import type { Grupo, ItemDoRelatorio, Relatorio, Soma } from '../../regras/relatorio.ts';
-import type { Nomes } from '../comum/opcoes.ts';
+import { marcaDoPush, type Nomes } from '../comum/opcoes.ts';
 import { TEXTO_DA_CONFERENCIA, textoDaConta, textoDoItem } from '../fluxo/textos.ts';
 import { diaEMes, diaMesEAno, mesPorExtenso, reais } from '../formatos.ts';
 
@@ -231,7 +231,7 @@ export function itemNaTela(item: ItemDoRelatorio, nomes: Nomes, noQuadro = false
       detalhe: juntas(
         dia,
         item.podeMudar && 'pode mudar',
-        compra.origem === 'captura' && 'push',
+        marcaDoPush(compra, nomes),
         noQuadro ? nomes.categoria(compra.categoria) : `fatura ${item.fatura.cartao.nome} de ${diaEMes(item.fatura.noFluxo.data)}`,
       ),
       valorCentavos,
@@ -248,13 +248,13 @@ export function itemNaTela(item: ItemDoRelatorio, nomes: Nomes, noQuadro = false
     chave: l.id,
     // A fatura se abre no fluxo de caixa.
     id: l.natureza === 'fatura' ? null : l.id,
-    nome: l.descricao,
+    nome: nomes.lugar(l) ?? l.descricao,
     detalhe: juntas(
       dia,
       previsto && 'previsto',
       certeza,
       l.origem === 'import' && 'planilha',
-      l.origem === 'captura' && 'push',
+      marcaDoPush(l, nomes),
       l.recorrencia !== null && 'recorrente',
       noQuadro && nomes.categoria(l.categoria),
       textoDaConta(l, nomes),

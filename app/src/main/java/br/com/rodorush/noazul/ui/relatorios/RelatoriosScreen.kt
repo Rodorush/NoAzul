@@ -73,12 +73,15 @@ import br.com.rodorush.noazul.relatorio.ItemDoRelatorio
 import br.com.rodorush.noazul.relatorio.Parte
 import br.com.rodorush.noazul.relatorio.Relatorio
 import br.com.rodorush.noazul.relatorio.Soma
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.ui.comum.FORMATO_DIA
 import br.com.rodorush.noazul.ui.comum.FORMATO_MES
 import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
 import br.com.rodorush.noazul.ui.comum.Mensagem
 import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.SeletorMes
+import br.com.rodorush.noazul.ui.comum.marcaDoPush
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.lancamentos.AvisoLancamentos
 import br.com.rodorush.noazul.ui.lancamentos.DialogoLancamento
@@ -123,6 +126,7 @@ fun RelatoriosRota(onVoltar: () -> Unit, viewModel: RelatoriosViewModel = koinVi
         onApagar = viewModel::apagar,
         onApagarCompra = viewModel::apagarCompra,
         onCadastrarCategoria = viewModel::cadastrarCategoria,
+        onDarNome = viewModel::darNome,
         onDesfazer = viewModel::desfazer,
         onTentarDeNovo = viewModel::tentarDeNovo,
         onAvisoVisto = viewModel::avisoVisto,
@@ -138,6 +142,7 @@ fun RelatoriosRota(onVoltar: () -> Unit, viewModel: RelatoriosViewModel = koinVi
  * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
  * @param onSalvarCompra grava a compra e devolve o erro, ou `null`. O `true` mantém o estorno que está no servidor.
  * @param onCadastrarCategoria grava a categoria cadastrada pelo formulário e devolve o id dela, ou o erro.
+ * @param onDarNome grava o nome dado, no formulário, ao lugar do que veio do push.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -153,6 +158,7 @@ fun RelatoriosScreen(
     onApagar: (Lancamento) -> Unit,
     onApagarCompra: (Compra) -> Unit,
     onCadastrarCategoria: (Categoria) -> NovaCategoria,
+    onDarNome: (MudancaDeNome) -> Unit,
     onDesfazer: () -> Unit,
     onTentarDeNovo: () -> Unit,
     onAvisoVisto: () -> Unit,
@@ -270,6 +276,7 @@ fun RelatoriosScreen(
                 onSalvarCompra = onSalvarCompra,
                 onApagarCompra = onApagarCompra,
                 sugestao = pronto.sugestao,
+                onDarNome = onDarNome,
             )
         }
     }
@@ -446,7 +453,7 @@ internal fun Item(item: ItemDoRelatorio, centavos: Long, cadastros: Cadastros, o
         is ItemDoRelatorio.DaCompra -> item.item.compra.id
         is ItemDoRelatorio.DaFatura, is ItemDoRelatorio.DaEstimativa -> null
     }
-    LinhaDoItem(nomeDoItem(item), detalheDoItem(item, cadastros, noQuadro), centavos, id?.let { { onAbrir(it) } })
+    LinhaDoItem(nomeDoItem(item, cadastros.nomes), detalheDoItem(item, cadastros, noQuadro), centavos, id?.let { { onAbrir(it) } })
 }
 
 @Composable
@@ -549,11 +556,11 @@ private fun nomeDoGrupo(id: String, categorias: List<Categoria>): String = when 
 }
 
 @Composable
-private fun nomeDoItem(item: ItemDoRelatorio): String = when (item) {
-    is ItemDoRelatorio.DoLancamento -> item.lancamento.descricao
+private fun nomeDoItem(item: ItemDoRelatorio, nomes: NomesDosLugares): String = when (item) {
+    is ItemDoRelatorio.DoLancamento -> nomes.dado(item.lancamento) ?: item.lancamento.descricao
     is ItemDoRelatorio.DaFatura -> item.fatura.descricao
     is ItemDoRelatorio.DaEstimativa -> item.fatura.lancamento.descricao
-    is ItemDoRelatorio.DaCompra -> nomeDoItemDaFatura(item.item)
+    is ItemDoRelatorio.DaCompra -> nomeDoItemDaFatura(item.item, nomes)
 }
 
 /**
@@ -570,6 +577,12 @@ private fun detalheDoItem(item: ItemDoRelatorio, cadastros: Cadastros, noQuadro:
         is ItemDoRelatorio.DaCompra -> item.item.compra.origem
         is ItemDoRelatorio.DaEstimativa -> null
     }
+    // O texto do banco, quando a linha mostra o nome que o casal deu ao lugar.
+    val doBanco = when (item) {
+        is ItemDoRelatorio.DoLancamento -> item.lancamento.descricao.takeIf { cadastros.nomes.dado(item.lancamento) != null }
+        is ItemDoRelatorio.DaCompra -> item.item.compra.descricao.takeIf { cadastros.nomes.dado(item.item.compra) != null }
+        is ItemDoRelatorio.DaFatura, is ItemDoRelatorio.DaEstimativa -> null
+    }
     val desconhecido = stringResource(R.string.lancamentos_desconhecido)
     val categorias = if (noQuadro) nomesDasCategorias(cadastros.categorias) else emptyMap()
     val certeza = stringResource(if (item.podeMudar) R.string.fluxo_pode_mudar else R.string.fluxo_confirmado)
@@ -583,7 +596,7 @@ private fun detalheDoItem(item: ItemDoRelatorio, cadastros: Cadastros, noQuadro:
         },
         certeza.takeIf { if (item is ItemDoRelatorio.DaCompra) item.podeMudar else item.previsto },
         stringResource(R.string.lancamentos_planilha).takeIf { origem == Origem.IMPORT },
-        stringResource(R.string.lancamentos_do_push).takeIf { origem == Origem.CAPTURA },
+        marcaDoPush(doBanco).takeIf { origem == Origem.CAPTURA },
         when (item) {
             is ItemDoRelatorio.DoLancamento -> listOfNotNull(
                 stringResource(R.string.lancamentos_recorrente).takeIf { item.lancamento.recorrencia != null },
@@ -686,6 +699,7 @@ private fun RelatoriosScreenPreview() {
             onApagar = {},
             onApagarCompra = {},
             onCadastrarCategoria = { NovaCategoria.Gravada("nova") },
+            onDarNome = {},
             onDesfazer = {},
             onTentarDeNovo = {},
             onAvisoVisto = {},

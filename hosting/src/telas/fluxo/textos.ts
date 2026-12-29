@@ -7,7 +7,7 @@ import type { Lancamento } from '../../regras/modelos.ts';
 import type { Motivo, Pendente } from '../../regras/pendente.ts';
 import { podeConfirmar, podeMudar, podeRealizar } from '../../regras/previsto.ts';
 import { deEPara } from '../../regras/transferencia.ts';
-import type { Nomes } from '../comum/opcoes.ts';
+import { marcaDoPush, type Nomes } from '../comum/opcoes.ts';
 import { corDoSaldo, corDoValor, diaEMes, diaMesEAno, reais } from '../formatos.ts';
 
 /* Os textos do fluxo de caixa, com as palavras do app (`strings.xml`). */
@@ -68,7 +68,7 @@ export function linhaNaTela(linha: LinhaDeLancamento, faturas: ReadonlyMap<strin
     fatura && previsto && textoFechamento(fatura, hoje),
     fatura?.projecao && textoProjetada(fatura),
     l.origem === 'import' && 'planilha',
-    l.origem === 'captura' && 'push',
+    marcaDoPush(l, nomes),
     l.recorrencia !== null && 'recorrente',
   ].filter((marca) => typeof marca === 'string');
 
@@ -79,7 +79,7 @@ export function linhaNaTela(linha: LinhaDeLancamento, faturas: ReadonlyMap<strin
   return {
     id: l.id,
     dia,
-    descricao: l.descricao,
+    descricao: nomes.lugar(l) ?? l.descricao,
     situacao,
     marcas,
     categoria,
@@ -157,18 +157,19 @@ export function textoDaProjecao({ projecao }: Fatura): string | null {
   return `Projetada em ${semSinal(valorCentavos)} até fechar: ${semSinal(porDiaCentavos)} por dia ${nosDias}.`;
 }
 
-/** Uma compra na fatura: o nome, com a parcela, e o detalhe, com o estorno. O crédito tem a sua própria linha. */
+/** Uma compra na fatura: o nome do lugar, com a parcela, e o detalhe, com o estorno. O crédito tem a sua própria linha. */
 export function textoDoItem({ compra, parcela, situacao, data }: ItemDaFatura, nomes: Nomes): { nome: string; detalhe: string } {
-  if (situacao === 'credito') return { nome: `Estorno: ${compra.descricao}`, detalhe: diaMesEAno(data) };
+  const lugar = nomes.lugar(compra) ?? compra.descricao;
+  if (situacao === 'credito') return { nome: `Estorno: ${lugar}`, detalhe: diaMesEAno(data) };
   const detalhe = [
     diaMesEAno(data),
-    compra.origem === 'captura' && 'push',
+    marcaDoPush(compra, nomes),
     // Também na que a fatura fechada cobrou: o crédito dela está em outra fatura.
     compra.estornadaEm !== null && `estornada em ${diaMesEAno(compra.estornadaEm)}`,
     nomes.categoria(compra.categoria),
   ].filter((parte) => typeof parte === 'string');
   return {
-    nome: compra.parcelas > 1 ? `${compra.descricao} ${parcela}/${compra.parcelas}` : compra.descricao,
+    nome: compra.parcelas > 1 ? `${lugar} ${parcela}/${compra.parcelas}` : lugar,
     detalhe: detalhe.join(' · '),
   };
 }

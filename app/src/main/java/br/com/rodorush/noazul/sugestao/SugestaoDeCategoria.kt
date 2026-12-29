@@ -14,7 +14,8 @@ import java.time.LocalDate
  *
  * O lugar é a descrição, sem o que os bancos acrescentam ([lugarDe]). O dinheiro que entra e o que sai
  * aprendem separados. A compra no cartão e a despesa na conta aprendem juntas, porque o mesmo lugar
- * aparece nas duas.
+ * aparece nas duas. O texto do banco e o nome que o casal deu são o mesmo lugar, e dois lugares com o
+ * mesmo nome também.
  *
  * @property porLugar o id da categoria sugerida, pela [chave] do lugar.
  */
@@ -35,10 +36,10 @@ data class SugestaoDeCategoria(private val porLugar: Map<String, String> = empty
      * porque o previsto que alguém editou deixa de acompanhar a recorrência: a categoria dele se muda nela.
      */
     fun paraLancamento(descricao: String, natureza: Natureza, previstoDaRecorrencia: Boolean = false): String? =
-        if (previstoDaRecorrencia || natureza !in COM_SUGESTAO) null else porLugar[chave(descricao, natureza == Natureza.RECEITA)]
+        if (previstoDaRecorrencia || natureza !in COM_SUGESTAO) null else porLugar[chave(lugarDe(descricao), natureza == Natureza.RECEITA)]
 
     /** A categoria sugerida para uma compra no cartão com esta [descricao], ou `null`. */
-    fun paraCompra(descricao: String): String? = porLugar[chave(descricao, entrada = false)]
+    fun paraCompra(descricao: String): String? = porLugar[chave(lugarDe(descricao), entrada = false)]
 
     companion object {
 
@@ -61,23 +62,36 @@ data class SugestaoDeCategoria(private val porLugar: Map<String, String> = empty
          * @param lancamentos os lançamentos da casa, de qualquer data. O sem categoria não ensina nada.
          * @param compras as compras no cartão, de qualquer data, com a mesma regra.
          * @param categorias as categorias da casa, arquivadas incluídas.
+         * @param nomes os nomes que o casal deu aos lugares.
          */
-        fun de(lancamentos: List<Lancamento>, compras: List<Compra>, categorias: List<Categoria>): SugestaoDeCategoria {
+        fun de(
+            lancamentos: List<Lancamento>,
+            compras: List<Compra>,
+            categorias: List<Categoria>,
+            nomes: NomesDosLugares,
+        ): SugestaoDeCategoria {
             val porId = categorias.associateBy { it.id }
             val usos = lancamentos.filter { it.natureza in COM_SUGESTAO }.mapNotNull { l ->
-                porId[l.categoria]?.let { Uso(chave(l.descricao, l.natureza == Natureza.RECEITA), l.data, l.id, it) }
+                porId[l.categoria]?.let { Uso(chave(nomes.lugarNomeado(l.descricao), l.natureza == Natureza.RECEITA), l.data, l.id, it) }
             } + compras.mapNotNull { c ->
-                porId[c.categoria]?.let { Uso(chave(c.descricao, entrada = false), c.data, c.id, it) }
+                porId[c.categoria]?.let { Uso(chave(nomes.lugarNomeado(c.descricao), entrada = false), c.data, c.id, it) }
             }
             // O id desempata os do mesmo dia, para a sugestão não mudar de uma leitura para a outra.
             val recentesPrimeiro = usos.sortedWith(compareByDescending<Uso> { it.data }.thenBy { it.id })
-            return SugestaoDeCategoria(
-                buildMap {
-                    recentesPrimeiro.groupBy { it.chave }.forEach { (chave, doLugar) ->
-                        nivelComum(doLugar.take(ULTIMOS).map { it.categoria }, porId)?.let { put(chave, it.id) }
-                    }
-                },
-            )
+            val porLugar = buildMap {
+                recentesPrimeiro.groupBy { it.chave }.forEach { (chave, doLugar) ->
+                    nivelComum(doLugar.take(ULTIMOS).map { it.categoria }, porId)?.let { put(chave, it.id) }
+                }
+            }
+            // Quem pergunta tem só o texto do banco: a chave dele responde pelo nome.
+            val comOBanco = porLugar.toMutableMap()
+            for ((lugar, nome) in nomes.nomes) {
+                for (entrada in listOf(true, false)) {
+                    val doNome = porLugar[chave(lugarDe(nome), entrada)]
+                    if (doNome == null) comOBanco.remove(chave(lugar, entrada)) else comOBanco[chave(lugar, entrada)] = doNome
+                }
+            }
+            return SugestaoDeCategoria(comOBanco)
         }
 
         /** Se o lançamento desta [recorrencia] ainda é o previsto que ela gerou. */
@@ -92,7 +106,7 @@ data class SugestaoDeCategoria(private val porLugar: Map<String, String> = empty
             return if (comum.arquivada) comum.mae?.let(porId::get)?.takeUnless { it.arquivada } else comum
         }
 
-        private fun chave(descricao: String, entrada: Boolean) = (if (entrada) "+" else "-") + lugarDe(descricao)
+        private fun chave(lugar: String, entrada: Boolean) = (if (entrada) "+" else "-") + lugar
     }
 
     /** Um uso de um lugar, com a categoria que o casal deu a ele. */

@@ -24,7 +24,7 @@ const HOJE = '2027-03-10';
 /** O texto com o espaço comum no lugar do que não quebra a linha, que o formatador põe depois do "R$". */
 const comum = (texto: string | null) => texto?.replaceAll('\u00a0', ' ') ?? null;
 
-const nomes: Nomes = { conta: () => 'Corrente', cartao: () => 'Azul', categoria: () => null };
+const nomes: Nomes = { conta: () => 'Corrente', cartao: () => 'Azul', categoria: () => null, lugar: () => null };
 
 const lancamento = (resto: Partial<Lancamento>): Lancamento => ({
   id: 'l1',
@@ -84,6 +84,10 @@ describe('um item', () => {
     expect(l({}, { previsto: true, podeMudar: true })).toEqual(['l1', 'Aluguel', '05/03/2027 · previsto · pode mudar · Corrente']);
     expect(l({ origem: 'import', conta: null })).toEqual(['l1', 'Aluguel', '05/03/2027 · planilha']);
     expect(l({ origem: 'captura' })).toEqual(['l1', 'Aluguel', '05/03/2027 · push · Corrente']);
+    // Com o nome dado ao lugar, o do banco vai no detalhe.
+    const comNome = { ...nomes, lugar: () => 'Casa da Ana' };
+    const { nome, detalhe } = itemNaTela({ ...comuns, tipo: 'lancamento', lancamento: lancamento({ origem: 'captura' }) }, comNome);
+    expect([nome, detalhe]).toEqual(['Casa da Ana', '05/03/2027 · push: Aluguel · Corrente']);
   });
 
   test('a compra diz a parcela e a fatura em que é paga, e o crédito, que é um estorno', () => {
