@@ -11,7 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
-private val Azul = Color(0xFF1565C0)
+private val Azul = Color(0xFF1560B8)
 private val AzulClaro = Color(0xFF9CC2FF)
 private val Verde = Color(0xFF1B6E20)
 private val VerdeClaro = Color(0xFF81C784)
@@ -56,7 +56,7 @@ fun corDoPrevisto(podeMudar: Boolean): Color = when {
 /**
  * A cor do valor de um lançamento: verde no que entra e vermelho no que sai. As cores do dinheiro são fixas,
  * porque as do Material seguem o papel de parede no Android 12 ou mais novo. Todas têm contraste de pelo menos
- * 4,5:1 na tela, no cartão e nos dois fundos do previsto ([corDoPrevisto]).
+ * 4,5:1 na tela, no cartão, também no escolhido, no quadro do relatório e nos dois fundos do previsto ([corDoPrevisto]).
  */
 @Composable
 fun corDoValor(centavos: Long): Color = when {

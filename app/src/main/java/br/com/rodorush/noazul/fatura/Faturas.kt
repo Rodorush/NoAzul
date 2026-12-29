@@ -219,12 +219,13 @@ object Faturas {
     /**
      * Quanto do limite do [cartao] já está usado, ou `null` se ele não tem limite. Conta o valor de toda fatura dele
      * que ainda não foi paga, com as parcelas dos meses seguintes. A estimativa da projeção fica de fora, porque
-     * ainda não foi gasta.
+     * ainda não foi gasta. O crédito de estorno que passa das compras da fatura abate as outras enquanto ela não fecha.
      */
-    fun usoDoLimite(cartao: Cartao, faturas: List<Fatura>): UsoDoLimite? {
+    fun usoDoLimite(cartao: Cartao, faturas: List<Fatura>, hoje: LocalDate): UsoDoLimite? {
         val limite = cartao.limiteCentavos ?: return null
         val porPagar = faturas.filter { it.cartao.id == cartao.id && it.lancamento.status == StatusLancamento.PREVISTO }
-        return UsoDoLimite(limite, -porPagar.sumOf { it.lancamento.valorCentavos })
+        val soma = porPagar.sumOf { if (it.gravada == null && it.aberta(hoje)) it.somaCentavos else it.lancamento.valorCentavos }
+        return UsoDoLimite(limite, maxOf(-soma, 0L))
     }
 
     /** A fatura do [cartao] que vence no [mes], com os [itens] em ordem de data. */

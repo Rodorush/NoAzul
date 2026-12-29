@@ -142,9 +142,15 @@ export function saldoNoFim(movimento: Movimento, mes: Mes, conta: string | null 
   return projecao && { ...projecao.final, temPrevisto: temPrevistoAte(movimento, fim, conta) };
 }
 
+/** O saldo do fim do mês anterior, de onde o [fluxo] parte, ou `null` sem âncora até o fim do mês. */
+export function anteriorDe({ mes, saldoAnterior, anteriorTemPrevisto }: FluxoDoMes): SaldoNoFim | null {
+  if (saldoAnterior === null) return null;
+  return { data: maisDias(`${mes}-01`, -1), saldoCentavos: saldoAnterior, temPrevisto: anteriorTemPrevisto };
+}
+
 /** Se o saldo do fim do dia [data] é uma projeção: tem previsto dentro, ou é de um dia que ainda não acabou. */
-export function ehProjecao({ data, temPrevisto }: Pick<SaldoNoFim, 'data' | 'temPrevisto'>, hoje: Dia): boolean {
-  return temPrevisto || data > hoje;
+export function ehProjecao({ data, temPrevisto }: SaldoNoFim, hoje: Dia): boolean {
+  return temPrevisto || data >= hoje;
 }
 
 /** Se algum previsto com data de até [dia] move o saldo, no total ou na [conta]. */

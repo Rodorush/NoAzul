@@ -513,8 +513,7 @@
           ["fatura-azul-2026-12", null, "fatura-azul-2027-02"],
           ["fatura-verde-2027-01", null, null],
           ["fatura-azul-2027-02", "fatura-azul-2026-12", null]
-        ],
-        "limite": []
+        ]
       }
     },
     {
@@ -561,21 +560,39 @@
       }
     },
     {
-      "nome": "a compra riscada devolve o limite, e o crédito do estorno abate até zerar a fatura dele",
+      "nome": "a compra riscada devolve o limite, e o crédito que passa das compras da aberta abate também as outras, até zerar o usado",
+      "hoje": "2026-12-30",
       "cartoes": [
         { "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28, "limiteCentavos": 5000 },
-        { "id": "verde", "nome": "Verde", "contaDebito": "corrente", "diaFechamento": 28, "diaVencimento": 5, "limiteCentavos": 5000 }
+        { "id": "verde", "nome": "Verde", "contaDebito": "corrente", "diaFechamento": 28, "diaVencimento": 5, "limiteCentavos": 5000 },
+        { "id": "branco", "nome": "Branco", "contaDebito": "corrente", "diaFechamento": 28, "diaVencimento": 5, "limiteCentavos": 5000 }
+      ],
+      "lancamentos": [
+        { "id": "fatura-branco-2027-01", "data": "2026-12-30", "valorCentavos": -800, "status": "realizado", "natureza": "fatura", "cartao": "branco", "conta": "corrente" }
       ],
       "compras": [
         { "id": "riscada", "cartao": "azul", "data": "2026-12-10", "valorCentavos": -1000, "estornadaEm": "2026-12-15" },
         { "id": "cobrada", "cartao": "azul", "data": "2026-12-12", "valorCentavos": -600, "estornadaEm": "2026-12-22" },
         { "id": "seguinte", "cartao": "azul", "data": "2026-12-21", "valorCentavos": -1000 },
         { "id": "maior", "cartao": "verde", "data": "2026-12-10", "valorCentavos": -900, "estornadaEm": "2026-12-29" },
-        { "id": "menor", "cartao": "verde", "data": "2026-12-30", "valorCentavos": -200 }
+        { "id": "menor", "cartao": "verde", "data": "2026-12-30", "valorCentavos": -200 },
+        { "id": "já paga", "cartao": "branco", "data": "2026-12-10", "valorCentavos": -800, "estornadaEm": "2026-12-30" }
       ],
       "esperado": {
-        "limite": [["azul", 5000, 1000, 4000], ["verde", 5000, 900, 4100]]
+        "limite": [["azul", 5000, 1000, 4000], ["verde", 5000, 200, 4800], ["branco", 5000, 0, 5000]]
       }
+    },
+    {
+      "nome": "o crédito que sobra na fatura que já fechou deixa de contar no limite",
+      "hoje": "2027-01-28",
+      "cartoes": [
+        { "id": "verde", "nome": "Verde", "contaDebito": "corrente", "diaFechamento": 28, "diaVencimento": 5, "limiteCentavos": 5000 }
+      ],
+      "compras": [
+        { "id": "maior", "cartao": "verde", "data": "2026-12-10", "valorCentavos": -900, "estornadaEm": "2026-12-29" },
+        { "id": "menor", "cartao": "verde", "data": "2026-12-30", "valorCentavos": -200 }
+      ],
+      "esperado": { "limite": [["verde", 5000, 900, 4100]] }
     }
   ]
 }

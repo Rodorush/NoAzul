@@ -1,7 +1,7 @@
 /* As cores do app (ui/theme/Theme.kt), no claro e no escuro do sistema. */
 :root {
   color-scheme: light dark;
-  --azul: light-dark(#1565c0, #9cc2ff);
+  --azul: light-dark(#1560b8, #9cc2ff);
   --sobre-azul: light-dark(#ffffff, #00315f);
   --fundo: light-dark(#f8f9ff, #111318);
   --cartao: light-dark(#ffffff, #1d2024);

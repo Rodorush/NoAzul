@@ -566,6 +566,37 @@
           }
         ]
       }
+    },
+    {
+      "nome": "no último dia do mês, o saldo do fim dele ainda é projeção, mesmo sem previsto",
+      "hoje": "2026-12-31",
+      "ancoras": [{ "conta": "corrente", "data": "2026-12-09", "valorCentavos": 5000 }],
+      "lancamentos": [{ "id": "a", "data": "2026-12-15", "valorCentavos": -1000, "status": "realizado", "conta": "corrente" }],
+      "esperado": {
+        "ehProjecao": [
+          { "mes": "2026-11" },
+          { "mes": "2026-12", "anterior": false, "final": true },
+          { "mes": "2027-01", "anterior": true, "final": true }
+        ]
+      }
+    },
+    {
+      "nome": "no dia seguinte ao fim do mês, o saldo dele é real, menos com um previsto atrasado dentro",
+      "hoje": "2027-01-01",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-09", "valorCentavos": 5000 },
+        { "conta": "carteira", "data": "2026-12-09", "valorCentavos": 2000 }
+      ],
+      "lancamentos": [{ "id": "atrasado", "data": "2026-12-15", "valorCentavos": -1000, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "ehProjecao": [
+          { "mes": "2026-12", "anterior": false, "final": true },
+          { "mes": "2026-12", "conta": "corrente", "anterior": false, "final": true },
+          { "mes": "2026-12", "conta": "carteira", "anterior": false, "final": false },
+          { "mes": "2027-01", "conta": "corrente", "anterior": true, "final": true },
+          { "mes": "2027-01", "conta": "carteira", "anterior": false, "final": true }
+        ]
+      }
     }
   ]
 }

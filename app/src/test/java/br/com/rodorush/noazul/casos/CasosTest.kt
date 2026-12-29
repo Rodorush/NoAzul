@@ -116,10 +116,10 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             )
         }
         "limite" -> {
-            val faturas = hoje?.let(::projetadas) ?: Faturas.de(compras, cartoes, lancamentos)
+            val dia = requireNotNull(hoje) { "falta o hoje" }
             JSONArray(
                 cartoes.mapNotNull { c ->
-                    Faturas.usoDoLimite(c, faturas)?.let {
+                    Faturas.usoDoLimite(c, projetadas(dia), dia)?.let {
                         JSONArray(listOf(c.id, it.limiteCentavos, it.usadoCentavos, it.disponivelCentavos))
                     }
                 },
@@ -128,6 +128,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "projecao" -> JSONArray(projetadas(requireNotNull(hoje) { "falta o hoje" }).map(::projetada))
         "saldo" -> JSONArray(objetos(esperado as JSONArray).map(::saldo))
         "fluxo" -> JSONArray(objetos(esperado as JSONArray).map(::fluxo))
+        "ehProjecao" -> JSONArray(objetos(esperado as JSONArray).map(::ehProjecao))
         "menor" -> menor(requireNotNull(hoje) { "falta o hoje" }) ?: JSONObject.NULL
         "conferencia" -> conferencia(conferenciaDeHoje())
         "chequeEspecial" -> chequeEspecial(conferenciaDeHoje())
@@ -388,6 +389,17 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             .put("linhas", JSONArray(f.linhas.map { JSONArray(listOf(deQue(it), it.valor, it.saldo, coluna(it))) }))
             .put("final", f.saldoFinal)
             .put("projecaoDesde", if (f.anteriorTemPrevisto) "anterior" else f.linhas.firstOrNull { it.temPrevisto }?.let(::deQue))
+    }
+
+    private fun ehProjecao(pergunta: JSONObject): JSONObject {
+        val dia = requireNotNull(hoje) { "falta o hoje" }
+        val mes = YearMonth.parse(pergunta.getString("mes"))
+        val conta = pergunta.textoOuNull("conta")
+        return JSONObject()
+            .put("mes", "$mes")
+            .put("conta", conta)
+            .put("anterior", FluxoDoMes.de(ancoras, comFaturas, contas, mes, conta).anterior?.ehProjecao(dia))
+            .put("final", FluxoDoMes.saldoNoFim(ancoras, comFaturas, contas, mes, conta)?.ehProjecao(dia))
     }
 
     private fun menor(hoje: LocalDate): JSONObject? = MenorSaldo.de(ancoras, comFaturas, contas, hoje)?.let { m ->

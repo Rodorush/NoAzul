@@ -29,7 +29,7 @@ import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSina
 import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
 import { aberta, type Fatura, faturasDe, porPagar, usoDoLimite, vizinhas } from './faturas.ts';
 import { type Fechamento, type FechamentoDoMes, fechamentoDoMes } from './fechamentoDoMes.ts';
-import { desde, fluxoDoMes, type LinhaDoFluxo, saldoNoFim } from './fluxoDoMes.ts';
+import { anteriorDe, desde, ehProjecao, fluxoDoMes, type LinhaDoFluxo, saldoNoFim } from './fluxoDoMes.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
 import { avisoNoVermelho, foraDoChequeEspecial, type MenorSaldo } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from './modelos.ts';
@@ -197,12 +197,22 @@ function resultado(caso: Json, esperado: Json): Json {
     },
     limite: () =>
       casa.cartoes.flatMap((c) => {
-        const uso = usoDoLimite(c, noDia?.faturas ?? semProjecao);
+        const uso = usoDoLimite(c, comHoje().faturas, comHoje().hoje);
         return uso === null ? [] : [[c.id, uso.limiteCentavos, uso.usadoCentavos, uso.disponivelCentavos]];
       }),
     projecao: () => comHoje().faturas.map((f) => projetada(f, comHoje().hoje)),
     saldo: (perguntas: PerguntaDeSaldo[]) => perguntas.map((p) => saldo(movimento, p)),
     fluxo: (perguntas: { mes: Mes; conta?: string }[]) => perguntas.map((p) => fluxo(movimento, p.mes, p.conta ?? null)),
+    ehProjecao: (perguntas: { mes: Mes; conta?: string }[]) =>
+      perguntas.map(({ mes, conta }) => {
+        const [anterior, final] = [anteriorDe(fluxoDoMes(movimento, mes, conta ?? null)), saldoNoFim(movimento, mes, conta ?? null)];
+        return {
+          mes,
+          ...(conta !== undefined && { conta }),
+          ...(anterior !== null && { anterior: ehProjecao(anterior, comHoje().hoje) }),
+          ...(final !== null && { final: ehProjecao(final, comHoje().hoje) }),
+        };
+      }),
     menor: () => menor(comHoje().menor, comHoje().hoje, comHoje().conferencia),
     chequeEspecial: () => {
       const { conferencia } = comHoje();

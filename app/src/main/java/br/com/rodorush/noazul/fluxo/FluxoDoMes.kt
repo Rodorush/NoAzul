@@ -75,7 +75,7 @@ sealed interface LinhaDoFluxo {
 data class SaldoNoFim(val data: LocalDate, val saldoCentavos: Long, val temPrevisto: Boolean) {
 
     /** Se ele é uma projeção: tem previsto dentro, ou é de um dia que ainda não acabou. */
-    fun ehProjecao(hoje: LocalDate): Boolean = temPrevisto || data > hoje
+    fun ehProjecao(hoje: LocalDate): Boolean = temPrevisto || data >= hoje
 }
 
 /**

@@ -1,5 +1,5 @@
-import { type Dia, maisDias } from '../../regras/dias.ts';
-import { ehProjecao, type FluxoDoMes, type LinhaDeConferencia } from '../../regras/fluxoDoMes.ts';
+import type { Dia } from '../../regras/dias.ts';
+import { anteriorDe, ehProjecao, type FluxoDoMes, type LinhaDeConferencia } from '../../regras/fluxoDoMes.ts';
 import type { Lancamento } from '../../regras/modelos.ts';
 import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
 import { corDoSaldo, corDoValor, diaEMes, mesPorExtenso, reais } from '../formatos.ts';
@@ -82,19 +82,19 @@ function Titulo({ numero = false, children }: { numero?: boolean; children: stri
 
 /** O saldo do fim do mês anterior, de onde o das linhas parte. Diz quando ele é calculado e, sem conferência, o que falta. */
 function SaldoAnterior({ fluxo, hoje }: { fluxo: FluxoDoMes; hoje: Dia }) {
-  const { mes, saldoAnterior, calculado, conta } = fluxo;
-  const projecao = ehProjecao({ data: maisDias(`${mes}-01`, -1), temPrevisto: fluxo.anteriorTemPrevisto }, hoje);
+  const { calculado, conta } = fluxo;
+  const anterior = anteriorDe(fluxo);
   const falta = conta === null ? 'Nenhum saldo conferido até o fim deste mês.' : 'Esta conta não tem saldo conferido até o fim deste mês.';
   return (
     <tr role="row" className="anterior">
       <td role="cell" className="larga" />
       <td role="cell" className="descricao" colSpan={5}>
         Saldo anterior
-        {saldoAnterior === null && <small>{falta}</small>}
+        {anterior === null && <small>{falta}</small>}
         {calculado && <small>calculado pelos lançamentos, sem conferência antes deste mês</small>}
       </td>
       <td role="cell" className="numero valor">
-        {saldoAnterior !== null && <span className={corDoSaldo(saldoAnterior, projecao)}>{reais(saldoAnterior)}</span>}
+        {anterior && <span className={corDoSaldo(anterior.saldoCentavos, ehProjecao(anterior, hoje))}>{reais(anterior.saldoCentavos)}</span>}
       </td>
       <td role="cell" className="larga" />
     </tr>

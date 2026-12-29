@@ -392,7 +392,7 @@ fun LancamentosScreen(
             DialogoFatura(
                 fatura = it,
                 vizinhas = Faturas.vizinhas(pronto.faturas, it),
-                uso = Faturas.usoDoLimite(it.cartao, pronto.faturas),
+                uso = Faturas.usoDoLimite(it.cartao, pronto.faturas, hoje),
                 cadastros = pronto.cadastros,
                 hoje = hoje,
                 onTrocar = { outra -> faturaAberta = outra.id },

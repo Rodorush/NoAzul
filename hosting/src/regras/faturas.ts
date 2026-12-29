@@ -116,12 +116,13 @@ export type UsoDoLimite = { limiteCentavos: number; usadoCentavos: number; dispo
 /**
  * Quanto do limite do cartão já está usado, ou `null` se ele não tem limite. Conta o valor de toda fatura dele que
  * ainda não foi paga, com as parcelas dos meses seguintes. A estimativa da projeção fica de fora, porque ainda não foi
- * gasta.
+ * gasta. O crédito de estorno que passa das compras da fatura abate as outras enquanto ela não fecha.
  */
-export function usoDoLimite({ id, limiteCentavos }: Cartao, faturas: readonly Fatura[]): UsoDoLimite | null {
+export function usoDoLimite({ id, limiteCentavos }: Cartao, faturas: readonly Fatura[], hoje: Dia): UsoDoLimite | null {
   if (limiteCentavos === null) return null;
   const porPagar = faturas.filter((f) => f.cartao.id === id && f.lancamento.status === 'previsto');
-  const usadoCentavos = 0 - somar(porPagar.map((f) => f.lancamento.valorCentavos));
+  const valores = porPagar.map((f) => (f.gravada === null && aberta(f, hoje) ? f.somaCentavos : f.lancamento.valorCentavos));
+  const usadoCentavos = Math.max(0 - somar(valores), 0);
   return { limiteCentavos, usadoCentavos, disponivelCentavos: limiteCentavos - usadoCentavos };
 }
 

@@ -308,7 +308,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
               {...comuns}
               fatura={fatura}
               vizinhas={vizinhas(faturas, fatura)}
-              uso={usoDoLimite(fatura.cartao, faturas)}
+              uso={usoDoLimite(fatura.cartao, faturas, hoje)}
               aoTrocar={({ id }) => trocar(i, { tipo: 'fatura', id })}
               sugestao={sugestao}
               gravando={gravando}
