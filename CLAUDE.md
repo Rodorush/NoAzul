@@ -48,7 +48,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - A compra no cartão conta na categoria dela, no mês em que a fatura é paga, e a parcelada, uma parcela em cada fatura. O crédito do estorno abate na fatura em que cai, e a compra riscada não conta.
    - Da fatura com o valor do banco, entra também a diferença para as compras. Da que ainda recebe compras, entra a estimativa, numa linha própria, porque não tem categoria.
    - A transferência não conta nas receitas, nas despesas nem no resultado, e o "Sem lançamento" também não. Os dois têm linha própria no quadro, que sempre fecha.
-   - A média é a dos meses encerrados, até 6, sem o primeiro mês da casa, que começou no meio.
+   - A média é a dos 12 últimos meses encerrados, sem o primeiro mês da casa, que começou no meio. Ela é a mesma em todo mês à frente. No mês que passou, é a dos 12 anteriores a ele.
 
 ## Convenções
 

@@ -229,9 +229,9 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - Da fatura aberta e da que ainda não abriu, a estimativa do que falta comprar, na linha "Estimativa das faturas abertas". É a mesma do fluxo de caixa, e vai dando lugar às compras.
   - A transferência, com o aporte, o resgate e o saque, não conta: não é gasto nem ganho.
   - Assim, o resultado do mês é igual às entradas menos as saídas do fluxo de caixa, sem as transferências.
-- **A média** é a dos meses que já acabaram, até 6. O primeiro mês da casa, que é o da primeira captura ou do primeiro lançamento da planilha, fica de fora, porque começou no meio.
-- **Tocar numa categoria** mostra quanto ela somou no mês e em cada um dos 6 anteriores, quanto do mês ainda pode mudar, as subcategorias e os lançamentos e compras de cada uma. Tocar num deles abre o formulário, e a categoria escolhida ali muda o relatório na hora. Tocar num total mostra o mês a mês dele.
-- A categoria sem nada no mês aparece com zero, se teve algo num dos 6 anteriores. A arquivada continua com o que já tem.
+- **A média** é a dos 12 últimos meses que já acabaram, para ter uma vez cada gasto anual. Ela é a mesma em todo mês à frente, e no mês que passou é a dos 12 anteriores a ele. O primeiro mês da casa, que é o da primeira captura ou do primeiro lançamento da planilha, fica de fora, porque começou no meio.
+- **Tocar numa categoria** mostra quanto ela somou no mês e em cada um dos 12 anteriores, quanto do mês ainda pode mudar, as subcategorias e os lançamentos e compras de cada uma. Tocar num deles abre o formulário, e a categoria escolhida ali muda o relatório na hora. Tocar num total mostra o mês a mês dele.
+- A categoria sem nada no mês aparece com zero, se teve algo num dos 12 anteriores ou nos meses da média. A arquivada continua com o que já tem.
 
 ### Recorrências
 - O salário, o aluguel e as contas de todo mês, com valor, descrição e, opcionais, conta do fluxo de caixa e categoria, como no lançamento. Só receita e despesa se repetem, com valor fixo.

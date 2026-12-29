@@ -16,7 +16,7 @@
   },
   "casos": [
     {
-      "nome": "no mês de hoje, os 6 anteriores ao lado, a média só dos encerrados sem o primeiro da casa, e o previsto dentro da soma",
+      "nome": "no mês de hoje, os 12 anteriores ao lado, a média só dos encerrados sem o primeiro da casa, e o previsto dentro da soma",
       "lancamentos": [
         { "id": "cashback", "data": "2026-12-13", "valorCentavos": 1000, "status": "realizado", "natureza": "receita", "origem": "captura" },
         { "id": "salario-1", "data": "2027-01-07", "valorCentavos": 500000, "status": "realizado", "natureza": "receita", "categoria": "salario" },
@@ -48,54 +48,54 @@
             "mes": "2027-03",
             "mesesDaMedia": ["2027-02", "2027-01"],
             "receitas": {
-              "valor": 520000, "podeMudar": 0, "porMes": [520000, 500000, 500000, 1000, 0, 0, 0], "media": 500000,
+              "valor": 520000, "podeMudar": 0, "porMes": [520000, 500000, 500000, 1000, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 500000,
               "grupos": [
                 {
-                  "id": "salario", "valor": 520000, "podeMudar": 0, "porMes": [520000, 500000, 500000, 0, 0, 0, 0], "media": 500000,
+                  "id": "salario", "valor": 520000, "podeMudar": 0, "porMes": [520000, 500000, 500000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 500000,
                   "partes": [
-                    { "categoria": null, "valor": 520000, "podeMudar": 0, "porMes": [520000, 500000, 500000, 0, 0, 0, 0], "media": 500000, "itens": [{"id": "salario-3", "valor": 520000}] }
+                    { "categoria": null, "valor": 520000, "podeMudar": 0, "porMes": [520000, 500000, 500000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 500000, "itens": [{"id": "salario-3", "valor": 520000}] }
                   ]
                 },
                 {
-                  "id": "semCategoria", "valor": 0, "podeMudar": 0, "porMes": [0, 0, 0, 1000, 0, 0, 0], "media": 0,
+                  "id": "semCategoria", "valor": 0, "podeMudar": 0, "porMes": [0, 0, 0, 1000, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 0,
                   "partes": [
-                    { "categoria": null, "valor": 0, "podeMudar": 0, "porMes": [0, 0, 0, 1000, 0, 0, 0], "media": 0, "itens": [] }
+                    { "categoria": null, "valor": 0, "podeMudar": 0, "porMes": [0, 0, 0, 1000, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 0, "itens": [] }
                   ]
                 }
               ]
             },
             "despesas": {
-              "valor": 195000, "podeMudar": 150000, "porMes": [195000, 206333, 302000, 0, 0, 0, 0], "media": 254166,
+              "valor": 195000, "podeMudar": 150000, "porMes": [195000, 206333, 302000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 254166,
               "grupos": [
                 {
-                  "id": "moradia", "valor": 190000, "podeMudar": 150000, "porMes": [190000, 150000, 162000, 0, 0, 0, 0], "media": 156000,
+                  "id": "moradia", "valor": 190000, "podeMudar": 150000, "porMes": [190000, 150000, 162000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 156000,
                   "partes": [
-                    { "categoria": "aluguel", "valor": 150000, "podeMudar": 150000, "porMes": [150000, 150000, 150000, 0, 0, 0, 0], "media": 150000, "itens": [{"id": "aluguel-3", "valor": 150000, "previsto": true, "podeMudar": true}] },
-                    { "categoria": null, "valor": 40000, "podeMudar": 0, "porMes": [40000, 0, 0, 0, 0, 0, 0], "media": 0, "itens": [{"id": "condominio", "valor": 40000}] },
-                    { "categoria": "luz", "valor": 0, "podeMudar": 0, "porMes": [0, 0, 12000, 0, 0, 0, 0], "media": 6000, "itens": [] }
+                    { "categoria": "aluguel", "valor": 150000, "podeMudar": 150000, "porMes": [150000, 150000, 150000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 150000, "itens": [{"id": "aluguel-3", "valor": 150000, "previsto": true, "podeMudar": true}] },
+                    { "categoria": null, "valor": 40000, "podeMudar": 0, "porMes": [40000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 0, "itens": [{"id": "condominio", "valor": 40000}] },
+                    { "categoria": "luz", "valor": 0, "podeMudar": 0, "porMes": [0, 0, 12000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 6000, "itens": [] }
                   ]
                 },
                 {
-                  "id": "semCategoria", "valor": 3334, "podeMudar": 0, "porMes": [3334, 53333, 53334, 0, 0, 0, 0], "media": 53333,
+                  "id": "semCategoria", "valor": 3334, "podeMudar": 0, "porMes": [3334, 53333, 53334, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 53333,
                   "partes": [
-                    { "categoria": null, "valor": 3334, "podeMudar": 0, "porMes": [3334, 53333, 53334, 0, 0, 0, 0], "media": 53333, "itens": [{"id": "geladeira", "parcela": 3, "valor": 33333}, {"id": "tv", "parcela": 1, "valor": 10001}, {"id": "devolvida em 3x", "credito": true, "valor": -40000}] }
+                    { "categoria": null, "valor": 3334, "podeMudar": 0, "porMes": [3334, 53333, 53334, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 53333, "itens": [{"id": "geladeira", "parcela": 3, "valor": 33333}, {"id": "tv", "parcela": 1, "valor": 10001}, {"id": "devolvida em 3x", "credito": true, "valor": -40000}] }
                   ]
                 },
                 {
-                  "id": "transporte", "valor": 2500, "podeMudar": 0, "porMes": [2500, 3000, 0, 0, 0, 0, 0], "media": 1500,
+                  "id": "transporte", "valor": 2500, "podeMudar": 0, "porMes": [2500, 3000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 1500,
                   "partes": [
-                    { "categoria": "uber", "valor": 2500, "podeMudar": 0, "porMes": [2500, 3000, 0, 0, 0, 0, 0], "media": 1500, "itens": [{"id": "corrida 2", "valor": 2500}] }
+                    { "categoria": "uber", "valor": 2500, "podeMudar": 0, "porMes": [2500, 3000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 1500, "itens": [{"id": "corrida 2", "valor": 2500}] }
                   ]
                 },
                 {
-                  "id": "semCompra", "valor": -834, "podeMudar": 0, "porMes": [-834, 0, 86666, 0, 0, 0, 0], "media": 43333,
+                  "id": "semCompra", "valor": -834, "podeMudar": 0, "porMes": [-834, 0, 86666, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 43333,
                   "partes": [
-                    { "categoria": null, "valor": -834, "podeMudar": 0, "porMes": [-834, 0, 86666, 0, 0, 0, 0], "media": 43333, "itens": [{"id": "fatura-azul-2027-03", "valor": -834, "compras": -5834}] }
+                    { "categoria": null, "valor": -834, "podeMudar": 0, "porMes": [-834, 0, 86666, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 43333, "itens": [{"id": "fatura-azul-2027-03", "valor": -834, "compras": -5834}] }
                   ]
                 }
               ]
             },
-            "resultado": { "valor": 325000, "podeMudar": -150000, "porMes": [325000, 293667, 198000, 1000, 0, 0, 0], "media": 245833 }
+            "resultado": { "valor": 325000, "podeMudar": -150000, "porMes": [325000, 293667, 198000, 1000, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 245833 }
           }
         ]
       }
@@ -133,25 +133,25 @@
             "mes": "2027-01",
             "mesesDaMedia": [],
             "despesas": {
-              "valor": 302000, "podeMudar": 0, "porMes": [302000, 0, 0, 0, 0, 0, 0], "media": null,
+              "valor": 302000, "podeMudar": 0, "porMes": [302000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
               "grupos": [
                 {
-                  "id": "moradia", "valor": 162000, "podeMudar": 0, "porMes": [162000, 0, 0, 0, 0, 0, 0], "media": null,
+                  "id": "moradia", "valor": 162000, "podeMudar": 0, "porMes": [162000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
                   "partes": [
-                    { "categoria": "aluguel", "valor": 150000, "podeMudar": 0, "porMes": [150000, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "aluguel-1", "valor": 150000}] },
-                    { "categoria": "luz", "valor": 12000, "podeMudar": 0, "porMes": [12000, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "conta de luz", "valor": 12000}] }
+                    { "categoria": "aluguel", "valor": 150000, "podeMudar": 0, "porMes": [150000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "aluguel-1", "valor": 150000}] },
+                    { "categoria": "luz", "valor": 12000, "podeMudar": 0, "porMes": [12000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "conta de luz", "valor": 12000}] }
                   ]
                 },
                 {
-                  "id": "semCompra", "valor": 86666, "podeMudar": 0, "porMes": [86666, 0, 0, 0, 0, 0, 0], "media": null,
+                  "id": "semCompra", "valor": 86666, "podeMudar": 0, "porMes": [86666, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
                   "partes": [
-                    { "categoria": null, "valor": 86666, "podeMudar": 0, "porMes": [86666, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "Cartão da planilha", "valor": 80000, "compras": 0}, {"id": "fatura-azul-2027-01", "valor": 6666, "compras": -53334}] }
+                    { "categoria": null, "valor": 86666, "podeMudar": 0, "porMes": [86666, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "Cartão da planilha", "valor": 80000, "compras": 0}, {"id": "fatura-azul-2027-01", "valor": 6666, "compras": -53334}] }
                   ]
                 },
                 {
-                  "id": "semCategoria", "valor": 53334, "podeMudar": 0, "porMes": [53334, 0, 0, 0, 0, 0, 0], "media": null,
+                  "id": "semCategoria", "valor": 53334, "podeMudar": 0, "porMes": [53334, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
                   "partes": [
-                    { "categoria": null, "valor": 53334, "podeMudar": 0, "porMes": [53334, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "geladeira", "parcela": 1, "valor": 33334}, {"id": "devolvida em 3x", "parcela": 1, "valor": 20000}] }
+                    { "categoria": null, "valor": 53334, "podeMudar": 0, "porMes": [53334, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "geladeira", "parcela": 1, "valor": 33334}, {"id": "devolvida em 3x", "parcela": 1, "valor": 20000}] }
                   ]
                 }
               ]
@@ -193,31 +193,31 @@
             "mes": "2027-02",
             "mesesDaMedia": ["2027-01"],
             "despesas": {
-              "valor": 206333, "podeMudar": 0, "porMes": [206333, 302000, 0, 0, 0, 0, 0], "media": 302000,
+              "valor": 206333, "podeMudar": 0, "porMes": [206333, 302000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 302000,
               "grupos": [
                 {
-                  "id": "moradia", "valor": 150000, "podeMudar": 0, "porMes": [150000, 162000, 0, 0, 0, 0, 0], "media": 162000,
+                  "id": "moradia", "valor": 150000, "podeMudar": 0, "porMes": [150000, 162000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 162000,
                   "partes": [
-                    { "categoria": "aluguel", "valor": 150000, "podeMudar": 0, "porMes": [150000, 150000, 0, 0, 0, 0, 0], "media": 150000, "itens": [{"id": "aluguel-2", "valor": 150000}] },
-                    { "categoria": "luz", "valor": 0, "podeMudar": 0, "porMes": [0, 12000, 0, 0, 0, 0, 0], "media": 12000, "itens": [] }
+                    { "categoria": "aluguel", "valor": 150000, "podeMudar": 0, "porMes": [150000, 150000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 150000, "itens": [{"id": "aluguel-2", "valor": 150000}] },
+                    { "categoria": "luz", "valor": 0, "podeMudar": 0, "porMes": [0, 12000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 12000, "itens": [] }
                   ]
                 },
                 {
-                  "id": "semCategoria", "valor": 53333, "podeMudar": 0, "porMes": [53333, 53334, 0, 0, 0, 0, 0], "media": 53334,
+                  "id": "semCategoria", "valor": 53333, "podeMudar": 0, "porMes": [53333, 53334, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 53334,
                   "partes": [
-                    { "categoria": null, "valor": 53333, "podeMudar": 0, "porMes": [53333, 53334, 0, 0, 0, 0, 0], "media": 53334, "itens": [{"id": "geladeira", "parcela": 2, "valor": 33333}, {"id": "devolvida em 3x", "parcela": 2, "valor": 20000}] }
+                    { "categoria": null, "valor": 53333, "podeMudar": 0, "porMes": [53333, 53334, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 53334, "itens": [{"id": "geladeira", "parcela": 2, "valor": 33333}, {"id": "devolvida em 3x", "parcela": 2, "valor": 20000}] }
                   ]
                 },
                 {
-                  "id": "transporte", "valor": 3000, "podeMudar": 0, "porMes": [3000, 0, 0, 0, 0, 0, 0], "media": 0,
+                  "id": "transporte", "valor": 3000, "podeMudar": 0, "porMes": [3000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 0,
                   "partes": [
-                    { "categoria": "uber", "valor": 3000, "podeMudar": 0, "porMes": [3000, 0, 0, 0, 0, 0, 0], "media": 0, "itens": [{"id": "corrida 1", "valor": 3000}] }
+                    { "categoria": "uber", "valor": 3000, "podeMudar": 0, "porMes": [3000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 0, "itens": [{"id": "corrida 1", "valor": 3000}] }
                   ]
                 },
                 {
-                  "id": "semCompra", "valor": 0, "podeMudar": 0, "porMes": [0, 86666, 0, 0, 0, 0, 0], "media": 86666,
+                  "id": "semCompra", "valor": 0, "podeMudar": 0, "porMes": [0, 86666, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 86666,
                   "partes": [
-                    { "categoria": null, "valor": 0, "podeMudar": 0, "porMes": [0, 86666, 0, 0, 0, 0, 0], "media": 86666, "itens": [] }
+                    { "categoria": null, "valor": 0, "podeMudar": 0, "porMes": [0, 86666, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 86666, "itens": [] }
                   ]
                 }
               ]
@@ -255,7 +255,7 @@
       ],
       "esperado": {
         "relatorio": [
-          { "mes": "2027-04", "mesesDaMedia": ["2027-02", "2027-01"], "despesas": { "valor": 15879, "podeMudar": 15879, "porMes": [15879, 195000, 206333, 302000, 0, 0, 0], "media": 254166, "ordem": ["semCategoria", "estimativa", "moradia", "semCompra", "transporte"] } }
+          { "mes": "2027-04", "mesesDaMedia": ["2027-02", "2027-01"], "despesas": { "valor": 15879, "podeMudar": 15879, "porMes": [15879, 195000, 206333, 302000, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 254166, "ordem": ["semCategoria", "estimativa", "moradia", "semCompra", "transporte"] } }
         ]
       }
     },
@@ -279,34 +279,34 @@
           {
             "mes": "2027-03",
             "receitas": {
-              "valor": 5300, "podeMudar": 5000, "porMes": [5300, 0, 0, 0, 0, 0, 0], "media": null,
+              "valor": 5300, "podeMudar": 5000, "porMes": [5300, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
               "grupos": [
                 {
-                  "id": "semCategoria", "valor": 5300, "podeMudar": 5000, "porMes": [5300, 0, 0, 0, 0, 0, 0], "media": null,
+                  "id": "semCategoria", "valor": 5300, "podeMudar": 5000, "porMes": [5300, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
                   "partes": [
-                    { "categoria": null, "valor": 5300, "podeMudar": 5000, "porMes": [5300, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "bônus", "valor": 5000, "previsto": true, "podeMudar": true }, { "id": "salário", "valor": 300, "previsto": true }] }
+                    { "categoria": null, "valor": 5300, "podeMudar": 5000, "porMes": [5300, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "bônus", "valor": 5000, "previsto": true, "podeMudar": true }, { "id": "salário", "valor": 300, "previsto": true }] }
                   ]
                 }
               ]
             },
             "despesas": {
-              "valor": 3984, "podeMudar": 1700, "porMes": [3984, 0, 0, 0, 0, 0, 0], "media": null,
+              "valor": 3984, "podeMudar": 1700, "porMes": [3984, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
               "grupos": [
                 {
-                  "id": "semCategoria", "valor": 3234, "podeMudar": 1000, "porMes": [3234, 0, 0, 0, 0, 0, 0], "media": null,
+                  "id": "semCategoria", "valor": 3234, "podeMudar": 1000, "porMes": [3234, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
                   "partes": [
-                    { "categoria": null, "valor": 3234, "podeMudar": 1000, "porMes": [3234, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "atrasado", "valor": 1000, "previsto": true, "podeMudar": true }, { "id": "pago", "valor": 200 }, { "id": "de hoje", "valor": 30, "previsto": true }, { "id": "de amanhã", "valor": 4, "previsto": true }, { "id": "aluguel", "valor": 2000, "previsto": true }] }
+                    { "categoria": null, "valor": 3234, "podeMudar": 1000, "porMes": [3234, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "atrasado", "valor": 1000, "previsto": true, "podeMudar": true }, { "id": "pago", "valor": 200 }, { "id": "de hoje", "valor": 30, "previsto": true }, { "id": "de amanhã", "valor": 4, "previsto": true }, { "id": "aluguel", "valor": 2000, "previsto": true }] }
                   ]
                 },
                 {
-                  "id": "semCompra", "valor": 750, "podeMudar": 700, "porMes": [750, 0, 0, 0, 0, 0, 0], "media": null,
+                  "id": "semCompra", "valor": 750, "podeMudar": 700, "porMes": [750, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
                   "partes": [
-                    { "categoria": null, "valor": 750, "podeMudar": 700, "porMes": [750, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "fatura da planilha", "valor": 700, "compras": 0, "previsto": true, "podeMudar": true }, { "id": "fatura-azul-2027-03", "valor": 50, "compras": -34, "previsto": true }] }
+                    { "categoria": null, "valor": 750, "podeMudar": 700, "porMes": [750, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "fatura da planilha", "valor": 700, "compras": 0, "previsto": true, "podeMudar": true }, { "id": "fatura-azul-2027-03", "valor": 50, "compras": -34, "previsto": true }] }
                   ]
                 }
               ]
             },
-            "resultado": { "valor": 1316, "podeMudar": 3300, "porMes": [1316, 0, 0, 0, 0, 0, 0], "media": null }
+            "resultado": { "valor": 1316, "podeMudar": 3300, "porMes": [1316, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null }
           }
         ]
       }
@@ -340,29 +340,29 @@
           {
             "mes": "2027-03",
             "despesas": {
-              "valor": 4285, "podeMudar": 4285, "porMes": [4285, 0, 0, 0, 0, 0, 0], "media": null,
+              "valor": 4285, "podeMudar": 4285, "porMes": [4285, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
               "grupos": [
                 {
-                  "id": "transporte", "valor": 1600, "podeMudar": 1600, "porMes": [1600, 0, 0, 0, 0, 0, 0], "media": null,
+                  "id": "transporte", "valor": 1600, "podeMudar": 1600, "porMes": [1600, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
                   "partes": [
-                    { "categoria": "uber", "valor": 1600, "podeMudar": 1600, "porMes": [1600, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "corrida", "valor": 1600, "previsto": true, "podeMudar": true}] }
+                    { "categoria": "uber", "valor": 1600, "podeMudar": 1600, "porMes": [1600, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "corrida", "valor": 1600, "previsto": true, "podeMudar": true}] }
                   ]
                 },
                 {
-                  "id": "semCategoria", "valor": 1400, "podeMudar": 1400, "porMes": [1400, 0, 0, 0, 0, 0, 0], "media": null,
+                  "id": "semCategoria", "valor": 1400, "podeMudar": 1400, "porMes": [1400, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
                   "partes": [
-                    { "categoria": null, "valor": 1400, "podeMudar": 1400, "porMes": [1400, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "devolvida", "valor": 900, "previsto": true, "podeMudar": true}, {"id": "mercado", "valor": 1400, "previsto": true, "podeMudar": true}, {"id": "devolvida", "credito": true, "valor": -900, "previsto": true, "podeMudar": true}] }
+                    { "categoria": null, "valor": 1400, "podeMudar": 1400, "porMes": [1400, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "devolvida", "valor": 900, "previsto": true, "podeMudar": true}, {"id": "mercado", "valor": 1400, "previsto": true, "podeMudar": true}, {"id": "devolvida", "credito": true, "valor": -900, "previsto": true, "podeMudar": true}] }
                   ]
                 },
                 {
-                  "id": "estimativa", "valor": 1285, "podeMudar": 1285, "porMes": [1285, 0, 0, 0, 0, 0, 0], "media": null,
+                  "id": "estimativa", "valor": 1285, "podeMudar": 1285, "porMes": [1285, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
                   "partes": [
-                    { "categoria": null, "valor": 1285, "podeMudar": 1285, "porMes": [1285, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "fatura-azul-2027-03", "valor": 1285, "previsto": true, "podeMudar": true}] }
+                    { "categoria": null, "valor": 1285, "podeMudar": 1285, "porMes": [1285, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "fatura-azul-2027-03", "valor": 1285, "previsto": true, "podeMudar": true}] }
                   ]
                 }
               ]
             },
-            "resultado": { "valor": -4285, "podeMudar": -4285, "porMes": [-4285, 0, 0, 0, 0, 0, 0], "media": null }
+            "resultado": { "valor": -4285, "podeMudar": -4285, "porMes": [-4285, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null }
           },
           { "mes": "2027-04", "despesas": { "valor": 4428, "podeMudar": 4428, "ordem": ["estimativa", "transporte", "semCategoria"] } }
         ]
@@ -382,18 +382,18 @@
           {
             "mes": "2027-03",
             "despesas": {
-              "valor": 0, "podeMudar": 0, "porMes": [0, 9000, 0, 0, 0, 0, 0], "media": null,
+              "valor": 0, "podeMudar": 0, "porMes": [0, 9000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
               "grupos": [
                 {
-                  "id": "semCompra", "valor": 8000, "podeMudar": 8000, "porMes": [8000, 0, 0, 0, 0, 0, 0], "media": null,
+                  "id": "semCompra", "valor": 8000, "podeMudar": 8000, "porMes": [8000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
                   "partes": [
-                    { "categoria": null, "valor": 8000, "podeMudar": 8000, "porMes": [8000, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "fatura-azul-2027-03", "valor": 8000, "compras": 8000, "previsto": true, "podeMudar": true}] }
+                    { "categoria": null, "valor": 8000, "podeMudar": 8000, "porMes": [8000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "fatura-azul-2027-03", "valor": 8000, "compras": 8000, "previsto": true, "podeMudar": true}] }
                   ]
                 },
                 {
-                  "id": "semCategoria", "valor": -8000, "podeMudar": -8000, "porMes": [-8000, 9000, 0, 0, 0, 0, 0], "media": null,
+                  "id": "semCategoria", "valor": -8000, "podeMudar": -8000, "porMes": [-8000, 9000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
                   "partes": [
-                    { "categoria": null, "valor": -8000, "podeMudar": -8000, "porMes": [-8000, 9000, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "cara", "credito": true, "valor": -9000, "previsto": true, "podeMudar": true}, {"id": "pequena", "valor": 1000, "previsto": true, "podeMudar": true}] }
+                    { "categoria": null, "valor": -8000, "podeMudar": -8000, "porMes": [-8000, 9000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{"id": "cara", "credito": true, "valor": -9000, "previsto": true, "podeMudar": true}, {"id": "pequena", "valor": 1000, "previsto": true, "podeMudar": true}] }
                   ]
                 }
               ]
@@ -435,15 +435,15 @@
             "despesas": {
               "grupos": [
                 {
-                  "id": "solta", "valor": 300, "podeMudar": 0, "porMes": [300, 0, 0, 0, 0, 0, 0], "media": null,
+                  "id": "solta", "valor": 300, "podeMudar": 0, "porMes": [300, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
                   "partes": [
-                    { "categoria": null, "valor": 300, "podeMudar": 0, "porMes": [300, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "a", "valor": 300 }] }
+                    { "categoria": null, "valor": 300, "podeMudar": 0, "porMes": [300, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "a", "valor": 300 }] }
                   ]
                 },
                 {
-                  "id": "semCategoria", "valor": 300, "podeMudar": 0, "porMes": [300, 0, 0, 0, 0, 0, 0], "media": null,
+                  "id": "semCategoria", "valor": 300, "podeMudar": 0, "porMes": [300, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null,
                   "partes": [
-                    { "categoria": null, "valor": 300, "podeMudar": 0, "porMes": [300, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "b", "valor": 200 }, { "id": "c", "valor": 100 }] }
+                    { "categoria": null, "valor": 300, "podeMudar": 0, "porMes": [300, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null, "itens": [{ "id": "b", "valor": 200 }, { "id": "c", "valor": 100 }] }
                   ]
                 }
               ]
@@ -528,11 +528,11 @@
       }
     },
     {
-      "nome": "a média vai até 6 meses",
+      "nome": "a média é a dos 12 últimos meses encerrados, a mesma em todo mês à frente, e no mês que passou, a dos anteriores a ele",
       "lancamentos": [
-        { "id": "2026-01", "data": "2026-01-15", "valorCentavos": -6000, "status": "realizado", "origem": "captura" },
-        { "id": "2026-02", "data": "2026-02-15", "valorCentavos": -6000, "status": "realizado", "origem": "captura" },
-        { "id": "2026-03", "data": "2026-03-15", "valorCentavos": -6000, "status": "realizado", "origem": "captura" },
+        { "id": "2026-01", "data": "2026-01-15", "valorCentavos": -90000, "status": "realizado", "origem": "captura" },
+        { "id": "2026-02", "data": "2026-02-15", "valorCentavos": -90000, "status": "realizado", "origem": "captura" },
+        { "id": "2026-03", "data": "2026-03-15", "valorCentavos": -18000, "status": "realizado", "origem": "captura" },
         { "id": "2026-04", "data": "2026-04-15", "valorCentavos": -6000, "status": "realizado", "origem": "captura" },
         { "id": "2026-05", "data": "2026-05-15", "valorCentavos": -6000, "status": "realizado", "origem": "captura" },
         { "id": "2026-06", "data": "2026-06-15", "valorCentavos": -6000, "status": "realizado", "origem": "captura" },
@@ -547,7 +547,36 @@
       ],
       "esperado": {
         "relatorio": [
-          { "mes": "2027-03", "mesesDaMedia": ["2027-02", "2027-01", "2026-12", "2026-11", "2026-10", "2026-09"], "despesas": { "media": 6000} }
+          { "mes": "2027-03", "mesesDaMedia": ["2027-02", "2027-01", "2026-12", "2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06", "2026-05", "2026-04", "2026-03"], "despesas": { "media": 7000 } },
+          { "mes": "2027-04", "mesesDaMedia": ["2027-02", "2027-01", "2026-12", "2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06", "2026-05", "2026-04", "2026-03"], "despesas": { "media": 7000 } },
+          { "mes": "2028-06", "mesesDaMedia": ["2027-02", "2027-01", "2026-12", "2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06", "2026-05", "2026-04", "2026-03"], "despesas": { "porMes": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 7000, "ordem": ["semCategoria"] } },
+          { "mes": "2027-02", "mesesDaMedia": ["2027-01", "2026-12", "2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06", "2026-05", "2026-04", "2026-03", "2026-02"], "despesas": { "media": 14000 } },
+          { "mes": "2026-10", "mesesDaMedia": ["2026-09", "2026-08", "2026-07", "2026-06", "2026-05", "2026-04", "2026-03", "2026-02"], "despesas": { "media": 18000 } }
+        ]
+      }
+    },
+    {
+      "nome": "o que se gastou há 12 meses ainda tem linha, e o de antes disso, não. No mês à frente, a linha fica pela média",
+      "lancamentos": [
+        { "id": "primeiro", "data": "2026-01-15", "valorCentavos": -1000, "status": "realizado", "origem": "captura" },
+        { "id": "corrida", "data": "2026-02-15", "valorCentavos": -50000, "status": "realizado", "categoria": "uber" },
+        { "id": "aluguel", "data": "2026-03-15", "valorCentavos": -24000, "status": "realizado", "categoria": "aluguel" },
+        { "id": "salario", "data": "2027-02-15", "valorCentavos": 36000, "status": "realizado", "natureza": "receita", "categoria": "salario" }
+      ],
+      "esperado": {
+        "relatorio": [
+          {
+            "mes": "2027-03",
+            "receitas": { "porMes": [0, 36000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 3000, "ordem": ["salario"] },
+            "despesas": { "porMes": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 24000], "media": 2000, "ordem": ["moradia"] },
+            "resultado": { "porMes": [0, 36000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -24000], "media": 1000 }
+          },
+          {
+            "mes": "2027-06",
+            "receitas": { "porMes": [0, 0, 0, 0, 36000, 0, 0, 0, 0, 0, 0, 0, 0], "media": 3000, "ordem": ["salario"] },
+            "despesas": { "porMes": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 2000, "ordem": ["moradia"] },
+            "resultado": { "porMes": [0, 0, 0, 0, 36000, 0, 0, 0, 0, 0, 0, 0, 0], "media": 1000 }
+          }
         ]
       }
     },
@@ -571,7 +600,7 @@
       ],
       "esperado": {
         "relatorio": [
-          { "mes": "2027-03", "mesesDaMedia": ["2027-02", "2027-01"], "despesas": { "porMes": [2000, 0, 1000, 7000, 1000, 1000, 0], "media": 500 } }
+          { "mes": "2027-03", "mesesDaMedia": ["2027-02", "2027-01"], "despesas": { "porMes": [2000, 0, 1000, 7000, 1000, 1000, 0, 0, 0, 0, 0, 0, 0], "media": 500 } }
         ]
       }
     },
@@ -583,7 +612,7 @@
       ],
       "esperado": {
         "relatorio": [
-          { "mes": "2027-03", "mesesDaMedia": ["2027-02", "2027-01"], "despesas": { "porMes": [0, 0, 0, 6000, 0, 0, 0], "media": 0 } }
+          { "mes": "2027-03", "mesesDaMedia": ["2027-02", "2027-01"], "despesas": { "porMes": [0, 0, 0, 6000, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": 0 } }
         ]
       }
     },

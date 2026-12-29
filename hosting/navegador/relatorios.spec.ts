@@ -189,7 +189,7 @@ test('cada total se abre mês a mês', async ({ page }) => {
   for (const [nome, valores] of Object.entries(primeiros)) {
     await totais(page).filter({ hasText: nome }).click();
     await expect(painel(page).getByRole('heading', { level: 2 })).toHaveText(nome);
-    await expect(meses(page)).toHaveCount(7);
+    await expect(meses(page)).toHaveCount(13);
     for (const [i, valor] of valores.entries()) await expect(meses(page).nth(i)).toContainText(reais(valor));
     await page.keyboard.press('Escape');
     await expect(paineis(page)).toHaveCount(0);
@@ -209,8 +209,13 @@ test('a parcela conta no mês em que a fatura dela é paga, e o mês sem nada di
   await passarOToqueDuplo(page);
   for (let i = 0; i < 9; i++) await seta(page, 'Próximo mês').click();
   await expect(titulo(page, '2028-01')).toBeVisible();
-  await expect(page.getByText('Nenhuma despesa neste mês nem nos 6 anteriores.')).toBeVisible();
-  await expect(page.getByText('Nenhuma receita neste mês nem nos 6 anteriores.')).toBeVisible();
+  // A média é a mesma em todo mês à frente, e a categoria continua na lista por ela.
+  await expect(totais(page).nth(1)).toHaveText(`DespesasQuanto gastamos neste mês?${reais(0)}média ${reais(171250)}`);
+  await expect(grupos(page, 'Receitas')).toHaveText([linha('Salário', 0, 450000)]);
+  for (let i = 0; i < 14; i++) await seta(page, 'Mês anterior').click();
+  await expect(titulo(page, '2026-11')).toBeVisible();
+  await expect(page.getByText('Nenhuma despesa neste mês nem nos 12 anteriores.')).toBeVisible();
+  await expect(page.getByText('Nenhuma receita neste mês nem nos 12 anteriores.')).toBeVisible();
 });
 
 test('a compra feita depois do fechamento conta no mês seguinte, e a estimativa das faturas tem a linha dela', async ({ page }) => {
@@ -278,7 +283,7 @@ test('o que muda em outro aparelho aparece com o painel aberto, até ele ficar v
   await expect(meses(page).first()).toContainText(reais(25000));
   await apagar(`${CASA}/transactions/consulta`);
   await apagar(`${CASA}/transactions/dentista`);
-  await expect(painel(page)).toContainText('Nada aqui neste mês nem nos 6 anteriores.');
+  await expect(painel(page)).toContainText('Nada aqui neste mês nem nos 12 anteriores.');
   await botao(page, 'Fechar').click();
   await expect(grupos(page, 'Despesas').filter({ hasText: 'Saúde' })).toHaveCount(0);
 });

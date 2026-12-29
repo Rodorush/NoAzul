@@ -120,8 +120,9 @@ data class Bloco(val grupos: List<Grupo>, val soma: Soma)
 /**
  * As receitas e as despesas de um mês, por categoria, ao lado dos meses anteriores.
  *
- * @property meses o [mes] e os 6 anteriores, do mais novo para o mais antigo.
- * @property mesesDaMedia os que entram na média: os já encerrados, menos o primeiro da casa, que começou no meio.
+ * @property meses o [mes] e os 12 anteriores, do mais novo para o mais antigo.
+ * @property mesesDaMedia os que entram na média: os 12 últimos já encerrados, menos o primeiro da casa, que começou no
+ * meio. No mês à frente, são os mesmos do mês de hoje, e podem não estar em [meses].
  * @property resultado as receitas menos as despesas.
  */
 data class Relatorio(
@@ -135,7 +136,7 @@ data class Relatorio(
     companion object {
 
         /** Quantos meses antes do que está à vista o relatório mostra, e no máximo quantos a média junta. */
-        private const val MESES_ANTES = 6L
+        private const val MESES_ANTES = 12L
 
         /**
          * O relatório do [mes], com o previsto junto, e quanto dele ainda pode mudar. Cada coisa conta uma vez:
@@ -165,19 +166,16 @@ data class Relatorio(
         ): Relatorio {
             val meses = (0..MESES_ANTES).map(mes::minusMonths)
             val inicio = primeiroMes(lancamentos, faturas.flatMap { it.itens }.map { it.compra })
-            val mesesDaMedia = meses.drop(1).filter { inicio != null && it > inicio && it < YearMonth.from(hoje) }
+            val fimDaMedia = minOf(mes, YearMonth.from(hoje))
+            val mesesDaMedia = (1..MESES_ANTES).map(fimDaMedia::minusMonths).filter { inicio != null && it > inicio }
             val somas = Contas(meses, mesesDaMedia, categorias.associateBy { it.id })
 
-            val itens = itensDe(lancamentos, faturas, SaldoProjetado.contasDoFluxo(contas)).filter { it.mes in meses }
-            val (deReceita, deDespesa) = itens.partition {
-                it is ItemDoRelatorio.DoLancamento && it.lancamento.natureza == Natureza.RECEITA
-            }
+            val itens = itensDe(lancamentos, faturas, SaldoProjetado.contasDoFluxo(contas)).filter { it.mes in meses || it.mes in mesesDaMedia }
+            val ehReceita = { it: ItemDoRelatorio -> it is ItemDoRelatorio.DoLancamento && it.lancamento.natureza == Natureza.RECEITA }
+            val (deReceita, deDespesa) = itens.partition(ehReceita)
             val receitas = somas.bloco(deReceita)
             val despesas = somas.bloco(deDespesa)
-            val resultado = somas.soma(
-                receitas.soma.porMes.zip(despesas.soma.porMes, Long::minus),
-                receitas.soma.podeMudarCentavos - despesas.soma.podeMudarCentavos,
-            )
+            val resultado = somas.somados(itens) { if (ehReceita(it)) it.valorCentavos else -it.valorCentavos }
             return Relatorio(mes, meses, mesesDaMedia, receitas, despesas, resultado)
         }
 
@@ -219,7 +217,7 @@ data class Relatorio(
     }
 }
 
-/** As contas de um relatório: as somas nos [meses], o primeiro deles à vista, e as linhas por categoria. */
+/** As contas de um relatório: as somas nos [meses], o primeiro deles à vista, a média e as linhas por categoria. */
 private class Contas(
     private val meses: List<YearMonth>,
     private val mesesDaMedia: List<YearMonth>,
@@ -227,16 +225,16 @@ private class Contas(
 ) {
     private val nomes: Collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"))
 
-    fun soma(porMes: List<Long>, podeMudar: Long): Soma {
-        val naMedia = porMes.filterIndexed { i, _ -> meses[i] in mesesDaMedia }
-        return Soma(porMes.first(), podeMudar, porMes, if (naMedia.isEmpty()) null else naMedia.sum() / naMedia.size)
-    }
-
-    private fun somados(itens: List<ItemDoRelatorio>): Soma {
-        val porMes = itens.groupBy { it.mes }
-        return soma(
-            meses.map { m -> porMes[m].orEmpty().sumOf { it.valorCentavos } },
-            porMes[meses.first()].orEmpty().filter { it.podeMudar }.sumOf { it.valorCentavos },
+    /** @param valorDe o que cada item soma: no resultado, a despesa diminui. */
+    fun somados(itens: List<ItemDoRelatorio>, valorDe: (ItemDoRelatorio) -> Long = { it.valorCentavos }): Soma {
+        val doMes = itens.groupBy { it.mes }
+        val somaDe = { m: YearMonth -> doMes[m].orEmpty().sumOf(valorDe) }
+        val porMes = meses.map(somaDe)
+        return Soma(
+            valorCentavos = porMes.first(),
+            podeMudarCentavos = doMes[meses.first()].orEmpty().filter { it.podeMudar }.sumOf(valorDe),
+            porMes = porMes,
+            mediaCentavos = if (mesesDaMedia.isEmpty()) null else mesesDaMedia.sumOf(somaDe) / mesesDaMedia.size,
         )
     }
 

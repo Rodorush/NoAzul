@@ -68,8 +68,8 @@ export function notasDoFechamento({ real, projetado, calculado }: FechamentoDoMe
 }
 
 export const SEM_NADA: Record<Lado, string> = {
-  receitas: 'Nenhuma receita neste mês nem nos 6 anteriores.',
-  despesas: 'Nenhuma despesa neste mês nem nos 6 anteriores.',
+  receitas: 'Nenhuma receita neste mês nem nos 12 anteriores.',
+  despesas: 'Nenhuma despesa neste mês nem nos 12 anteriores.',
 };
 
 /** O que há nas linhas que não são uma categoria. */
