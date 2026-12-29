@@ -233,6 +233,11 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - O projetado soma também o que ainda pode mudar: o previsto sem a marca, a fatura sem o valor do banco e a estimativa dela. É o saldo final do fluxo de caixa.
   - O saldo inicial muda de uma coluna para outra quando há previsto de antes do mês, e a tela diz isso.
   - O mês que acabou antes da primeira conferência não tem saldo, e a tela diz isso.
+- **O que forma cada valor do quadro** (`relatorio/ItensDoFechamento.kt` e, na página, `regras/itensDoFechamento.ts`): tocar no valor sublinhado abre a lista dele, com o título "Despesas · Confirmado", o total em cima e os itens com o sinal do que fazem no saldo. A soma da lista é sempre o valor tocado.
+  - Em Receitas e em Despesas vêm os lançamentos das contas e, depois, um grupo por fatura, com o subtotal, as compras, a diferença para o valor do banco e a estimativa.
+  - Em Transferências vêm as que põem dinheiro no fluxo de caixa ou tiram dele, com a conta de onde sai e a para onde vai. Em Primeira conferência e em Sem lançamento, o dia e o valor de cada conferência. Em Fora do saldo, os realizados que não movem o saldo.
+  - Tocar num lançamento ou numa compra abre o formulário. A fatura e a estimativa dela se abrem no fluxo de caixa.
+  - O saldo inicial e o final não se abrem, e o valor sem nenhum item também não.
 - **As receitas, as despesas e o resultado** mostram o confirmado em destaque. Quando há algo que pode mudar, o projetado vem embaixo. Os valores por categoria e o mês a mês são os projetados.
 - **Cores:** as do fluxo de caixa. Nos saldos do quadro, o realizado é real, e o confirmado e o projetado são projeção. O resultado é projeção até o mês encerrar.
 - **O que conta, uma vez só** (`relatorio/Relatorio.kt` e, na página, `regras/relatorio.ts`):
@@ -665,7 +670,7 @@ O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar o
 
 ### Casos do app e da página
 
-O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a baixa no previsto pelo que veio do push, a categoria sugerida, os lugares já usados, o que a caixa de entrada tira do aviso, o previsto das recorrências, as recusas delas e dos cadastros, o relatório e o fechamento do mês existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
+O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a baixa no previsto pelo que veio do push, a categoria sugerida, os lugares já usados, o que a caixa de entrada tira do aviso, o previsto das recorrências, as recusas delas e dos cadastros, o relatório, o fechamento do mês e o que forma cada valor dele existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
 
 Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso traz o `nome`, os dados que faltam ou trocam os da `casa` e o `esperado`:
 
@@ -694,7 +699,8 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `baixas`: para cada lançamento do push, pelo id, o `previsto` em que ele pode dar baixa e o que ela `grava`, ou nenhum.
   - `documento`: os campos exatos que vão para o Firestore.
   - `podeMudar`: se o valor de cada lançamento ainda pode mudar.
-  - `fechamento`: o caminho do saldo `inicial` ao `final` de cada `mes`, no `realizado`, no `confirmado` e no `projetado`, os três de fora sem conferência até lá.
+  - `fechamento`: o caminho do saldo `inicial` ao `final` de cada `mes`, no `realizado`, no `confirmado` e no `projetado`, os três de fora sem conferência até lá. Em todo caso, cada valor se confere com a soma do que se abre nele.
+  - `itensDoFechamento`: em cada `mes`, por linha e por coluna do quadro, os grupos com o `valor` e os `itens`, em `[lançamento ou compra, valor]`. O da fatura de cartão tem o id dela em `fatura`, e nele `fatura` é a diferença para o valor do banco, e `estimativa`, o que falta comprar. No que a conferência acha, o dia vem no lugar do lançamento.
   - `relatorio`: num `mes`, os meses da média e, nas `receitas`, nas `despesas` e no `resultado`, o `valor`, o que `podeMudar`, o `porMes` e a `media`. A `ordem` das categorias vem inteira, e os `grupos`, só os que o caso confere.
   - `diasDaRecorrencia`, o dia dela em cada mês, e `previstoDaRecorrencia`, o id e os campos do previsto de um mês.
   - `gerar`: o previsto que falta nascer, em `[id, dia]`, e o novo `geradoAte`. Sem `nascem`, nada falta.

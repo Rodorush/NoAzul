@@ -50,6 +50,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
 8. **O relatório do mês soma as receitas e as despesas por categoria, com o previsto junto**, e cada coisa conta uma vez. O quadro que vai do saldo inicial ao final tem três colunas, o realizado, o confirmado e o projetado, e cada uma fecha sozinha.
    - Realizado é o que aconteceu. Confirmado é o realizado mais o previsto de valor confirmado. Projetado é o confirmado mais o que ainda pode mudar. Nos totais de receitas, despesas e resultado, o destaque é o confirmado, com o projetado embaixo. As categorias, a média e o mês a mês são do projetado.
    - O resultado do mês é igual às entradas menos as saídas do fluxo de caixa, sem as transferências. Todo caso de `casos/relatorio.json` confere isso nos dois lados.
+   - Cada valor do quadro se abre na lista do que o forma, e a soma da lista é o valor. Todo caso com o fechamento confere isso nos dois lados. O saldo inicial e o final não são lista e não se abrem.
    - A compra no cartão conta na categoria dela, no mês em que a fatura é paga, e a parcelada, uma parcela em cada fatura. O crédito do estorno abate na fatura em que cai, e a compra riscada não conta.
    - Da fatura com o valor do banco, entra também a diferença para as compras. Da que ainda recebe compras, entra a estimativa, numa linha própria, porque não tem categoria.
    - A transferência não conta nas receitas, nas despesas nem no resultado, e o "Sem lançamento" também não. Os dois têm linha própria no quadro, que sempre fecha.

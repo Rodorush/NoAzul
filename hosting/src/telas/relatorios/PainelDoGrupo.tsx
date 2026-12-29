@@ -4,6 +4,7 @@ import type { Grupo, Parte, Relatorio } from '../../regras/relatorio.ts';
 import type { Nomes } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { mesPorExtenso, reais } from '../formatos.ts';
+import { ListaDeItens } from './ListaDeItens.tsx';
 import { MesAMes } from './MesAMes.tsx';
 import { itemNaTela, nomeDaParte, nomeDoGrupo, SOBRE_O_GRUPO, textoMedia } from './textos.ts';
 
@@ -68,26 +69,7 @@ function DaParte({ parte, nome, nomes, aoAbrirItem }: PropsDaParte) {
         {nome !== null && media && <small>{media}</small>}
       </div>
       {parte.itens.length === 0 && <p className="fraco">Nada neste mês.</p>}
-      <ul className="compras">
-        {parte.itens.map((item) => {
-          const { chave, id, nome, detalhe, valorCentavos } = itemNaTela(item, nomes);
-          return (
-            <li key={chave} onClick={() => id !== null && aoAbrirItem(id)}>
-              <div>
-                {id === null ? (
-                  nome
-                ) : (
-                  <button type="button" className="abrir" aria-haspopup="dialog">
-                    {nome}
-                  </button>
-                )}
-                <small>{detalhe}</small>
-              </div>
-              <span className="numero">{reais(valorCentavos)}</span>
-            </li>
-          );
-        })}
-      </ul>
+      <ListaDeItens itens={parte.itens.map((item) => itemNaTela(item, nomes))} aoAbrirItem={aoAbrirItem} />
     </div>
   );
 }

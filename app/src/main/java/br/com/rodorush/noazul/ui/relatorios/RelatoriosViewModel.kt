@@ -22,6 +22,7 @@ import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.recorrencia.GeracaoDoPrevisto
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
+import br.com.rodorush.noazul.relatorio.ItensDoFechamento
 import br.com.rodorush.noazul.relatorio.Relatorio
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import br.com.rodorush.noazul.ui.lancamentos.AvisoLancamentos
@@ -52,6 +53,7 @@ sealed interface EstadoRelatorios {
      * O relatório de um mês da casa [hid].
      *
      * @property fechamento do saldo inicial ao final do fluxo de caixa no mês, ou `null` sem nenhuma conferência até lá.
+     * @property itens o que forma cada valor do [fechamento].
      * @property lancamentos os da casa, de qualquer data, como as [compras].
      * @property sugestao a categoria que o histórico da casa sugere para cada lugar.
      */
@@ -60,6 +62,7 @@ sealed interface EstadoRelatorios {
         val relatorio: Relatorio,
         val fechamento: FechamentoDoMes?,
         val cadastros: Cadastros,
+        val itens: ItensDoFechamento = ItensDoFechamento.VAZIO,
         val lancamentos: List<Lancamento> = emptyList(),
         val compras: List<Compra> = emptyList(),
         val sugestao: SugestaoDeCategoria = SugestaoDeCategoria(),
@@ -168,11 +171,13 @@ class RelatoriosViewModel(
             val noSaldo = lancamentos + faturas.filter { it.gravada == null }.map { it.noFluxo }
             val sugestao = SugestaoDeCategoria.de(lancamentos.filter { it.categoria != null }, lista, c.categorias);
             { m: YearMonth ->
+                val relatorio = Relatorio.de(lancamentos, faturas, c.categorias, c.contas, m, dia)
                 EstadoRelatorios.Pronto(
                     hid = hid,
-                    relatorio = Relatorio.de(lancamentos, faturas, c.categorias, c.contas, m, dia),
+                    relatorio = relatorio,
                     fechamento = FechamentoDoMes.de(a, noSaldo, c.contas, faturas, m),
                     cadastros = c,
+                    itens = ItensDoFechamento.de(a, noSaldo, c.contas, faturas, relatorio),
                     lancamentos = lancamentos,
                     compras = lista,
                     sugestao = sugestao,

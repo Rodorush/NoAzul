@@ -28,8 +28,9 @@ import { enesimoUtil, feriados, proximoUtil } from './diasUteis.ts';
 import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSinal } from './dinheiro.ts';
 import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
 import { aberta, type Fatura, faturasDe, porPagar, usoDoLimite, vizinhas } from './faturas.ts';
-import { type Fechamento, type FechamentoDoMes, fechamentoDoMes } from './fechamentoDoMes.ts';
+import { COLUNAS, type ColunaDoFechamento, type Fechamento, type FechamentoDoMes, fechamentoDoMes } from './fechamentoDoMes.ts';
 import { anteriorDe, desde, ehProjecao, fluxoDoMes, type LinhaDoFluxo, saldoNoFim } from './fluxoDoMes.ts';
+import { type GrupoDoFechamento, type ItensDoFechamento, itensDoFechamento, type LinhaDoFechamento } from './itensDoFechamento.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
 import { avisoNoVermelho, foraDoChequeEspecial, type MenorSaldo } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from './modelos.ts';
@@ -267,7 +268,15 @@ function resultado(caso: Json, esperado: Json): Json {
     fechamento: (perguntas: { mes: Mes }[]) =>
       perguntas.map(({ mes }) => {
         const f = fechamentoDoMes({ faturas: noDia?.faturas ?? semProjecao, movimento }, mes);
+        conferirItens(casa, { faturas: noDia?.faturas ?? semProjecao, movimento }, mes);
         return { mes, ...(f !== null && { ...(f.calculado && { calculado: true }), ...lados(f) }) };
+      }),
+    itensDoFechamento: (perguntas: ({ mes: Mes } & Json)[]) =>
+      perguntas.map(({ mes, ...linhas }) => {
+        const itens = conferirItens(casa, { faturas: noDia?.faturas ?? semProjecao, movimento }, mes);
+        const daLinha = (linha: string, colunas: Json) =>
+          Object.keys(colunas).map((coluna) => [coluna, itens[coluna as ColunaDoFechamento][linha as LinhaDoFechamento].map(grupoDoFechamento)]);
+        return { mes, ...Object.fromEntries(Object.entries(linhas).map(([linha, colunas]) => [linha, Object.fromEntries(daLinha(linha, colunas as Json))])) };
       }),
     relatorio: (perguntas: PerguntaDeRelatorio[]) => perguntas.map((p) => relatorio(casa, comHoje(), comHoje().hoje, p)),
     documento: (perguntas: { lancamento?: Json; compra?: Json }[]) =>
@@ -339,6 +348,42 @@ function resultado(caso: Json, esperado: Json): Json {
 /** O que o caso confere do relatório: de cada bloco, só o que ele pede, com a `ordem` das linhas no lugar delas. */
 type PerguntaDeRelatorio = { mes: Mes; mesesDaMedia?: Mes[]; receitas?: Json; despesas?: Json; resultado?: Json };
 
+/** Em todo caso com o fechamento, a soma do que se abre em cada valor do quadro tem de ser o valor. */
+function conferirItens(casa: Casa, noDia: Pick<CasaNoDia, 'faturas' | 'movimento'>, mes: Mes): ItensDoFechamento {
+  // O dia de hoje só muda a média, que não entra no quadro.
+  const itens = itensDoFechamento(noDia, relatorioDoMes(casa, noDia.faturas, mes, `${mes}-01`));
+  const f = fechamentoDoMes(noDia, mes);
+  if (f === null) return itens;
+  for (const coluna of COLUNAS) {
+    const lado = f[coluna];
+    const somas = Object.entries(itens[coluna]).map(([linha, grupos]) => [linha, somar(grupos.map((g) => g.valorCentavos))]);
+    expect(Object.fromEntries(somas), `${mes}, ${coluna}: a soma dos itens é o valor do quadro`).toEqual({
+      receitas: lado.receitasCentavos,
+      despesas: 0 - lado.despesasCentavos,
+      transferencias: lado.transferenciasCentavos,
+      primeiraConferencia: lado.primeiraConferenciaCentavos,
+      semLancamento: lado.semLancamentoCentavos,
+      foraDoSaldo: lado.foraDoSaldoCentavos,
+    });
+    for (const g of Object.values(itens[coluna]).flat()) {
+      expect(somar(g.itens.map((i) => i.valorCentavos)), 'a soma do grupo').toBe(g.valorCentavos);
+      if (g.fatura && coluna === 'projetado') expect(g.valorCentavos, 'a fatura inteira').toBe(g.fatura.noFluxo.valorCentavos);
+    }
+  }
+  return itens;
+}
+
+const grupoDoFechamento = ({ fatura, valorCentavos, itens }: GrupoDoFechamento) => ({
+  ...(fatura !== null && { fatura: fatura.id }),
+  valor: valorCentavos,
+  itens: itens.map(({ data, valorCentavos: valor, item }) => {
+    if (item === null) return [data, valor];
+    if (item.tipo === 'compra') return [item.item.compra.id, valor];
+    if (item.tipo === 'lancamento') return [item.lancamento.id, valor];
+    return [fatura === null && item.tipo === 'fatura' ? item.fatura.id : item.tipo, valor];
+  }),
+});
+
 const lados = ({ realizado, confirmado, projetado }: FechamentoDoMes) => ({
   realizado: fechamento(realizado),
   confirmado: fechamento(confirmado),
@@ -355,6 +400,7 @@ function relatorio(casa: Casa, noDia: CasaNoDia, hoje: Dia, pergunta: PerguntaDe
   expect(confirmadoDe(r.resultado), 'o resultado confirmado é o do fluxo').toBe(doFluxo.confirmada);
   const { receitas, despesas } = r;
   const f = fechamentoDoMes(noDia, r.mes);
+  conferirItens(casa, noDia, r.mes);
   expect(f, 'a casa tem uma conferência do caixa todo antes de tudo').not.toBeNull();
   const totais = (lado?: Fechamento) => [lado?.receitasCentavos, lado?.despesasCentavos, lado?.semLancamentoCentavos, lado?.foraDoSaldoCentavos];
   expect(totais(f?.projetado), 'o fechamento tem os totais').toEqual([receitas.valorCentavos, despesas.valorCentavos, 0, 0]);

@@ -97,7 +97,7 @@ export function linhaNaTela(linha: LinhaDeLancamento, faturas: ReadonlyMap<strin
 }
 
 /** A conta do lançamento ou, na transferência, de onde e para onde o dinheiro vai. A conta `null` é o caixa todo. */
-function textoDaConta({ natureza, conta, contraConta, valorCentavos }: Lancamento, nomes: Nomes): string | null {
+export function textoDaConta({ natureza, conta, contraConta, valorCentavos }: Lancamento, nomes: Nomes): string | null {
   if (natureza !== 'transferencia') return conta === null ? null : nomes.conta(conta);
   const { de, para } = deEPara({ conta, contraConta, valorCentavos });
   return `${nomes.conta(de)} → ${nomes.conta(para)}`;

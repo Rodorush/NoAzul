@@ -11,12 +11,14 @@ import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fluxo.Ancora
+import br.com.rodorush.noazul.fluxo.ColunaDoFechamento
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RegraDoDia
+import br.com.rodorush.noazul.relatorio.LinhaDoFechamento
 import br.com.rodorush.noazul.ui.AncoraRepositoryFalso
 import br.com.rodorush.noazul.ui.AuthRepositoryFalso
 import br.com.rodorush.noazul.ui.CadastroRepositoryFalso
@@ -134,6 +136,17 @@ class RelatoriosViewModelTest {
         casaDaBia.complete("casa2")
         assertEquals("casa2", (viewModel.estado.value as EstadoRelatorios.Pronto).hid)
         daBia.cancel()
+    }
+
+    @Test
+    fun `cada valor do quadro tem o que o forma, com a compra na fatura ainda nao gravada`() = runTest(despachante) {
+        observar()
+        val despesas = { coluna: ColunaDoFechamento ->
+            pronto().itens.de(LinhaDoFechamento.DESPESAS, coluna).map { it.fatura?.id to it.valorCentavos }
+        }
+        assertEquals(emptyList<Any>(), despesas(ColunaDoFechamento.REALIZADO))
+        assertEquals(listOf(null to -150_000L), despesas(ColunaDoFechamento.CONFIRMADO))
+        assertEquals(listOf(null to -170_000L, "fatura-azul-2027-03" to -5_000L), despesas(ColunaDoFechamento.PROJETADO))
     }
 
     @Test

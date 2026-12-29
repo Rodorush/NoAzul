@@ -435,6 +435,17 @@
     <string name="relatorios_confirmado">Confirmado</string>
     <string name="relatorios_projetado">Projetado</string>
     <string name="relatorios_sobre_o_saldo">Cada coluna já inclui a anterior. O realizado é o que já aconteceu. O confirmado soma o previsto de valor confirmado, e o projetado, também o que ainda pode mudar, como a conta de luz e a fatura sem o valor do banco.</string>
+    <string name="relatorios_sobre_o_realizado">O que já aconteceu.</string>
+    <string name="relatorios_sobre_o_confirmado">O que já aconteceu e o previsto de valor confirmado.</string>
+    <string name="relatorios_sobre_o_projetado">O confirmado e o que ainda pode mudar.</string>
+    <string name="relatorios_sobre_as_transferencias">A transferência entre duas contas do fluxo de caixa não muda o total e não entra aqui.</string>
+    <string name="relatorios_sobre_a_primeira_conferencia">O que uma conta já tinha antes da primeira conferência dela, fora os lançamentos.</string>
+    <string name="relatorios_sobre_o_sinal">O sinal vem trocado, porque aqui se desconta o que já conta nas outras linhas.</string>
+    <!-- O que se abre num valor do quadro. %1$s é um dia. -->
+    <string name="relatorios_conferencia_de">Conferência de %1$s</string>
+    <string name="relatorios_paga_em">paga em %1$s</string>
+    <string name="relatorios_prevista_para">prevista para %1$s</string>
+    <string name="relatorios_lista_vazia">Nada aqui neste mês.</string>
     <string name="relatorios_sobre_o_inicial">O saldo inicial muda de uma coluna para outra porque há previsto de antes deste mês.</string>
     <string name="relatorios_sem_saldo">Sem conferência até o fim deste mês, não há saldo.</string>
     <string name="relatorios_no_mes">No mês</string>

@@ -30,6 +30,9 @@ data class Fechamento(
     val finalCentavos: Long,
 )
 
+/** As colunas do quadro, na ordem em que uma inclui a outra. */
+enum class ColunaDoFechamento { REALIZADO, CONFIRMADO, PROJETADO }
+
 /**
  * Como um mês fecha. Cada um dos três soma tudo o que o anterior tem.
  *
@@ -59,15 +62,33 @@ data class FechamentoDoMes(
             faturas: List<Fatura>,
             mes: YearMonth,
         ): FechamentoDoMes? {
-            val porId = faturas.associateBy { it.id }
-            val fluxo = FluxoDoMes.de(ancoras, lancamentos, contas, mes)
-            val soCom = { conta: (Lancamento) -> Boolean -> fechar(FluxoDoMes.de(ancoras, lancamentos.filter(conta), contas, mes)) }
+            val fluxos = fluxos(ancoras, lancamentos, contas, faturas, mes)
+            val projetado = fluxos.getValue(ColunaDoFechamento.PROJETADO)
             return FechamentoDoMes(
-                realizado = soCom { it.status == StatusLancamento.REALIZADO } ?: return null,
-                confirmado = soCom { !podeMudar(it, porId[it.id]) } ?: return null,
-                projetado = fechar(fluxo) ?: return null,
-                calculado = fluxo.calculado,
+                realizado = fechar(fluxos.getValue(ColunaDoFechamento.REALIZADO)) ?: return null,
+                confirmado = fechar(fluxos.getValue(ColunaDoFechamento.CONFIRMADO)) ?: return null,
+                projetado = fechar(projetado) ?: return null,
+                calculado = projetado.calculado,
             )
+        }
+
+        /** O fluxo de caixa do [mes] em cada coluna do quadro, só com os [lancamentos] que contam nela. */
+        fun fluxos(
+            ancoras: List<Ancora>,
+            lancamentos: List<Lancamento>,
+            contas: List<Conta>,
+            faturas: List<Fatura>,
+            mes: YearMonth,
+        ): Map<ColunaDoFechamento, FluxoDoMes> {
+            val porId = faturas.associateBy { it.id }
+            return ColunaDoFechamento.entries.associateWith { coluna ->
+                val daColuna = when (coluna) {
+                    ColunaDoFechamento.REALIZADO -> lancamentos.filter { it.status == StatusLancamento.REALIZADO }
+                    ColunaDoFechamento.CONFIRMADO -> lancamentos.filter { !podeMudar(it, porId[it.id]) }
+                    ColunaDoFechamento.PROJETADO -> lancamentos
+                }
+                FluxoDoMes.de(ancoras, daColuna, contas, mes)
+            }
         }
 
         private fun fechar(fluxo: FluxoDoMes): Fechamento? {

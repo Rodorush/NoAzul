@@ -1,10 +1,23 @@
 import { describe, expect, test } from 'vitest';
 import type { Fechamento } from '../../regras/fechamentoDoMes.ts';
 import { type ItemDaFatura, montarFatura } from '../../regras/faturas.ts';
+import type { LinhaDoFechamento } from '../../regras/itensDoFechamento.ts';
 import type { Cartao, Categoria, Compra, Lancamento } from '../../regras/modelos.ts';
 import type { ItemDoRelatorio, Relatorio } from '../../regras/relatorio.ts';
 import type { Nomes } from '../comum/opcoes.ts';
-import { COLUNAS, itemNaTela, linhasDoFechamento, nomeDaParte, nomeDoGrupo, notasDoFechamento, textoDaMedia, textoMedia, textoProjetado } from './textos.ts';
+import {
+  detalheDaFatura,
+  itemDoFechamentoNaTela,
+  itemNaTela,
+  linhasDoFechamento,
+  nomeDaParte,
+  nomeDoGrupo,
+  notaDaLista,
+  notasDoFechamento,
+  textoDaMedia,
+  textoMedia,
+  textoProjetado,
+} from './textos.ts';
 
 const HOJE = '2027-03-10';
 
@@ -107,6 +120,60 @@ describe('um item', () => {
   });
 });
 
+describe('a lista de um valor do quadro', () => {
+  const comuns = { mes: '2027-03', data: '2027-03-05', valorCentavos: 150000, previsto: false, podeMudar: false };
+  const comCategoria: Nomes = { ...nomes, conta: (id) => (id === 'c1' ? 'Corrente' : 'Reserva'), categoria: (id) => (id === null ? null : 'Moradia') };
+  const naLista = (item: ItemDoRelatorio | null, linha: LinhaDoFechamento = 'despesas') => {
+    const { id, nome, detalhe, valorCentavos } = itemDoFechamentoNaTela({ data: '2027-03-05', valorCentavos: -150000, item }, linha, comCategoria);
+    return [id, nome, comum(detalhe), valorCentavos];
+  };
+
+  test('o item diz a categoria dele e tem o sinal do que faz no saldo', () => {
+    expect(naLista({ ...comuns, tipo: 'lancamento', lancamento: lancamento({ categoria: 'm' }) })).toEqual([
+      'l1',
+      'Aluguel',
+      '05/03/2027 · Moradia · Corrente',
+      -150000,
+    ]);
+    const item: ItemDaFatura = { compra: { ...compra, categoria: 'm' }, parcela: 2, valorCentavos: -3000, situacao: 'cobrado', data: compra.data };
+    expect(naLista({ ...comuns, data: item.data, tipo: 'compra', item, fatura: montarFatura(azul, '2027-04') })).toEqual([
+      'k1',
+      'Loja 2/3',
+      '25/02/2027 · push · Moradia',
+      -150000,
+    ]);
+  });
+
+  test('a transferência diz de onde e para onde, e a fatura não se abre', () => {
+    const l = (resto: Partial<Lancamento>) => naLista({ ...comuns, tipo: 'lancamento', lancamento: lancamento(resto) }, 'transferencias');
+    expect(l({ natureza: 'transferencia', contraConta: 'c2', descricao: 'Aporte' })).toEqual(['l1', 'Aporte', '05/03/2027 · Corrente → Reserva', -150000]);
+    expect(l({ natureza: 'fatura', cartao: 'azul', descricao: 'Fatura Azul' })[0]).toBeNull();
+  });
+
+  test('o que a conferência achou é o dia dela, e não se abre', () => {
+    expect(naLista(null, 'semLancamento')).toEqual([null, 'Conferência de 05/03/2027', 'diferença entre a conferência e os lançamentos', -150000]);
+    expect(naLista(null, 'primeiraConferencia')[2]).toBe('o que a conta já tinha, fora os lançamentos');
+  });
+
+  test('a fatura diz o dia em que sai da conta e se o valor pode mudar', () => {
+    const fatura = montarFatura(azul, '2027-03');
+    const itens = (podeMudar: boolean) => [
+      { data: '2027-03-29', valorCentavos: -100, item: { ...comuns, previsto: true, podeMudar, tipo: 'estimativa' as const, fatura } },
+    ];
+    expect(detalheDaFatura(fatura, itens(true))).toBe('prevista para 29/03/2027 · pode mudar');
+    expect(detalheDaFatura(fatura, itens(false))).toBe('prevista para 29/03/2027 · confirmado');
+    const paga = montarFatura(azul, '2027-03', [], lancamento({ natureza: 'fatura', cartao: 'azul', data: '2027-03-30' }));
+    expect(detalheDaFatura(paga, itens(false))).toBe('paga em 30/03/2027');
+  });
+
+  test('a nota diz o que entra na coluna ou o que é a linha', () => {
+    expect(notaDaLista('despesas', 'confirmado')).toBe('O que já aconteceu e o previsto de valor confirmado.');
+    expect(notaDaLista('transferencias', 'realizado')).toMatch(/^O que já aconteceu\. A transferência entre duas contas do fluxo de caixa/);
+    expect(notaDaLista('semLancamento', 'realizado')).toMatch(/^Sem lançamento é a diferença/);
+    expect(notaDaLista('foraDoSaldo', 'realizado')).toMatch(/O sinal vem trocado/);
+  });
+});
+
 test('o nome da linha e o da subcategoria', () => {
   const categorias: Categoria[] = [
     { id: 't', nome: 'Transporte', mae: null, arquivada: false },
@@ -159,7 +226,6 @@ describe('o quadro do fechamento', () => {
   test('cada linha tem o valor das três colunas, na ordem delas', () => {
     const com = (receitasCentavos: number) => lado({ receitasCentavos, finalCentavos: 800 + receitasCentavos });
     const linhas = linhasDoFechamento({ realizado: com(500), confirmado: com(700), projetado: com(900), calculado: false });
-    expect(COLUNAS).toEqual(['Realizado', 'Confirmado', 'Projetado']);
     expect(linhas.map((l) => l.valores)).toEqual([[1000, 1000, 1000], [500, 700, 900], [-200, -200, -200], [1300, 1500, 1700]]);
   });
 

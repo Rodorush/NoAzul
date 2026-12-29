@@ -1,5 +1,5 @@
 {
-  "sobre": "Como o mês fecha, do saldo inicial ao final, com o que já aconteceu, com o previsto confirmado junto e com tudo. O que falta lançar é a diferença que a conferência encontra, e fica fora das receitas e das despesas.",
+  "sobre": "Como o mês fecha, do saldo inicial ao final, com o que já aconteceu, com o previsto confirmado junto e com tudo. O que falta lançar é a diferença que a conferência encontra, e fica fora das receitas e das despesas. Cada valor do quadro é a soma da lista que se abre nele.",
   "casa": {
     "contas": [
       { "id": "corrente", "tipo": "caixa" },
@@ -48,6 +48,22 @@
             "confirmado": { "inicial": 402000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 402000 },
             "projetado": { "inicial": 384000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 384000 }
           }
+        ],
+        "itensDoFechamento": [
+          {
+            "mes": "2026-12",
+            "receitas": { "realizado": [{ "valor": 500000, "itens": [["salario", 500000]] }] },
+            "despesas": {
+              "realizado": [{ "valor": -143500, "itens": [["mercado", -60000], ["feira", -3500], ["fatura paga", -80000]] }],
+              "confirmado": [{ "valor": -183500, "itens": [["mercado", -60000], ["feira", -3500], ["fatura paga", -80000], ["imposto", -40000]] }],
+              "projetado": [{ "valor": -201500, "itens": [["mercado", -60000], ["feira", -3500], ["fatura paga", -80000], ["luz", -18000], ["imposto", -40000]] }]
+            },
+            "transferencias": { "realizado": [{ "valor": -130000, "itens": [["aporte", -150000], ["resgate", 20000]] }] },
+            "primeiraConferencia": { "realizado": [] },
+            "semLancamento": { "projetado": [{ "valor": 110500, "itens": [["2026-12-15", 110500]] }] },
+            "foraDoSaldo": { "projetado": [] }
+          },
+          { "mes": "2027-01", "receitas": { "projetado": [] }, "despesas": { "projetado": [] }, "transferencias": { "projetado": [] } }
         ]
       }
     },
@@ -92,6 +108,13 @@
             "confirmado": { "inicial": 100000, "receitas": 0, "despesas": 4000, "transferencias": 0, "primeiraConferencia": 30000, "semLancamento": -1000, "foraDoSaldo": 0, "final": 125000 },
             "projetado": { "inicial": 100000, "receitas": 0, "despesas": 4000, "transferencias": 0, "primeiraConferencia": 30000, "semLancamento": -1000, "foraDoSaldo": 0, "final": 125000 }
           }
+        ],
+        "itensDoFechamento": [
+          {
+            "mes": "2026-12",
+            "primeiraConferencia": { "realizado": [{ "valor": 30000, "itens": [["2026-12-15", 30000]] }] },
+            "semLancamento": { "realizado": [{ "valor": -1000, "itens": [["2026-12-15", -1000]] }] }
+          }
         ]
       }
     },
@@ -118,6 +141,10 @@
             "confirmado": { "inicial": 100000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": -10000, "foraDoSaldo": 0, "final": 90000 },
             "projetado": { "inicial": 100000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": -10000, "foraDoSaldo": 0, "final": 90000 }
           }
+        ],
+        "itensDoFechamento": [
+          { "mes": "2026-12", "foraDoSaldo": { "realizado": [{ "valor": 10000, "itens": [["sem conta", 10000]] }] } },
+          { "mes": "2027-01", "foraDoSaldo": { "realizado": [] }, "semLancamento": { "realizado": [{ "valor": -10000, "itens": [["2027-01-10", -10000]] }] } }
         ]
       }
     },
@@ -140,6 +167,13 @@
             "realizado": { "inicial": 100000, "receitas": 0, "despesas": 6000, "transferencias": 0, "primeiraConferencia": 40000, "semLancamento": -5000, "foraDoSaldo": -28000, "final": 101000 },
             "confirmado": { "inicial": 100000, "receitas": 0, "despesas": 6000, "transferencias": 0, "primeiraConferencia": 40000, "semLancamento": -5000, "foraDoSaldo": -28000, "final": 101000 },
             "projetado": { "inicial": 100000, "receitas": 0, "despesas": 6000, "transferencias": 0, "primeiraConferencia": 40000, "semLancamento": -5000, "foraDoSaldo": -28000, "final": 101000 }
+          }
+        ],
+        "itensDoFechamento": [
+          {
+            "mes": "2026-12",
+            "transferencias": { "realizado": [] },
+            "foraDoSaldo": { "realizado": [{ "valor": -28000, "itens": [["saque", -30000], ["feira", 2000]] }] }
           }
         ]
       }
