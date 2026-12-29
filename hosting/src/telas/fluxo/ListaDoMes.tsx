@@ -12,10 +12,11 @@ type Props = {
   sugestoes: ReadonlyMap<string, SugestaoNaTela>;
   /** O previsto em que o lançamento do aviso do banco pode dar baixa, pelo id do lançamento. */
   baixas: ReadonlyMap<string, Lancamento>;
-  /** Os ids que esperam o servidor, pelo ✓, pela baixa ou pela categoria aceita. */
+  /** Os ids que esperam o servidor, pelo ✓, pelo valor confirmado, pela baixa ou pela categoria aceita. */
   gravando: ReadonlySet<string>;
   aoAbrir: (linha: LinhaNaTela) => void;
   aoRealizar: (id: string) => void;
+  aoConfirmar: (id: string) => void;
   aoAceitar: (sugestao: SugestaoNaTela) => void;
   aoDarBaixa: (id: string) => void;
 };
@@ -25,7 +26,8 @@ type Props = {
  * estreita, cada linha é como a do app, com o detalhe embaixo da descrição. Os papéis vão escritos porque o
  * navegador tira os da tabela quando o estilo muda a forma dela.
  */
-export function ListaDoMes({ fluxo, linhas, sugestoes, baixas, gravando, aoAbrir, aoRealizar, aoAceitar, aoDarBaixa }: Props) {
+export function ListaDoMes(props: Props) {
+  const { fluxo, linhas, sugestoes, baixas, gravando, aoAbrir, aoRealizar, aoConfirmar, aoAceitar, aoDarBaixa } = props;
   return (
     <div className="quadro">
       <table role="table" aria-label={`Lançamentos de ${mesPorExtenso(fluxo.mes)}`}>
@@ -55,6 +57,7 @@ export function ListaDoMes({ fluxo, linhas, sugestoes, baixas, gravando, aoAbrir
                 gravando={gravando.has(linha.id)}
                 aoAbrir={() => aoAbrir(linha)}
                 aoRealizar={() => aoRealizar(linha.id)}
+                aoConfirmar={() => aoConfirmar(linha.id)}
                 aoAceitar={aoAceitar}
                 aoDarBaixa={() => aoDarBaixa(linha.id)}
               />
@@ -125,12 +128,13 @@ type PropsDaLinha = {
   gravando: boolean;
   aoAbrir: () => void;
   aoRealizar: () => void;
+  aoConfirmar: () => void;
   aoAceitar: (sugestao: SugestaoNaTela) => void;
   aoDarBaixa: () => void;
 };
 
 /** O clique que abre a linha vale nela toda, e o teclado chega pelo botão da descrição. */
-function Linha({ linha, sugestao, baixa, gravando, aoAbrir, aoRealizar, aoAceitar, aoDarBaixa }: PropsDaLinha) {
+function Linha({ linha, sugestao, baixa, gravando, aoAbrir, aoRealizar, aoConfirmar, aoAceitar, aoDarBaixa }: PropsDaLinha) {
   const daSugestao = (onde: string) =>
     sugestao && <BotaoDaSugestao nome={sugestao.nome} className={onde} disabled={gravando} aoAceitar={() => aoAceitar(sugestao)} />;
   return (
@@ -175,10 +179,24 @@ function Linha({ linha, sugestao, baixa, gravando, aoAbrir, aoRealizar, aoAceita
         {linha.saldo !== null && <span className={corDoSaldo(linha.saldo)}>{reais(linha.saldo)}</span>}
       </td>
       <td role="cell" className="marcar">
+        {/* À esquerda do ✓, que assim não sai do lugar quando este some. */}
+        {linha.aConfirmar && (
+          <button
+            type="button"
+            aria-label={`Confirmar o valor: ${linha.descricao}`}
+            title="Confirmar o valor"
+            disabled={gravando}
+            onClick={(e) => {
+              e.stopPropagation();
+              aoConfirmar();
+            }}
+          >
+            <Cadeado />
+          </button>
+        )}
         {linha.aRealizar && (
           <button
             type="button"
-            className="realizar"
             aria-label={`Marcar como realizado: ${linha.descricao}`}
             title="Marcar como realizado"
             disabled={gravando}
@@ -192,5 +210,14 @@ function Linha({ linha, sugestao, baixa, gravando, aoAbrir, aoRealizar, aoAceita
         )}
       </td>
     </tr>
+  );
+}
+
+/** O cadeado fechado dos Material Icons (Apache-2.0), o mesmo do app. */
+function Cadeado() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1s3.1 1.39 3.1 3.1v2z" />
+    </svg>
   );
 }

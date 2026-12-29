@@ -140,7 +140,7 @@ test('o que a conferência acha e ninguém lançou tem a linha dele, fora do res
   await expect(noFluxo.getByRole('cell').nth(2)).toHaveText(reais(-30000));
   await expect(noFluxo.getByRole('cell').nth(3)).toHaveText(reais(480000));
   await expect(noFluxo.getByRole('button')).toHaveCount(0);
-  for (const largura of [1000, 360]) {
+  for (const largura of [1050, 360]) {
     await page.setViewportSize({ width: largura, height: 740 });
     expect(await cabe(page)).toBe(true);
     await page.screenshot({ path: info.outputPath(`diferenca-${largura}.png`), fullPage: true });
@@ -333,7 +333,7 @@ test('sem internet, os números ficam com o aviso, e a categoria não se perde n
   expect((await lerColecao(`${CASA}/purchases`)).farmacia).toEqual(farmacia);
 });
 
-for (const largura of [1280, 1000, 999, 800, 600, 360]) {
+for (const largura of [1280, 1050, 1049, 800, 600, 360]) {
   for (const tema of ['light', 'dark'] as const) {
     test(`os relatórios e os painéis cabem em ${largura} px, no tema ${tema}`, async ({ page }, info) => {
       const comprido = 'Categoria de nome comprido, com SessentaLetrasSemEspaçoNenhumNoMeioDelasTodas';

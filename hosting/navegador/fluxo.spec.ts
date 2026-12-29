@@ -251,7 +251,7 @@ test('a casa vazia e o mês sem lançamento dizem isso', async ({ page }) => {
   await expect(page.getByText('Nenhum lançamento neste mês.')).toBeVisible();
 });
 
-for (const largura of [1280, 1000, 999, 360]) {
+for (const largura of [1280, 1050, 1049, 360]) {
   for (const tema of ['light', 'dark'] as const) {
     test(`o fluxo e a fatura cabem em ${largura} px, no tema ${tema}`, async ({ page }, info) => {
       const comprido = 'Supermercado e Padaria do Bairro Novo da Vila Exemplo Longe Unidade 123456789012345678901234567890';

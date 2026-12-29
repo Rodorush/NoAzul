@@ -321,6 +321,26 @@ test('o ✓ aparece no previsto lançado à mão que tem o que pagar', () => {
   expect(comOV(casa({ compras }))).toEqual([]);
 });
 
+test('o botão de confirmar aparece no que tem o ✓ e ainda pode mudar', () => {
+  const comOBotao = (c: Casa) => linhas(c).filter((l) => l.aConfirmar).map((l) => l.id);
+  const previsto = { status: 'previsto' } as const;
+  const lancamentos = [
+    lancamento('pode mudar', -100, previsto),
+    lancamento('confirmado', -100, { ...previsto, valorConfirmado: true }),
+    lancamento('realizado', -100),
+    lancamento('importado', -100, { ...previsto, origem: 'import' }),
+  ];
+  expect(comOBotao(casa({ lancamentos }))).toEqual(['pode mudar']);
+  // Fechada em 05/12, a pagar em 14/12, e depois com o valor do banco.
+  const compras = [compra('a', '2026-11-10', -10000)];
+  const cartoes = [{ ...azul, diaFechamento: 5, diaVencimento: 12 }];
+  const fechada = { compras, cartoes };
+  expect(comOBotao(casa(fechada))).toEqual(['fatura-azul-2026-12']);
+  const doBanco = lancamento('fatura-azul-2026-12', -10000, { ...previsto, data: '2026-12-14', natureza: 'fatura', cartao: 'azul' });
+  expect(comOBotao(casa({ ...fechada, lancamentos: [doBanco] }))).toEqual([]);
+  expect(comOBotao(casa({ compras }))).toEqual([]);
+});
+
 describe('a caixa de entrada', () => {
   test('a faixa conta os avisos', () => {
     expect(textoDosPendentes(1)).toBe('1 aviso para ver na caixa de entrada');

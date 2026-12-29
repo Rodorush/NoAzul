@@ -27,7 +27,7 @@ internal fun MostrarAviso(aviso: AvisoLancamentos?, barra: SnackbarHostState, on
             FalhaNaBaixa.MUDOU -> stringResource(R.string.baixa_mudou)
             FalhaNaBaixa.RECUSADA -> stringResource(R.string.lancamentos_falha_ao_salvar)
         }
-        is AvisoLancamentos.NaoRealizado -> mensagem(aviso.erro)
+        is AvisoLancamentos.NaoGravado -> mensagem(aviso.erro)
         null -> null
     }
     val desfazer = stringResource(R.string.lancamentos_desfazer)

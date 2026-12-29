@@ -41,6 +41,8 @@ import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.lancamento.baixas
 import br.com.rodorush.noazul.lancamento.camposDoLancamento
 import br.com.rodorush.noazul.lancamento.comBaixa
+import br.com.rodorush.noazul.lancamento.confirmado
+import br.com.rodorush.noazul.lancamento.podeConfirmar
 import br.com.rodorush.noazul.lancamento.podeMudar
 import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.DiasUteis
@@ -134,6 +136,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "validarLancamento" -> JSONArray(objetos(esperado as JSONArray).map(::validarLancamento))
         "validarCompra" -> JSONArray(objetos(esperado as JSONArray).map(::validarCompra))
         "realizar" -> JSONArray(objetos(esperado as JSONArray).map(::realizar))
+        "confirmar" -> JSONArray(objetos(esperado as JSONArray).map(::confirmar))
         "fechamento" -> JSONArray(objetos(esperado as JSONArray).map(::fechamento))
         "relatorio" -> JSONArray(objetos(esperado as JSONArray).map(::relatorio))
         "podeMudar" -> JSONObject().apply {
@@ -461,6 +464,13 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         val dia = requireNotNull(hoje) { "falta o hoje" }
         val naLista = comFaturas.single { it.id == pergunta.getString("id") }
         return copia(pergunta, "id").put("grava", JSONObject(camposDoLancamento(realizado(naLista, projetadas(dia), dia))))
+    }
+
+    private fun confirmar(pergunta: JSONObject): JSONObject {
+        val naLista = comFaturas.single { it.id == pergunta.getString("id") }
+        val fatura = (hoje?.let(::projetadas) ?: Faturas.de(compras, cartoes, lancamentos)).firstOrNull { it.id == naLista.id }
+        val grava = if (podeConfirmar(naLista, fatura)) JSONObject(camposDoLancamento(confirmado(naLista))) else JSONObject.NULL
+        return copia(pergunta, "id").put("grava", grava)
     }
 
     private fun baixa(previsto: Lancamento, doBanco: Lancamento) = JSONObject()

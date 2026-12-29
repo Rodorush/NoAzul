@@ -79,7 +79,9 @@ import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
+import br.com.rodorush.noazul.lancamento.podeConfirmar
 import br.com.rodorush.noazul.lancamento.podeMudar
+import br.com.rodorush.noazul.lancamento.podeRealizar
 import br.com.rodorush.noazul.ui.comum.BotaoBaixa
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.CampoDaConta
@@ -132,6 +134,7 @@ fun LancamentosRota(
         onAbrirNoDia = viewModel::abrirNoDia,
         onSalvar = viewModel::salvar,
         onRealizar = { viewModel.realizar(it) },
+        onConfirmar = { viewModel.confirmar(it) },
         onDarBaixa = viewModel::darBaixa,
         emBaixa = emBaixa,
         onConferir = { viewModel.conferir(it) },
@@ -151,8 +154,8 @@ fun LancamentosRota(
 
 /**
  * O fluxo de caixa de um mês, como a aba da planilha: os lançamentos em ordem de data, cada um com
- * o saldo depois dele, e o previsto destacado como a célula amarela. Lança à mão, marca o previsto
- * como realizado e apaga o manual, com desfazer. No topo, o saldo de hoje no banco no total e em
+ * o saldo depois dele, e o previsto destacado como a célula amarela. Lança à mão, confirma o valor do
+ * previsto, marca-o como realizado e apaga o manual, com desfazer. No topo, o saldo de hoje no banco no total e em
  * cada conta do fluxo de caixa, que escolhe o que a lista mostra, e a conferência, de todas as contas ou
  * só da escolhida. Ao lado das contas, cada fatura a pagar, com o gasto até agora. A barra leva aos relatórios e às recorrências, de onde o previsto nasce sozinho. Com aviso do push à
  * espera, uma faixa leva à caixa de entrada.
@@ -168,6 +171,7 @@ fun LancamentosRota(
  *
  * @param onEscolherConta mostra só a conta do id, ou o total, com `null`.
  * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
+ * @param onConfirmar confirma o valor do previsto que pode mudar. Na fatura, a soma das compras vira o valor do banco.
  * @param onDarBaixa paga com o lançamento do aviso do banco o previsto que o app aponta para ele.
  * @param emBaixa os ids das linhas que esperam o servidor por uma baixa: elas não se tocam até ele responder.
  * @param onConferir grava as âncoras para o saldo de cada conta no banco, pelo id, em centavos, com
@@ -199,6 +203,7 @@ fun LancamentosScreen(
     onAbrirNoDia: (LocalDate) -> Unit,
     onSalvar: (Lancamento) -> ErroLancamento?,
     onRealizar: (Lancamento) -> Unit,
+    onConfirmar: (Lancamento) -> Unit,
     onDarBaixa: (Lancamento) -> Unit,
     emBaixa: Set<String>,
     onConferir: (Map<String, Long>) -> Unit,
@@ -293,6 +298,7 @@ fun LancamentosScreen(
                         onEditar = { editando = it },
                         onFatura = { faturaAberta = it },
                         onRealizar = onRealizar,
+                        onConfirmar = onConfirmar,
                         onDarBaixa = onDarBaixa,
                         emBaixa = emBaixa,
                         onAceitarSugestoes = onAceitarSugestoes,
@@ -664,6 +670,7 @@ private fun ListaLancamentos(
     onEditar: (String) -> Unit,
     onFatura: (String) -> Unit,
     onRealizar: (Lancamento) -> Unit,
+    onConfirmar: (Lancamento) -> Unit,
     onDarBaixa: (Lancamento) -> Unit,
     emBaixa: Set<String>,
     onAceitarSugestoes: (List<Lancamento>) -> Unit,
@@ -751,8 +758,19 @@ private fun ListaLancamentos(
                                 Text(Dinheiro.formatar(it), style = MaterialTheme.typography.bodySmall, color = corDoSaldo(it))
                             }
                         }
-                        // A fatura que os estornos zeraram não tem o que pagar, e a projetada ainda é estimativa.
-                        if (ehPrevisto && l.origem == Origem.MANUAL && l.valorCentavos != 0L && fatura?.projecao == null) {
+                        // À esquerda do ✓, que assim não sai do lugar quando este some.
+                        if (podeConfirmar(l, fatura)) {
+                            IconButton(
+                                onClick = {
+                                    toque.mudou()
+                                    onConfirmar(l)
+                                },
+                                enabled = livre,
+                            ) {
+                                Icon(painterResource(R.drawable.ic_confirmar), stringResource(R.string.lancamentos_confirmar))
+                            }
+                        }
+                        if (podeRealizar(l, fatura)) {
                             IconButton(
                                 onClick = {
                                     toque.mudou()
@@ -880,6 +898,7 @@ private fun LancamentosScreenPreview() {
             onAbrirNoDia = {},
             onSalvar = { null },
             onRealizar = {},
+            onConfirmar = {},
             onDarBaixa = {},
             emBaixa = emptySet(),
             onConferir = {},

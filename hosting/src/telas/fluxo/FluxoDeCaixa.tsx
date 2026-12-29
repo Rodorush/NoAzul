@@ -10,6 +10,7 @@ import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
 import { lugaresConhecidos } from '../../regras/lugaresConhecidos.ts';
 import type { Casa, Conta, Lancamento } from '../../regras/modelos.ts';
 import { descricaoSugerida, diaDoAviso, idDoLancamento, type Pendente } from '../../regras/pendente.ts';
+import { confirmado } from '../../regras/previsto.ts';
 import { realizado } from '../../regras/realizar.ts';
 import { sugestaoDe } from '../../regras/sugestaoDeCategoria.ts';
 import { validarLancamento } from '../../regras/validacao.ts';
@@ -51,7 +52,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
   const hoje = useHoje();
   const { mes, mudarMes, escolhida, escolher } = vista;
   const { pilha, abrir, fechar } = usePaineis<PainelAberto>();
-  // O que tem um pedido a caminho do servidor, fora dos formulários: o ✓, a baixa, a categoria aceita e os botões da caixa de entrada.
+  // O que tem um pedido a caminho do servidor, fora dos formulários: o ✓, o valor confirmado, a baixa, a categoria aceita e os botões da caixa de entrada.
   const [gravando, setGravando] = useState<ReadonlySet<string>>(new Set());
 
   const { faturas, movimento, conferencia, menor } = useMemo(() => casaNoDia(casa, hoje), [casa, hoje]);
@@ -111,11 +112,12 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
     else avisos.avisar(textoDaFalha(acao, resultado, alvo));
   };
 
-  const realizar = (id: string) => {
+  /** Grava o que [mudar] faz com o previsto da linha, sem abrir o formulário: o ✓ e o valor confirmado. */
+  const marcar = (id: string, mudar: (previsto: Lancamento, agora: Dia) => Lancamento) => {
     const previsto = movimento.lancamentos.find((l) => l.id === id);
     if (previsto === undefined) return;
     const agora = hojeNoAparelho();
-    const valor = realizado(previsto, faturas, agora);
+    const valor = mudar(previsto, agora);
     const erro = validarLancamento(valor, casa, casa.lancamentos.find((l) => l.id === id) ?? null, agora);
     if (erro !== null) return avisos.avisar(textoDoErro(erro, valor.natureza));
     const item: Item = { parte: 'lancamentos', valor };
@@ -199,7 +201,8 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
         baixas={baixas}
         gravando={gravando}
         aoAbrir={abrirLinha}
-        aoRealizar={realizar}
+        aoRealizar={(id) => marcar(id, (previsto, agora) => realizado(previsto, faturas, agora))}
+        aoConfirmar={(id) => marcar(id, confirmado)}
         aoAceitar={(aceita) => aceitar([aceita])}
         aoDarBaixa={darBaixa}
       />

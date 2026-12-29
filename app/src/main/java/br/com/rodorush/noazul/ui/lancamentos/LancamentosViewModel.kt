@@ -26,6 +26,8 @@ import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.baixas
+import br.com.rodorush.noazul.lancamento.confirmado
+import br.com.rodorush.noazul.lancamento.podeConfirmar
 import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.GeracaoDoPrevisto
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
@@ -120,8 +122,8 @@ sealed interface AvisoLancamentos {
     /** A baixa não foi dada, pela [falha], e nada foi gravado. */
     data class BaixaNaoDada(val falha: FalhaNaBaixa) : AvisoLancamentos
 
-    /** O ✓ não marcou o lançamento como realizado, pelo [erro]. */
-    data class NaoRealizado(val erro: ErroLancamento) : AvisoLancamentos
+    /** O ✓ ou o botão de confirmar, na lista, não gravou o lançamento, pelo [erro]. */
+    data class NaoGravado(val erro: ErroLancamento) : AvisoLancamentos
 }
 
 /**
@@ -274,7 +276,19 @@ class LancamentosViewModel(
     fun realizar(lancamento: Lancamento): ErroLancamento? {
         val faturas = (estado.value as? EstadoLancamentos.Pronto)?.faturas.orEmpty()
         return salvar(realizado(lancamento, faturas, hoje()))?.also {
-            edicao.avisar(AvisoLancamentos.NaoRealizado(it))
+            edicao.avisar(AvisoLancamentos.NaoGravado(it))
+        }
+    }
+
+    /**
+     * Confirma o valor do previsto, como [confirmado] diz. Na fatura, a soma das compras fica como o valor do banco. O
+     * que não tem o que confirmar ([podeConfirmar]) fica como está. O erro chega também em [aviso], como em [realizar].
+     */
+    fun confirmar(lancamento: Lancamento): ErroLancamento? {
+        val fatura = (estado.value as? EstadoLancamentos.Pronto)?.faturas?.firstOrNull { it.id == lancamento.id }
+        if (!podeConfirmar(lancamento, fatura)) return null
+        return salvar(confirmado(lancamento), valorDoBanco = fatura != null)?.also {
+            edicao.avisar(AvisoLancamentos.NaoGravado(it))
         }
     }
 

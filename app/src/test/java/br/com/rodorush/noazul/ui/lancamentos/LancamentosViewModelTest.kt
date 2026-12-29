@@ -248,6 +248,35 @@ class LancamentosViewModelTest {
     }
 
     @Test
+    fun `confirmar poe so a marca no previsto, e o que nao tem o que confirmar nao se grava`() = runTest(despachante) {
+        val daRecorrencia = mercado.copy(id = "r1-2026-12", recorrencia = "r1")
+        val certo = mercado.copy(id = "m2", valorConfirmado = true)
+        val pago = mercado.copy(id = "m3", data = hoje, status = StatusLancamento.REALIZADO)
+        repositorio.lancamentos.value = listOf(mercado, daRecorrencia, certo, pago)
+        observar()
+
+        listOf(mercado, daRecorrencia, certo, pago).forEach { assertNull(viewModel.confirmar(it)) }
+
+        assertEquals(
+            listOf("casa1" to mercado.copy(valorConfirmado = true), "casa1" to daRecorrencia.copy(valorConfirmado = true)),
+            repositorio.salvos,
+        )
+        assertNull(viewModel.aviso.value)
+    }
+
+    @Test
+    fun `o confirmar recusado vira aviso, sem gravar`() = runTest(despachante) {
+        val semCategoria = mercado.copy(categoria = "sumiu")
+        repositorio.lancamentos.value = listOf(semCategoria)
+        observar()
+
+        assertEquals(ErroLancamento.CATEGORIA_INVALIDA, viewModel.confirmar(semCategoria))
+
+        assertEquals(AvisoLancamentos.NaoGravado(ErroLancamento.CATEGORIA_INVALIDA), viewModel.aviso.value)
+        assertTrue(repositorio.salvos.isEmpty())
+    }
+
+    @Test
     fun `o realizado com data futura nao e gravado`() = runTest(despachante) {
         observar()
 
@@ -313,7 +342,7 @@ class LancamentosViewModelTest {
 
         assertEquals(ErroLancamento.CATEGORIA_INVALIDA, viewModel.realizar(semCategoria))
 
-        assertEquals(AvisoLancamentos.NaoRealizado(ErroLancamento.CATEGORIA_INVALIDA), viewModel.aviso.value)
+        assertEquals(AvisoLancamentos.NaoGravado(ErroLancamento.CATEGORIA_INVALIDA), viewModel.aviso.value)
         assertTrue(repositorio.salvos.isEmpty())
     }
 
@@ -847,6 +876,23 @@ class LancamentosViewModelTest {
 
         assertNull(viewModel.salvar(derivada, valorDoBanco = true))
         assertEquals(listOf("casa1" to derivada), repositorio.salvos)
+    }
+
+    @Test
+    fun `confirmar grava a fatura com a soma das compras, e a projetada e a gravada ficam como estao`() = runTest(despachante) {
+        comCompras(feira)
+        observar()
+        val derivada = faturaDeDezembro().derivada
+
+        assertNull(viewModel.confirmar(pronto().fluxo.lancamentos.single().lancamento))
+        assertEquals(listOf("casa1" to derivada), repositorio.salvos)
+
+        repositorio.lancamentos.value = listOf(derivada)
+        assertNull(viewModel.confirmar(pronto().fluxo.lancamentos.single().lancamento))
+        repositorio.lancamentos.value = emptyList()
+        comCompras(doCicloAberto)
+        assertNull(viewModel.confirmar(pronto().fluxo.lancamentos.single().lancamento))
+        assertEquals(1, repositorio.salvos.size)
     }
 
     @Test

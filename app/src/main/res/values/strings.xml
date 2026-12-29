@@ -147,6 +147,7 @@
     <string name="lancamentos_do_push">push</string>
     <string name="lancamentos_recorrencias">Recorrências</string>
     <string name="lancamentos_realizar">Marcar como realizado</string>
+    <string name="lancamentos_confirmar">Confirmar o valor</string>
     <string name="lancamentos_desconhecido">(não encontrado)</string>
 
     <string name="lancamentos_novo">Novo lançamento</string>

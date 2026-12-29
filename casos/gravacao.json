@@ -1,5 +1,5 @@
 {
-  "sobre": "O documento que vai para o Firestore: o do ✓, pelo id do lançamento na lista, e os campos de um lançamento e de uma compra. O campo vazio não vai.",
+  "sobre": "O documento que vai para o Firestore: o do ✓ e o do botão de confirmar, pelo id do lançamento na lista, e os campos de um lançamento e de uma compra. O campo vazio não vai.",
   "casa": {
     "hoje": "2026-12-10",
     "contas": [{ "id": "corrente", "tipo": "caixa" }, { "id": "reserva", "tipo": "investimento" }],
@@ -163,7 +163,7 @@
       }
     },
     {
-      "nome": "a fatura projetada é paga pela soma das compras, e nunca pela estimativa",
+      "nome": "a fatura projetada é paga pela soma das compras, e nunca pela estimativa, que também não se confirma",
       "compras": [
         { "id": "a", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -15000 },
         { "id": "b", "cartao": "azul", "data": "2026-12-08", "valorCentavos": -5000 }
@@ -181,6 +181,7 @@
             "cicloInteiro": true
           }
         ],
+        "confirmar": [{ "id": "fatura-azul-2026-12", "grava": null }],
         "realizar": [
           {
             "id": "fatura-azul-2026-12",
