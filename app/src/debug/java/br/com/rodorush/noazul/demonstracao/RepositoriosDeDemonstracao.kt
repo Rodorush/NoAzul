@@ -4,6 +4,7 @@ import br.com.rodorush.noazul.auth.AuthRepository
 import br.com.rodorush.noazul.auth.Usuario
 import br.com.rodorush.noazul.cadastro.Cadastro
 import br.com.rodorush.noazul.cadastro.CadastroRepository
+import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
 import br.com.rodorush.noazul.caixadeentrada.Pendente
@@ -13,12 +14,13 @@ import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.CompraRepository
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.AncoraRepository
-import br.com.rodorush.noazul.lancamento.FalhaNaBaixa
+import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.comBaixa
+import br.com.rodorush.noazul.lancamento.confirmado
 import br.com.rodorush.noazul.recorrencia.FalhaAoSalvar
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
@@ -34,8 +36,8 @@ import org.koin.dsl.module
 
 /**
  * Os repositórios do app trocados pelos da [casa] inventada, para entrar depois do `appModule`, que
- * eles substituem. Os lançamentos, as compras e as âncoras mudam só na memória, até a demonstração fechar,
- * para o app se testar no aparelho sem tocar na casa do casal. O resto é só de leitura: salvar, apagar e
+ * eles substituem. Os lançamentos, as compras, as âncoras e as categorias mudam só na memória, até a demonstração
+ * fechar, para o app se testar no aparelho sem tocar na casa do casal. O resto é só de leitura: salvar, apagar e
  * sair não mudam nada. Nada chega ao Firebase.
  */
 internal fun moduloDeDemonstracao(casa: CasaDeDemonstracao): Module = module {
@@ -66,11 +68,20 @@ private class TudoLiberado : PermissoesColetor {
 }
 
 private class CadastrosDeDemonstracao(private val casa: CasaDeDemonstracao) : CadastroRepository {
+    private val categorias = MutableStateFlow(casa.cadastros.categorias)
+    private var novas = 0
+
     override fun pessoas(hid: String) = flowOf(casa.cadastros.pessoas)
     override fun contas(hid: String) = flowOf(casa.cadastros.contas)
     override fun cartoes(hid: String) = flowOf(casa.cadastros.cartoes)
-    override fun categorias(hid: String) = flowOf(casa.cadastros.categorias)
-    override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit) = Unit
+    override fun categorias(hid: String): Flow<List<Categoria>> = categorias
+
+    override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit): String {
+        if (cadastro !is Categoria) return cadastro.id
+        val gravada = if (cadastro.id.isEmpty()) cadastro.copy(id = "categoria-${++novas}") else cadastro
+        categorias.update { lista -> lista.filter { it.id != gravada.id } + gravada }
+        return gravada.id
+    }
 }
 
 private class LancamentosDeDemonstracao(casa: CasaDeDemonstracao) : LancamentoRepository {
@@ -85,20 +96,29 @@ private class LancamentosDeDemonstracao(casa: CasaDeDemonstracao) : LancamentoRe
     override fun comCategoria(hid: String) = filtrados { it.categoria != null }
 
     override fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit) {
-        val gravado = if (lancamento.id.isEmpty()) lancamento.copy(id = "novo-${++novos}") else lancamento
-        lancamentos.update { lista -> lista.filter { it.id != gravado.id } + gravado }
+        gravar(if (lancamento.id.isEmpty()) lancamento.copy(id = "novo-${++novos}") else lancamento)
+    }
+
+    override fun confirmar(hid: String, previsto: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit) {
+        gravar(confirmado(previsto))
+        aoTerminar(null)
     }
 
     override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) =
         lancamentos.update { lista -> lista.filter { it.id != id } }
 
-    override fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoTerminar: (FalhaNaBaixa?) -> Unit) {
+    override fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit) {
         trocar(listOf(previsto.id, doBanco.id), listOf(comBaixa(previsto, doBanco)))
         aoTerminar(null)
     }
 
     override fun desfazerBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoFalhar: () -> Unit) =
         trocar(listOf(previsto.id), listOf(previsto, doBanco))
+
+    /** Como no Firestore, o que já existe não sai do lugar entre os do mesmo dia. */
+    private fun gravar(lancamento: Lancamento) = lancamentos.update { lista ->
+        if (lista.none { it.id == lancamento.id }) lista + lancamento else lista.map { if (it.id == lancamento.id) lancamento else it }
+    }
 
     private fun trocar(saem: List<String>, entram: List<Lancamento>) =
         lancamentos.update { lista -> lista.filter { it.id !in saem } + entram }

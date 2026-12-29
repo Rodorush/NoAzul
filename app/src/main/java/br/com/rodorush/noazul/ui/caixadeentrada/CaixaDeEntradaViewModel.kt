@@ -5,6 +5,10 @@ import androidx.lifecycle.viewModelScope
 import br.com.rodorush.noazul.auth.AuthRepository
 import br.com.rodorush.noazul.cadastro.CadastroRepository
 import br.com.rodorush.noazul.cadastro.Cadastros
+import br.com.rodorush.noazul.cadastro.Categoria
+import br.com.rodorush.noazul.cadastro.ErroCadastro
+import br.com.rodorush.noazul.cadastro.NovaCategoria
+import br.com.rodorush.noazul.cadastro.cadastrarCategoria
 import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
 import br.com.rodorush.noazul.caixadeentrada.Pendente
 import br.com.rodorush.noazul.caixadeentrada.StatusPendente
@@ -49,6 +53,9 @@ sealed interface EstadoCaixaDeEntrada {
 sealed interface AvisoCaixaDeEntrada {
     /** O servidor recusou o lançamento, o descarte, o desfazer ou a nova leitura, e a captura volta como estava. */
     data object FalhaAoSalvar : AvisoCaixaDeEntrada
+
+    /** O servidor recusou a categoria cadastrada pelo formulário do lançamento. */
+    data object FalhaAoCadastrar : AvisoCaixaDeEntrada
 
     /** A [captura] foi descartada, e o aviso oferece desfazer. */
     data class Descartada(val captura: Pendente) : AvisoCaixaDeEntrada
@@ -113,6 +120,12 @@ class CaixaDeEntradaViewModel(
         ValidacaoCompra.validar(limpa, pronto.cadastros, null)?.let { return it }
         repositorio.lancarCompra(pronto.hid, captura, limpa) { _aviso.value = AvisoCaixaDeEntrada.FalhaAoSalvar }
         return null
+    }
+
+    /** Cadastra a [categoria] que falta no formulário. A recusa do servidor chega depois, em [aviso]. */
+    fun cadastrarCategoria(categoria: Categoria): NovaCategoria {
+        val pronto = estado.value as? EstadoCaixaDeEntrada.Pronto ?: return NovaCategoria.Recusada(ErroCadastro.INDISPONIVEL)
+        return cadastros.cadastrarCategoria(pronto.hid, categoria, pronto.cadastros) { _aviso.value = AvisoCaixaDeEntrada.FalhaAoCadastrar }
     }
 
     /** Descarta a [captura] e avisa com a opção de desfazer, que a devolve como estava. */

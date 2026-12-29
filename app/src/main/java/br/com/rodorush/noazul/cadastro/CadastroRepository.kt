@@ -19,6 +19,7 @@ interface CadastroRepository {
      * servidor: sem rede, a gravação fica no cache e já aparece nas listas.
      *
      * @param aoFalhar chamado se o servidor recusar a gravação. A lista então volta ao que era.
+     * @return o id do documento, que no cadastro novo nasce aqui.
      */
-    fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit)
+    fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit): String
 }

@@ -61,7 +61,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 | Fluxo de caixa | Fatura do cartão | Conferência |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o aviso de que o saldo total entra no vermelho, os valores em verde ou vermelho e o saldo em azul ou vermelho, negativo no aluguel e na fatura e de volta ao positivo no salário"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, uma compra estornada, riscada, e uma com a categoria sugerida num botão"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com cada campo já no saldo que o app espera e a diferença da conta que mudou"> |
+| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o aviso de que o saldo total entra no vermelho, os valores em verde ou vermelho e o saldo em azul ou vermelho, negativo no aluguel e na fatura e de volta ao positivo no salário, e o cadeado ao lado do ✓ na fatura fechada, que ainda pode mudar"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, uma compra estornada, riscada, e uma com a categoria sugerida num botão"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com cada campo já no saldo que o app espera e a diferença da conta que mudou"> |
 | O saldo depois de cada lançamento e o aviso de quando ele fica no vermelho | As compras que formam a fatura, com parcela, estorno e a categoria sugerida | O saldo de cada conta, já preenchido, e a diferença do que mudou |
 
 | Caixa de entrada | Recorrências | Cadastros |
@@ -128,6 +128,8 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **A coluna da planilha:** cada lançamento diz onde cairia na planilha. O previsto é "a receber" ou "a pagar", e o realizado, "recebido" ou "pago".
 - **Transferência entre contas do fluxo:** em "Todas", ela não entra nem sai, e a linha diz "entre contas", com o valor sem sinal e na cor do texto. Com uma das contas escolhida, ela é a saída de uma ou a entrada da outra. O aporte e o resgate, com uma conta fora do fluxo, têm sinal e cor também em "Todas", porque mudam o total.
 - **O valor do previsto:** cada previsto diz "pode mudar", como a conta de luz, ou "confirmado", como o aluguel. A escolha fica no lançamento e na recorrência, e passa dela para o previsto que ninguém editou. Sem escolha, o valor pode mudar. A fatura do cartão fica confirmada com o valor do banco.
+  - O cadeado, na linha que diz "pode mudar", confirma o valor com um toque, só naquele lançamento. Ele grava só a marca e precisa de rede, como a baixa: o previsto que já foi pago, ou que mudou de valor em outro aparelho, fica como está, e a tela avisa. Na fatura fechada, ele grava a soma das compras como o valor do banco, e a que ainda recebe compras não o tem. A linha confirmada não tem o cadeado, e volta-se atrás no formulário, em "Pode mudar", ou na fatura, em "Voltar às compras".
+  - O previsto confirmado conta como editado: mudar ou arquivar a recorrência não mexe mais nele.
 - **Por conta:** no topo, "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o saldo de hoje no banco. Tocar numa conta mostra só os lançamentos dela, com o saldo dela. O lançamento sem conta aparece só em "Todas". Com uma conta escolhida, o lançamento novo já vem nela.
 - **Faturas no topo:** depois das contas, um botão por fatura que ainda não foi paga e tem compra: a aberta de cada cartão e a que já fechou. A que fechou em zero e a de uma conta fora do fluxo não aparecem. Ele diz o dia em que ela sai da conta e o gasto até agora, sem a estimativa, e abre as compras dela, em qualquer mês que esteja na tela.
 - **Menor saldo:** acima do mês, uma linha diz o menor saldo do total das contas, de hoje até o fim do mês seguinte, com o valor e o dia. Se ele entra no vermelho num dia e piora depois, a linha diz os dois. Ela só diz que o saldo já está no vermelho quando o do banco é negativo: o previsto de hoje e o atrasado ainda não saíram dele. Tocar nela abre o total no mês do menor saldo.
@@ -142,6 +144,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - **Lugares já usados:** com 2 letras na descrição do lançamento novo, aparecem até 4 lugares do histórico, cada um com o tipo, a conta ou o cartão e a categoria. O mesmo lugar tem uma linha por forma de pagar. O toque preenche o que a linha mostra, De e Para na transferência inclusive, e nunca o valor. A conta e a categoria escolhidas à mão ficam quando a linha não mostra outras. Quem grava é o Salvar (`sugestao/LugaresConhecidos.kt` e, na página, `regras/lugaresConhecidos.ts`).
   - A busca acha também o meio da palavra, sem diferença de acento nem de maiúscula. Vêm antes os nomes que começam com o digitado e, entre eles, o usado há menos tempo.
   - Contam as compras no cartão e os lançamentos com categoria, de qualquer data, e os sem categoria dos últimos 90 dias. A fatura e o que nasceu de recorrência ficam de fora.
+  - **Nova categoria:** o botão embaixo do campo Categoria cadastra uma categoria ou uma subcategoria por cima do formulário, que fica com o que já foi digitado e com ela escolhida. Vale em todo lugar que abre esse formulário: o lançamento novo, o gravado, a compra, os relatórios e a caixa de entrada.
 - **Transferência:** de uma conta para outra da casa, com De e Para no lugar da conta e da categoria. É um lançamento só, que mexe nas duas contas, e não é receita nem despesa.
   - As duas contas são diferentes, e pelo menos uma é do fluxo de caixa. A outra pode ser de qualquer tipo, e a conta fora do fluxo aparece com "(fora do fluxo)".
   - O Pix entre contas do fluxo sai de uma e entra na outra, e o total não muda. O aporte, para uma conta fora do fluxo, tira do total, e o resgate põe.
@@ -167,7 +170,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
 - O segundo toque de um toque duplo não vale se o primeiro mudou o que está debaixo do dedo, no app e no navegador, para não gravar o que ninguém escolheu.
 - **No navegador:** a mesma tela, com os mesmos números, ao lado dos [Relatórios](#relatórios), das [Recorrências](#recorrências) e dos [Cadastros](#cadastros) no menu do topo: as contas com o saldo de hoje no banco, os avisos, o mês e a fatura. O que muda no celular aparece sem recarregar.
-  - O botão Adicionar, o clique na linha, o ✓, a baixa e o Desfazer fazem o mesmo que no app, com as mesmas regras para o que veio do push e da planilha. O lançamento novo vem com a data de hoje ou, noutro mês, com o dia 1 dele.
+  - O botão Adicionar, o clique na linha, o cadeado, o ✓, a baixa e o Desfazer fazem o mesmo que no app, com as mesmas regras para o que veio do push e da planilha. O lançamento novo vem com a data de hoje ou, noutro mês, com o dia 1 dele.
   - Na tela larga, a lista é uma tabela, e o formulário e a fatura abrem num painel ao lado. Na estreita, a linha é como a do app, o painel ocupa a tela, e o Voltar do aparelho fecha um por vez.
   - O clique fora do painel não fecha o formulário, para não perder o que foi digitado. Fecham o Cancelar, o Esc e o Voltar.
   - Salvar espera a resposta do servidor, e o formulário só fecha com ela. Sem internet, nada é gravado, nem depois que ela volta: a tela diz isso, e o que foi digitado continua lá. Se a resposta não chega em 10 s, a tela diz que não dá para saber se salvou, e salvar de novo não duplica.
@@ -186,7 +189,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **A fatura aberta é projetada:** a que recebe as compras de hoje entra no saldo com a soma das compras mais a média por dia do cartão nos dias que faltam, de amanhã até a véspera do fechamento. A linha diz "projetada" e quanto já foi gasto.
   - A média é a das compras à vista do cartão nos últimos 60 dias, ou desde a primeira que veio do push, se ela for mais recente. Sem nenhuma do push, vale a primeira de todas. A lançada à mão com data de antes dessa não entra na média, para uma compra esquecida não a baixar. A parcelada fica de fora, porque as parcelas dela já estão nas faturas, e a estornada também.
   - Com menos de 14 dias desde essa primeira compra, a fatura vale só a soma das compras.
-  - A linha projetada não tem o ✓, porque a estimativa nunca é gravada. Para pagar antes de fechar, abrir a fatura, marcar Realizado e salvar: a data passa para hoje, e o valor é a soma das compras ou o do banco.
+  - A linha projetada não tem o ✓ nem o cadeado, porque a estimativa nunca é gravada. Para pagar antes de fechar, abrir a fatura, marcar Realizado e salvar: a data passa para hoje, e o valor é a soma das compras ou o do banco.
   - No dia do fechamento, a fatura volta à soma das compras, e a seguinte passa a ser a aberta.
 - **A fatura que ainda não abriu também é projetada**, se vence até o fim do mês seguinte: a média por dia vezes os dias do ciclo dela, mais as parcelas já lançadas nela.
 - **Tocar na fatura** mostra o fechamento, o vencimento, a conta de débito, a soma das compras, a projeção com a média por dia e as compras, com a parcela e a categoria de cada uma. A compra sem categoria mostra a sugerida, como no [Fluxo de caixa](#fluxo-de-caixa). Tocar numa compra a abre para editar ou apagar, com Desfazer. A compra do push tem a marca "push", e nela mudam só a categoria e o estorno.
@@ -194,8 +197,8 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - Se a fatura dela ainda não tinha fechado nesse dia, a compra aparece riscada e sai da soma.
   - Se já tinha, o banco cobra a compra nessa fatura: ela continua lá, com o dia do estorno, e a fatura aberta no dia do estorno ganha a linha "Estorno" e o nome da loja, com o valor positivo.
   - Na parcelada, a regra vale para cada parcela, e o crédito junta as já cobradas.
-  - A fatura que os estornos zeram fica no fluxo de caixa, sem o ✓.
-- **Valor do banco:** trocar o valor da fatura e salvar grava a fatura com ele. Daí em diante, a compra nova, o estorno do ciclo e a projeção não mudam mais a fatura, e o formulário mostra quanto as compras somam. "Voltar às compras" apaga o valor gravado e oferece Desfazer. Se a soma das compras já é o valor do banco, a chave "É o valor do banco" grava a fatura com ela. Mudar só a data também pede o valor do banco ou a chave, porque a fatura gravada fica confirmada.
+  - A fatura que os estornos zeram fica no fluxo de caixa, sem o ✓ nem o cadeado.
+- **Valor do banco:** trocar o valor da fatura e salvar grava a fatura com ele. Daí em diante, a compra nova, o estorno do ciclo e a projeção não mudam mais a fatura, e o formulário mostra quanto as compras somam. "Voltar às compras" apaga o valor gravado e oferece Desfazer. Se a soma das compras já é o valor do banco, a chave "É o valor do banco", ou o cadeado na linha dela, grava a fatura com ela. Mudar só a data também pede o valor do banco ou a chave, porque a fatura gravada fica confirmada.
 - O cartão arquivado continua com as faturas das compras dele.
 
 ### Saldo conferido
@@ -351,7 +354,7 @@ A fatura de cada cartão nasce pelo `fatura/Faturas.kt`, e a compra fica em `hou
 
 - **A fatura que é a soma das compras não é gravada.** O app a calcula das compras e dos cartões e a junta aos lançamentos antes do saldo projetado, como um previsto na conta de débito do cartão. A compra que a Cloud Function grava entra do mesmo jeito.
 - **A projeção da fatura aberta e das próximas** sai do `fatura/ProjecaoDaFatura.kt` a cada leitura e muda só o valor que vai para o fluxo de caixa. O formulário e o que se grava continuam na soma das compras.
-- **A fatura gravada** fica em `transactions`, com o id `fatura-{cartão}-AAAA-MM`, do mês do vencimento, e o campo `cartao`. Ela nasce do ✓ ou do valor do banco e toma o lugar da soma das compras. O id fixo deixa uma fatura por cartão por mês, mesmo com os dois celulares gravando.
+- **A fatura gravada** fica em `transactions`, com o id `fatura-{cartão}-AAAA-MM`, do mês do vencimento, e o campo `cartao`. Ela nasce do ✓, do cadeado ou do valor do banco e toma o lugar da soma das compras. O id fixo deixa uma fatura por cartão por mês, mesmo com os dois celulares gravando.
 - **O valor da compra** é a compra inteira, negativo como a despesa, e a parcela sai da divisão pelo número de parcelas.
 - **O estorno** é só o dia dele, no campo `estornadaEm` da compra, que mantém o valor. O app compara esse dia com o fechamento da fatura de cada parcela e decide se a risca ou se a devolve como crédito.
 
@@ -654,6 +657,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `transferencia`, a conta, a contraConta e o valor gravados para um De e um Para, e `deEPara`, o caminho de volta.
   - `validarLancamento`, `validarCompra`, `validarPessoa`, `validarConta`, `validarCartao`, `validarCategoria` e `validarRecorrencia`: em cada pergunta, `com` tem os campos trocados, `gravado`, o que já existia, e `erro`, o que impede de salvar.
   - `realizar`: o que o ✓ grava, com o id do lançamento.
+  - `confirmar`: o que o cadeado grava, com o id do lançamento, ou `null` quando a linha não o tem.
   - `baixas`: para cada lançamento do push, pelo id, o `previsto` em que ele pode dar baixa e o que ela `grava`, ou nenhum.
   - `documento`: os campos exatos que vão para o Firestore.
   - `podeMudar`: se o valor de cada lançamento ainda pode mudar.
@@ -727,7 +731,7 @@ adb shell am start -n br.com.rodorush.noazul/.demonstracao.DemonstracaoActivity
 
 A `.demonstracao.DemonstracaoEscuraActivity` abre a mesma casa no tema escuro.
 
-As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Os dois cartões fecham em dias diferentes, para sempre haver uma fatura projetada, e o aviso de uma oficina pode dar baixa num previsto. Os lançamentos, as compras e as conferências mudam só na memória, até a demonstração fechar. O resto é só de leitura: salvar e apagar não mudam nada.
+As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Os dois cartões fecham em dias diferentes, para sempre haver uma fatura projetada, e o aviso de uma oficina pode dar baixa num previsto. Os lançamentos, as compras, as conferências e as categorias mudam só na memória, até a demonstração fechar. O resto é só de leitura: salvar e apagar não mudam nada.
 
 ---
 

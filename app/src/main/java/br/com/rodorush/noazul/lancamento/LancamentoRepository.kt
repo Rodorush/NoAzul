@@ -4,12 +4,12 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 
-/** Por que a baixa no previsto não foi dada. */
-enum class FalhaNaBaixa {
-    /** Sem rede: a baixa precisa do servidor. */
+/** Por que a baixa no previsto não foi dada, ou por que o valor dele não foi confirmado. */
+enum class FalhaNoPrevisto {
+    /** Sem rede: as duas precisam do servidor. */
     SEM_CONEXAO,
 
-    /** O previsto já foi pago ou apagado, ou o lançamento do aviso já saiu. */
+    /** O previsto já foi pago, apagado ou, ao confirmar, está com outro valor. Na baixa, o lançamento do aviso já saiu. */
     MUDOU,
 
     /** O servidor recusou a gravação. */
@@ -60,6 +60,15 @@ interface LancamentoRepository {
     fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit)
 
     /**
+     * Confirma o valor do [previsto] da casa [hid], numa transação: relê o que está no servidor e grava só a marca ou, na
+     * fatura, a soma das compras. O que já foi pago ou está com outro valor fica como está ([passoDoConfirmar]). Sem
+     * rede, a transação falha, e nada é gravado.
+     *
+     * @param aoTerminar chamado com o motivo se o valor não foi confirmado, ou com `null` se foi.
+     */
+    fun confirmar(hid: String, previsto: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit)
+
+    /**
      * Apaga o lançamento [id] da casa [hid]. As regras só deixam apagar o manual e o do push.
      *
      * @param aoFalhar chamado se o servidor recusar. O lançamento então volta à lista.
@@ -73,7 +82,7 @@ interface LancamentoRepository {
      *
      * @param aoTerminar chamado com o motivo se nada foi gravado, ou com `null` se a baixa foi dada.
      */
-    fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoTerminar: (FalhaNaBaixa?) -> Unit)
+    fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit)
 
     /**
      * Desfaz a baixa: o [previsto] volta a ser como era, e o lançamento [doBanco] volta à lista, tudo ou nada. Não

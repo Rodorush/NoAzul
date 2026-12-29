@@ -1,6 +1,7 @@
 package br.com.rodorush.noazul.lancamento
 
 import br.com.rodorush.noazul.fatura.Fatura
+import java.time.LocalDate
 
 /**
  * Se o valor do lançamento [l] ainda pode mudar: o previsto que o casal não confirmou. A fatura do cartão se
@@ -12,4 +13,48 @@ fun podeMudar(l: Lancamento, fatura: Fatura?): Boolean = when {
     l.status == StatusLancamento.REALIZADO -> false
     l.natureza == Natureza.FATURA -> fatura?.gravada == null
     else -> !l.valorConfirmado
+}
+
+/**
+ * Se o previsto [l] se marca como realizado pela lista, com o ✓: o lançado à mão, o da recorrência ou a fatura. A
+ * que os estornos zeraram não tem o que pagar, e a projetada ainda é estimativa.
+ *
+ * @param fatura como em [podeMudar].
+ */
+fun podeRealizar(l: Lancamento, fatura: Fatura?): Boolean =
+    l.status == StatusLancamento.PREVISTO && l.origem == Origem.MANUAL && l.valorCentavos != 0L && fatura?.projecao == null
+
+/**
+ * Se o valor de [l] se confirma pela lista, no botão ao lado do ✓: o que tem o ✓ e ainda pode mudar. A fatura, só depois
+ * de fechada: a que ainda recebe compras pode ter o ✓ sem ter o valor final, como na véspera do fechamento.
+ *
+ * @param fatura como em [podeMudar].
+ */
+fun podeConfirmar(l: Lancamento, fatura: Fatura?, hoje: LocalDate): Boolean =
+    podeRealizar(l, fatura) && podeMudar(l, fatura) && fatura?.aberta(hoje) != true
+
+/**
+ * O que confirmar o valor de [l] grava. A fatura vai como está, sem a marca: gravá-la já diz que a soma das compras é o
+ * valor do banco.
+ */
+fun confirmado(l: Lancamento): Lancamento = if (l.natureza == Natureza.FATURA) l else l.copy(valorConfirmado = true)
+
+/** O que confirmar faz com o que está no servidor na hora do toque. */
+enum class PassoDoConfirmar { GRAVAR, JA_FEITO, MUDOU }
+
+/**
+ * O passo de confirmar o [previsto], como a tela o mostra. O que já foi pago, ou está com outro valor, fica como está. A
+ * fatura que ainda é a soma das compras não tem documento, e a gravada já está confirmada.
+ *
+ * @param existe se há documento com o id dele no servidor.
+ * @param gravado o que está no servidor, ou `null` se não há nada ou se não dá para ler.
+ */
+fun passoDoConfirmar(existe: Boolean, gravado: Lancamento?, previsto: Lancamento): PassoDoConfirmar {
+    val ehFatura = previsto.natureza == Natureza.FATURA
+    return when {
+        !existe -> if (ehFatura) PassoDoConfirmar.GRAVAR else PassoDoConfirmar.MUDOU
+        gravado?.status != StatusLancamento.PREVISTO || gravado.valorCentavos != previsto.valorCentavos -> PassoDoConfirmar.MUDOU
+        ehFatura || gravado.valorConfirmado -> PassoDoConfirmar.JA_FEITO
+        else -> PassoDoConfirmar.GRAVAR
+    }
 }

@@ -4,6 +4,8 @@ import br.com.rodorush.noazul.auth.Usuario
 import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.ErroCadastro
+import br.com.rodorush.noazul.cadastro.NovaCategoria
 import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.fatura.Compra
@@ -163,6 +165,21 @@ class RelatoriosViewModelTest {
         assertEquals(ErroCompra.INDISPONIVEL, viewModel.salvarCompra(feira.copy(id = ""), manterEstorno = false))
         assertEquals(ErroCompra.INDISPONIVEL, viewModel.salvarCompra(feira.copy(id = "sumiu"), manterEstorno = false))
         assertTrue(repositorio.salvos.isEmpty() && compras.salvas.isEmpty())
+    }
+
+    @Test
+    fun `a categoria nova do formulario vai para a casa, e a recusa vira aviso`() = runTest(despachante) {
+        assertEquals(NovaCategoria.Recusada(ErroCadastro.INDISPONIVEL), viewModel.cadastrarCategoria(Categoria("", "Lazer")))
+        observar()
+
+        assertEquals(NovaCategoria.Recusada(ErroCadastro.MAE_INVALIDA), viewModel.cadastrarCategoria(Categoria("", "Luz", mae = "sumiu")))
+        assertEquals(NovaCategoria.Gravada("novo-1"), viewModel.cadastrarCategoria(Categoria("", " Luz ", mae = "casa")))
+        assertEquals(listOf("casa1" to Categoria("", "Luz", mae = "casa")), cadastros.salvos)
+        assertNull(viewModel.aviso.value)
+
+        cadastros.recusar = true
+        viewModel.cadastrarCategoria(Categoria("", "Viagem"))
+        assertEquals(AvisoLancamentos.FalhaAoCadastrar, viewModel.aviso.value)
     }
 
     @Test

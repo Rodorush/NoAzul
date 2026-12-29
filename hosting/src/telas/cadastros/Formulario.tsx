@@ -52,8 +52,10 @@ type Props = {
   saldo?: ContaNaConferencia;
   gravacao: Gravacao;
   avisar: (erro: string) => void;
-  /** Abre a conferência da conta por cima do formulário, que fica como está. */
-  aoConferir: () => void;
+  /** Abre a conferência da conta por cima do formulário, que fica como está. Só a conta com [saldo] a tem. */
+  aoConferir?: () => void;
+  /** Chamado com o cadastro quando o servidor confirma que o salvou, mesmo com o painel já fechado. */
+  aoSalvo?: (cadastro: Cadastro) => void;
   aoFechar: () => void;
 };
 
@@ -61,7 +63,7 @@ type Props = {
  * O formulário de criar, editar e arquivar um cadastro, como o do app. Arquivar e restaurar gravam só isso, sem o
  * que foi digitado.
  */
-export function Formulario({ parte, id, aoAbrir, casa, saldo, gravacao, avisar, aoConferir, aoFechar }: Props) {
+export function Formulario({ parte, id, aoAbrir, casa, saldo, gravacao, avisar, aoConferir, aoSalvo, aoFechar }: Props) {
   const novo = aoAbrir === null;
   const [campos, setCampos] = useState<Campos>(() => (aoAbrir ? camposDe(aoAbrir) : camposNovos(casa)));
   const { enviando, erro, incerto, recusar, enviar } = useEnvio(avisar, aoFechar);
@@ -77,7 +79,7 @@ export function Formulario({ parte, id, aoAbrir, casa, saldo, gravacao, avisar, 
     const cadastro = cadastroDe(parte, campos, id, naCasa, casa);
     const erro = validarCadastro(cadastro, casa);
     if (erro !== null) return recusar(textoDoErroDoCadastro(erro));
-    enviar('salvar', ALVO, () => gravacao.cadastrar(cadastro, novo));
+    enviar('salvar', ALVO, () => gravacao.cadastrar(cadastro, novo), () => aoSalvo?.(cadastro));
   };
 
   const trocarArquivamento = () => {

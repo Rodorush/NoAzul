@@ -194,7 +194,7 @@ class RecorrenciasViewModelTest {
         override fun contas(hid: String): Flow<List<Conta>> = contas
         override fun cartoes(hid: String): Flow<List<Cartao>> = emptyFlow()
         override fun categorias(hid: String): Flow<List<Categoria>> = categorias
-        override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit) = Unit
+        override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit) = cadastro.id
     }
 
     private data class Salvo(val hid: String, val recorrencia: Recorrencia, val hoje: LocalDate)

@@ -6,7 +6,11 @@ import br.com.rodorush.noazul.auth.AuthRepository
 import br.com.rodorush.noazul.cadastro.CadastroRepository
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Cartao
+import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.ErroCadastro
+import br.com.rodorush.noazul.cadastro.NovaCategoria
+import br.com.rodorush.noazul.cadastro.cadastrarCategoria
 import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
 import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.fatura.Compra
@@ -21,11 +25,12 @@ import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.lancamento.ErroLancamento
-import br.com.rodorush.noazul.lancamento.FalhaNaBaixa
+import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.baixas
+import br.com.rodorush.noazul.lancamento.podeConfirmar
 import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.GeracaoDoPrevisto
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
@@ -102,6 +107,9 @@ sealed interface AvisoLancamentos {
     data object FalhaAoApagar : AvisoLancamentos
     data object FalhaAoConferir : AvisoLancamentos
 
+    /** O servidor recusou a categoria cadastrada pelo formulário do lançamento. */
+    data object FalhaAoCadastrar : AvisoLancamentos
+
     /**
      * O [lancamento] saiu, e o aviso oferece desfazer. Cada lançamento apagado é um aviso novo, e
      * o desfazer vale para o último que saiu, lançamento, compra ou valor de fatura.
@@ -118,10 +126,13 @@ sealed interface AvisoLancamentos {
     data class BaixaDada(val previsto: Lancamento) : AvisoLancamentos
 
     /** A baixa não foi dada, pela [falha], e nada foi gravado. */
-    data class BaixaNaoDada(val falha: FalhaNaBaixa) : AvisoLancamentos
+    data class BaixaNaoDada(val falha: FalhaNoPrevisto) : AvisoLancamentos
 
-    /** O ✓ não marcou o lançamento como realizado, pelo [erro]. */
-    data class NaoRealizado(val erro: ErroLancamento) : AvisoLancamentos
+    /** O valor do previsto não foi confirmado, pela [falha], e nada foi gravado. */
+    data class NaoConfirmado(val falha: FalhaNoPrevisto) : AvisoLancamentos
+
+    /** O ✓ ou o botão de confirmar, na lista, não gravou o lançamento, pelo [erro]. */
+    data class NaoGravado(val erro: ErroLancamento) : AvisoLancamentos
 }
 
 /**
@@ -163,8 +174,8 @@ class LancamentosViewModel(
     private val edicao = EdicaoDeLancamentos(repositorio, compras, hoje)
     val aviso: StateFlow<AvisoLancamentos?> = edicao.aviso
 
-    /** Os ids das duas linhas de cada baixa que espera o servidor: até ele responder, nada muda nelas. */
-    val emBaixa: StateFlow<Set<String>> = edicao.emBaixa
+    /** Os ids das linhas que esperam o servidor, por uma baixa ou por confirmar: até ele responder, nada muda nelas. */
+    val aCaminho: StateFlow<Set<String>> = edicao.aCaminho
 
     /** A conta do último [EstadoLancamentos.Pronto] emitido. */
     private var uidDoPronto: String? = null
@@ -238,6 +249,15 @@ class LancamentosViewModel(
     }
 
     /**
+     * Cadastra a [categoria] que falta no formulário do lançamento, sem sair dele. A recusa do servidor chega depois,
+     * em [aviso].
+     */
+    fun cadastrarCategoria(categoria: Categoria): NovaCategoria {
+        val pronto = estado.value as? EstadoLancamentos.Pronto ?: return NovaCategoria.Recusada(ErroCadastro.INDISPONIVEL)
+        return cadastros.cadastrarCategoria(pronto.hid, categoria, pronto.cadastros) { edicao.avisar(AvisoLancamentos.FalhaAoCadastrar) }
+    }
+
+    /**
      * Grava em cada um dos [lancamentos] a categoria que o app sugere para ele. O que já tem categoria, ou
      * não tem sugestão, fica como está. A recusa do servidor chega depois, em [aviso].
      */
@@ -274,7 +294,21 @@ class LancamentosViewModel(
     fun realizar(lancamento: Lancamento): ErroLancamento? {
         val faturas = (estado.value as? EstadoLancamentos.Pronto)?.faturas.orEmpty()
         return salvar(realizado(lancamento, faturas, hoje()))?.also {
-            edicao.avisar(AvisoLancamentos.NaoRealizado(it))
+            edicao.avisar(AvisoLancamentos.NaoGravado(it))
+        }
+    }
+
+    /**
+     * Confirma o valor do previsto, com a marca e mais nada. Na fatura, a soma das compras fica como o valor do banco. O
+     * que não tem o que confirmar ([podeConfirmar]) fica como está. O erro chega também em [aviso], como em [realizar], e
+     * a resposta do servidor, que pode achar o previsto já pago, só nele.
+     */
+    fun confirmar(lancamento: Lancamento): ErroLancamento? {
+        val pronto = estado.value as? EstadoLancamentos.Pronto ?: return null
+        val fatura = pronto.faturas.firstOrNull { it.id == lancamento.id }
+        if (!podeConfirmar(lancamento, fatura, hoje())) return null
+        return edicao.confirmar(pronto.hid, lancamento, pronto.cadastros)?.also {
+            edicao.avisar(AvisoLancamentos.NaoGravado(it))
         }
     }
 

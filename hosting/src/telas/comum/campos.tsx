@@ -163,11 +163,13 @@ type PropsDaSelecao = {
   disabled?: boolean;
   /** O que aparece entre o rótulo e a lista, como a categoria sugerida. */
   sugestao?: ReactNode;
+  /** O que aparece embaixo da lista, como o botão que cadastra outra opção. */
+  acao?: ReactNode;
   dica?: string;
   aoMudar: (id: string) => void;
 };
 
-export function Selecao({ rotulo, valor, opcoes, vazio, opcional = false, disabled, sugestao, dica, aoMudar }: PropsDaSelecao) {
+export function Selecao({ rotulo, valor, opcoes, vazio, opcional = false, disabled, sugestao, acao, dica, aoMudar }: PropsDaSelecao) {
   const id = useId();
   return (
     <div className="campo">
@@ -194,6 +196,7 @@ export function Selecao({ rotulo, valor, opcoes, vazio, opcional = false, disabl
         ))}
       </select>
       {dica && <small id={`${id}-dica`}>{dica}</small>}
+      {acao}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import type { Gravacao, Item } from '../../casa/gravacao.ts';
 import { type Dia, hojeNoAparelho } from '../../regras/dias.ts';
 import { centavosDe } from '../../regras/dinheiro.ts';
 import { camposDoLugar, comOLugar, type LugarConhecido, lugaresPara, SEM_LUGAR } from '../../regras/lugaresConhecidos.ts';
-import type { Casa } from '../../regras/modelos.ts';
+import type { Casa, Categoria } from '../../regras/modelos.ts';
 import type { Pendente } from '../../regras/pendente.ts';
 import { type Sugestao, sugerida } from '../../regras/sugestaoDeCategoria.ts';
 import { PARCELAS_MAX, validarCompra, validarLancamento } from '../../regras/validacao.ts';
@@ -46,6 +46,8 @@ type Props = {
   hoje: Dia;
   gravacao: Gravacao;
   avisar: (erro: string) => void;
+  /** Abre o cadastro de uma categoria por cima do formulário, que fica como está. O [aoSalva] recebe a que o servidor gravou. */
+  aoCadastrarCategoria: (aoSalva: (nova: Categoria) => void) => void;
   aoApagar: (item: Item) => void;
   aoFechar: () => void;
 };
@@ -61,7 +63,8 @@ const { cartao: __, ...DO_LANCAMENTO } = DO_NOVO;
  * não sugere nada: a descrição começa com o título do aviso, e não com o nome do lugar.
  */
 export function Formulario(props: Props) {
-  const { id, abertoCom, aviso, avisoNaCaixa = false, casa, nomes, sugestao, lugares, hoje, gravacao, avisar, aoApagar, aoFechar } = props;
+  const { id, abertoCom, aviso, avisoNaCaixa = false, nomes, sugestao, lugares, hoje, gravacao, avisar } = props;
+  const { aoCadastrarCategoria, aoApagar, aoFechar } = props;
   const aoAbrir = 'parte' in abertoCom ? abertoCom : null;
   const novo = aoAbrir === null;
   const [digitados, setDigitados] = useState<Campos>(() => ('parte' in abertoCom ? camposDe(abertoCom) : abertoCom));
@@ -73,6 +76,9 @@ export function Formulario(props: Props) {
   // banco pode marcar com o formulário aberto.
   const [estornoVisto, setEstornoVisto] = useState<Dia | null | undefined>(undefined);
   const mexeuNoEstorno = estornoVisto !== undefined;
+  // A última categoria cadastrada por aqui.
+  const [nova, setNova] = useState<Categoria | null>(null);
+  const casa = comACategoria(props.casa, nova);
   const { enviando, erro, incerto, recusar, enviar } = useEnvio(avisar, aoFechar);
 
   const naCompra = digitados.tipo === 'cartao';
@@ -110,6 +116,15 @@ export function Formulario(props: Props) {
     mudar({ descricao: lugar.nome, tipo: lugar.natureza ?? 'cartao', ...comOLugar(campos, lugar, doLugar, contaInicial) });
     setDoLugar(camposDoLugar(lugar));
     setCompletada(lugar.nome);
+  };
+
+  /** A categoria nova fica escolhida, a não ser que o casal tenha escolhido outra enquanto ela ia ao servidor. */
+  const cadastrarCategoria = () => {
+    const { categoria } = campos;
+    aoCadastrarCategoria((cadastrada) => {
+      setNova(cadastrada);
+      setDigitados((c) => (c.categoria === categoria ? { ...c, categoria: cadastrada.id } : c));
+    });
   };
 
   const salvar = () => {
@@ -240,6 +255,11 @@ export function Formulario(props: Props) {
                 <BotaoDaSugestao nome={nomeDaSugerida} aoAceitar={() => mudar({ categoria: categoriaSugerida })} />
               )
             }
+            acao={
+              <button type="button" className="discreto" aria-haspopup="dialog" onClick={cadastrarCategoria}>
+                Nova categoria
+              </button>
+            }
             aoMudar={(categoria) => mudar({ categoria })}
           />
         )}
@@ -336,6 +356,12 @@ function achar(casa: Casa, parte: Item['parte'], id: string): Item | null {
   }
   const valor = casa.lancamentos.find((l) => l.id === id);
   return valor ? { parte, valor } : null;
+}
+
+/** A [casa] com a categoria [nova]: o servidor confirma a gravação antes de a escuta trazê-la. */
+function comACategoria(casa: Casa, nova: Categoria | null): Casa {
+  if (nova === null || casa.categorias.some((c) => c.id === nova.id)) return casa;
+  return { ...casa, categorias: [...casa.categorias, nova] };
 }
 
 /** O que impede o [item] de ser salvo, ou `null`. */

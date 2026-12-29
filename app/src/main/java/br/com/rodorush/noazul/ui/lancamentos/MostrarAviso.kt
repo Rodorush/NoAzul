@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import br.com.rodorush.noazul.R
-import br.com.rodorush.noazul.lancamento.FalhaNaBaixa
+import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
 import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
 
 /** Mostra o [aviso] na barra de baixo, com o Desfazer no que apagou alguma coisa e na baixa. */
@@ -18,16 +18,22 @@ internal fun MostrarAviso(aviso: AvisoLancamentos?, barra: SnackbarHostState, on
         AvisoLancamentos.FalhaAoSalvar -> stringResource(R.string.lancamentos_falha_ao_salvar)
         AvisoLancamentos.FalhaAoApagar -> stringResource(R.string.lancamentos_falha_ao_apagar)
         AvisoLancamentos.FalhaAoConferir -> stringResource(R.string.lancamentos_falha_ao_conferir)
+        AvisoLancamentos.FalhaAoCadastrar -> stringResource(R.string.cadastros_falha_ao_salvar)
         is AvisoLancamentos.Apagado -> stringResource(R.string.lancamentos_apagado)
         is AvisoLancamentos.CompraApagada -> stringResource(R.string.lancamentos_compra_apagada)
         is AvisoLancamentos.VoltouAsCompras -> stringResource(R.string.faturas_voltou_as_compras)
         is AvisoLancamentos.BaixaDada -> stringResource(R.string.baixa_dada, aviso.previsto.descricao)
         is AvisoLancamentos.BaixaNaoDada -> when (aviso.falha) {
-            FalhaNaBaixa.SEM_CONEXAO -> stringResource(R.string.baixa_sem_conexao)
-            FalhaNaBaixa.MUDOU -> stringResource(R.string.baixa_mudou)
-            FalhaNaBaixa.RECUSADA -> stringResource(R.string.lancamentos_falha_ao_salvar)
+            FalhaNoPrevisto.SEM_CONEXAO -> stringResource(R.string.baixa_sem_conexao)
+            FalhaNoPrevisto.MUDOU -> stringResource(R.string.baixa_mudou)
+            FalhaNoPrevisto.RECUSADA -> stringResource(R.string.lancamentos_falha_ao_salvar)
         }
-        is AvisoLancamentos.NaoRealizado -> mensagem(aviso.erro)
+        is AvisoLancamentos.NaoConfirmado -> when (aviso.falha) {
+            FalhaNoPrevisto.SEM_CONEXAO -> stringResource(R.string.confirmar_sem_conexao)
+            FalhaNoPrevisto.MUDOU -> stringResource(R.string.confirmar_mudou)
+            FalhaNoPrevisto.RECUSADA -> stringResource(R.string.lancamentos_falha_ao_salvar)
+        }
+        is AvisoLancamentos.NaoGravado -> mensagem(aviso.erro)
         null -> null
     }
     val desfazer = stringResource(R.string.lancamentos_desfazer)

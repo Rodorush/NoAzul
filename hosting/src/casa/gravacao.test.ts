@@ -154,6 +154,41 @@ describe('salvar', () => {
   });
 });
 
+describe('confirmar o valor', () => {
+  const luz: Lancamento = { ...mercado, id: 'luz', status: 'previsto', recorrencia: 'r1' };
+  const fatura: Lancamento = { ...luz, id: 'fatura-azul-2026-12', natureza: 'fatura', cartao: 'azul', recorrencia: null };
+  const CAMINHO = 'households/casa1/transactions';
+  const noServidor = (id: string) => servidor.documentos.get(`${CAMINHO}/${id}`);
+
+  test('põe só a marca, sobre o que está no servidor, e de novo dá no mesmo', async () => {
+    const editado = { status: 'previsto', valorCentavos: -5000, descricao: 'Luz de casa' };
+    servidor.documentos.set(`${CAMINHO}/luz`, editado);
+    expect([await gravacao.confirmar(luz), await gravacao.confirmar(luz)]).toEqual(['feito', 'feito']);
+    expect(noServidor('luz')).toEqual({ ...editado, valorConfirmado: true });
+  });
+
+  test('o que foi pago, apagado ou mudou de valor enquanto isso fica como está', async () => {
+    expect(await gravacao.confirmar(luz)).toBe('sumiu');
+    expect(noServidor('luz')).toBeUndefined();
+    for (const gravado of [{ status: 'realizado', valorCentavos: -5000 }, { status: 'previsto', valorCentavos: -7000 }]) {
+      servidor.documentos.set(`${CAMINHO}/luz`, gravado);
+      expect(await gravacao.confirmar(luz)).toBe('sumiu');
+      expect(noServidor('luz')).toEqual(gravado);
+    }
+  });
+
+  test('a fatura vai inteira, sem a marca, e a que já foi gravada fica como está', async () => {
+    expect([await gravacao.confirmar(fatura), await gravacao.confirmar(fatura)]).toEqual(['feito', 'feito']);
+    const gravada = noServidor(fatura.id);
+    expect(gravada).toMatchObject({ natureza: 'fatura', cartao: 'azul', status: 'previsto', valorCentavos: -5000 });
+    expect(gravada).not.toHaveProperty('valorConfirmado');
+    const paga = { ...gravada, status: 'realizado' };
+    servidor.documentos.set(`${CAMINHO}/${fatura.id}`, paga);
+    expect(await gravacao.confirmar(fatura)).toBe('sumiu');
+    expect(noServidor(fatura.id)).toEqual(paga);
+  });
+});
+
 test('categorizar grava só a categoria, e não troca a que já houver', async () => {
   documentos.set(M1, DOC);
   documentos.set(K1, { intocado: true });

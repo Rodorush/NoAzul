@@ -5,7 +5,7 @@ import type { Coluna, LinhaDeConferencia, LinhaDeLancamento } from '../../regras
 import { avisoNoVermelho, type MenorSaldo } from '../../regras/menorSaldo.ts';
 import type { Lancamento } from '../../regras/modelos.ts';
 import type { Motivo, Pendente } from '../../regras/pendente.ts';
-import { podeMudar } from '../../regras/previsto.ts';
+import { podeConfirmar, podeMudar, podeRealizar } from '../../regras/previsto.ts';
 import { deEPara } from '../../regras/transferencia.ts';
 import type { Nomes } from '../comum/opcoes.ts';
 import { corDoValor, diaEMes, diaMesEAno, reais } from '../formatos.ts';
@@ -27,8 +27,8 @@ const TEXTO_DA_COLUNA: Record<Coluna, string> = {
  * fatura, a projeção e a origem.
  * @property detalhe tudo numa linha só, como no app, para a tela estreita.
  * @property cor a classe da cor do valor. A transferência entre contas do fluxo fica na cor do texto em volta.
- * @property aRealizar se o ✓ aparece: o previsto lançado à mão. A fatura que os estornos zeraram não tem o que
- * pagar, e a projetada ainda é estimativa.
+ * @property aRealizar se o ✓ aparece.
+ * @property aConfirmar se o botão que confirma o valor aparece, ao lado do ✓.
  */
 export type LinhaNaTela = {
   id: string;
@@ -45,6 +45,7 @@ export type LinhaNaTela = {
   previsto: boolean;
   ehFatura: boolean;
   aRealizar: boolean;
+  aConfirmar: boolean;
 };
 
 /** O nome e a explicação da linha que a conferência põe no fluxo de caixa. */
@@ -85,7 +86,8 @@ export function linhaNaTela(linha: LinhaDeLancamento, faturas: ReadonlyMap<strin
     saldo: linha.saldo,
     previsto,
     ehFatura: fatura !== undefined,
-    aRealizar: previsto && l.origem === 'manual' && l.valorCentavos !== 0 && (fatura?.projecao ?? null) === null,
+    aRealizar: podeRealizar(l, fatura),
+    aConfirmar: podeConfirmar(l, fatura, hoje),
   };
 }
 

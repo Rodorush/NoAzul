@@ -3,9 +3,10 @@ import type { Gravacao, Item } from '../../casa/gravacao.ts';
 import { useHoje } from '../../casa/useHoje.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
 import { type FechamentoDoMes, fechamentoDoMes } from '../../regras/fechamentoDoMes.ts';
-import type { Casa } from '../../regras/modelos.ts';
+import type { Casa, Categoria } from '../../regras/modelos.ts';
 import { type Bloco, realDe, relatorioDoMes, type Soma } from '../../regras/relatorio.ts';
 import { sugestaoDe } from '../../regras/sugestaoDeCategoria.ts';
+import { Formulario as FormularioDoCadastro } from '../cadastros/Formulario.tsx';
 import { type Avisos, BarraDeAviso } from '../comum/BarraDeAviso.tsx';
 import { nomesDe } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
@@ -33,11 +34,15 @@ import {
 
 type Props = { casa: Casa; gravacao: Gravacao; avisos: Avisos; vista: Vista };
 
-/** Um total mês a mês, uma linha do relatório por dentro, ou o formulário de um item dela, como estava ao abrir. */
+/**
+ * Um total mês a mês, uma linha do relatório por dentro, ou o formulário de um item dela, como estava ao abrir. Por cima
+ * do formulário, o cadastro da categoria nova, que ele recebe pelo `aoSalva`.
+ */
 type PainelAberto =
   | { tipo: 'total'; qual: keyof typeof TITULO }
   | { tipo: 'grupo'; lado: Lado; id: string }
-  | { tipo: 'formulario'; aoAbrir: Item };
+  | { tipo: 'formulario'; aoAbrir: Item }
+  | { tipo: 'categoria'; id: string; aoSalva: (nova: Categoria) => void };
 
 /** Como um mês fecha, do saldo inicial ao final, e as receitas e as despesas dele, por categoria, com a média dos meses anteriores ao lado. */
 export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }: Props) {
@@ -92,7 +97,23 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
               hoje={hoje}
               gravacao={gravacao}
               avisar={avisos.avisar}
+              aoCadastrarCategoria={(aoSalva) => abrir({ tipo: 'categoria', id: gravacao.novoId(), aoSalva })}
               aoApagar={(item) => avisos.apagou(item, item.parte === 'compras' ? 'Compra apagada.' : 'Lançamento apagado.')}
+              aoFechar={aoFechar}
+            />
+          );
+        }
+        if (painel.tipo === 'categoria') {
+          return (
+            <FormularioDoCadastro
+              key={painel.id}
+              parte="categorias"
+              id={painel.id}
+              aoAbrir={null}
+              casa={casa}
+              gravacao={gravacao}
+              avisar={avisos.avisar}
+              aoSalvo={({ parte, valor }) => parte === 'categorias' && painel.aoSalva(valor)}
               aoFechar={aoFechar}
             />
           );

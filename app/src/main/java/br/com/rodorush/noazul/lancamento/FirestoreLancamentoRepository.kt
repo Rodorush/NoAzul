@@ -85,6 +85,23 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
         }
     }
 
+    override fun confirmar(hid: String, previsto: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit) {
+        val ref = colecao(hid).document(previsto.id)
+        db.runTransaction<PassoDoConfirmar> { t ->
+            val gravado = t.get(ref)
+            val passo = passoDoConfirmar(gravado.exists(), lancamentoDe(gravado), previsto)
+            if (passo == PassoDoConfirmar.GRAVAR) {
+                if (gravado.exists()) t.update(ref, VALOR_CONFIRMADO, true) else t.set(ref, camposDoLancamento(confirmado(previsto)))
+            }
+            passo
+        }.addOnSuccessListener { passo ->
+            aoTerminar(if (passo == PassoDoConfirmar.MUDOU) FalhaNoPrevisto.MUDOU else null)
+        }.addOnFailureListener { e ->
+            Log.w(TAG, "confirmar: falhou (${e::class.java.simpleName}, ${codigo(e)})")
+            aoTerminar(falhaDaTransacao(e))
+        }
+    }
+
     override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) {
         colecao(hid).document(id).delete().addOnFailureListener { e ->
             Log.w(TAG, "apagar: falhou (${e::class.java.simpleName}, ${codigo(e)})")
@@ -92,7 +109,7 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
         }
     }
 
-    override fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoTerminar: (FalhaNaBaixa?) -> Unit) {
+    override fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit) {
         val refDoPrevisto = colecao(hid).document(previsto.id)
         val refDoAviso = colecao(hid).document(doBanco.id)
         val pago = comBaixa(previsto, doBanco)
@@ -105,11 +122,10 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
             }
             passo
         }.addOnSuccessListener { passo ->
-            aoTerminar(if (passo == PassoDaBaixa.MUDOU) FalhaNaBaixa.MUDOU else null)
+            aoTerminar(if (passo == PassoDaBaixa.MUDOU) FalhaNoPrevisto.MUDOU else null)
         }.addOnFailureListener { e ->
             Log.w(TAG, "darBaixa: falhou (${e::class.java.simpleName}, ${codigo(e)})")
-            val semConexao = (e as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.UNAVAILABLE
-            aoTerminar(if (semConexao) FalhaNaBaixa.SEM_CONEXAO else FalhaNaBaixa.RECUSADA)
+            aoTerminar(falhaDaTransacao(e))
         }
     }
 
@@ -123,6 +139,11 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
     }
 
     private fun colecao(hid: String): CollectionReference = colecaoDeLancamentos(db, hid)
+
+    private fun falhaDaTransacao(e: Exception): FalhaNoPrevisto {
+        val semConexao = (e as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.UNAVAILABLE
+        return if (semConexao) FalhaNoPrevisto.SEM_CONEXAO else FalhaNoPrevisto.RECUSADA
+    }
 
     private fun codigo(e: Exception) = (e as? FirebaseFirestoreException)?.code?.name ?: "-"
 

@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cadastros
+import br.com.rodorush.noazul.cadastro.Categoria
+import br.com.rodorush.noazul.cadastro.NovaCategoria
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
@@ -42,6 +44,7 @@ import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.sugestao.CamposDoLugar
 import br.com.rodorush.noazul.sugestao.LugaresConhecidos
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
+import br.com.rodorush.noazul.ui.cadastros.DialogoCategoria
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.CampoData
 import br.com.rodorush.noazul.ui.comum.DescricaoComLugares
@@ -66,6 +69,8 @@ import java.time.LocalDate
  *
  * @param original o lançamento como está gravado, ou `null` num lançamento novo ou numa compra.
  * @param dataInicial o dia que o formulário mostra ao abrir.
+ * @param onCadastrarCategoria grava a categoria cadastrada por cima do formulário, que fica escolhida nele. Quem grava
+ * o lançamento continua sendo o Salvar.
  * @param contaInicial a conta do lançamento novo ao abrir, ou `null` para sem conta.
  * @param compraOriginal a compra como está gravada, quando o formulário abre uma compra.
  * @param onSalvarCompra grava a compra e devolve o erro que impediu a gravação, ou `null`. O `true` diz que o casal
@@ -88,6 +93,7 @@ internal fun DialogoLancamento(
     hoje: LocalDate,
     onSalvar: (Lancamento) -> ErroLancamento?,
     onApagar: (Lancamento) -> Unit,
+    onCadastrarCategoria: (Categoria) -> NovaCategoria,
     onFechar: () -> Unit,
     contaInicial: String? = null,
     compraOriginal: Compra? = null,
@@ -130,6 +136,7 @@ internal fun DialogoLancamento(
     var completada by rememberSaveable { mutableStateOf<String?>(null) }
     // O que esse lugar preencheu: o toque em outro limpa só isto, e não o que o casal escolheu.
     var doLugar by rememberSaveable(stateSaver = SalvaCamposDoLugar) { mutableStateOf(CamposDoLugar()) }
+    var cadastrando by rememberSaveable { mutableStateOf(false) }
     var erro by remember { mutableStateOf<ErroLancamento?>(null) }
     var erroCompra by remember { mutableStateOf<ErroCompra?>(null) }
 
@@ -295,6 +302,7 @@ internal fun DialogoLancamento(
                             if (sugerida != null && nomeDaSugerida != null) BotaoSugestao(nomeDaSugerida) { categoria = sugerida }
                         },
                     ) { categoria = it }
+                    TextButton(onClick = { cadastrando = true }) { Text(stringResource(R.string.cadastros_nova_categoria)) }
                 }
                 val texto = when {
                     naCompra -> erroCompra?.let { mensagemCompra(it) }
@@ -393,6 +401,23 @@ internal fun DialogoLancamento(
             }
         },
     )
+    // Depois do formulário, para abrir por cima dele, que fica como está.
+    if (cadastrando) {
+        DialogoCategoria(
+            original = null,
+            cadastros = cadastros,
+            onSalvar = { nova ->
+                when (val resultado = onCadastrarCategoria(nova)) {
+                    is NovaCategoria.Gravada -> {
+                        categoria = resultado.id
+                        null
+                    }
+                    is NovaCategoria.Recusada -> resultado.erro
+                }
+            },
+            onFechar = { cadastrando = false },
+        )
+    }
 }
 
 /** Guarda os [CamposDoLugar] quando a tela gira. */

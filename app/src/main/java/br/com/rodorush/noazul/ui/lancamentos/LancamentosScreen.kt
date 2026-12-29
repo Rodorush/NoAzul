@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -59,6 +60,7 @@ import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.NovaCategoria
 import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.fatura.Compra
@@ -79,7 +81,9 @@ import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
+import br.com.rodorush.noazul.lancamento.podeConfirmar
 import br.com.rodorush.noazul.lancamento.podeMudar
+import br.com.rodorush.noazul.lancamento.podeRealizar
 import br.com.rodorush.noazul.ui.comum.BotaoBaixa
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.CampoDaConta
@@ -106,6 +110,9 @@ import org.koin.compose.viewmodel.koinViewModel
 /** Abaixo desta altura, a de um celular deitado, o topo do fluxo de caixa rola com a lista. */
 private const val ALTURA_DO_TOPO_FIXO_DP = 480
 
+/** A do cadeado e a do ✓: menos que o padrão de 48 dp, para sobrar linha para a descrição. A altura fica em 48 dp. */
+private val LARGURA_DO_BOTAO = 40.dp
+
 /** A tela de lançamentos ligada ao [LancamentosViewModel]. */
 @Composable
 fun LancamentosRota(
@@ -117,7 +124,7 @@ fun LancamentosRota(
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val aviso by viewModel.aviso.collectAsStateWithLifecycle()
-    val emBaixa by viewModel.emBaixa.collectAsStateWithLifecycle()
+    val aCaminho by viewModel.aCaminho.collectAsStateWithLifecycle()
     LancamentosScreen(
         estado = estado,
         aviso = aviso,
@@ -132,8 +139,9 @@ fun LancamentosRota(
         onAbrirNoDia = viewModel::abrirNoDia,
         onSalvar = viewModel::salvar,
         onRealizar = { viewModel.realizar(it) },
+        onConfirmar = { viewModel.confirmar(it) },
         onDarBaixa = viewModel::darBaixa,
-        emBaixa = emBaixa,
+        aCaminho = aCaminho,
         onConferir = { viewModel.conferir(it) },
         onConferirConta = { conta, saldo -> viewModel.conferirConta(conta, saldo) },
         onApagar = viewModel::apagar,
@@ -142,6 +150,7 @@ fun LancamentosRota(
         onAceitarSugestoes = viewModel::aceitarSugestoes,
         onAceitarSugestoesDasCompras = viewModel::aceitarSugestoesDasCompras,
         onApagarCompra = viewModel::apagarCompra,
+        onCadastrarCategoria = viewModel::cadastrarCategoria,
         onVoltarAsCompras = viewModel::voltarAsCompras,
         onDesfazer = viewModel::desfazer,
         onTentarDeNovo = viewModel::tentarDeNovo,
@@ -151,8 +160,8 @@ fun LancamentosRota(
 
 /**
  * O fluxo de caixa de um mês, como a aba da planilha: os lançamentos em ordem de data, cada um com
- * o saldo depois dele, e o previsto destacado como a célula amarela. Lança à mão, marca o previsto
- * como realizado e apaga o manual, com desfazer. No topo, o saldo de hoje no banco no total e em
+ * o saldo depois dele, e o previsto destacado como a célula amarela. Lança à mão, confirma o valor do
+ * previsto, marca-o como realizado e apaga o manual, com desfazer. No topo, o saldo de hoje no banco no total e em
  * cada conta do fluxo de caixa, que escolhe o que a lista mostra, e a conferência, de todas as contas ou
  * só da escolhida. Ao lado das contas, cada fatura a pagar, com o gasto até agora. A barra leva aos relatórios e às recorrências, de onde o previsto nasce sozinho. Com aviso do push à
  * espera, uma faixa leva à caixa de entrada.
@@ -168,8 +177,9 @@ fun LancamentosRota(
  *
  * @param onEscolherConta mostra só a conta do id, ou o total, com `null`.
  * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
+ * @param onConfirmar confirma o valor do previsto que pode mudar. Na fatura, a soma das compras vira o valor do banco.
  * @param onDarBaixa paga com o lançamento do aviso do banco o previsto que o app aponta para ele.
- * @param emBaixa os ids das linhas que esperam o servidor por uma baixa: elas não se tocam até ele responder.
+ * @param aCaminho os ids das linhas que esperam o servidor, por uma baixa ou por confirmar: elas não se tocam até ele responder.
  * @param onConferir grava as âncoras para o saldo de cada conta no banco, pelo id, em centavos, com
  * sinal.
  * @param onConferirConta grava só a âncora da conta do id, para o saldo dela no banco, em centavos, com
@@ -181,6 +191,7 @@ fun LancamentosRota(
  * estorno que está no servidor.
  * @param onAceitarSugestoes grava em cada lançamento a categoria que o app sugere para ele.
  * @param onAceitarSugestoesDasCompras grava em cada compra a categoria que o app sugere para ela.
+ * @param onCadastrarCategoria grava a categoria cadastrada pelo formulário e devolve o id dela, ou o erro.
  * @param onVoltarAsCompras apaga o valor gravado da fatura, que volta à soma das compras.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -199,8 +210,9 @@ fun LancamentosScreen(
     onAbrirNoDia: (LocalDate) -> Unit,
     onSalvar: (Lancamento) -> ErroLancamento?,
     onRealizar: (Lancamento) -> Unit,
+    onConfirmar: (Lancamento) -> Unit,
     onDarBaixa: (Lancamento) -> Unit,
-    emBaixa: Set<String>,
+    aCaminho: Set<String>,
     onConferir: (Map<String, Long>) -> Unit,
     onConferirConta: (String, Long) -> Unit,
     onApagar: (Lancamento) -> Unit,
@@ -209,6 +221,7 @@ fun LancamentosScreen(
     onAceitarSugestoes: (List<Lancamento>) -> Unit,
     onAceitarSugestoesDasCompras: (List<Compra>) -> Unit,
     onApagarCompra: (Compra) -> Unit,
+    onCadastrarCategoria: (Categoria) -> NovaCategoria,
     onVoltarAsCompras: (Fatura) -> Unit,
     onDesfazer: () -> Unit,
     onTentarDeNovo: () -> Unit,
@@ -293,8 +306,9 @@ fun LancamentosScreen(
                         onEditar = { editando = it },
                         onFatura = { faturaAberta = it },
                         onRealizar = onRealizar,
+                        onConfirmar = onConfirmar,
                         onDarBaixa = onDarBaixa,
-                        emBaixa = emBaixa,
+                        aCaminho = aCaminho,
                         onAceitarSugestoes = onAceitarSugestoes,
                     )
                 }
@@ -346,6 +360,7 @@ fun LancamentosScreen(
                 hoje,
                 onSalvar,
                 onApagar,
+                onCadastrarCategoria,
                 fechar,
                 pronto.fluxo.conta,
                 onSalvarCompra = onSalvarCompra,
@@ -355,7 +370,17 @@ fun LancamentosScreen(
         } else {
             // O id que saiu da lista não mostra nada, para não virar um lançamento novo.
             pronto.lancamento(id)?.let {
-                DialogoLancamento(it, pronto.cadastros, it.data, hoje, onSalvar, onApagar, fechar, sugestao = pronto.sugestao)
+                DialogoLancamento(
+                    it,
+                    pronto.cadastros,
+                    it.data,
+                    hoje,
+                    onSalvar,
+                    onApagar,
+                    onCadastrarCategoria,
+                    fechar,
+                    sugestao = pronto.sugestao,
+                )
             }
         }
     }
@@ -388,6 +413,7 @@ fun LancamentosScreen(
                 hoje,
                 onSalvar,
                 onApagar,
+                onCadastrarCategoria,
                 onFechar = { compraAberta = null },
                 compraOriginal = it,
                 onSalvarCompra = onSalvarCompra,
@@ -664,8 +690,9 @@ private fun ListaLancamentos(
     onEditar: (String) -> Unit,
     onFatura: (String) -> Unit,
     onRealizar: (Lancamento) -> Unit,
+    onConfirmar: (Lancamento) -> Unit,
     onDarBaixa: (Lancamento) -> Unit,
-    emBaixa: Set<String>,
+    aCaminho: Set<String>,
     onAceitarSugestoes: (List<Lancamento>) -> Unit,
 ) {
     val fluxo = pronto.fluxo
@@ -712,7 +739,7 @@ private fun ListaLancamentos(
             }
             val l = (linha as LinhaDoFluxo.DoLancamento).lancamento
             val ehPrevisto = l.status == StatusLancamento.PREVISTO
-            val livre = l.id !in emBaixa
+            val livre = l.id !in aCaminho
             val fatura = faturas[l.id]?.takeIf { l.cartao != null }
             val detalhe = listOfNotNull(
                 l.data.format(FORMATO_DIA),
@@ -751,13 +778,26 @@ private fun ListaLancamentos(
                                 Text(Dinheiro.formatar(it), style = MaterialTheme.typography.bodySmall, color = corDoSaldo(it))
                             }
                         }
-                        // A fatura que os estornos zeraram não tem o que pagar, e a projetada ainda é estimativa.
-                        if (ehPrevisto && l.origem == Origem.MANUAL && l.valorCentavos != 0L && fatura?.projecao == null) {
+                        // À esquerda do ✓, que assim não sai do lugar quando este some.
+                        if (podeConfirmar(l, fatura, hoje)) {
+                            IconButton(
+                                onClick = {
+                                    toque.mudou()
+                                    onConfirmar(l)
+                                },
+                                modifier = Modifier.width(LARGURA_DO_BOTAO),
+                                enabled = livre,
+                            ) {
+                                Icon(painterResource(R.drawable.ic_confirmar), stringResource(R.string.lancamentos_confirmar))
+                            }
+                        }
+                        if (podeRealizar(l, fatura)) {
                             IconButton(
                                 onClick = {
                                     toque.mudou()
                                     onRealizar(l)
                                 },
+                                modifier = Modifier.width(LARGURA_DO_BOTAO),
                                 enabled = livre,
                             ) {
                                 Icon(painterResource(R.drawable.ic_realizar), stringResource(R.string.lancamentos_realizar))
@@ -880,8 +920,9 @@ private fun LancamentosScreenPreview() {
             onAbrirNoDia = {},
             onSalvar = { null },
             onRealizar = {},
+            onConfirmar = {},
             onDarBaixa = {},
-            emBaixa = emptySet(),
+            aCaminho = emptySet(),
             onConferir = {},
             onConferirConta = { _, _ -> },
             onApagar = {},
@@ -890,6 +931,7 @@ private fun LancamentosScreenPreview() {
             onAceitarSugestoes = {},
             onAceitarSugestoesDasCompras = {},
             onApagarCompra = {},
+            onCadastrarCategoria = { NovaCategoria.Gravada("nova") },
             onVoltarAsCompras = {},
             onDesfazer = {},
             onTentarDeNovo = {},

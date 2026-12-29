@@ -319,6 +319,275 @@ test.describe('o ✓', () => {
   });
 });
 
+test.describe('confirmar o valor', () => {
+  const confirmar = (page: Page, nome: string) => page.getByRole('button', { name: `Confirmar o valor: ${nome}` });
+  const marcar = (page: Page, nome: string) => page.getByRole('button', { name: `Marcar como realizado: ${nome}` });
+
+  test('põe só a marca no previsto, some, e o ✓ fica no lugar dele', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await expect(linha(page, 'Luz')).toContainText('pode mudar');
+    // O realizado e a fatura ainda projetada não têm o que confirmar.
+    await expect(page.getByRole('button', { name: /^Confirmar o valor/ })).toHaveCount(1);
+    const lugar = async () => {
+      const caixa = await marcar(page, 'Luz').boundingBox();
+      return caixa && [caixa.x, Math.round(caixa.y), caixa.width, caixa.height];
+    };
+    const antes = await lugar();
+    await confirmar(page, 'Luz').click();
+    await expect(linha(page, 'Luz')).toContainText('confirmado');
+    await expect(confirmar(page, 'Luz')).toHaveCount(0);
+    expect(await lugar()).toEqual(antes);
+    await expect(paineis(page)).toHaveCount(0);
+    expect(await lancamentos()).toEqual({ mercado, luz: { ...luz, valorConfirmado: true } });
+
+    // Volta atrás pelo formulário.
+    await abrir(page, 'Luz');
+    await painel(page).getByLabel('Pode mudar').check();
+    await salvar(page);
+    await expect(confirmar(page, 'Luz')).toHaveCount(1);
+    expect((await lancamentos()).luz).toEqual(luz);
+  });
+
+  test('a fatura fechada fica com a soma das compras como valor do banco, e volta a elas', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-21T09:00:00'));
+    await entrar(page, 'Ana');
+    await expect(linha(page, 'Fatura Azul')).toContainText('pode mudar');
+    await confirmar(page, 'Fatura Azul').click();
+    await expect(linha(page, 'Fatura Azul')).toContainText('confirmado');
+    await expect(marcar(page, 'Fatura Azul')).toHaveCount(1);
+    expect((await lancamentos())['fatura-azul-2026-12']).toEqual({
+      data: '2026-12-28', descricao: 'Fatura Azul', valorCentavos: -9000, status: 'previsto', natureza: 'fatura', origem: 'manual', conta: 'corrente', cartao: 'azul',
+    });
+    await abrir(page, 'Fatura Azul');
+    await botao(page, 'Voltar às compras').click();
+    await expect(paineis(page)).toHaveCount(0);
+    await expect(confirmar(page, 'Fatura Azul')).toHaveCount(1);
+    expect(await lancamentos()).toEqual({ mercado, luz });
+  });
+
+  test('na véspera do fechamento, a fatura tem o ✓ e ainda não se confirma', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-19T09:00:00'));
+    await entrar(page, 'Ana');
+    await expect(linha(page, 'Fatura Azul')).toContainText('fecha em 20/12');
+    await expect(marcar(page, 'Fatura Azul')).toHaveCount(1);
+    await expect(confirmar(page, 'Fatura Azul')).toHaveCount(0);
+  });
+
+  test('o previsto que o aviso do banco pagou nesse meio-tempo continua pago', async ({ page, context }) => {
+    await entrar(page, 'Ana');
+    await expect(confirmar(page, 'Luz')).toHaveCount(1);
+    // A tela ainda mostra o previsto: a leitura da transação fica presa até a baixa chegar ao servidor.
+    const presas = await prender(context, /documents:batchGet/);
+    await confirmar(page, 'Luz').click();
+    const pago = { ...luz, data: '2026-12-10', valorCentavos: -21000, status: 'realizado' };
+    await gravar(`${CASA}/transactions/luz`, pago);
+    await presas.soltar();
+    await expect(barra(page)).toContainText('Este previsto já foi pago, mudou ou foi apagado em outro aparelho. Nada foi salvo.');
+    await expect(linha(page, 'Luz')).toContainText('pago');
+    expect((await lancamentos()).luz).toEqual(pago);
+  });
+
+  test('o clique duplo grava uma vez, e não abre a linha nem a realiza', async ({ page, context }) => {
+    let envios = 0;
+    await context.route(/documents:commit/, (rota) => {
+      envios++;
+      return rota.continue();
+    });
+    await entrar(page, 'Ana');
+    await confirmar(page, 'Luz').dblclick();
+    await expect(linha(page, 'Luz')).toContainText('confirmado');
+    await page.waitForTimeout(500);
+    await expect(paineis(page)).toHaveCount(0);
+    expect(envios).toBe(1);
+    expect((await lancamentos()).luz).toEqual({ ...luz, valorConfirmado: true });
+  });
+
+  test('sem internet, nada muda, e vale na volta', async ({ page, context }) => {
+    await entrar(page, 'Ana');
+    await expect(linha(page, 'Luz')).toBeVisible();
+    await context.setOffline(true);
+    await confirmar(page, 'Luz').click();
+    await expect(barra(page)).toContainText('Sem conexão. Nada foi salvo.');
+    await expect(linha(page, 'Luz')).toContainText('pode mudar');
+    await context.setOffline(false);
+    await expect(page.getByText('Estes números são de antes de ela cair.')).toBeHidden({ timeout: 20_000 });
+    expect((await lancamentos()).luz).toEqual(luz);
+    await barra(page).getByRole('button', { name: 'Fechar' }).click();
+    await confirmar(page, 'Luz').click();
+    await expect(linha(page, 'Luz')).toContainText('confirmado');
+  });
+
+  for (const largura of [1280, 1050, 1049, 360]) {
+    test(`os dois botões cabem na lista em ${largura} px, com valores de milhões`, async ({ page }, info) => {
+      await gravar(`${CASA}/transactions/luz`, { ...luz, descricao: 'Reforma do apartamento', valorCentavos: -123456789 });
+      await gravar(`${CASA}/anchors/conta-corrente-2026-12-08`, { conta: 'corrente', data: '2026-12-08', valorCentavos: 987654321 });
+      await page.setViewportSize({ width: largura, height: 740 });
+      await entrar(page, 'Ana');
+      await expect(confirmar(page, 'Reforma do apartamento')).toBeVisible();
+      await page.screenshot({ path: info.outputPath(`confirmar-${largura}.png`) });
+      expect(await cabe(page)).toBe(true);
+      const [doValor, doCadeado, doV] = await Promise.all(
+        [linha(page, 'Reforma').locator('.valor'), confirmar(page, 'Reforma do apartamento'), marcar(page, 'Reforma do apartamento')].map(
+          (l) => l.boundingBox(),
+        ),
+      );
+      if (!doValor || !doCadeado || !doV) throw new Error('falta um dos três na tela');
+      const largo = largura >= 1050 ? 48 : 40;
+      expect([doCadeado.width, doCadeado.height, doV.width, doV.height]).toEqual([largo, 48, largo, 48]);
+      expect(doCadeado.x).toBeGreaterThanOrEqual(doValor.x + doValor.width);
+      expect(doV.x).toBeGreaterThanOrEqual(doCadeado.x + doCadeado.width);
+      // O quadro esconde o que passa dele.
+      expect(await page.locator('.quadro').evaluate((q) => q.scrollWidth <= q.clientWidth)).toBe(true);
+    });
+  }
+});
+
+test.describe('a categoria nova, pelo formulário', () => {
+  const categorias = () => lerColecao(`${CASA}/categories`);
+  const DA_CASA = { casa: { nome: 'Casa', arquivada: false }, feira: { nome: 'Feira', mae: 'casa', arquivada: false } };
+  const escolhida = (page: Page) => painel(page).getByLabel('Categoria', { exact: true }).locator('option:checked');
+
+  /** Abre o cadastro por cima do formulário, preenche os [campos], salva e devolve o id da categoria criada. */
+  async function cadastrar(page: Page, campos: Record<string, string>) {
+    const abertos = await paineis(page).count();
+    const antes = Object.keys(await categorias());
+    await botao(page, 'Nova categoria').click();
+    await expect(paineis(page)).toHaveCount(abertos + 1);
+    await expect(painel(page).getByRole('heading', { level: 2 })).toHaveText('Nova categoria');
+    await expect(painel(page).getByLabel('Nome')).toBeFocused();
+    await preencher(page, campos);
+    await botao(page, 'Salvar').click();
+    await expect(paineis(page)).toHaveCount(abertos);
+    // O Salvar do lançamento fica no lugar do da categoria.
+    await passarOToqueDuplo(page);
+    const novas = Object.keys(await categorias()).filter((id) => !antes.includes(id));
+    expect(novas).toHaveLength(1);
+    return novas[0];
+  }
+
+  test('fica escolhida no lançamento novo, com o que já foi digitado, e só o Salvar o grava', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await page.getByRole('button', { name: 'Adicionar' }).click();
+    await preencher(page, { Valor: '80', Descrição: 'Cinema', Conta: 'Carteira' });
+    const lazer = await cadastrar(page, { Nome: '  Lazer ' });
+    expect((await categorias())[lazer]).toEqual({ nome: 'Lazer', arquivada: false });
+    await expect(escolhida(page)).toHaveText('Lazer');
+    await expect(painel(page).getByLabel('Valor', { exact: true })).toHaveValue('80');
+    await expect(painel(page).getByLabel('Descrição')).toHaveValue('Cinema');
+    await expect(painel(page).getByLabel('Conta')).toHaveValue('carteira');
+    expect(await lancamentos()).toEqual({ mercado, luz });
+    await salvar(page);
+    expect(await oNovo(lancamentos, ['mercado', 'luz'])).toEqual({
+      ...mercado, descricao: 'Cinema', valorCentavos: -8000, conta: 'carteira', categoria: lazer,
+    });
+  });
+
+  test('a subcategoria troca a categoria do previsto, e a do push também', async ({ page }) => {
+    const pix = { ...mercado, descricao: 'Pix enviado', origem: 'captura', captura: 'x1' };
+    await gravar(`${CASA}/captures/x1`, { pacote: 'banco', texto: 'aviso' });
+    await gravar(`${CASA}/transactions/cap-x1`, pix);
+    await entrar(page, 'Ana');
+    await abrir(page, 'Luz');
+    const energia = await cadastrar(page, { Nome: 'Energia', 'Dentro de': 'Casa' });
+    expect((await categorias())[energia]).toEqual({ nome: 'Energia', mae: 'casa', arquivada: false });
+    await expect(escolhida(page)).toHaveText('Casa › Energia');
+    await salvar(page);
+    await abrir(page, 'Pix enviado');
+    const reparo = await cadastrar(page, { Nome: 'Reparo', 'Dentro de': 'Casa' });
+    await salvar(page);
+    expect(await lancamentos()).toEqual({ mercado, luz: { ...luz, categoria: energia }, 'cap-x1': { ...pix, categoria: reparo } });
+  });
+
+  test('na compra, por cima da fatura', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await abrir(page, 'Fatura Azul');
+    await painel(page).getByRole('button', { name: 'Loja' }).click();
+    await expect(paineis(page)).toHaveCount(2);
+    const roupa = await cadastrar(page, { Nome: 'Roupa' });
+    await expect(escolhida(page)).toHaveText('Roupa');
+    await botao(page, 'Salvar').click();
+    await expect(paineis(page)).toHaveCount(1);
+    await expect(painel(page).getByRole('listitem').filter({ hasText: 'Loja' })).toContainText('Roupa');
+    expect((await compras()).loja).toEqual({ ...loja, categoria: roupa });
+  });
+
+  test('o Voltar e o Esc fecham só ela, e nada é gravado', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await abrir(page, 'Mercado');
+    await preencher(page, { Valor: '60', Categoria: 'Casa' });
+    for (const fechar of [() => page.goBack(), () => page.keyboard.press('Escape'), () => botao(page, 'Cancelar').click()]) {
+      await botao(page, 'Nova categoria').click();
+      await expect(paineis(page)).toHaveCount(2);
+      await preencher(page, { Nome: 'Desistida' });
+      await fechar();
+      await expect(paineis(page)).toHaveCount(1);
+      await expect(botao(page, 'Nova categoria')).toBeFocused();
+      await expect(painel(page).getByLabel('Valor', { exact: true })).toHaveValue('60');
+      await expect(escolhida(page)).toHaveText('Casa');
+      await passarOToqueDuplo(page);
+    }
+    expect(await categorias()).toEqual(DA_CASA);
+    expect(await lancamentos()).toEqual({ mercado, luz });
+  });
+
+  test('sem internet, os dois formulários ficam com o digitado, e vale na volta', async ({ page, context }) => {
+    await entrar(page, 'Ana');
+    await abrir(page, 'Mercado');
+    await preencher(page, { Valor: '60' });
+    await botao(page, 'Nova categoria').click();
+    await preencher(page, { Nome: 'Lazer' });
+    await context.setOffline(true);
+    await botao(page, 'Salvar').click();
+    await expect(painel(page).getByRole('alert')).toHaveText('Sem conexão. Nada foi salvo.');
+    await expect(painel(page).getByLabel('Nome')).toHaveValue('Lazer');
+    expect(await categorias()).toEqual(DA_CASA);
+    await context.setOffline(false);
+    await expect(async () => {
+      if ((await paineis(page).count()) === 2) await botao(page, 'Salvar').click();
+      await expect(paineis(page)).toHaveCount(1, { timeout: 2_000 });
+    }).toPass({ timeout: 25_000 });
+    expect(Object.values(await categorias())).toContainEqual({ nome: 'Lazer', arquivada: false });
+    await expect(escolhida(page)).toHaveText('Lazer');
+    await expect(painel(page).getByLabel('Valor', { exact: true })).toHaveValue('60');
+  });
+
+  test('fechada no meio do envio, ela não troca a que se escolheu nesse meio-tempo', async ({ page, context }) => {
+    await entrar(page, 'Ana');
+    await abrir(page, 'Mercado');
+    await botao(page, 'Nova categoria').click();
+    await preencher(page, { Nome: 'Lazer' });
+    const presas = await prender(context, /documents:commit/);
+    await botao(page, 'Salvar').click();
+    await expect(painel(page).getByRole('button', { name: 'Salvando…' })).toBeVisible();
+    await page.goBack();
+    await expect(paineis(page)).toHaveCount(1);
+    await preencher(page, { Categoria: 'Casa' });
+    await presas.soltar();
+    await expect(painel(page).getByLabel('Categoria', { exact: true }).locator('option')).toContainText(['Lazer']);
+    await expect(escolhida(page)).toHaveText('Casa');
+  });
+
+  test('o campo nunca mostra a categoria nova como não encontrada', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await page.getByRole('button', { name: 'Adicionar' }).click();
+    // Tudo o que o campo mostra, a cada mudança da página.
+    await page.evaluate(() => {
+      const vistos = new Set<string>();
+      Object.assign(window, { vistos });
+      new MutationObserver(() => {
+        for (const s of document.querySelectorAll('select')) vistos.add(s.selectedOptions[0]?.textContent ?? '');
+      }).observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
+    });
+    for (let i = 0; i < 8; i++) {
+      await cadastrar(page, { Nome: `Nova ${i}` });
+      await expect(escolhida(page)).toHaveText(`Nova ${i}`);
+    }
+    const vistos = await page.evaluate(() => [...(window as unknown as { vistos: Set<string> }).vistos]);
+    expect(vistos).toContain('Nova 7');
+    expect(vistos).not.toContain('(não encontrado)');
+  });
+});
+
 test.describe('a fatura', () => {
   const gravada = {
     data: '2026-12-28', descricao: 'Fatura Azul', valorCentavos: -9550, status: 'previsto', natureza: 'fatura', origem: 'manual', conta: 'corrente', cartao: 'azul',
@@ -785,6 +1054,17 @@ for (const largura of [1280, 360]) {
       await preencher(page, { De: comprido, Para: 'Reserva (fora do fluxo)' });
       expect(await cabeNoPainel(page)).toBe(true);
       await foto('transferencia');
+      await painel(page).getByLabel('Despesa').check();
+      await botao(page, 'Nova categoria').scrollIntoViewIfNeeded();
+      expect(await cabeNoPainel(page)).toBe(true);
+      await foto('categoria');
+      await botao(page, 'Nova categoria').click();
+      await expect(paineis(page)).toHaveCount(2);
+      expect(await cabeNoPainel(page)).toBe(true);
+      await foto('novaCategoria');
+      await botao(page, 'Cancelar').click();
+      await expect(paineis(page)).toHaveCount(1);
+      await passarOToqueDuplo(page);
       await botao(page, 'Cancelar').click();
       await abrir(page, 'Fatura Azul');
       expect(await cabeNoPainel(page)).toBe(true);

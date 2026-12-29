@@ -25,7 +25,7 @@ import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, luga
 import { avisoNoVermelho, type MenorSaldo } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from './modelos.ts';
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
-import { podeMudar } from './previsto.ts';
+import { confirmado, podeConfirmar, podeMudar } from './previsto.ts';
 import { realizado } from './realizar.ts';
 import { aGerar, aoSalvar, dataEm, ocorrencia, validarRecorrencia } from './recorrencias.ts';
 import { type Bloco, type ItemDoRelatorio, realDe, relatorioDoMes, type Soma } from './relatorio.ts';
@@ -211,6 +211,12 @@ function resultado(caso: Json, esperado: Json): Json {
       }),
     realizar: (perguntas: { id: string }[]) =>
       perguntas.map(({ id }) => ({ id, grava: documentoDoLancamento(realizado(naLista(id), comHoje().faturas, comHoje().hoje)) })),
+    confirmar: (perguntas: { id: string }[]) =>
+      perguntas.map(({ id }) => {
+        const l = naLista(id);
+        const fatura = (noDia?.faturas ?? semProjecao).find((f) => f.id === id);
+        return { id, grava: podeConfirmar(l, fatura, comHoje().hoje) ? documentoDoLancamento(confirmado(l)) : null };
+      }),
     podeMudar: (ids: Json) =>
       Object.fromEntries(Object.keys(ids).map((id) => [id, podeMudar(naLista(id), semProjecao.find((f) => f.id === id))])),
     baixas: (ids: Json) => {

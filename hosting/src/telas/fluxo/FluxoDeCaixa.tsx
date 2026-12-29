@@ -8,11 +8,13 @@ import { type Dia, hojeNoAparelho, mesDe } from '../../regras/dias.ts';
 import { porPagar } from '../../regras/faturas.ts';
 import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
 import { lugaresConhecidos } from '../../regras/lugaresConhecidos.ts';
-import type { Casa, Conta, Lancamento } from '../../regras/modelos.ts';
+import type { Casa, Categoria, Conta, Lancamento } from '../../regras/modelos.ts';
 import { descricaoSugerida, diaDoAviso, idDoLancamento, type Pendente } from '../../regras/pendente.ts';
+import { confirmado } from '../../regras/previsto.ts';
 import { realizado } from '../../regras/realizar.ts';
 import { sugestaoDe } from '../../regras/sugestaoDeCategoria.ts';
 import { validarLancamento } from '../../regras/validacao.ts';
+import { Formulario as FormularioDoCadastro } from '../cadastros/Formulario.tsx';
 import { type Avisos, BarraDeAviso } from '../comum/BarraDeAviso.tsx';
 import { type Acao, type Alvo, textoDaFalha, textoDasNaoAceitas, textoDoErro } from '../comum/mensagens.ts';
 import { nomesDe } from '../comum/opcoes.ts';
@@ -33,16 +35,19 @@ import type { Vista } from './useVista.ts';
 
 const DO_AVISO: Alvo = { parte: 'aviso' };
 const DA_BAIXA: Alvo = { parte: 'baixa' };
+const DO_PREVISTO: Alvo = { parte: 'previsto' };
 
 /**
  * A fatura do id, a caixa de entrada, a conferência de uma conta ou de todas, ou o formulário de um lançamento ou
- * de uma compra, novo ou como estava ao abrir. O `aviso` é o do banco que o novo resolve.
+ * de uma compra, novo ou como estava ao abrir. O `aviso` é o do banco que o novo resolve. Por cima do formulário, o
+ * cadastro da categoria nova, que ele recebe pelo `aoSalva`.
  */
 type PainelAberto =
   | { tipo: 'fatura'; id: string }
   | { tipo: 'caixa' }
   | { tipo: 'conferencia'; conta: Conta | null }
-  | { tipo: 'formulario'; id: string; abertoCom: Item | Campos; aviso?: Pendente };
+  | { tipo: 'formulario'; id: string; abertoCom: Item | Campos; aviso?: Pendente }
+  | { tipo: 'categoria'; id: string; aoSalva: (nova: Categoria) => void };
 
 type Props = { casa: Casa; pendentes: readonly Pendente[]; gravacao: Gravacao; avisos: Avisos; vista: Vista };
 
@@ -51,7 +56,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
   const hoje = useHoje();
   const { mes, mudarMes, escolhida, escolher } = vista;
   const { pilha, abrir, fechar } = usePaineis<PainelAberto>();
-  // O que tem um pedido a caminho do servidor, fora dos formulários: o ✓, a baixa, a categoria aceita e os botões da caixa de entrada.
+  // O que tem um pedido a caminho do servidor, fora dos formulários: o ✓, o valor confirmado, a baixa, a categoria aceita e os botões da caixa de entrada.
   const [gravando, setGravando] = useState<ReadonlySet<string>>(new Set());
 
   const { faturas, movimento, conferencia, menor } = useMemo(() => casaNoDia(casa, hoje), [casa, hoje]);
@@ -111,17 +116,30 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
     else avisos.avisar(textoDaFalha(acao, resultado, alvo));
   };
 
-  const realizar = (id: string) => {
+  /** Faz com o previsto da linha [id] o que [mudar] diz, sem abrir o formulário, e manda gravar se ele pode ser salvo. */
+  const marcar = (id: string, mudar: (l: Lancamento, agora: Dia) => Lancamento, gravar: (mudado: Lancamento, previsto: Lancamento) => void) => {
     const previsto = movimento.lancamentos.find((l) => l.id === id);
     if (previsto === undefined) return;
     const agora = hojeNoAparelho();
-    const valor = realizado(previsto, faturas, agora);
-    const erro = validarLancamento(valor, casa, casa.lancamentos.find((l) => l.id === id) ?? null, agora);
-    if (erro !== null) return avisos.avisar(textoDoErro(erro, valor.natureza));
-    const item: Item = { parte: 'lancamentos', valor };
-    // A fatura que ainda é a soma das compras não tem documento.
-    pedir(id, 'salvar', item, () => gravacao.salvar(item, valor.cartao !== null));
+    const mudado = mudar(previsto, agora);
+    const erro = validarLancamento(mudado, casa, casa.lancamentos.find((l) => l.id === id) ?? null, agora);
+    if (erro !== null) return avisos.avisar(textoDoErro(erro, mudado.natureza));
+    gravar(mudado, previsto);
   };
+
+  const realizar = (id: string) =>
+    marcar(
+      id,
+      (previsto, agora) => realizado(previsto, faturas, agora),
+      (valor) => {
+        const item: Item = { parte: 'lancamentos', valor };
+        // A fatura que ainda é a soma das compras não tem documento.
+        pedir(id, 'salvar', item, () => gravacao.salvar(item, valor.cartao !== null));
+      },
+    );
+
+  const confirmar = (id: string) =>
+    marcar(id, confirmado, (_, previsto) => pedir(id, 'salvar', DO_PREVISTO, () => gravacao.confirmar(previsto)));
 
   /** Dá baixa no previsto do lançamento [id], que veio do aviso do banco. */
   const darBaixa = (id: string) => {
@@ -200,6 +218,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
         gravando={gravando}
         aoAbrir={abrirLinha}
         aoRealizar={realizar}
+        aoConfirmar={confirmar}
         aoAceitar={(aceita) => aceitar([aceita])}
         aoDarBaixa={darBaixa}
       />
@@ -217,7 +236,20 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
               lugares={lugares}
               aviso={aviso}
               avisoNaCaixa={pendentes.some((p) => p.id === aviso?.id)}
+              aoCadastrarCategoria={(aoSalva) => abrir({ tipo: 'categoria', id: gravacao.novoId(), aoSalva })}
               aoApagar={(item) => avisos.apagou(item, item.parte === 'compras' ? 'Compra apagada.' : 'Lançamento apagado.')}
+            />
+          );
+        }
+        if (painel.tipo === 'categoria') {
+          return (
+            <FormularioDoCadastro
+              key={painel.id}
+              {...comuns}
+              parte="categorias"
+              id={painel.id}
+              aoAbrir={null}
+              aoSalvo={({ parte, valor }) => parte === 'categorias' && painel.aoSalva(valor)}
             />
           );
         }
@@ -268,7 +300,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
           )
         );
       })}
-      {pilha.every((p) => p.tipo === 'formulario') && <BarraDeAviso avisos={avisos} />}
+      {pilha.every((p) => p.tipo === 'formulario' || p.tipo === 'categoria') && <BarraDeAviso avisos={avisos} />}
     </section>
   );
 }
