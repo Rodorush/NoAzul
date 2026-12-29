@@ -260,7 +260,7 @@
       }
     },
     {
-      "nome": "o valor real conta o que aconteceu, o previsto confirmado e as compras da fatura com o valor do banco",
+      "nome": "o valor confirmado conta o que aconteceu, o previsto confirmado e as compras da fatura com o valor do banco",
       "lancamentos": [
         { "id": "atrasado", "data": "2027-03-01", "valorCentavos": -1000, "status": "previsto", "natureza": "despesa" },
         { "id": "pago", "data": "2027-03-01", "valorCentavos": -200, "status": "realizado", "natureza": "despesa" },

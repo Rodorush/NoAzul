@@ -157,7 +157,7 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
 /** O caminho do saldo inicial ao final das contas do fluxo de caixa: o que aconteceu, com o confirmado e com tudo. */
 function ComoFecha({ fechamento }: { fechamento: FechamentoDoMes | null }) {
   const id = useId();
-  const quadro = useFormaQueCabe();
+  const quadro = useFormaQueCabe(fechamento);
   return (
     <>
       <hgroup>

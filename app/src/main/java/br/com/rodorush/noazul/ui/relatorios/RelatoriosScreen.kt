@@ -47,6 +47,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -372,9 +374,15 @@ private fun QuadroDoFechamento(linhas: List<LinhaDoFechamento>) {
                 val ehFinal = i == linhas.lastIndex
                 val peso = FontWeight.Bold.takeIf { ehFinal }
                 if (ehFinal) HorizontalDivider()
-                // O leitor de tela junta o nome e os três valores.
-                Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
-                    Text(stringResource(linha.nome), style = normal, fontWeight = peso)
+                val nome = stringResource(linha.nome)
+                // O leitor de tela lê a linha de uma vez, com o nome da coluna antes de cada valor.
+                val leitura = colunas.zip(linha.valores) { coluna, centavos -> "$coluna ${Dinheiro.formatar(centavos)}" }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clearAndSetSemantics { contentDescription = (listOf(nome) + leitura).joinToString() },
+                ) {
+                    Text(nome, style = normal, fontWeight = peso)
                     val valor: @Composable (Long, Modifier) -> Unit = { centavos, modifier ->
                         val cor = if (linha.ehSaldo) corDoSaldo(centavos) else corDoValor(centavos)
                         Text(Dinheiro.formatar(centavos), modifier, cor, style = estilo ?: normal, fontWeight = peso, textAlign = TextAlign.End)

@@ -6,10 +6,11 @@ const FORMAS = ['aoLado', 'emCima', 'empilhado'];
 /**
  * Põe no `data-forma` do quadro a primeira das [FORMAS] que cabe nele. A largura vem dos valores e da letra do
  * aparelho, e não só da tela, e por isso é medida.
+ *
+ * @param conteudo o que o quadro mostra. Outro valor pode deixar de caber sem o quadro mudar de tamanho.
  */
-export function useFormaQueCabe(): RefObject<HTMLDivElement | null> {
+export function useFormaQueCabe(conteudo: unknown): RefObject<HTMLDivElement | null> {
   const ref = useRef<HTMLDivElement>(null);
-  // Sem dependências: o valor que muda pode deixar de caber, ou voltar a caber, sem o quadro mudar de tamanho.
   useLayoutEffect(() => {
     const quadro = ref.current;
     if (quadro === null) return;
@@ -23,6 +24,6 @@ export function useFormaQueCabe(): RefObject<HTMLDivElement | null> {
     const observador = new ResizeObserver(medir);
     observador.observe(quadro);
     return () => observador.disconnect();
-  });
+  }, [conteudo]);
   return ref;
 }
