@@ -651,6 +651,19 @@ describe('contas', () => {
     }
   });
 
+  test('o cheque especial é um inteiro maior que zero, só da conta corrente, e se põe e se tira depois', async () => {
+    await assertSucceeds(gravar('ana', `${CASA}/accounts/c1`, conta({ chequeEspecialCentavos: 150000 })));
+    await assertSucceeds(gravar('ana', `${CASA}/accounts/c2`, conta({ fluxoDeCaixa: false, chequeEspecialCentavos: 1 })));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/accounts/corrente`), { chequeEspecialCentavos: 200000 }));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/accounts/corrente`), { nome: 'Conta da Ana' }));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/accounts/corrente`), { chequeEspecialCentavos: deleteField() }));
+    await assertFails(updateDoc(doc(db('ana'), `${CASA}/accounts/reserva`), { chequeEspecialCentavos: 150000 }));
+    for (const chequeEspecialCentavos of [0, -1, 1500.5, '150000', true, null]) {
+      await assertFails(gravar('ana', `${CASA}/accounts/c3`, conta({ chequeEspecialCentavos })));
+    }
+    await assertFails(updateDoc(doc(db('caio'), `${CASA}/accounts/corrente`), { chequeEspecialCentavos: 1 }));
+  });
+
   test('a conta sem campo obrigatório ou com campo a mais é negada', async () => {
     for (const campo of ['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa']) {
       const dados = conta();

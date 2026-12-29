@@ -1,5 +1,5 @@
 import { type BrowserContext, expect, type Page } from '@playwright/test';
-import { mesPorExtenso } from '../src/telas/formatos.ts';
+import { mesPorExtenso, reais } from '../src/telas/formatos.ts';
 import { criarContaGoogle, gravar, lerColecao, SO_LEITURA, trocarRegras, type Valor } from './emuladores.ts';
 import { barra, botao, cabe, cabeNoPainel, entrar, linha, paineis, painel, passarOToqueDuplo, preencher, prender, test } from './pagina.ts';
 
@@ -209,6 +209,30 @@ test.describe('criar', () => {
     await preencher(page, { 'Subconta de': 'Nenhuma' });
     await clicarEFechar(page, 'Salvar');
     expect((await oNovo('accounts')).campos).toEqual(campos);
+  });
+
+  test('o cheque especial é só da conta corrente, recusa o zero e sai do documento ao esvaziar o campo', async ({ page }) => {
+    await abrirCadastros(page);
+    await abrir(page, 'Contas', 'Reserva');
+    const cheque = painel(page).getByLabel('Cheque especial (opcional)');
+    await expect(cheque).toHaveCount(0);
+    await clicarEFechar(page, 'Cancelar');
+
+    await abrir(page, 'Contas', 'Banco da Ana');
+    await cheque.fill('0');
+    await expect(cheque).toHaveAccessibleDescription(/maior que zero/);
+    await expect(botao(page, 'Salvar')).toBeDisabled();
+    await cheque.fill('1.500,00');
+    await clicarEFechar(page, 'Salvar');
+    const corrente = async () => (await lerColecao(`${CASA}/accounts`)).corrente;
+    expect(await corrente()).toEqual({ ...ANTES.accounts.corrente, chequeEspecialCentavos: 150000 });
+    await expect(item(page, 'Banco da Ana')).toContainText(`cheque especial de ${reais(150000)}`);
+
+    await abrir(page, 'Contas', 'Banco da Ana');
+    await expect(cheque).toHaveValue('1500,00');
+    await cheque.fill('');
+    await clicarEFechar(page, 'Salvar');
+    expect(await corrente()).toEqual(ANTES.accounts.corrente);
   });
 
   test('só uma subconta de cada conta recebe o cashback, e a marca sai do documento ao desmarcar', async ({ page }) => {

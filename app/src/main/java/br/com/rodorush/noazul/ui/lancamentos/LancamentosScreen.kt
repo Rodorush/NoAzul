@@ -293,7 +293,7 @@ fun LancamentosScreen(
                             onConferir = { conferindo = estado.fluxo.conta.orEmpty() },
                         )
                         if (estado.pendentes > 0) FaixaCaixaDeEntrada(estado.pendentes, onCaixaDeEntrada)
-                        estado.menorSaldo?.let { FaixaMenorSaldo(it, hoje, estado.conferencia.total, onAbrirNoDia) }
+                        estado.menorSaldo?.let { FaixaMenorSaldo(it, hoje, estado.conferencia, onAbrirNoDia) }
                         SeletorMes(estado.mes, onMesAnterior, onProximoMes)
                     }
                     // Com o celular deitado, o topo fixo não deixaria lugar para a lista: ele rola junto com ela.
@@ -513,8 +513,9 @@ private fun NomeEValores(nome: String, valores: List<ValorNoTopo>) {
 }
 
 /**
- * O dia da última conferência da conta [escolhida], com o botão que confere só ela. No total, com a
- * [escolhida] em `null`, o dia da conferência mais antiga entre as contas, e o botão confere todas.
+ * O dia da última conferência da conta [escolhida] e quanto se pode gastar nela com o cheque especial, com o botão que
+ * confere só ela. No total, com a [escolhida] em `null`, o dia da conferência mais antiga entre as contas, e o botão
+ * confere todas.
  */
 @Composable
 private fun FaixaConferencia(conferencia: Conferencia, escolhida: String?, onConferir: () -> Unit) {
@@ -550,6 +551,15 @@ private fun FaixaConferencia(conferencia: Conferencia, escolhida: String?, onCon
                     )
                 }
             }
+            conta?.conta?.chequeEspecialCentavos?.let {
+                val limite = stringResource(R.string.fluxo_cheque_especial, Dinheiro.formatar(it))
+                val disponivel = conta.disponivel?.let { sobra -> stringResource(R.string.fluxo_disponivel, Dinheiro.formatar(sobra)) }
+                Text(
+                    listOfNotNull(limite, disponivel).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         TextButton(onClick = onConferir) { Text(stringResource(R.string.conferencia_conferir)) }
     }
@@ -557,13 +567,16 @@ private fun FaixaConferencia(conferencia: Conferencia, escolhida: String?, onCon
 
 /**
  * O menor saldo do total até o fim do mês seguinte, onde o casal lê antes de percorrer a lista: em vermelho quando o do
- * banco já é negativo, e em laranja quando ele ainda vai ficar. Aparece igual com uma conta escolhida.
+ * banco já é negativo, e em laranja quando ele ainda vai ficar, com o que passa do cheque especial das contas. Aparece
+ * igual com uma conta escolhida.
  *
- * @param noBanco o que o app espera no banco hoje no total.
+ * @param conferencia de onde saem o que o app espera no banco hoje e o cheque especial das contas.
  * @param onAbrir abre o total no mês do dia do menor saldo.
  */
 @Composable
-private fun FaixaMenorSaldo(menor: MenorSaldo, hoje: LocalDate, noBanco: Long?, onAbrir: (LocalDate) -> Unit) {
+private fun FaixaMenorSaldo(menor: MenorSaldo, hoje: LocalDate, conferencia: Conferencia, onAbrir: (LocalDate) -> Unit) {
+    val noBanco = conferencia.total
+    val texto = textoDoMenorSaldo(menor, hoje, noBanco)
     Row(
         Modifier
             .fillMaxWidth()
@@ -573,7 +586,11 @@ private fun FaixaMenorSaldo(menor: MenorSaldo, hoje: LocalDate, noBanco: Long?, 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            textoDoMenorSaldo(menor, hoje, noBanco),
+            when (val fora = menor.foraDoChequeEspecial(hoje, noBanco, conferencia.chequeEspecial)) {
+                null -> texto
+                0L -> stringResource(R.string.menor_saldo_cabe_no_cheque, texto)
+                else -> stringResource(R.string.menor_saldo_passa_do_cheque, texto, Dinheiro.formatar(fora))
+            },
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium,
             color = when (menor.aviso(hoje, noBanco)) {

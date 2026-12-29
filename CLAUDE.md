@@ -37,7 +37,8 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - No fluxo do mês, o saldo anterior mais as linhas dá o saldo final. O que a conferência acha e nenhum lançamento explica é uma linha no dia dela, "Sem lançamento", que diminui quando se lança o que falta com data de até esse dia. O que uma conta já tinha antes da primeira conferência dela é outra linha, "Primeira conferência".
    - O realizado que não segue conferência nenhuma aparece no fluxo sem mover o saldo, e no quadro do relatório é a linha "Fora do saldo". É o de conta ainda sem conferência e o sem conta, quando falta a conferência de todas.
    - O mês parte do saldo final do anterior. O da primeira conferência parte do que se calcula dela para trás, e a tela diz isso: o que faltou lançar até ela fica dentro do saldo inicial.
-   - O app avisa quando o total fica abaixo de zero de hoje até o fim do mês seguinte, com o valor e o dia. Conta a conta não há aviso: o dinheiro circula entre elas, e a que fica negativa se cobre com o saldo de outra.
+   - O app avisa quando o total fica abaixo de zero de hoje até o fim do mês seguinte, com o valor e o dia. Conta a conta não há aviso: o dinheiro circula entre elas, e a que fica negativa se cobre com o saldo de outra. O aviso diz se o valor cabe na soma dos cheques especiais das contas.
+   - O cheque especial é crédito, e não dinheiro da casa: ele não entra no saldo, na projeção nem no patrimônio, e o aviso continua a partir do zero.
 7. **Categorias têm dois níveis: categoria e subcategoria**, as duas cadastradas pelo usuário. Exemplo: Transporte → Uber, Combustível, Pedágios.
    - O lançamento aponta para uma subcategoria ou só para a categoria.
    - Relatórios, médias e orçamento por categoria somam as subcategorias dela.

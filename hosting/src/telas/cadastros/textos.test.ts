@@ -13,6 +13,7 @@ const conta = (id: string, nome: string, resto: Partial<Conta> = {}): Conta => (
   fluxoDeCaixa: true,
   mae: null,
   recebeCashback: false,
+  chequeEspecialCentavos: null,
   ...resto,
 });
 const cartao = (id: string, resto: Partial<Cartao> = {}): Cartao => ({

@@ -431,7 +431,7 @@ describe('os cadastros', () => {
   const pessoa: Cadastro = { parte: 'pessoas', valor: { id: 'p1', nome: 'Ana', nomeCompleto: null, entrouNoApp: false, arquivada: false } };
   const conta: Cadastro = {
     parte: 'contas',
-    valor: { id: 'c1', nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: 'inter', arquivada: false, fluxoDeCaixa: true, mae: null, recebeCashback: false },
+    valor: { id: 'c1', nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: 'inter', arquivada: false, fluxoDeCaixa: true, mae: null, recebeCashback: false, chequeEspecialCentavos: null },
   };
   const dias = { contaDebito: 'c1', diaFechamento: 20, diaVencimento: 28 };
   const cartao = (finais: string[]): Cadastro => ({
@@ -523,7 +523,7 @@ describe('as recorrências', () => {
     ...resto,
   });
   const contas: Conta[] = [
-    { id: 'c1', nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: null, arquivada: false, fluxoDeCaixa: true, mae: null, recebeCashback: false },
+    { id: 'c1', nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: null, arquivada: false, fluxoDeCaixa: true, mae: null, recebeCashback: false, chequeEspecialCentavos: null },
   ];
   const gerado = (resto: object = {}) => {
     documentos.set(R1, { ...DOC_R1, geradoAte: '2027-01', ...resto });

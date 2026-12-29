@@ -36,6 +36,7 @@ const conta = (id: string, resto: Partial<Conta> = {}): Conta => ({
   fluxoDeCaixa: true,
   mae: null,
   recebeCashback: false,
+  chequeEspecialCentavos: null,
   ...resto,
 });
 const azul: Cartao = {
@@ -54,7 +55,7 @@ const categoria = (id: string, mae: string | null = null, arquivada = false) => 
 const CASA: Cadastros = {
   pessoas: [pessoa('ana', { entrouNoApp: true }), pessoa('bia', { arquivada: true, nomeCompleto: 'Bia Exemplo' })],
   contas: [
-    conta('corrente', { banco: 'inter' }),
+    conta('corrente', { banco: 'inter', chequeEspecialCentavos: 150000 }),
     conta('antiga', { arquivada: true }),
     conta('paralela', { fluxoDeCaixa: false }),
     conta('reserva', { tipo: 'investimento', fluxoDeCaixa: false }),
@@ -96,6 +97,19 @@ test('só a subconta leva a marca do cashback', () => {
   expect(recebe({ tipo: 'investimento', contaMae: 'corrente' })).toMatchObject({ recebeCashback: true });
   expect(recebe({ tipo: 'investimento' })).toMatchObject({ recebeCashback: false });
   expect(recebe({ tipo: 'caixa', contaMae: 'corrente' })).toMatchObject({ recebeCashback: false });
+});
+
+test('o cheque especial é um valor maior que zero ou nada, e só a conta corrente o leva', () => {
+  const digitado = (chequeEspecial: string, campos: Partial<Campos> = {}) => com({ ...campos, chequeEspecial });
+  const pode = (campos: Campos) => podeSalvar('contas', campos);
+  expect(['', '  ', '1.500,00', '0,01'].map((texto) => pode(digitado(texto)))).toEqual([true, true, true, true]);
+  expect(['0', '0,00', '-1', 'mil', '1,234'].map((texto) => pode(digitado(texto)))).toEqual([false, false, false, false, false]);
+  const gravado = (campos: Campos) => cadastroDe('contas', campos, 'x', null, CASA).valor;
+  expect(gravado(digitado('1.500,00'))).toMatchObject({ chequeEspecialCentavos: 150000 });
+  expect(gravado(digitado(' '))).toMatchObject({ chequeEspecialCentavos: null });
+  // O que ficou no campo, escondido, não trava nem vai no investimento.
+  expect(pode(digitado('mil', { tipo: 'investimento' }))).toBe(true);
+  expect(gravado(digitado('1.500,00', { tipo: 'investimento' }))).toMatchObject({ chequeEspecialCentavos: null });
 });
 
 test('o nome vai sem espaço nas pontas, e o nome completo vazio não vai', () => {

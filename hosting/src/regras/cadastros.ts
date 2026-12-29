@@ -57,6 +57,7 @@ export type Cadastros = Pick<Casa, Cadastro['parte']>;
  * - `subcontaInvalida`: a subconta não é um investimento, ou a mãe dela não é uma conta corrente. É também o erro de quem
  *   recebe o cashback sem ser subconta.
  * - `cashbackRepetido`: outra subconta ativa da mesma mãe já recebe o cashback, e o aviso não saberia em qual cair.
+ * - `chequeEspecialInvalido`: o cheque especial não é maior que zero, ou a conta não é corrente.
  */
 export type ErroDoCadastro =
   | 'nomeVazio'
@@ -71,6 +72,7 @@ export type ErroDoCadastro =
   | 'maeInvalida'
   | 'subcontaInvalida'
   | 'cashbackRepetido'
+  | 'chequeEspecialInvalido'
   | 'tipoImutavel'
   | 'nivelImutavel';
 
@@ -148,6 +150,8 @@ function erroDaConta(conta: Conta, base: Cadastros): ErroDoCadastro | null {
   if ((conta.mae !== null || conta.recebeCashback) && !subcontaValida(conta, base)) return 'subcontaInvalida';
   const recebe = (c: Conta) => c.recebeCashback && !c.arquivada && c.mae === conta.mae;
   if (recebe(conta) && base.contas.some((outra) => outra.id !== conta.id && recebe(outra))) return 'cashbackRepetido';
+  const { chequeEspecialCentavos } = conta;
+  if (chequeEspecialCentavos !== null && (chequeEspecialCentavos <= 0 || conta.tipo !== 'caixa')) return 'chequeEspecialInvalido';
   if (!conta.fluxoDeCaixa && base.cartoes.some((k) => !k.arquivada && k.contaDebito === conta.id)) return 'contaDebitaCartao';
   return null;
 }

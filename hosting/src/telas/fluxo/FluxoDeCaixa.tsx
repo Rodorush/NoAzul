@@ -205,7 +205,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
           <span aria-hidden="true">›</span>
         </button>
       )}
-      {menor && <AvisoDoMenorSaldo menor={menor} noBanco={conferencia.total} hoje={hoje} aoAbrir={abrirNoDia} />}
+      {menor && <AvisoDoMenorSaldo menor={menor} conferencia={conferencia} hoje={hoje} aoAbrir={abrirNoDia} />}
       <SeletorDeMes mes={mes} aoMudar={mudarMes}>
         <button type="button" className="adicionar" onClick={adicionar}>
           Adicionar

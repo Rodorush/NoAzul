@@ -1,8 +1,8 @@
-import type { Conferencia } from '../../regras/conferencia.ts';
+import { chequeEspecialDe, type Conferencia, disponivel } from '../../regras/conferencia.ts';
 import type { Dia } from '../../regras/dias.ts';
 import { aberta, type Fatura, type ItemDaFatura } from '../../regras/faturas.ts';
 import type { Coluna, LinhaDeConferencia, LinhaDeLancamento } from '../../regras/fluxoDoMes.ts';
-import { avisoNoVermelho, type MenorSaldo } from '../../regras/menorSaldo.ts';
+import { avisoNoVermelho, foraDoChequeEspecial, type MenorSaldo } from '../../regras/menorSaldo.ts';
 import type { Lancamento } from '../../regras/modelos.ts';
 import type { Motivo, Pendente } from '../../regras/pendente.ts';
 import { podeConfirmar, podeMudar, podeRealizar } from '../../regras/previsto.ts';
@@ -178,6 +178,15 @@ export function textoDaConferencia(conferencia: Conferencia, conta: string | nul
   return `No banco hoje, pelo app. ${qual} ${diaEMes(dia)}.`;
 }
 
+/** O cheque especial da [conta] escolhida e quanto se pode gastar com ele, ou `null` sem conta ou sem cheque especial. */
+export function textoDoChequeEspecial({ contas }: Conferencia, conta: string | null): string | null {
+  const escolhida = contas.find((c) => c.conta.id === conta);
+  const limite = escolhida?.conta.chequeEspecialCentavos ?? null;
+  if (escolhida === undefined || limite === null) return null;
+  const sobra = disponivel(escolhida);
+  return `Cheque especial de ${reais(limite)}${sobra === null ? '' : ` · disponível ${reais(sobra)}`}`;
+}
+
 /** As contas que ainda não têm conferência, ou `null` se todas têm ou se nenhum saldo foi conferido. */
 export function textoSemConferencia({ conferidaEm, contasSemConferencia: n }: Conferencia): string | null {
   if (conferidaEm === null || n === 0) return null;
@@ -220,6 +229,13 @@ export function textoDoMenorSaldo(m: MenorSaldo, hoje: Dia, noBanco: number | nu
     case 'entraEPiora':
       return `O fluxo de caixa entra no vermelho ${textoDoDia(m.primeiroNegativo ?? hoje, hoje)} e chega a ${valor} ${dia}`;
   }
+}
+
+/** Se o saldo do aviso cabe no cheque especial das contas, ou `null` quando isso não se diz. */
+export function textoNoChequeEspecial(m: MenorSaldo, hoje: Dia, conferencia: Conferencia): string | null {
+  const fora = foraDoChequeEspecial(m, hoje, conferencia.total, chequeEspecialDe(conferencia));
+  if (fora === null) return null;
+  return fora === 0 ? 'Cabe no cheque especial' : `Passa do cheque especial em ${reais(fora)}`;
 }
 
 /** Quantos avisos do banco esperam na caixa de entrada. */

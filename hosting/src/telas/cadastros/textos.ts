@@ -90,7 +90,7 @@ function textoDaPessoa(pessoa: Pessoa, casa: Cadastros): string {
 }
 
 function textoDaConta(conta: Conta, { pessoas, contas }: Cadastros, saldo: number | null): string {
-  const { tipo, titular, banco, fluxoDeCaixa, mae } = conta;
+  const { tipo, titular, banco, fluxoDeCaixa, mae, chequeEspecialCentavos } = conta;
   return juntas([
     mae !== null && `Subconta de ${nomeEm(contas, mae)}`,
     TEXTO_DO_TIPO[tipo],
@@ -98,6 +98,7 @@ function textoDaConta(conta: Conta, { pessoas, contas }: Cadastros, saldo: numbe
     banco && NOME_DO_BANCO[banco],
     fluxoDeCaixa && 'no fluxo de caixa',
     saldo !== null && `saldo de ${reais(saldo)}`,
+    chequeEspecialCentavos !== null && `cheque especial de ${reais(chequeEspecialCentavos)}`,
   ]);
 }
 

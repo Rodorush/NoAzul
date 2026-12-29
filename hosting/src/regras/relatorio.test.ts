@@ -22,6 +22,7 @@ const corrente: Conta = {
   fluxoDeCaixa: true,
   mae: null,
   recebeCashback: false,
+  chequeEspecialCentavos: null,
 };
 
 const lancamento = (id: string, data: string, valorCentavos: number, resto: Partial<Lancamento> = {}): Lancamento => ({

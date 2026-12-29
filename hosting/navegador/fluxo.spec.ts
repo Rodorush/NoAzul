@@ -141,6 +141,26 @@ test('o topo mostra o saldo de hoje e o do fim do mês em cada conta, o dia da c
   await expect(page.getByRole('heading', { name: 'dezembro de 2026' })).toBeVisible();
 });
 
+test('o cheque especial diz quanto resta na conta escolhida e se o vermelho do total cabe nele', async ({ page }) => {
+  await entrar(page, 'Ana');
+  const aviso = page.getByRole('button', { name: /^O fluxo de caixa fica em -R\$\s1\.150,80 em 05\/01/ });
+  await expect(aviso).toBeVisible();
+  await expect(page.getByText('heque especial')).toHaveCount(0);
+  const comCheque = (chequeEspecialCentavos: number) =>
+    gravar(`${CASA}/accounts/corrente`, { nome: 'Banco da Ana', tipo: 'caixa', titular: 'p1', arquivada: false, fluxoDeCaixa: true, chequeEspecialCentavos });
+  await comCheque(100000);
+  await expect(aviso).toHaveText(/ em 05\/01\. Passa do cheque especial em R\$\s150,80›$/);
+  await comCheque(115080);
+  await expect(aviso).toHaveText(/ em 05\/01\. Cabe no cheque especial›$/);
+  // Em "Todas", só o aviso fala dele. O saldo e a projeção não mudam.
+  await expect(page.getByText(/^Cheque especial de/)).toHaveCount(0);
+  await expect(contas(page).nth(1)).toContainText(reais(192000));
+  await contas(page).nth(1).click();
+  await expect(page.getByText(/^Cheque especial de/)).toHaveText(`Cheque especial de ${reais(115080)} · disponível ${reais(307080)}`);
+  await contas(page).filter({ hasText: 'Carteira' }).click();
+  await expect(page.getByText(/^Cheque especial de/)).toHaveCount(0);
+});
+
 test('a fatura mostra as compras dela e se fecha pelo botão, pelo Esc, pelo fundo e pelo Voltar', async ({ page }) => {
   await entrar(page, 'Ana');
   const abrir = linhas(page).getByRole('button', { name: 'Fatura Azul' });

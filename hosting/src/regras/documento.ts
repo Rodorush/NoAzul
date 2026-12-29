@@ -34,8 +34,10 @@ export function camposDoCadastro({ parte, valor: v }: Cadastro): Record<string, 
   switch (parte) {
     case 'pessoas':
       return { nome: v.nome, nomeCompleto: v.nomeCompleto };
-    case 'contas':
-      return { nome: v.nome, tipo: v.tipo, titular: v.titular, fluxoDeCaixa: v.fluxoDeCaixa, banco: v.banco, mae: v.mae, recebeCashback: v.recebeCashback || null };
+    case 'contas': {
+      const { nome, tipo, titular, fluxoDeCaixa, banco, mae, chequeEspecialCentavos } = v;
+      return { nome, tipo, titular, fluxoDeCaixa, banco, mae, recebeCashback: v.recebeCashback || null, chequeEspecialCentavos };
+    }
     case 'cartoes': {
       const { nome, titular, contaDebito, diaFechamento, diaVencimento, banco, finais } = v;
       return { nome, titular, contaDebito, diaFechamento, diaVencimento, banco, finais: finais.join(',') || null };

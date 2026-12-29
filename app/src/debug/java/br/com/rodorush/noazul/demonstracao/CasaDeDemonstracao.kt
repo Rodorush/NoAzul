@@ -45,7 +45,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
             Pessoa(BRUNO, "Bruno", nomeCompleto = "Bruno Exemplo da Silva"),
         ),
         contas = listOf(
-            Conta(ITAU, "Itaú", TipoConta.CAIXA, ANA, banco = Banco.ITAU),
+            Conta(ITAU, "Itaú", TipoConta.CAIXA, ANA, banco = Banco.ITAU, chequeEspecialCentavos = 200000),
             Conta(PICPAY, "PicPay", TipoConta.CAIXA, BRUNO, banco = Banco.PICPAY),
             Conta(RESERVA, "Reserva de emergência", TipoConta.INVESTIMENTO, ANA, banco = Banco.ITAU, mae = ITAU),
             Conta(CASHBACK, "Cashback", TipoConta.INVESTIMENTO, BRUNO, banco = Banco.PICPAY, mae = PICPAY, recebeCashback = true),

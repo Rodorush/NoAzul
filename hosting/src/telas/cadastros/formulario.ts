@@ -8,6 +8,7 @@ import {
   finaisDigitados,
   NOME_COMPLETO_MAX,
 } from '../../regras/cadastros.ts';
+import { centavosDe, paraEditar } from '../../regras/dinheiro.ts';
 import type { Conta } from '../../regras/modelos.ts';
 import type { Opcao } from '../comum/campos.tsx';
 
@@ -24,6 +25,7 @@ export type Parte = Cadastro['parte'];
  * @property mae a categoria de cima, na subcategoria.
  * @property contaMae a conta corrente de cima, na subconta.
  * @property recebeCashback a marca da subconta. Sem a [contaMae], ela não vale.
+ * @property chequeEspecial o valor digitado, só da conta corrente.
  */
 export type Campos = {
   nome: string;
@@ -39,6 +41,7 @@ export type Campos = {
   mae: string;
   contaMae: string;
   recebeCashback: boolean;
+  chequeEspecial: string;
 };
 
 const VAZIOS: Campos = {
@@ -55,6 +58,7 @@ const VAZIOS: Campos = {
   mae: '',
   contaMae: '',
   recebeCashback: false,
+  chequeEspecial: '',
 };
 
 /** Os campos de um cadastro novo. O titular e a conta de débito já vêm escolhidos quando só há um. */
@@ -77,6 +81,7 @@ export function camposDe({ parte, valor: v }: Cadastro): Campos {
         banco: v.banco ?? '',
         contaMae: v.mae ?? '',
         recebeCashback: v.recebeCashback,
+        chequeEspecial: limiteParaEditar(v.chequeEspecialCentavos),
       };
     case 'cartoes':
       return {
@@ -109,6 +114,21 @@ export function bancoDos({ banco, contaDebito }: Campos, { contas }: Cadastros):
   return banco ?? contas.find((c) => c.id === contaDebito)?.banco ?? '';
 }
 
+/** O limite gravado como ele fica no campo, vazio sem nenhum. */
+function limiteParaEditar(centavos: number | null): string {
+  return centavos === null ? '' : paraEditar(centavos);
+}
+
+/** O limite digitado em centavos, ou `null` sem nenhum. Só vale com o [limiteValido]. */
+function limiteDigitado(texto: string): number | null {
+  return texto.trim() === '' ? null : centavosDe(texto);
+}
+
+/** Se o campo do limite está vazio, que é sem limite, ou tem um valor maior que zero. */
+export function limiteValido(texto: string): boolean {
+  return texto.trim() === '' || (centavosDe(texto) ?? 0) > 0;
+}
+
 /** O dia digitado, ou `null` se não vale. */
 export function diaDigitado(texto: string): number | null {
   const limpo = texto.trim();
@@ -122,7 +142,7 @@ export function podeSalvar(parte: Parte, campos: Campos): boolean {
     case 'pessoas':
       return campos.nomeCompleto.trim().length <= NOME_COMPLETO_MAX;
     case 'contas':
-      return campos.titular !== '';
+      return campos.titular !== '' && (campos.tipo !== 'caixa' || limiteValido(campos.chequeEspecial));
     case 'cartoes':
       return (
         campos.titular !== '' &&
@@ -153,7 +173,10 @@ export function cadastroDe(parte: Parte, campos: Campos, id: string, gravado: Ca
       const { tipo, titular } = campos;
       const mae = maeEscolhida(campos);
       const recebeCashback = mae !== null && campos.recebeCashback;
-      return { parte, valor: { ...comuns, tipo, titular, banco, fluxoDeCaixa: noFluxo(campos), mae, recebeCashback } };
+      // A conta nova pode ter o valor digitado antes de virar investimento.
+      const chequeEspecialCentavos = tipo === 'caixa' ? limiteDigitado(campos.chequeEspecial) : null;
+      const daConta = { tipo, titular, banco, fluxoDeCaixa: noFluxo(campos), mae, recebeCashback, chequeEspecialCentavos };
+      return { parte, valor: { ...comuns, ...daConta } };
     }
     case 'cartoes': {
       const { titular, contaDebito } = campos;

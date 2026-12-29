@@ -287,6 +287,7 @@ private fun linhas(aba: AbaCadastros, pronto: EstadoCadastros.Pronto, mostrarArq
             val noFluxo = stringResource(R.string.cadastros_conta_no_fluxo)
             val sub = stringResource(R.string.cadastros_conta_sub)
             val saldo = stringResource(R.string.cadastros_conta_saldo)
+            val chequeEspecial = stringResource(R.string.cadastros_conta_cheque_especial)
             // A mãe arquivada fica na lista enquanto tiver subconta ativa.
             val comSubconta = c.contas.filter(visivel).mapNotNull { it.mae }.toSet()
             c.contas.filter { visivel(it) || it.id in comSubconta }.map { conta ->
@@ -297,6 +298,7 @@ private fun linhas(aba: AbaCadastros, pronto: EstadoCadastros.Pronto, mostrarArq
                     conta.banco?.nome,
                     noFluxo.takeIf { conta.fluxoDeCaixa },
                     pronto.foraDoFluxo[conta.id]?.contas?.single()?.esperadoNoBanco?.let { saldo.format(Dinheiro.formatar(it)) },
+                    conta.chequeEspecialCentavos?.let { chequeEspecial.format(Dinheiro.formatar(it)) },
                 )
                 Linha(conta.id, conta.nome, partes.joinToString(" · "), conta.arquivada, sub = conta.mae != null)
             }
@@ -514,6 +516,8 @@ private fun DialogoConta(
     // Vazio quando não é subconta.
     var mae by rememberSaveable { mutableStateOf(original?.mae.orEmpty()) }
     var cashback by rememberSaveable { mutableStateOf(original?.recebeCashback ?: false) }
+    // Vazio sem cheque especial. A conta nova pode ter o valor digitado antes de virar investimento.
+    var chequeEspecial by rememberSaveable { mutableStateOf(original?.chequeEspecialCentavos?.let(Dinheiro::paraEditar).orEmpty()) }
     // A conta nova pode ter escolhido a mãe antes de voltar a conta corrente.
     val maeEscolhida = mae.takeIf { it.isNotEmpty() && tipo == TipoConta.INVESTIMENTO }
     val maes = cadastros.contas.filter { it.tipo == TipoConta.CAIXA && (!it.arquivada || it.id == original?.mae) }
@@ -521,7 +525,8 @@ private fun DialogoConta(
     DialogoCadastro(
         titulo = original?.nome ?: stringResource(R.string.cadastros_nova_conta),
         original = original,
-        podeSalvar = ValidacaoCadastro.nome(nome.trim()) == null && titular != null,
+        podeSalvar = ValidacaoCadastro.nome(nome.trim()) == null && titular != null &&
+            (tipo != TipoConta.CAIXA || limiteValido(chequeEspecial)),
         erro = erro,
         onSalvar = {
             val conta = Conta(
@@ -534,6 +539,7 @@ private fun DialogoConta(
                 banco = Banco.de(banco),
                 mae = maeEscolhida,
                 recebeCashback = maeEscolhida != null && cashback,
+                chequeEspecialCentavos = Dinheiro.centavosDe(chequeEspecial).takeIf { tipo == TipoConta.CAIXA },
             )
             erro = gravar(conta, onSalvar, onFechar)
         },
@@ -583,6 +589,13 @@ private fun DialogoConta(
         }
         Seletor(stringResource(R.string.cadastros_titular), titulares.map { it.id to it.nome }, titular) { titular = it }
         SeletorBanco(banco) { banco = it }
+        if (tipo == TipoConta.CAIXA) {
+            CampoLimite(
+                stringResource(R.string.cadastros_cheque_especial),
+                stringResource(R.string.cadastros_cheque_especial_dica),
+                chequeEspecial,
+            ) { chequeEspecial = it }
+        }
         if (conferencia != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -806,6 +819,25 @@ private fun CampoNomeCompleto(nome: String, onNome: (String) -> Unit) {
     )
 }
 
+/** Se o campo do limite está vazio, que é sem limite, ou tem um valor maior que zero. */
+private fun limiteValido(texto: String) = texto.isBlank() || (Dinheiro.centavosDe(texto) ?: 0) > 0
+
+/** Um valor em reais que pode ficar vazio. */
+@Composable
+private fun CampoLimite(rotulo: String, dica: String, valor: String, onValor: (String) -> Unit) {
+    val invalido = !limiteValido(valor)
+    OutlinedTextField(
+        value = valor,
+        onValueChange = onValor,
+        label = { Text(rotulo) },
+        singleLine = true,
+        isError = invalido,
+        supportingText = { Text(if (invalido) stringResource(R.string.cadastros_erro_limite) else dica) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
 private fun diaValido(texto: String) =
     texto.toIntOrNull()?.let { it in ValidacaoCadastro.DIA_MIN..ValidacaoCadastro.DIA_MAX } ?: false
 
@@ -843,6 +875,7 @@ private fun mensagem(erro: ErroCadastro): String = when (erro) {
     ErroCadastro.MAE_INVALIDA -> stringResource(R.string.cadastros_erro_mae)
     ErroCadastro.SUBCONTA_INVALIDA -> stringResource(R.string.cadastros_erro_subconta)
     ErroCadastro.CASHBACK_REPETIDO -> stringResource(R.string.cadastros_erro_cashback)
+    ErroCadastro.CHEQUE_ESPECIAL_INVALIDO -> stringResource(R.string.cadastros_erro_cheque_especial)
     ErroCadastro.TIPO_IMUTAVEL -> stringResource(R.string.cadastros_erro_tipo)
     ErroCadastro.NIVEL_IMUTAVEL -> stringResource(R.string.cadastros_erro_nivel)
     ErroCadastro.INDISPONIVEL -> stringResource(R.string.cadastros_erro_indisponivel)

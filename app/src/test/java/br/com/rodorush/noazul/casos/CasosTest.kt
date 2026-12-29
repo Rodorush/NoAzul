@@ -114,6 +114,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "fluxo" -> JSONArray(objetos(esperado as JSONArray).map(::fluxo))
         "menor" -> menor(requireNotNull(hoje) { "falta o hoje" }) ?: JSONObject.NULL
         "conferencia" -> conferencia(conferenciaDeHoje())
+        "chequeEspecial" -> chequeEspecial(conferenciaDeHoje())
         "aConferir" -> aConferir(conferenciaDeHoje())
         "conferir" -> JSONArray(objetos(esperado as JSONArray).map { conferir(conferenciaPara(it.textoOuNull("conta")), it) })
         "foraDoFluxo" -> JSONArray(contas.filter { !it.fluxoDeCaixa }.flatMap { saldos(conferenciaPara(it.id)) })
@@ -214,7 +215,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     }
 
     private fun conta(json: JSONObject): Conta {
-        soComOsCampos(json, setOf("id", "nome", "tipo", "titular", "banco", "fluxoDeCaixa", "arquivada", "mae", "recebeCashback"))
+        soComOsCampos(json, CAMPOS_DA_CONTA)
         val tipo = requireNotNull(TipoConta.de(json.getString("tipo")))
         return Conta(
             id = json.getString("id"),
@@ -226,6 +227,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             banco = json.banco(),
             mae = json.textoOuNull("mae"),
             recebeCashback = json.optBoolean("recebeCashback"),
+            chequeEspecialCentavos = json.centavosOuNull("chequeEspecialCentavos"),
         )
     }
 
@@ -377,7 +379,15 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             .put("menor", dia(m.menor))
             .put("negativoEm", m.primeiroNegativo?.toString())
             .put("aviso", m.aviso(hoje, conferenciaDeHoje().total)?.let(::nomeDe))
+            .put("foraDoChequeEspecial", conferenciaDeHoje().let { m.foraDoChequeEspecial(hoje, it.total, it.chequeEspecial) })
     }
+
+    private fun chequeEspecial(c: Conferencia) = JSONObject()
+        .put(
+            "contas",
+            JSONArray(c.contas.mapNotNull { k -> k.conta.chequeEspecialCentavos?.let { JSONArray(listOf(k.conta.id, it, k.disponivel)) } }),
+        )
+        .put("total", c.chequeEspecial)
 
     private fun conferenciaDeHoje() = Conferencia.de(ancoras, comFaturas, contas, requireNotNull(hoje) { "falta o hoje" })
 
@@ -772,6 +782,10 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     companion object {
         private val DA_CASA = setOf("hoje", "pessoas", "contas", "cartoes", "categorias", "ancoras", "compras", "lancamentos")
 
+        private val CAMPOS_DA_CONTA = setOf(
+            "id", "nome", "tipo", "titular", "banco", "fluxoDeCaixa", "arquivada", "mae", "recebeCashback", "chequeEspecialCentavos",
+        )
+
         // O lançamento, a compra, a recorrência e o cadastro das perguntas de validação e de gravação.
         private val CAMPOS_DO_CASO = DA_CASA +
             setOf("nome", "esperado", "lancamento", "compra", "pessoa", "conta", "cartao", "categoria", "recorrencia")
@@ -819,6 +833,8 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         private fun objetos(lista: JSONArray): List<JSONObject> = (0 until lista.length()).map(lista::getJSONObject)
 
         private fun JSONObject.textoOuNull(campo: String): String? = if (isNull(campo)) null else getString(campo)
+
+        private fun JSONObject.centavosOuNull(campo: String): Long? = if (isNull(campo)) null else getLong(campo)
 
         private fun JSONObject.dia(campo: String): LocalDate? = textoOuNull(campo)?.let(LocalDate::parse)
 

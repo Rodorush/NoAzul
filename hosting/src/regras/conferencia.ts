@@ -54,6 +54,19 @@ export type Conferencia = {
   movidoHojeSemAncora: number;
 };
 
+/**
+ * Quanto se pode gastar hoje na conta contando o cheque especial, negativo se ela já passou dele. `null` sem âncora ou sem
+ * cheque especial.
+ */
+export function disponivel({ conta: { chequeEspecialCentavos }, esperadoNoBanco }: ContaNaConferencia): number | null {
+  return chequeEspecialCentavos === null || esperadoNoBanco === null ? null : esperadoNoBanco + chequeEspecialCentavos;
+}
+
+/** A soma dos cheques especiais das contas da conferência, ou 0 sem nenhum. */
+export function chequeEspecialDe({ contas }: Conferencia): number {
+  return somar(contas.map(({ conta }) => conta.chequeEspecialCentavos ?? 0));
+}
+
 /** O saldo informado no banco em cada conta, pelo id, em centavos, com sinal. */
 export type Saldos = ReadonlyMap<string, number>;
 

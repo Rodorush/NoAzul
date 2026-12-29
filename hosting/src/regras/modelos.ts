@@ -21,6 +21,8 @@ export type Pessoa = { id: string; nome: string; nomeCompleto: string | null; en
  * investimento é subconta. O saldo e a marca do fluxo de caixa continuam os dela, à parte dos da mãe.
  * @property recebeCashback se é nesta subconta que cai o cashback que o banco da mãe avisa. No máximo uma por mãe. Sem
  * nenhuma, o cashback cai na conta corrente.
+ * @property chequeEspecialCentavos até quanto o banco cobre a conta corrente negativa, maior que zero, ou `null` sem ele.
+ * É crédito, e não dinheiro da casa: nunca entra no saldo.
  */
 export type Conta = {
   id: string;
@@ -32,6 +34,7 @@ export type Conta = {
   fluxoDeCaixa: boolean;
   mae: string | null;
   recebeCashback: boolean;
+  chequeEspecialCentavos: number | null;
 };
 
 /**

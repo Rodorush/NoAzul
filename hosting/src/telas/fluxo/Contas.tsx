@@ -5,7 +5,7 @@ import type { Fatura } from '../../regras/faturas.ts';
 import { ehProjecao, type SaldoNoFim } from '../../regras/fluxoDoMes.ts';
 import type { Nomes } from '../comum/opcoes.ts';
 import { corDoSaldo, corDoValor, diaEMes, mesCurto, reais } from '../formatos.ts';
-import { textoDaConferencia, textoDoGasto, textoSemConferencia } from './textos.ts';
+import { textoDaConferencia, textoDoChequeEspecial, textoDoGasto, textoSemConferencia } from './textos.ts';
 
 type Props = {
   conferencia: Conferencia;
@@ -26,12 +26,14 @@ type Props = {
 
 /**
  * O saldo de hoje no banco e o do fim do mês à vista, no total e em cada conta, e de quando é o do banco, com o botão
- * que o confere. O botão de cada conta escolhe o que a lista mostra. Depois delas, um botão por fatura a pagar, que a
- * abre, com o gasto até agora e quanto ela deve somar no fechamento.
+ * que o confere. O botão de cada conta escolhe o que a lista mostra, e a escolhida diz quanto se pode gastar com o cheque
+ * especial. Depois delas, um botão por fatura a pagar, que a abre, com o gasto até agora e quanto ela deve somar no
+ * fechamento.
  */
 export function Contas(props: Props) {
   const { conferencia, hoje, mes, noFim, faturas, nomes, escolhida, aoEscolher, aoAbrirFatura, aoConferir } = props;
   const semConferencia = escolhida === null ? textoSemConferencia(conferencia) : null;
+  const chequeEspecial = textoDoChequeEspecial(conferencia, escolhida);
   const daConta = (id: string | null, saldo: number | null): Valor[] => {
     if (saldo === null) return [];
     const hojeNoBanco = { rotulo: 'hoje', centavos: saldo, cor: corDoSaldo(saldo, false) };
@@ -68,10 +70,13 @@ export function Contas(props: Props) {
         )}
       </div>
       <div className="conferido">
-        <p className="fraco">
-          {textoDaConferencia(conferencia, escolhida)}
-          {semConferencia && <span className="negativo"> {semConferencia}.</span>}
-        </p>
+        <div className="fraco">
+          <p>
+            {textoDaConferencia(conferencia, escolhida)}
+            {semConferencia && <span className="negativo"> {semConferencia}.</span>}
+          </p>
+          {chequeEspecial && <p>{chequeEspecial}</p>}
+        </div>
         <button type="button" className="discreto" aria-haspopup="dialog" onClick={aoConferir}>
           Conferir
         </button>

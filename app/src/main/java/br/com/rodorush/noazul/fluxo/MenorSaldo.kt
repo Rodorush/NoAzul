@@ -33,6 +33,21 @@ data class MenorSaldo(val ate: LocalDate, val menor: SaldoDoDia, val primeiroNeg
         else -> AvisoNoVermelho.ENTRA_E_PIORA
     }
 
+    /**
+     * Quanto o saldo do [aviso] passa do cheque especial, ou 0 quando cabe nele. `null` quando o saldo não fica no
+     * vermelho ou não há cheque especial.
+     *
+     * @param chequeEspecial a soma dos das contas ([Conferencia.chequeEspecial]), porque o dinheiro circula entre elas.
+     */
+    fun foraDoChequeEspecial(hoje: LocalDate, noBanco: Long?, chequeEspecial: Long): Long? {
+        val pior = when (aviso(hoje, noBanco)) {
+            null -> return null
+            AvisoNoVermelho.JA_ESTA -> noBanco ?: menor.saldoCentavos
+            else -> menor.saldoCentavos
+        }
+        return if (chequeEspecial > 0) maxOf(-pior - chequeEspecial, 0L) else null
+    }
+
     companion object {
 
         /**

@@ -13,7 +13,16 @@ import {
 } from './cadastros.ts';
 import { type CasaNoDia, casaNoDia, movimentoDe } from './casaNoDia.ts';
 import { somar } from './centavos.ts';
-import { type Conferencia, conferenciaDaConta, diferenca, diferencaTotal, novaAncora, novasAncoras } from './conferencia.ts';
+import {
+  chequeEspecialDe,
+  type Conferencia,
+  conferenciaDaConta,
+  diferenca,
+  diferencaTotal,
+  disponivel,
+  novaAncora,
+  novasAncoras,
+} from './conferencia.ts';
 import { type Dia, fimDoMes, type Mes } from './dias.ts';
 import { enesimoUtil, feriados, proximoUtil } from './diasUteis.ts';
 import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSinal } from './dinheiro.ts';
@@ -22,7 +31,7 @@ import { aberta, type Fatura, faturasDe, porPagar } from './faturas.ts';
 import { type Fechamento, type FechamentoDoMes, fechamentoDoMes } from './fechamentoDoMes.ts';
 import { desde, fluxoDoMes, type LinhaDoFluxo, saldoNoFim } from './fluxoDoMes.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
-import { avisoNoVermelho, type MenorSaldo } from './menorSaldo.ts';
+import { avisoNoVermelho, foraDoChequeEspecial, type MenorSaldo } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from './modelos.ts';
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
 import { confirmado, podeConfirmar, podeMudar } from './previsto.ts';
@@ -73,6 +82,7 @@ const contaDe = (c: Json) =>
     fluxoDeCaixa: c.tipo === 'caixa',
     mae: null,
     recebeCashback: false,
+    chequeEspecialCentavos: null,
   });
 
 const cartaoDe = (c: Json) =>
@@ -180,7 +190,15 @@ function resultado(caso: Json, esperado: Json): Json {
     projecao: () => comHoje().faturas.map((f) => projetada(f, comHoje().hoje)),
     saldo: (perguntas: PerguntaDeSaldo[]) => perguntas.map((p) => saldo(movimento, p)),
     fluxo: (perguntas: { mes: Mes; conta?: string }[]) => perguntas.map((p) => fluxo(movimento, p.mes, p.conta ?? null)),
-    menor: () => menor(comHoje().menor, comHoje().hoje, comHoje().conferencia.total),
+    menor: () => menor(comHoje().menor, comHoje().hoje, comHoje().conferencia),
+    chequeEspecial: () => {
+      const { conferencia } = comHoje();
+      const comLimite = conferencia.contas.filter((c) => c.conta.chequeEspecialCentavos !== null);
+      return {
+        contas: comLimite.map((c) => [c.conta.id, c.conta.chequeEspecialCentavos, disponivel(c)]),
+        total: chequeEspecialDe(conferencia),
+      };
+    },
     conferencia: () => conferencia(comHoje().conferencia),
     aConferir: () => {
       const { semConta, realizadosSemConta } = comHoje().conferencia;
@@ -502,14 +520,16 @@ function fluxo(movimento: Movimento, mes: Mes, conta: string | null) {
 
 const deQue = (linha: LinhaDoFluxo) => (linha.lancamento === null ? linha.data : linha.lancamento.id);
 
-function menor(m: MenorSaldo | null, hoje: Dia, noBanco: number | null) {
+function menor(m: MenorSaldo | null, hoje: Dia, conferencia: Conferencia) {
   if (m === null) return null;
-  const aviso = avisoNoVermelho(m, hoje, noBanco);
+  const aviso = avisoNoVermelho(m, hoje, conferencia.total);
+  const fora = foraDoChequeEspecial(m, hoje, conferencia.total, chequeEspecialDe(conferencia));
   return {
     ate: m.ate,
     menor: [m.menor.data, m.menor.saldoCentavos],
     ...(m.primeiroNegativo !== null && { negativoEm: m.primeiroNegativo }),
     ...(aviso !== null && { aviso }),
+    ...(fora !== null && { foraDoChequeEspecial: fora }),
   };
 }
 

@@ -52,3 +52,16 @@ export function avisoNoVermelho({ menor, primeiroNegativo }: MenorSaldo, hoje: D
   if (menor.data === hoje) return 'ficaHoje';
   return primeiroNegativo === menor.data ? 'fica' : 'entraEPiora';
 }
+
+/**
+ * Quanto o saldo do aviso passa do cheque especial, ou 0 quando cabe nele. `null` quando o saldo não fica no vermelho ou
+ * não há cheque especial.
+ *
+ * @param chequeEspecial a soma dos das contas, porque o dinheiro circula entre elas.
+ */
+export function foraDoChequeEspecial(m: MenorSaldo, hoje: Dia, noBanco: number | null, chequeEspecial: number): number | null {
+  const aviso = avisoNoVermelho(m, hoje, noBanco);
+  if (aviso === null || chequeEspecial <= 0) return null;
+  const pior = aviso === 'jaEsta' && noBanco !== null ? noBanco : m.menor.saldoCentavos;
+  return Math.max(0 - pior - chequeEspecial, 0);
+}

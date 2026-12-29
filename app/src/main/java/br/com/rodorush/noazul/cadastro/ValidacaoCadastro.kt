@@ -29,6 +29,9 @@ enum class ErroCadastro {
 
     /** Outra subconta ativa da mesma mãe já recebe o cashback, e o aviso não saberia em qual cair. */
     CASHBACK_REPETIDO,
+
+    /** O cheque especial não é maior que zero, ou a conta não é corrente. */
+    CHEQUE_ESPECIAL_INVALIDO,
     TIPO_IMUTAVEL,
     NIVEL_IMUTAVEL,
 
@@ -93,6 +96,8 @@ object ValidacaoCadastro {
             conta.recebeCashback && !conta.arquivada && base.contas.any { outra ->
                 outra.id != conta.id && !outra.arquivada && outra.recebeCashback && outra.mae == conta.mae
             } -> ErroCadastro.CASHBACK_REPETIDO
+            conta.chequeEspecialCentavos != null && (conta.chequeEspecialCentavos <= 0 || conta.tipo != TipoConta.CAIXA) ->
+                ErroCadastro.CHEQUE_ESPECIAL_INVALIDO
             !conta.fluxoDeCaixa && base.cartoes.any { !it.arquivada && it.contaDebito == conta.id } ->
                 ErroCadastro.CONTA_DEBITA_CARTAO
             else -> null

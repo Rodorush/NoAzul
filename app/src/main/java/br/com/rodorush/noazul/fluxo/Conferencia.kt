@@ -23,6 +23,12 @@ data class ContaNaConferencia(
     /** O dia da última conferência da conta, o seguinte ao da [ancora]. `null` antes da primeira. */
     val conferidaEm: LocalDate? get() = ancora?.data?.plusDays(1)
 
+    /**
+     * Quanto se pode gastar hoje contando o cheque especial, negativo se a conta já passou dele. `null` sem âncora ou sem
+     * cheque especial.
+     */
+    val disponivel: Long? get() = conta.chequeEspecialCentavos?.let { limite -> esperadoNoBanco?.plus(limite) }
+
     /** O saldo informado menos o que o app espera: o que falta lançar ou marcar com ✓. `null` sem âncora. */
     fun diferenca(saldoNoBanco: Long): Long? = esperadoNoBanco?.let { saldoNoBanco - it }
 }
@@ -66,6 +72,9 @@ data class Conferencia(
 
     /** As contas ativas do fluxo de caixa que ainda não têm conferência. */
     val contasSemConferencia: Int get() = contas.count { it.ancora == null }
+
+    /** A soma dos cheques especiais das [contas], ou 0 sem nenhum. */
+    val chequeEspecial: Long get() = contas.sumOf { it.conta.chequeEspecialCentavos ?: 0 }
 
     /** Se as últimas conferências das contas são de dias diferentes. A conta sem conferência não conta. */
     val emDiasDiferentes: Boolean get() = contas.mapNotNull { it.conferidaEm }.distinct().size > 1
