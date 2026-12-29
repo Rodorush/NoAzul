@@ -80,6 +80,8 @@ export function Formulario(props: Props) {
   const mexeuNoEstorno = estornoVisto !== undefined;
   // O nome do lugar que o casal digitou, ou `null` sem ter mexido. Até lá, vale o que está na casa.
   const [nomeDigitado, setNomeDigitado] = useState<string | null>(null);
+  // Uma tentativa de salvar já mandou um nome. Sem resposta, ele pode ter valido sem a casa mostrar.
+  const [mandouNome, setMandouNome] = useState(false);
   // A última categoria cadastrada por aqui.
   const [nova, setNova] = useState<Categoria | null>(null);
   const casa = comACategoria(props.casa, nova);
@@ -144,8 +146,9 @@ export function Formulario(props: Props) {
     if (erro !== null) return recusar(erro);
     const mudanca =
       doPush && nomeDigitado !== null
-        ? mudancaDeNome(nomesPorLugar(casa.nomesDosLugares), doPush, nomeDigitado, incerto)
+        ? mudancaDeNome(nomesPorLugar(casa.nomesDosLugares), doPush, nomeDigitado, incerto && mandouNome)
         : null;
+    if (mudanca !== null) setMandouNome(true);
     enviar('salvar', alvo, () =>
       aviso ? gravacao.lancarAviso(aviso.id, item) : gravacao.salvar(item, novo, !mexeuNoEstorno, mudanca),
     );

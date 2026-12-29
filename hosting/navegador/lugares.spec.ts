@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { type BrowserContext, expect, type Page } from '@playwright/test';
 import { mesPorExtenso, reais } from '../src/telas/formatos.ts';
 import { criarContaGoogle, gravar, lerColecao, SO_LEITURA, trocarRegras, type Valor } from './emuladores.ts';
 import { botao, cabe, cabeNoPainel, entrar, linha, linhas, paineis, painel, preencher, prender, test } from './pagina.ts';
@@ -55,6 +55,24 @@ async function abrir(page: Page, descricao: string) {
 async function salvar(page: Page, sobram = 0) {
   await botao(page, 'Salvar').click();
   await expect(paineis(page)).toHaveCount(sobram);
+}
+
+/**
+ * Salva com a escuta caída antes de o servidor gravar, e a resposta da gravação não volta. A página fica sem saber do
+ * que muda no servidor até soltar o que este devolve.
+ */
+async function salvarSemResposta(page: Page, context: BrowserContext) {
+  const escuta = await prender(context, /Listen\/channel/);
+  await context.route(/documents:commit/, async (rota) => {
+    await context.setOffline(true);
+    await rota.fetch();
+    await rota.abort();
+    await context.setOffline(false);
+  });
+  await botao(page, 'Salvar').click();
+  await expect(painel(page).getByRole('alert')).toContainText('não dá para saber se salvou', { timeout: 15_000 });
+  await context.unroute(/documents:commit/);
+  return escuta;
 }
 
 test('o nome dado numa compra vale para tudo o que veio do push do lugar, e o texto do banco fica', async ({ page }) => {
@@ -147,22 +165,27 @@ test('desfazer o nome depois da resposta perdida o tira do servidor, mesmo sem a
   await entrar(page, 'Ana');
   await abrir(page, 'JOTASILVA');
   await preencher(page, { 'Nome do lugar': 'Engano' });
-  // A escuta cai antes de o servidor gravar, e a resposta da gravação não volta.
-  const escuta = await prender(context, /Listen\/channel/);
-  await context.route(/documents:commit/, async (rota) => {
-    await context.setOffline(true);
-    await rota.fetch();
-    await rota.abort();
-    await context.setOffline(false);
-  });
-  await botao(page, 'Salvar').click();
-  await expect(painel(page).getByRole('alert')).toContainText('não dá para saber se salvou', { timeout: 15_000 });
-  await context.unroute(/documents:commit/);
+  const escuta = await salvarSemResposta(page, context);
   expect(await lugares()).toEqual({ Sk9UQVNJTFZB: { lugar: 'JOTASILVA', nome: 'Engano' } });
   await expect(painel(page).getByRole('heading', { level: 2 })).toHaveText('JOTASILVA');
   await preencher(page, { 'Nome do lugar': 'JOTASILVA' });
   await salvar(page);
   expect(await lugares()).toEqual({});
+  await escuta.soltar();
+});
+
+test('salvar de novo depois da resposta perdida não desfaz o nome de outro aparelho, se este não mandou nenhum', async ({ page, context }) => {
+  await darNoServidor('Lavagem');
+  await entrar(page, 'Ana');
+  await abrir(page, 'Lavagem');
+  // Mexeu e voltou: não há nome a mandar.
+  await preencher(page, { 'Nome do lugar': 'Engano' });
+  await preencher(page, { 'Nome do lugar': 'Lavagem', Categoria: 'Carro' });
+  const escuta = await salvarSemResposta(page, context);
+  await darNoServidor();
+  await expect(campo(page)).toHaveValue('Lavagem');
+  await salvar(page);
+  expect(await lugares()).toEqual(LUGAR);
   await escuta.soltar();
 });
 
