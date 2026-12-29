@@ -152,7 +152,12 @@ test('a versão aparece antes e depois de entrar, e a aba antiga avisa que há o
   await escolherConta(page, 'Ana');
   await expect(contas(page)).toHaveCount(3);
   await expect(page.getByText(`versão ${versao}`, { exact: true })).toBeVisible();
+  // Sem resposta que se leia, não há aviso. Os dois quadros dão tempo de ele aparecer.
+  await page.route('**/versao.json', (rota) => rota.fulfill({ body: '<!doctype html>' }));
+  await voltarParaAAba();
+  await page.evaluate(() => new Promise((pronto) => requestAnimationFrame(() => requestAnimationFrame(pronto))));
   await expect(aviso).toBeHidden();
+  await page.unrouteAll();
 
   // Publicada outra versão com um formulário aberto: o aviso aparece, e o que foi digitado continua.
   await page.route('**/versao.json', (rota) => rota.fulfill({ json: { versao: '99.0.0' } }));
