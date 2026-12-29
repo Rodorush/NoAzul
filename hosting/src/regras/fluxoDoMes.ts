@@ -1,3 +1,4 @@
+import { somar } from './centavos.ts';
 import { type Dia, fimDoMes, maisDias, type Mes, mesDe } from './dias.ts';
 import type { Ancora, Conta, Lancamento } from './modelos.ts';
 import { ancorasVigentes, contasDoFluxo, efeitosNoCaixa, type Movimento, moveNoSaldo, projetar } from './saldoProjetado.ts';
@@ -9,32 +10,53 @@ import { ancorasVigentes, contasDoFluxo, efeitosNoCaixa, type Movimento, moveNoS
 export type Coluna = 'aReceber' | 'recebido' | 'aPagar' | 'pago' | 'entreContas';
 
 /**
- * Uma linha do fluxo de caixa do mês.
+ * Um lançamento no fluxo de caixa do mês.
  *
  * @property valor o que a linha mostra: no total, o que o lançamento põe no fluxo de caixa ou tira dele, e numa
  * conta, o que ele move nela. Na `entreContas`, é o valor sem sinal.
  * @property saldo o saldo projetado depois da linha, ou `null` sem âncora de onde partir.
  */
-export type LinhaDoFluxo = { lancamento: Lancamento; valor: number; saldo: number | null; coluna: Coluna };
+export type LinhaDeLancamento = { lancamento: Lancamento; valor: number; saldo: number | null; coluna: Coluna };
+
+/**
+ * O que a conferência do dia [data] mudou no saldo, depois dos lançamentos do dia:
+ *
+ * - `semLancamento`, a diferença entre o conferido e o que os lançamentos explicam. Lançar o que falta, com data de
+ *   até a conferência, a diminui.
+ * - `primeiraConferencia`, o que as contas ainda sem conferência já tinham.
+ */
+export type LinhaDeConferencia = {
+  lancamento: null;
+  data: Dia;
+  valor: number;
+  saldo: number;
+  coluna: 'semLancamento' | 'primeiraConferencia';
+};
+
+export type LinhaDoFluxo = LinhaDeLancamento | LinhaDeConferencia;
 
 /**
  * O fluxo de caixa de um mês, linha a linha, como a aba da planilha.
  *
- * O saldo parte do [saldoAnterior] e anda pelo que cada linha move no saldo projetado. Por isso algumas linhas
- * mostram o valor e não mudam o saldo: o realizado com data até a âncora e a transferência entre contas do
- * fluxo, no total. A última linha de cada dia tem o saldo projetado do dia.
+ * O saldo parte do [saldoAnterior] e anda pelo que cada linha move. Da primeira conferência em diante, a última de
+ * cada dia tem o saldo projetado do dia. Só não mudam o saldo a transferência entre contas do fluxo, no total, e o
+ * realizado que não segue conferência nenhuma, como o sem conta quando não há a do caixa todo.
  *
- * O mês parte das âncoras de até o fim dele: a conferência de um mês seguinte não muda o saldo de um mês que
- * já acabou, e o mês que acabou antes da primeira conferência fica sem saldo.
+ * A conferência de um mês seguinte não muda o saldo de um mês que já acabou, e o mês que acabou antes da primeira
+ * fica sem saldo.
  *
  * @property conta a conta à vista, ou `null` para o total.
- * @property linhas as que mexem no fluxo de caixa ou, numa conta, nela, em ordem de data. No mesmo dia, as saídas vêm por último, para o saldo do meio do dia não
- * ficar negativo à toa.
+ * @property saldoAnterior o saldo final do mês anterior ou, no mês da primeira conferência, o que se calcula dela para
+ * trás.
+ * @property calculado se o [saldoAnterior] é calculado: o que faltou lançar até a primeira conferência fica dentro dele.
+ * @property linhas as que mexem no fluxo de caixa ou, numa conta, nela, em ordem de data. No mesmo dia, as saídas
+ * vêm depois das entradas, para o saldo do meio do dia não ficar negativo à toa, e a conferência, por último.
  */
 export type FluxoDoMes = {
   mes: Mes;
   conta: string | null;
   saldoAnterior: number | null;
+  calculado: boolean;
   linhas: LinhaDoFluxo[];
   saldoFinal: number | null;
 };
@@ -47,14 +69,56 @@ export type FluxoDoMes = {
  * @param conta o id de uma conta do fluxo de caixa, ou `null` para o total delas.
  */
 export function fluxoDoMes(movimento: Movimento, mes: Mes, conta: string | null = null): FluxoDoMes {
-  const doMes = { ...movimento, ancoras: ateOFim(movimento.ancoras, mes) };
   const caixa = contasDoFluxo(movimento.contas);
-  const vigentes = ancorasVigentes(doMes.ancoras, caixa, conta);
+  const doMes = linhasDoMes(movimento.lancamentos, mes, caixa, conta);
+  const vigentesAte = (dia: Dia) => ancorasVigentes(ate(movimento.ancoras, dia), caixa, conta);
+  const saldoEm = (dia: Dia) => projetar({ ...movimento, ancoras: ate(movimento.ancoras, dia) }, dia, dia, conta)?.final.saldoCentavos ?? 0;
+
+  const conferidas = ate(movimento.ancoras, fimDoMes(mes)).filter((a) => ancorasVigentes([a], caixa, conta).size > 0);
+  const dias = [...new Set(conferidas.map((a) => a.data))].sort();
+  if (dias.length === 0) {
+    const linhas = doMes.map((linha) => ({ ...linha, saldo: null }));
+    return { mes, conta, saldoAnterior: null, calculado: false, linhas, saldoFinal: null };
+  }
+
+  const [primeira] = dias;
+  const daPrimeira = vigentesAte(primeira);
+  /** Quanto [l] muda o saldo de antes dele. O que tem data de até a primeira conferência já está no saldo dela. */
+  const move = (l: Lancamento) =>
+    l.data > primeira ? moveNoSaldo(l, vigentesAte(maisDias(l.data, -1)), caixa, conta) : jaConferido(l, daPrimeira, caixa, conta);
+
   const vespera = maisDias(`${mes}-01`, -1);
-  const saldoAnterior = projetar(doMes, vespera, vespera, conta)?.final.saldoCentavos ?? null;
+  const calculado = primeira > vespera;
+  const ateAPrimeira = doMes.filter((linha) => linha.lancamento.data <= primeira);
+  const saldoAnterior = calculado
+    ? saldoEm(primeira) - somar(ateAPrimeira.map((linha) => move(linha.lancamento)))
+    : saldoEm(vespera);
 
   let saldo = saldoAnterior;
-  const linhas = movimento.lancamentos
+  const linhas: LinhaDoFluxo[] = [];
+  const acertar = (data: Dia, valor: number, coluna: LinhaDeConferencia['coluna']) => {
+    if (valor === 0) return;
+    saldo += valor;
+    linhas.push({ lancamento: null, data, valor, saldo, coluna });
+  };
+  const aConferir = dias.filter((dia) => dia > vespera && dia > primeira);
+  for (const dia of [...new Set([...doMes.map((linha) => linha.lancamento.data), ...aConferir])].sort()) {
+    for (const linha of doMes.filter((l) => l.lancamento.data === dia)) {
+      saldo += move(linha.lancamento);
+      linhas.push({ ...linha, saldo });
+    }
+    if (!aConferir.includes(dia)) continue;
+    const antes = vigentesAte(maisDias(dia, -1));
+    const novas = conferidas.filter((a) => a.data === dia && ehPrimeira(a, antes, conferidas));
+    acertar(dia, somar(novas.map((a) => trazido(a, jaMovido(movimento.lancamentos, a, antes, caixa)))), 'primeiraConferencia');
+    acertar(dia, saldoEm(dia) - saldo, 'semLancamento');
+  }
+  return { mes, conta, saldoAnterior, calculado, linhas, saldoFinal: saldo };
+}
+
+/** Os lançamentos do [mes] que mexem no fluxo de caixa ou na [conta], na ordem das linhas e ainda sem o saldo. */
+function linhasDoMes(lancamentos: readonly Lancamento[], mes: Mes, caixa: ReadonlySet<string>, conta: string | null) {
+  return lancamentos
     .filter((l) => mesDe(l.data) === mes)
     .flatMap((lancamento) => {
       const vista = conta === null ? noTotal(lancamento, caixa) : naConta(lancamento, conta);
@@ -63,29 +127,65 @@ export function fluxoDoMes(movimento: Movimento, mes: Mes, conta: string | null 
     .sort((a, b) => {
       if (a.lancamento.data !== b.lancamento.data) return a.lancamento.data < b.lancamento.data ? -1 : 1;
       return Number(a.valor <= 0) - Number(b.valor <= 0);
-    })
-    .map((linha) => {
-      if (saldo !== null) saldo += moveNoSaldo(linha.lancamento, vigentes, caixa, conta);
-      return { ...linha, saldo };
     });
-  return { mes, conta, saldoAnterior, linhas, saldoFinal: saldo };
 }
 
 /**
- * O dia depois do qual o fluxo do [mes] precisa dos realizados: o da âncora mais antiga entre as que ele usa.
- * `null` sem âncora até o fim do [mes].
+ * Quanto [l], com data de até a primeira conferência, pesa no saldo dela. A do que não tem conta não se sabe, e ele
+ * conta: o dinheiro saiu de alguma das conferidas.
+ */
+function jaConferido(l: Lancamento, vigentes: ReturnType<typeof ancorasVigentes>, caixa: ReadonlySet<string>, conta: string | null): number {
+  const pesam = efeitosNoCaixa(l, caixa)
+    .filter((efeito) => conta === null || efeito.conta === conta)
+    .filter((efeito) => l.status === 'previsto' || efeito.conta === null || vigentes.has(efeito.conta) || vigentes.has(null));
+  return somar(pesam.map((efeito) => efeito.valor));
+}
+
+/**
+ * Se [ancora] é a primeira de uma conta. Não é quando a do caixa todo veio de uma conferência de campo único, sem a de
+ * conta nenhuma no mesmo dia: o saldo das contas já estava nela.
+ */
+function ehPrimeira({ conta }: Ancora, antes: ReturnType<typeof ancorasVigentes>, conferidas: readonly Ancora[]): boolean {
+  if (conta === null || antes.has(conta)) return false;
+  const doCaixaTodo = antes.get(null);
+  return doCaixaTodo === undefined || conferidas.some((a) => a.conta !== null && a.data === doCaixaTodo.data);
+}
+
+/**
+ * O que a conta já tinha antes da primeira conferência dela, fora o [movido] pelos lançamentos. A que tem menos do que
+ * eles puseram nela não trouxe nada: o resto é o que falta lançar.
+ */
+function trazido({ valorCentavos }: Ancora, movido: number): number {
+  return movido === 0 ? valorCentavos : Math.max(0, valorCentavos - movido);
+}
+
+/** O que os realizados já moveram na conta de [ancora] até o dia dela, seguindo a do caixa todo. */
+function jaMovido(
+  lancamentos: readonly Lancamento[],
+  { conta, data }: Ancora,
+  antes: ReturnType<typeof ancorasVigentes>,
+  caixa: ReadonlySet<string>,
+): number {
+  const doCaixaTodo = antes.get(null);
+  if (doCaixaTodo === undefined) return 0;
+  const realizados = lancamentos.filter((l) => l.status === 'realizado' && l.data > doCaixaTodo.data && l.data <= data);
+  const nela = realizados.flatMap((l) => efeitosNoCaixa(l, caixa)).filter((efeito) => efeito.conta === conta);
+  return somar(nela.map((efeito) => efeito.valor));
+}
+
+/**
+ * O dia depois do qual o fluxo do [mes] precisa dos realizados, além dos do mês: o da âncora mais antiga entre as que
+ * o saldo do fim do mês anterior usa ou, sem nenhuma, entre as do [mes]. `null` sem âncora até o fim dele.
  */
 export function desde(ancoras: readonly Ancora[], contas: readonly Conta[], mes: Mes): Dia | null {
-  const datas = [...ancorasVigentes(ateOFim(ancoras, mes), contasDoFluxo(contas)).values()].map((a) => a.data);
-  return datas.sort()[0] ?? null;
+  const caixa = contasDoFluxo(contas);
+  const maisAntiga = (fim: Dia) => [...ancorasVigentes(ate(ancoras, fim), caixa).values()].map((a) => a.data).sort()[0];
+  return maisAntiga(maisDias(`${mes}-01`, -1)) ?? maisAntiga(fimDoMes(mes)) ?? null;
 }
 
-function ateOFim(ancoras: readonly Ancora[], mes: Mes): Ancora[] {
-  const fim = fimDoMes(mes);
-  return ancoras.filter((a) => a.data <= fim);
-}
+const ate = (ancoras: readonly Ancora[], dia: Dia): Ancora[] => ancoras.filter((a) => a.data <= dia);
 
-type Vista = Pick<LinhaDoFluxo, 'valor' | 'coluna'>;
+type Vista = Pick<LinhaDeLancamento, 'valor' | 'coluna'>;
 
 /**
  * O que [l] mostra no total, ou `null` se ele não mexe em conta do fluxo. As duas pontas no fluxo se anulam, e o valor

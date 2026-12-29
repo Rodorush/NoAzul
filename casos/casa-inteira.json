@@ -46,9 +46,9 @@
         ],
         "fluxo": [
           {
-            "mes": "2026-12", "desde": "2026-12-09", "anterior": 230000,
+            "mes": "2026-12", "desde": "2026-12-09", "anterior": -270000, "calculado": true,
             "linhas": [
-              ["aluguel", -120000, 110000, "aPagar"],
+              ["aluguel", -120000, -390000, "aPagar"],
               ["salario", 500000, 110000, "recebido"],
               ["mercado", -8000, 102000, "pago"],
               ["sem-conta", -2500, 99500, "pago"],
@@ -74,9 +74,9 @@
             "final": 347920
           },
           {
-            "mes": "2026-12", "conta": "corrente", "desde": "2026-12-09", "anterior": 200000,
+            "mes": "2026-12", "conta": "corrente", "desde": "2026-12-09", "anterior": -300000, "calculado": true,
             "linhas": [
-              ["aluguel", -120000, 80000, "aPagar"],
+              ["aluguel", -120000, -420000, "aPagar"],
               ["salario", 500000, 80000, "recebido"],
               ["mercado", -8000, 72000, "pago"],
               ["aporte", -50000, 22000, "aPagar"],
@@ -86,7 +86,7 @@
             "final": -20000
           },
           {
-            "mes": "2026-12", "conta": "carteira", "desde": "2026-12-09", "anterior": 30000,
+            "mes": "2026-12", "conta": "carteira", "desde": "2026-12-09", "anterior": 30000, "calculado": true,
             "linhas": [["saque", 10000, 40000, "aReceber"]],
             "final": 40000
           },
@@ -112,7 +112,7 @@
       "esperado": {
         "fluxo": [
           {
-            "mes": "2026-12", "desde": "2026-12-09", "anterior": 230000,
+            "mes": "2026-12", "desde": "2026-12-09", "anterior": 230000, "calculado": true,
             "linhas": [["fatura-azul-2026-12", -33333, 196667, "aPagar"]],
             "final": 196667
           }

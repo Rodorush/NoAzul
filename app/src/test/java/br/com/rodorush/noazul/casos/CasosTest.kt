@@ -24,7 +24,10 @@ import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.fatura.camposDaCompra
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.Conferencia
+import br.com.rodorush.noazul.fluxo.Fechamento
+import br.com.rodorush.noazul.fluxo.FechamentoDoMes
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
+import br.com.rodorush.noazul.fluxo.LinhaDoFluxo
 import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.fluxo.SaldoDoDia
 import br.com.rodorush.noazul.fluxo.SaldoProjetado
@@ -38,7 +41,6 @@ import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.lancamento.baixas
 import br.com.rodorush.noazul.lancamento.camposDoLancamento
 import br.com.rodorush.noazul.lancamento.comBaixa
-import br.com.rodorush.noazul.lancamento.SaldoDoMes
 import br.com.rodorush.noazul.lancamento.podeMudar
 import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.DiasUteis
@@ -132,7 +134,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "validarLancamento" -> JSONArray(objetos(esperado as JSONArray).map(::validarLancamento))
         "validarCompra" -> JSONArray(objetos(esperado as JSONArray).map(::validarCompra))
         "realizar" -> JSONArray(objetos(esperado as JSONArray).map(::realizar))
-        "saldoDoMes" -> JSONArray(objetos(esperado as JSONArray).map(::saldoDoMes))
+        "fechamento" -> JSONArray(objetos(esperado as JSONArray).map(::fechamento))
         "relatorio" -> JSONArray(objetos(esperado as JSONArray).map(::relatorio))
         "podeMudar" -> JSONObject().apply {
             val faturas = Faturas.de(compras, cartoes, lancamentos)
@@ -356,7 +358,8 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             .put("conta", f.conta)
             .put("desde", FluxoDoMes.desde(ancoras, contas, mes)?.toString())
             .put("anterior", f.saldoAnterior)
-            .put("linhas", JSONArray(f.linhas.map { JSONArray(listOf(it.lancamento.id, it.valor, it.saldo, nomeDe(it.coluna))) }))
+            .put("calculado", true.takeIf { f.calculado })
+            .put("linhas", JSONArray(f.linhas.map { JSONArray(listOf(deQue(it), it.valor, it.saldo, coluna(it))) }))
             .put("final", f.saldoFinal)
     }
 
@@ -464,20 +467,54 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         .put("previsto", previsto.id)
         .put("grava", JSONObject(camposDoLancamento(comBaixa(previsto, doBanco))))
 
-    private fun saldoDoMes(pergunta: JSONObject): JSONObject {
-        val faturas = hoje?.let(::projetadas) ?: Faturas.de(compras, cartoes, lancamentos)
-        val saldo = SaldoDoMes.de(ancoras, comFaturas, contas, faturas, YearMonth.parse(pergunta.getString("mes")))
-        return copia(pergunta, "mes").put("real", saldo?.realCentavos).put("projetado", saldo?.projetadoCentavos)
+    /** O lançamento da linha ou, na da conferência, o dia dela. */
+    private fun deQue(linha: LinhaDoFluxo): String = when (linha) {
+        is LinhaDoFluxo.DoLancamento -> linha.lancamento.id
+        is LinhaDoFluxo.DaConferencia -> "${linha.data}"
     }
+
+    private fun coluna(linha: LinhaDoFluxo): String = when (linha) {
+        is LinhaDoFluxo.DoLancamento -> nomeDe(linha.coluna)
+        is LinhaDoFluxo.DaConferencia -> if (linha.primeira) "primeiraConferencia" else "semLancamento"
+    }
+
+    private fun fechamentoDe(mes: YearMonth): FechamentoDoMes? {
+        val faturas = hoje?.let(::projetadas) ?: Faturas.de(compras, cartoes, lancamentos)
+        return FechamentoDoMes.de(ancoras, comFaturas, contas, faturas, mes)
+    }
+
+    private fun fechamento(pergunta: JSONObject): JSONObject {
+        val f = fechamentoDe(YearMonth.parse(pergunta.getString("mes")))
+        return copia(pergunta, "mes")
+            .put("calculado", true.takeIf { f?.calculado == true })
+            .put("real", f?.let { fechamento(it.real) })
+            .put("projetado", f?.let { fechamento(it.projetado) })
+    }
+
+    private fun fechamento(f: Fechamento) = JSONObject()
+        .put("inicial", f.inicialCentavos)
+        .put("receitas", f.receitasCentavos)
+        .put("despesas", f.despesasCentavos)
+        .put("transferencias", f.transferenciasCentavos)
+        .put("primeiraConferencia", f.primeiraConferenciaCentavos)
+        .put("semLancamento", f.semLancamentoCentavos)
+        .put("foraDoSaldo", f.foraDoSaldoCentavos)
+        .put("final", f.finalCentavos)
 
     /** O que o caso confere do relatório: de cada bloco, só o que ele pede, com a `ordem` das linhas no lugar delas. */
     private fun relatorio(pergunta: JSONObject): JSONObject {
         val dia = requireNotNull(hoje) { "falta o hoje" }
         val r = Relatorio.de(lancamentos, projetadas(dia), categorias, contas, YearMonth.parse(pergunta.getString("mes")), dia)
-        // Em todo caso, a sobra e a parte real dela têm de bater com o fluxo de caixa, mês a mês.
-        assertEquals("a sobra é a do fluxo de caixa", r.meses.map { sobraDoFluxo(it) }, r.sobra.porMes)
+        // Em todo caso, o resultado e a parte real dele têm de bater com o fluxo de caixa, mês a mês.
+        assertEquals("o resultado é o do fluxo de caixa", r.meses.map { resultadoDoFluxo(it) }, r.resultado.porMes)
         val incertos = projetadas(dia).associateBy { it.id }
-        assertEquals("a sobra real é a do fluxo", sobraDoFluxo(r.mes) { !podeMudar(it, incertos[it.id]) }, r.sobra.realCentavos)
+        assertEquals("o resultado real é o do fluxo", resultadoDoFluxo(r.mes) { !podeMudar(it, incertos[it.id]) }, r.resultado.realCentavos)
+        val f = requireNotNull(fechamentoDe(r.mes)) { "a casa não tem uma conferência do caixa todo antes de tudo" }
+        val totais = { lado: Fechamento ->
+            listOf(lado.receitasCentavos, lado.despesasCentavos, lado.semLancamentoCentavos, lado.foraDoSaldoCentavos)
+        }
+        assertEquals("o fechamento tem os totais", listOf(r.receitas.soma.valorCentavos, r.despesas.soma.valorCentavos, 0, 0), totais(f.projetado))
+        assertEquals("o fechamento real tem os totais reais", listOf(r.receitas.soma.realCentavos, r.despesas.soma.realCentavos, 0, 0), totais(f.real))
         val obtido = copia(pergunta, "mes")
         for (parte in campos(pergunta) - "mes") {
             val tudo = when (parte) {
@@ -487,7 +524,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
                 }
                 "receitas" -> bloco(r.receitas)
                 "despesas" -> bloco(r.despesas)
-                "sobra" -> soma(r.sobra)
+                "resultado" -> soma(r.resultado)
                 else -> error("o relatório não tem \"$parte\"")
             }
             obtido.put(parte, JSONObject(tudo, campos(pergunta.getJSONObject(parte)).toTypedArray()))
@@ -496,8 +533,8 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     }
 
     /** As entradas menos as saídas do fluxo de caixa do [mes], sem as transferências, só com o que [conta]. */
-    private fun sobraDoFluxo(mes: YearMonth, conta: (Lancamento) -> Boolean = { true }): Long =
-        FluxoDoMes.de(ancoras, comFaturas, contas, mes).linhas
+    private fun resultadoDoFluxo(mes: YearMonth, conta: (Lancamento) -> Boolean = { true }): Long =
+        FluxoDoMes.de(ancoras, comFaturas, contas, mes).lancamentos
             .filter { it.lancamento.natureza != Natureza.TRANSFERENCIA && conta(it.lancamento) }
             .sumOf { it.valor }
 

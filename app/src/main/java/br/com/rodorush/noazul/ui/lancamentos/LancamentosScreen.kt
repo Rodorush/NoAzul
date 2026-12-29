@@ -70,6 +70,7 @@ import br.com.rodorush.noazul.fluxo.AvisoNoVermelho
 import br.com.rodorush.noazul.fluxo.Coluna
 import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
+import br.com.rodorush.noazul.fluxo.LinhaDoFluxo
 import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
@@ -650,8 +651,8 @@ private fun DialogoConferencia(
 }
 
 /**
- * O fluxo de caixa do mês: o saldo anterior e cada lançamento com a coluna da planilha em que cai
- * e o saldo depois dele.
+ * O fluxo de caixa do mês: o saldo anterior, cada lançamento com a coluna da planilha em que cai e o que cada
+ * conferência mudou, com o saldo depois de cada um.
  *
  * @param topo o que rola junto, antes da lista, ou `null` quando fica fixo acima dela.
  */
@@ -668,7 +669,7 @@ private fun ListaLancamentos(
     onAceitarSugestoes: (List<Lancamento>) -> Unit,
 ) {
     val fluxo = pronto.fluxo
-    val comSugestao = fluxo.linhas.map { it.lancamento }.filter { pronto.sugestao.para(it) != null }
+    val comSugestao = fluxo.lancamentos.map { it.lancamento }.filter { pronto.sugestao.para(it) != null }
     val faturas = pronto.faturas.associateBy { it.id }
     val planilha = stringResource(R.string.lancamentos_planilha)
     val recorrente = stringResource(R.string.lancamentos_recorrente)
@@ -704,8 +705,12 @@ private fun ListaLancamentos(
                 )
             }
         }
-        items(fluxo.linhas, key = { it.lancamento.id }) { linha ->
-            val l = linha.lancamento
+        items(fluxo.linhas, key = ::chave) { linha ->
+            if (linha is LinhaDoFluxo.DaConferencia) {
+                DaConferencia(linha)
+                return@items
+            }
+            val l = (linha as LinhaDoFluxo.DoLancamento).lancamento
             val ehPrevisto = l.status == StatusLancamento.PREVISTO
             val livre = l.id !in emBaixa
             val fatura = faturas[l.id]?.takeIf { l.cartao != null }
@@ -771,6 +776,27 @@ private fun ListaLancamentos(
     }
 }
 
+private fun chave(linha: LinhaDoFluxo): String = when (linha) {
+    is LinhaDoFluxo.DoLancamento -> linha.lancamento.id
+    is LinhaDoFluxo.DaConferencia -> "conferencia-${linha.data}-${linha.primeira}"
+}
+
+/** O que a conferência de um dia mudou no saldo sem lançamento nenhum. Não se abre: some conforme se lança o que falta. */
+@Composable
+private fun DaConferencia(linha: LinhaDoFluxo.DaConferencia) {
+    val detalhe = stringResource(if (linha.primeira) R.string.fluxo_sobre_a_primeira_conferencia else R.string.fluxo_sobre_o_sem_lancamento)
+    ListItem(
+        headlineContent = { Text(stringResource(if (linha.primeira) R.string.fluxo_primeira_conferencia else R.string.fluxo_sem_lancamento)) },
+        supportingContent = { Text("${linha.data.format(FORMATO_DIA)} · $detalhe") },
+        trailingContent = {
+            Column(horizontalAlignment = Alignment.End) {
+                Text(Dinheiro.formatar(linha.valor), style = MaterialTheme.typography.bodyLarge, color = corDoValor(linha.valor))
+                Text(Dinheiro.formatar(linha.saldo), style = MaterialTheme.typography.bodySmall, color = corDoSaldo(linha.saldo))
+            }
+        },
+    )
+}
+
 /** "fecha em 15/12" enquanto a fatura recebe compras, e "fechada em 15/12" depois. */
 @Composable
 internal fun textoFechamento(fatura: Fatura, hoje: LocalDate): String = stringResource(
@@ -788,25 +814,21 @@ private fun textoProjetada(fatura: Fatura): String =
     }
 
 /**
- * A primeira linha da lista: o saldo do fim do mês anterior, de onde o saldo das linhas parte. Sem
- * âncora, diz o que falta conferir.
+ * A primeira linha da lista: o saldo do fim do mês anterior, de onde o saldo das linhas parte. Diz quando ele é
+ * calculado e, sem âncora, o que falta conferir.
  */
 @Composable
 private fun SaldoAnterior(fluxo: FluxoDoMes) {
     val saldo = fluxo.saldoAnterior
+    val nota = when {
+        fluxo.calculado -> R.string.fluxo_saldo_calculado
+        saldo != null -> null
+        fluxo.conta != null -> R.string.fluxo_conta_sem_conferencia
+        else -> R.string.fluxo_casa_sem_conferencia
+    }
     ListItem(
         headlineContent = { Text(stringResource(R.string.fluxo_saldo_anterior)) },
-        supportingContent = if (saldo == null) {
-            {
-                Text(
-                    stringResource(
-                        if (fluxo.conta != null) R.string.fluxo_conta_sem_conferencia else R.string.fluxo_casa_sem_conferencia,
-                    ),
-                )
-            }
-        } else {
-            null
-        },
+        supportingContent = nota?.let { { Text(stringResource(it)) } },
         trailingContent = saldo?.let { { Text(Dinheiro.formatar(it), style = MaterialTheme.typography.bodyLarge, color = corDoSaldo(it)) } },
     )
 }

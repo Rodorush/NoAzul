@@ -29,7 +29,7 @@ export function PainelDoGrupo({ id, relatorio, grupo, casa, nomes, aoAbrirItem, 
     <Painel titulo={nomeDoGrupo(id, casa.categorias)} ocupado={false} foraFecha aoFechar={aoFechar}>
       {sobre && <p className="fraco">{sobre}</p>}
       {grupo === undefined ? (
-        <p>Nada aqui neste mês nem nos 6 anteriores.</p>
+        <p>Nada aqui neste mês nem nos 12 anteriores.</p>
       ) : (
         <>
           <MesAMes relatorio={relatorio} soma={grupo} />

@@ -21,12 +21,12 @@ Retrato de 28/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o texto e o canal, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
   - A tela de cadastros de pessoas, contas, cartões e categorias, com o banco da conta e do cartão, os finais do cartão e o nome completo da pessoa, que os bancos escrevem nos avisos. As duas pessoas da casa têm o nome completo. A conta de investimento pode ser subconta de uma corrente, no máximo uma delas recebe o cashback (`cadastro/Subcontas.kt`), e o nome das duas aparece em toda tela. A conta fora do fluxo de caixa mostra ali o saldo dela, que se confere no formulário.
   - A tela de fluxo de caixa do mês, no lugar da de lançamentos:
-    - Cada lançamento mostra a coluna da planilha (a receber, recebido, a pagar ou pago) e o saldo depois dele, a partir do saldo anterior. O valor fica em verde ou vermelho, e o saldo, em azul ou vermelho. Em "Todas", a transferência entre contas do fluxo diz "entre contas", sem sinal nem cor, e o que é só de uma conta fora do fluxo não aparece.
+    - Cada lançamento mostra a coluna da planilha (a receber, recebido, a pagar ou pago) e o saldo depois dele, a partir do saldo anterior, que é o final do mês passado. O que a conferência acha e nenhum lançamento explica tem uma linha própria, "Sem lançamento". O valor fica em verde ou vermelho, e o saldo, em azul ou vermelho. Em "Todas", a transferência entre contas do fluxo diz "entre contas", sem sinal nem cor, e o que é só de uma conta fora do fluxo não aparece.
     - No topo, "Todas" e cada conta ativa do fluxo, com o saldo de hoje no banco. Tocar numa conta filtra a lista e o saldo. Depois delas, um botão por fatura a pagar, que a abre.
     - Lança, marca o previsto como realizado e apaga o manual, com desfazer. O ✓ do previsto com data futura realiza com a data de hoje.
     - O previsto e a recorrência dizem se o valor está confirmado ou pode mudar (`valorConfirmado`, que só existe quando é `true`).
     - A linha do push perto de um previsto parecido oferece a baixa nele, com Desfazer (`lancamento/Baixa.kt`).
-    - Cada mês parte das conferências de até o fim dele, e o mês que acabou antes da primeira fica sem saldo.
+    - Cada mês parte do saldo final do anterior, e o da primeira conferência, do que se calcula dela para trás. O mês que acabou antes dela fica sem saldo.
   - O motor do saldo projetado (`fluxo/SaldoProjetado.kt`), no total e por conta, e o fluxo do mês linha a linha (`fluxo/FluxoDoMes.kt`). O teste de aceitação confere o saldo final, a última linha do fluxo e o menor saldo, com a data, nas 14 abas da planilha real.
   - A marca "Fluxo de caixa" em cada conta, que decide o que entra no saldo projetado, na conferência e no campo de conta do lançamento, qualquer que seja o tipo.
   - As recorrências (`recorrencia/`), numa tela aberta pelo botão de repetir do fluxo de caixa. O previsto nasce até o fim do mês seguinte, num dia fixo ou no N-ésimo dia útil do calendário bancário. Salvar leva a mudança ao previsto futuro intocado e precisa de rede.
@@ -39,7 +39,7 @@ Retrato de 28/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - Os lugares já usados que completam a descrição do lançamento novo (`sugestao/LugaresConhecidos.kt`), uma linha por conta ou cartão. O toque preenche o que a linha mostra, e nunca o valor.
   - A caixa de entrada (`caixadeentrada/`, `ui/caixadeentrada/`), aberta pela faixa "N avisos para ver" do fluxo de caixa. Lista a captura `naoEntendida` e a `semCadastro`, que se lança à mão no formulário do lançamento, com o dia e o título do aviso, se descarta, com Desfazer, ou, a `semCadastro`, se lê de novo.
   - A conferência no topo do fluxo de caixa, de todas as contas ou só da escolhida, com cada campo já no saldo que o app espera e a diferença do que mudou. A de todas só salva com todos os campos preenchidos e grava a âncora de cada conta e a do caixa todo no fim de ontem, num lote só. A de uma conta grava só a âncora dela e lista os realizados sem conta que a de todas ainda não descontou, para receberem a conta antes de salvar.
-  - Os relatórios do mês (`relatorio/`, `ui/relatorios/`), abertos pela tela inicial e pelo fluxo de caixa: o saldo real e o projetado no fim do mês, as receitas, as despesas e a sobra, e cada categoria com as subcategorias, o mês a mês e os lançamentos. A compra no cartão conta no mês em que a fatura é paga, e a sobra bate com o fluxo de caixa.
+  - Os relatórios do mês (`relatorio/`, `ui/relatorios/`), abertos pela tela inicial e pelo fluxo de caixa: o quadro que vai do saldo inicial ao final, real e projetado, as receitas, as despesas e o resultado, e cada categoria com as subcategorias, o mês a mês e os lançamentos. A compra no cartão conta no mês em que a fatura é paga, e o resultado bate com o fluxo de caixa.
   - O segundo toque de um toque duplo não vale quando o primeiro mudou a tela (`ui/comum/ToqueDuplo.kt`).
   - A demonstração do build debug (`app/src/debug/`): o app com uma casa inventada, em memória, de onde saem as capturas de tela do README. Nela, lançar, categorizar e conferir funcionam até ela fechar, sem tocar na casa do casal.
   - No celular do usuário, o build debug do C7 está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago, Bradesco, XP e Carteira do Google.
@@ -73,6 +73,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 ## Próximo passo
 
 1. Pôr o uso diário de pé:
+   - uma conferência de todas as contas de uma vez, porque sem ela o que se lança sem conta não entra no saldo;
    - as recorrências de valor certo marcadas como confirmadas, para o saldo real dizer alguma coisa;
    - a conta da recorrência que está sem conta, porque o banco dela não está cadastrado;
    - as categorias, no histórico e nas recorrências;

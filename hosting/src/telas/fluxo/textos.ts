@@ -1,8 +1,9 @@
 import type { Conferencia } from '../../regras/conferencia.ts';
 import type { Dia } from '../../regras/dias.ts';
 import { aberta, type Fatura, type ItemDaFatura } from '../../regras/faturas.ts';
-import type { Coluna, LinhaDoFluxo } from '../../regras/fluxoDoMes.ts';
+import type { Coluna, LinhaDeConferencia, LinhaDeLancamento } from '../../regras/fluxoDoMes.ts';
 import { avisoNoVermelho, type MenorSaldo } from '../../regras/menorSaldo.ts';
+import type { Lancamento } from '../../regras/modelos.ts';
 import type { Motivo, Pendente } from '../../regras/pendente.ts';
 import { podeMudar } from '../../regras/previsto.ts';
 import { deEPara } from '../../regras/transferencia.ts';
@@ -46,8 +47,14 @@ export type LinhaNaTela = {
   aRealizar: boolean;
 };
 
+/** O nome e a explicação da linha que a conferência põe no fluxo de caixa. */
+export const TEXTO_DA_CONFERENCIA: Record<LinhaDeConferencia['coluna'], { nome: string; detalhe: string }> = {
+  semLancamento: { nome: 'Sem lançamento', detalhe: 'diferença entre a conferência e os lançamentos' },
+  primeiraConferencia: { nome: 'Primeira conferência', detalhe: 'o que a conta já tinha, fora os lançamentos' },
+};
+
 /** @param faturas as faturas dos cartões, pelo id. */
-export function linhaNaTela(linha: LinhaDoFluxo, faturas: ReadonlyMap<string, Fatura>, nomes: Nomes, hoje: Dia): LinhaNaTela {
+export function linhaNaTela(linha: LinhaDeLancamento, faturas: ReadonlyMap<string, Fatura>, nomes: Nomes, hoje: Dia): LinhaNaTela {
   const l = linha.lancamento;
   const previsto = l.status === 'previsto';
   const fatura = l.cartao === null ? undefined : faturas.get(l.id);
@@ -83,7 +90,7 @@ export function linhaNaTela(linha: LinhaDoFluxo, faturas: ReadonlyMap<string, Fa
 }
 
 /** A conta do lançamento ou, na transferência, de onde e para onde o dinheiro vai. A conta `null` é o caixa todo. */
-function textoDaConta({ natureza, conta, contraConta, valorCentavos }: LinhaDoFluxo['lancamento'], nomes: Nomes): string | null {
+function textoDaConta({ natureza, conta, contraConta, valorCentavos }: Lancamento, nomes: Nomes): string | null {
   if (natureza !== 'transferencia') return conta === null ? null : nomes.conta(conta);
   const { de, para } = deEPara({ conta, contraConta, valorCentavos });
   return `${nomes.conta(de)} → ${nomes.conta(para)}`;

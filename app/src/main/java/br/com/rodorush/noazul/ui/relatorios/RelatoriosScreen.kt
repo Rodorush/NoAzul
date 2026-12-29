@@ -48,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -58,12 +59,13 @@ import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
+import br.com.rodorush.noazul.fluxo.Fechamento
+import br.com.rodorush.noazul.fluxo.FechamentoDoMes
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
-import br.com.rodorush.noazul.lancamento.SaldoDoMes
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.relatorio.Bloco
 import br.com.rodorush.noazul.relatorio.Grupo
@@ -92,11 +94,15 @@ import org.koin.compose.viewmodel.koinViewModel
 
 private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
 
-/** Os três totais do mês. A [SOBRA] não tem linhas por categoria. */
-private enum class Total(@StringRes val nome: Int) {
-    RECEITAS(R.string.relatorios_receitas),
-    DESPESAS(R.string.relatorios_despesas),
-    SOBRA(R.string.relatorios_sobra),
+/**
+ * Os três totais do mês. O [RESULTADO] não tem linhas por categoria.
+ *
+ * @property pergunta a que o total responde, embaixo do nome dele.
+ */
+private enum class Total(@StringRes val nome: Int, @StringRes val pergunta: Int) {
+    RECEITAS(R.string.relatorios_receitas, R.string.relatorios_pergunta_das_receitas),
+    DESPESAS(R.string.relatorios_despesas, R.string.relatorios_pergunta_das_despesas),
+    RESULTADO(R.string.relatorios_resultado, R.string.relatorios_pergunta_do_resultado),
 }
 
 /** Os relatórios ligados ao [RelatoriosViewModel]. */
@@ -122,7 +128,7 @@ fun RelatoriosRota(onVoltar: () -> Unit, viewModel: RelatoriosViewModel = koinVi
 }
 
 /**
- * O saldo no fim de um mês, real e projetado, e as receitas e as despesas dele por categoria, com a média dos meses
+ * Como um mês fecha, do saldo inicial ao final, e as receitas e as despesas dele por categoria, com a média dos meses
  * anteriores ao lado. Tocar num total mostra ele mês a mês, e numa categoria, também as subcategorias e o que cada
  * uma tem no mês. Tocar num lançamento ou numa compra abre o formulário, para pôr a categoria ali mesmo.
  *
@@ -246,12 +252,12 @@ fun RelatoriosScreen(
     }
 }
 
-/** O saldo no fim do mês, os três totais e uma linha por categoria. */
+/** Como o mês fecha, os três totais e uma linha por categoria. */
 @Composable
 private fun VisaoGeral(pronto: EstadoRelatorios.Pronto, hoje: LocalDate, rolagem: LazyListState, onAbrir: (Total, String?) -> Unit) {
     val r = pronto.relatorio
     LazyColumn(Modifier.fillMaxSize(), rolagem, contentPadding = PaddingValues(bottom = 24.dp)) {
-        item { NoFimDoMes(pronto.saldo) }
+        item { ComoFecha(pronto.fechamento) }
         item { Titulo(stringResource(R.string.relatorios_no_mes)) }
         items(Total.entries) { qual -> LinhaDoTotal(qual, r.soma(qual)) { onAbrir(qual, null) } }
         item {
@@ -262,62 +268,116 @@ private fun VisaoGeral(pronto: EstadoRelatorios.Pronto, hoje: LocalDate, rolagem
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        porCategoria(r.despesas, R.string.relatorios_despesas_por_categoria, R.string.relatorios_sem_despesa, pronto.cadastros) {
-            onAbrir(Total.DESPESAS, it)
-        }
-        porCategoria(r.receitas, R.string.relatorios_receitas_por_categoria, R.string.relatorios_sem_receita, pronto.cadastros) {
-            onAbrir(Total.RECEITAS, it)
-        }
+        porCategoria(
+            r.despesas,
+            R.string.relatorios_despesas_por_categoria,
+            R.string.relatorios_pergunta_por_despesa,
+            R.string.relatorios_sem_despesa,
+            pronto.cadastros,
+        ) { onAbrir(Total.DESPESAS, it) }
+        porCategoria(
+            r.receitas,
+            R.string.relatorios_receitas_por_categoria,
+            R.string.relatorios_pergunta_por_receita,
+            R.string.relatorios_sem_receita,
+            pronto.cadastros,
+        ) { onAbrir(Total.RECEITAS, it) }
     }
 }
 
-/** Quanto há nas contas do fluxo de caixa no fim do mês, sem e com o que ainda pode mudar. */
+/** O caminho do saldo inicial ao final das contas do fluxo de caixa, sem e com o que ainda pode mudar. */
 @Composable
-private fun NoFimDoMes(saldo: SaldoDoMes?) {
-    Titulo(stringResource(R.string.relatorios_saldo))
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (saldo != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Saldo(R.string.relatorios_real, saldo.realCentavos, Modifier.weight(1f))
-                Saldo(R.string.relatorios_projetado, saldo.projetadoCentavos, Modifier.weight(1f))
+private fun ComoFecha(fechamento: FechamentoDoMes?) {
+    Titulo(stringResource(R.string.relatorios_como_fecha), stringResource(R.string.relatorios_pergunta_do_fechamento))
+    val notas = if (fechamento == null) {
+        listOf(R.string.relatorios_sem_saldo)
+    } else {
+        val (real, projetado, calculado) = fechamento
+        Card(Modifier.padding(horizontal = 16.dp)) {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                LinhaDoFechamento("", stringResource(R.string.relatorios_real), stringResource(R.string.relatorios_projetado))
+                LinhaDoFechamento(R.string.relatorios_saldo_inicial, real.inicialCentavos, projetado.inicialCentavos, ehSaldo = true)
+                LinhaDoFechamento(R.string.relatorios_receitas, real.receitasCentavos, projetado.receitasCentavos)
+                LinhaDoFechamento(R.string.relatorios_despesas, -real.despesasCentavos, -projetado.despesasCentavos)
+                // O que pode não haver no mês só aparece quando há.
+                listOf(
+                    Triple(R.string.relatorios_transferencias, real.transferenciasCentavos, projetado.transferenciasCentavos),
+                    Triple(R.string.fluxo_primeira_conferencia, real.primeiraConferenciaCentavos, projetado.primeiraConferenciaCentavos),
+                    Triple(R.string.fluxo_sem_lancamento, real.semLancamentoCentavos, projetado.semLancamentoCentavos),
+                    Triple(R.string.relatorios_fora_do_saldo, real.foraDoSaldoCentavos, projetado.foraDoSaldoCentavos),
+                ).filter { (_, r, p) -> r != 0L || p != 0L }.forEach { (nome, r, p) -> LinhaDoFechamento(nome, r, p) }
+                HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                LinhaDoFechamento(R.string.relatorios_saldo_final, real.finalCentavos, projetado.finalCentavos, ehSaldo = true, FontWeight.Bold)
             }
         }
+        val ha = { valor: (Fechamento) -> Long -> valor(real) != 0L || valor(projetado) != 0L }
+        listOfNotNull(
+            R.string.relatorios_sobre_o_saldo,
+            R.string.relatorios_sobre_o_calculado.takeIf { calculado },
+            R.string.relatorios_sobre_o_sem_lancamento.takeIf { ha(Fechamento::semLancamentoCentavos) },
+            R.string.relatorios_sobre_o_fora_do_saldo.takeIf { ha(Fechamento::foraDoSaldoCentavos) },
+        )
+    }
+    for (nota in notas) {
         Text(
-            stringResource(if (saldo == null) R.string.relatorios_sem_saldo else R.string.relatorios_sobre_o_saldo),
+            stringResource(nota),
+            Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
+/** Uma linha do quadro, com o sinal do que ela faz no saldo. */
 @Composable
-private fun Saldo(@StringRes nome: Int, centavos: Long, modifier: Modifier) {
-    Card(modifier) {
-        // O leitor de tela junta o nome e o valor.
-        Column(
-            Modifier
-                .semantics(mergeDescendants = true) {}
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Text(stringResource(nome), style = MaterialTheme.typography.labelLarge)
-            Text(Dinheiro.formatar(centavos), style = MaterialTheme.typography.titleMedium, color = corDoSaldo(centavos))
-        }
-    }
+private fun LinhaDoFechamento(@StringRes nome: Int, real: Long, projetado: Long, ehSaldo: Boolean = false, peso: FontWeight? = null) {
+    val cor: @Composable (Long) -> Color = { if (ehSaldo) corDoSaldo(it) else corDoValor(it) }
+    LinhaDoFechamento(stringResource(nome), Dinheiro.formatar(real), Dinheiro.formatar(projetado), cor(real), cor(projetado), peso)
 }
 
 @Composable
+private fun LinhaDoFechamento(
+    nome: String,
+    real: String,
+    projetado: String,
+    corDoReal: Color = Color.Unspecified,
+    corDoProjetado: Color = Color.Unspecified,
+    peso: FontWeight? = null,
+) {
+    val estilo = MaterialTheme.typography.bodyMedium
+    // O leitor de tela junta o nome e os dois valores.
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(nome, Modifier.weight(1f), style = estilo, fontWeight = peso)
+        Text(real, Modifier.weight(1.1f), style = estilo, color = corDoReal, fontWeight = peso, textAlign = TextAlign.End)
+        Text(projetado, Modifier.weight(1.1f), style = estilo, color = corDoProjetado, fontWeight = peso, textAlign = TextAlign.End)
+    }
+}
+
+/** Um total do mês: o real em destaque e, quando algo ainda pode mudar, o projetado embaixo. */
+@Composable
 private fun LinhaDoTotal(qual: Total, soma: Soma, onAbrir: () -> Unit) {
-    val valor = soma.valorCentavos
+    val valor = soma.realCentavos
     // A despesa vem somada sem o sinal, e é ele que dá a cor.
     val cor = when (qual) {
         Total.RECEITAS -> corDoValor(valor)
         Total.DESPESAS -> corDoValor(-valor)
-        Total.SOBRA -> corDoSaldo(valor)
+        Total.RESULTADO -> corDoSaldo(valor)
     }
-    val detalhe = listOfNotNull(textoReal(soma), textoMedia(soma.mediaCentavos))
+    val detalhe = listOfNotNull(textoProjetado(soma), textoMedia(soma.mediaCentavos))
     ListItem(
         headlineContent = { Text(stringResource(qual.nome)) },
-        supportingContent = if (detalhe.isEmpty()) null else ({ Text(detalhe.joinToString(" · ")) }),
+        supportingContent = {
+            Column {
+                Text(stringResource(qual.pergunta))
+                if (detalhe.isNotEmpty()) Text(detalhe.joinToString(" · "))
+            }
+        },
         trailingContent = { Text(Dinheiro.formatar(valor), style = MaterialTheme.typography.titleMedium, color = cor) },
         modifier = Modifier.clickable(onClick = onAbrir),
     )
@@ -327,12 +387,13 @@ private fun LinhaDoTotal(qual: Total, soma: Soma, onAbrir: () -> Unit) {
 private fun LazyListScope.porCategoria(
     bloco: Bloco,
     @StringRes titulo: Int,
+    @StringRes pergunta: Int,
     @StringRes vazio: Int,
     cadastros: Cadastros,
     onAbrir: (String) -> Unit,
 ) {
     val maximo = bloco.grupos.maxOfOrNull { maxOf(it.soma.valorCentavos, it.soma.mediaCentavos ?: 0) } ?: 0
-    item { Titulo(stringResource(titulo)) }
+    item { Titulo(stringResource(titulo), stringResource(pergunta)) }
     if (bloco.grupos.isEmpty()) {
         item { Text(stringResource(vazio), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium) }
     }
@@ -371,7 +432,7 @@ private fun Detalhe(pronto: EstadoRelatorios.Pronto, total: Total, idDoGrupo: St
             return@LazyColumn
         }
         val soma = grupo?.soma ?: r.soma(total)
-        item { MesAMes(r, soma, comBarras = total != Total.SOBRA) }
+        item { MesAMes(r, soma, comBarras = total != Total.RESULTADO) }
         if (soma.podeMudarCentavos != 0L) {
             item {
                 Text(
@@ -443,7 +504,7 @@ private fun MesAMes(r: Relatorio, soma: Soma, comBarras: Boolean) {
                     .fillMaxWidth()
                     .semantics(mergeDescendants = true) {},
             ) {
-                // A sobra é um saldo. Nas receitas e nas despesas, só o que vai contra o lado delas se destaca.
+                // O resultado é um saldo. Nas receitas e nas despesas, só o que vai contra o lado delas se destaca.
                 val cor = if (!comBarras || valor < 0) corDoSaldo(valor) else Color.Unspecified
                 NomeEValor(mes.format(FORMATO_MES), valor, if (i == 0) FontWeight.Bold else null, cor)
                 if (comBarras) Medida(valor, null, maximo)
@@ -457,14 +518,11 @@ private fun MesAMes(r: Relatorio, soma: Soma, comBarras: Boolean) {
 }
 
 @Composable
-private fun Titulo(texto: String) {
-    Text(
-        texto,
-        Modifier
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
-            .semantics { heading() },
-        style = MaterialTheme.typography.titleSmall,
-    )
+private fun Titulo(texto: String, pergunta: String? = null) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+        Text(texto, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+        if (pergunta != null) Rotulo(pergunta)
+    }
 }
 
 @Composable
@@ -498,12 +556,12 @@ private fun Medida(valor: Long, media: Long?, maximo: Long) {
     }
 }
 
-private fun Relatorio.soma(total: Total): Soma = bloco(total)?.soma ?: sobra
+private fun Relatorio.soma(total: Total): Soma = bloco(total)?.soma ?: resultado
 
 private fun Relatorio.bloco(total: Total): Bloco? = when (total) {
     Total.RECEITAS -> receitas
     Total.DESPESAS -> despesas
-    Total.SOBRA -> null
+    Total.RESULTADO -> null
 }
 
 @Composable
@@ -566,10 +624,10 @@ private fun detalheDoItem(item: ItemDoRelatorio, cadastros: Cadastros): String {
     ).joinToString(" · ")
 }
 
-/** "real R$ 90,00", sem o que ainda pode mudar, ou `null` quando ele é o próprio valor projetado. */
+/** "projetado R$ 90,00", com o que ainda pode mudar, ou `null` quando ele é o próprio valor real. */
 @Composable
-private fun textoReal(soma: Soma): String? =
-    if (soma.podeMudarCentavos == 0L) null else stringResource(R.string.relatorios_valor_real, Dinheiro.formatar(soma.realCentavos))
+private fun textoProjetado(soma: Soma): String? =
+    if (soma.podeMudarCentavos == 0L) null else stringResource(R.string.relatorios_valor_projetado, Dinheiro.formatar(soma.valorCentavos))
 
 /** "média R$ 90,00", ou `null` quando nenhum mês conta nela. */
 @Composable
@@ -609,7 +667,11 @@ private fun RelatoriosScreenPreview() {
             estado = EstadoRelatorios.Pronto(
                 "casa",
                 Relatorio.de(lancamentos, emptyList(), categorias, emptyList(), YearMonth.from(dia), dia),
-                SaldoDoMes(350_000, 332_000),
+                FechamentoDoMes(
+                    Fechamento(100_000, 500_000, 0, -50_000, 0, -200_000, 0, 350_000),
+                    Fechamento(100_000, 500_000, 18_000, -50_000, 0, -200_000, 0, 332_000),
+                    calculado = false,
+                ),
                 Cadastros(categorias = categorias),
                 lancamentos,
             ),

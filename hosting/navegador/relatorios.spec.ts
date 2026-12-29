@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { mesesDe } from '../src/regras/dias.ts';
 import { mesPorExtenso, reais } from '../src/telas/formatos.ts';
 import { apagar, criarContaGoogle, gravar, lerColecao, type Valor } from './emuladores.ts';
 import { barra, botao, cabe, cabeNoPainel, desfazer, entrar, paineis, painel, passarOToqueDuplo, preencher, test } from './pagina.ts';
@@ -57,7 +58,9 @@ test.beforeEach(async ({ context }) => {
 const menu = (page: Page, tela: string) => page.getByRole('navigation', { name: 'Telas' }).getByRole('button', { name: tela });
 const seta = (page: Page, nome: 'Mês anterior' | 'Próximo mês') => page.getByRole('button', { name: nome });
 const titulo = (page: Page, mes: string) => page.getByRole('heading', { level: 2, name: mesPorExtenso(mes) });
-const saldos = (page: Page) => page.getByRole('group', { name: 'Saldo no fim do mês' });
+const fechamento = (page: Page) => page.getByRole('table', { name: 'Como o mês fecha' }).getByRole('row');
+/** Uma linha do quadro do fechamento: o nome, o real e o projetado. */
+const fecha = (nome: string, real: number, projetado = real) => nome + reais(real) + reais(projetado);
 const totais = (page: Page) => page.getByRole('group', { name: 'Totais' }).getByRole('button');
 const grupos = (page: Page, lado: 'Despesas' | 'Receitas') => page.getByRole('list', { name: `${lado} por categoria` }).getByRole('button');
 const grupo = (page: Page, nome: string) => page.getByRole('button', { name: new RegExp(`^${nome}\\s?-?R\\$`) });
@@ -82,9 +85,9 @@ test('o mês tem os totais e uma linha por categoria, da maior para a menor, com
   await expect(titulo(page, '2027-03')).toBeVisible();
   // Aluguel 1.500, reparo 200 e a fatura de março, com a farmácia, 80, e a 2ª parcela da loja. O aporte e a devolvida ficam fora.
   await expect(totais(page)).toHaveText([
-    `Receitas${reais(500000)}média ${reais(450000)}`,
-    `Despesas${reais(188000)}real ${reais(20000)}média ${reais(171250)}`,
-    `Sobra${reais(312000)}real ${reais(480000)}média ${reais(278750)}`,
+    `ReceitasQuanto ganhamos neste mês?${reais(500000)}média ${reais(450000)}`,
+    `DespesasQuanto gastamos neste mês?${reais(20000)}projetado ${reais(188000)}média ${reais(171250)}`,
+    `ResultadoQuanto ganhamos a mais do que gastamos neste mês?${reais(480000)}projetado ${reais(312000)}média ${reais(278750)}`,
   ]);
   await expect(page.getByText('A média é de 2 meses: de janeiro de 2027 a fevereiro de 2027.')).toBeVisible();
   await expect(grupos(page, 'Despesas')).toHaveText([
@@ -96,17 +99,59 @@ test('o mês tem os totais e uma linha por categoria, da maior para a menor, com
   await expect(grupos(page, 'Receitas')).toHaveText([linha('Salário', 500000, 450000), linha('Sem categoria', 0, 0)]);
 });
 
-test('o saldo no fim do mês é o real e o projetado, e o previsto confirmado passa para o real', async ({ page }) => {
+test('o mês fecha do saldo inicial ao final, e o previsto confirmado passa para o real', async ({ page }) => {
   await abrirRelatorios(page);
   // Conferido em 1.000, mais o salário, menos o reparo e o aporte: 5.100. O aluguel e a fatura, de 180, podem mudar.
-  await expect(saldos(page)).toHaveText(`Real${reais(510000)}Projetado${reais(342000)}`);
+  await expect(fechamento(page)).toHaveText([
+    'RealProjetado',
+    fecha('Saldo inicial', 100000),
+    fecha('Receitas', 500000),
+    fecha('Despesas', -20000, -188000),
+    fecha('Transferências', -70000),
+    fecha('Saldo final', 510000, 342000),
+  ]);
+  await expect(page.getByText('o saldo inicial é calculado pelos lançamentos')).toBeVisible();
   await gravar(`${CASA}/transactions/aluguel3`, { ...DOCUMENTOS['transactions/aluguel3'], valorConfirmado: true });
-  await expect(saldos(page)).toHaveText(`Real${reais(360000)}Projetado${reais(342000)}`);
+  await expect(fechamento(page).last()).toHaveText(fecha('Saldo final', 360000, 342000));
   // Falta só a fatura.
-  await expect(totais(page).nth(1)).toHaveText(`Despesas${reais(188000)}real ${reais(170000)}média ${reais(171250)}`);
+  await expect(totais(page).nth(1)).toHaveText(`DespesasQuanto gastamos neste mês?${reais(170000)}projetado ${reais(188000)}média ${reais(171250)}`);
   await seta(page, 'Mês anterior').click();
   await expect(page.getByText('Sem conferência até o fim deste mês, não há saldo.')).toBeVisible();
-  await expect(saldos(page)).toHaveCount(0);
+  await expect(fechamento(page)).toHaveCount(0);
+  // O mês seguinte parte do saldo final deste.
+  for (let i = 0; i < 2; i++) await seta(page, 'Próximo mês').click();
+  await expect(fechamento(page).nth(1)).toHaveText(fecha('Saldo inicial', 360000, 342000));
+  await expect(page.getByText('o saldo inicial é calculado pelos lançamentos')).toHaveCount(0);
+});
+
+test('o que a conferência acha e ninguém lançou tem a linha dele, fora do resultado, até ser lançado', async ({ page }, info) => {
+  // Até o dia 9, os lançamentos dão 5.100: faltam 300 no banco.
+  await gravar(`${CASA}/anchors/conta-corrente-2027-03-09`, { conta: 'corrente', data: '2027-03-09', valorCentavos: 480000 });
+  await abrirRelatorios(page);
+  const daDiferenca = fechamento(page).filter({ hasText: 'Sem lançamento' });
+  await expect(daDiferenca).toHaveText(fecha('Sem lançamento', -30000));
+  await expect(fechamento(page).last()).toHaveText(fecha('Saldo final', 480000, 312000));
+  await expect(totais(page).nth(2)).toContainText(reais(312000));
+  await expect(page.getByText('Ela fica fora do resultado e diminui quando se lança o que falta')).toBeVisible();
+
+  await menu(page, 'Fluxo de caixa').click();
+  const noFluxo = page.getByRole('table').getByRole('row').filter({ hasText: 'Sem lançamento' });
+  await expect(noFluxo).toContainText('diferença entre a conferência e os lançamentos');
+  await expect(noFluxo.getByRole('cell').nth(2)).toHaveText(reais(-30000));
+  await expect(noFluxo.getByRole('cell').nth(3)).toHaveText(reais(480000));
+  await expect(noFluxo.getByRole('button')).toHaveCount(0);
+  for (const largura of [1000, 360]) {
+    await page.setViewportSize({ width: largura, height: 740 });
+    expect(await cabe(page)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`diferenca-${largura}.png`), fullPage: true });
+  }
+
+  await gravar(`${CASA}/transactions/faltava`, lancamento('2027-03-07', 'Faltava', -30000));
+  await expect(noFluxo).toHaveCount(0);
+  await menu(page, 'Relatórios').click();
+  await expect(fechamento(page).last()).toHaveText(fecha('Saldo final', 480000, 312000));
+  await expect(daDiferenca).toHaveCount(0);
+  await expect(totais(page).nth(2)).toContainText(reais(282000));
 });
 
 test('a categoria se abre no mês a mês, nas subcategorias e nos lançamentos delas', async ({ page }) => {
@@ -117,7 +162,7 @@ test('a categoria se abre no mês a mês, nas subcategorias e nos lançamentos d
     `março de 2027${reais(170000)}`,
     `fevereiro de 2027${reais(150000)}`,
     `janeiro de 2027${reais(150000)}`,
-    ...['2026-12', '2026-11', '2026-10', '2026-09'].map((mes) => mesPorExtenso(mes) + reais(0)),
+    ...mesesDe('2026-03', '2026-12').reverse().map((mes) => mesPorExtenso(mes) + reais(0)),
   ]);
   await expect(painel(page)).toContainText(`Em março de 2027, ${reais(150000)} ainda pode mudar.`);
   await expect(painel(page).getByRole('group', { name: 'Aluguel' })).toContainText(`Aluguel${reais(150000)}média ${reais(150000)}`);
@@ -141,11 +186,11 @@ test('a categoria se abre no mês a mês, nas subcategorias e nos lançamentos d
 
 test('cada total se abre mês a mês', async ({ page }) => {
   await abrirRelatorios(page);
-  const primeiros = { Receitas: [500000, 500000, 400000], Despesas: [188000, 162500, 180000], Sobra: [312000, 337500, 220000] };
+  const primeiros = { Receitas: [500000, 500000, 400000], Despesas: [188000, 162500, 180000], Resultado: [312000, 337500, 220000] };
   for (const [nome, valores] of Object.entries(primeiros)) {
     await totais(page).filter({ hasText: nome }).click();
     await expect(painel(page).getByRole('heading', { level: 2 })).toHaveText(nome);
-    await expect(meses(page)).toHaveCount(7);
+    await expect(meses(page)).toHaveCount(13);
     for (const [i, valor] of valores.entries()) await expect(meses(page).nth(i)).toContainText(reais(valor));
     await page.keyboard.press('Escape');
     await expect(paineis(page)).toHaveCount(0);
@@ -158,22 +203,27 @@ test('cada total se abre mês a mês', async ({ page }) => {
 test('a parcela conta no mês em que a fatura dela é paga, e o mês sem nada diz isso', async ({ page }) => {
   await abrirRelatorios(page);
   await seta(page, 'Próximo mês').click();
-  await expect(totais(page).nth(1)).toHaveText(`Despesas${reais(10000)}real ${reais(0)}média ${reais(171250)}`);
+  await expect(totais(page).nth(1)).toHaveText(`DespesasQuanto gastamos neste mês?${reais(0)}projetado ${reais(10000)}média ${reais(171250)}`);
   await grupo(page, 'Sem categoria').first().click();
   await expect(itens(page, 'Lançamentos')).toHaveText([`Loja 3/310/02/2027 · pode mudar · fatura Azul de 28/04${reais(10000)}`]);
   await botao(page, 'Fechar').click();
   await passarOToqueDuplo(page);
   for (let i = 0; i < 9; i++) await seta(page, 'Próximo mês').click();
   await expect(titulo(page, '2028-01')).toBeVisible();
-  await expect(page.getByText('Nenhuma despesa neste mês nem nos 6 anteriores.')).toBeVisible();
-  await expect(page.getByText('Nenhuma receita neste mês nem nos 6 anteriores.')).toBeVisible();
+  // A média é a mesma em todo mês à frente, e a categoria continua na lista por ela.
+  await expect(totais(page).nth(1)).toHaveText(`DespesasQuanto gastamos neste mês?${reais(0)}média ${reais(171250)}`);
+  await expect(grupos(page, 'Receitas')).toHaveText([linha('Salário', 0, 450000)]);
+  for (let i = 0; i < 14; i++) await seta(page, 'Mês anterior').click();
+  await expect(titulo(page, '2026-11')).toBeVisible();
+  await expect(page.getByText('Nenhuma despesa neste mês nem nos 12 anteriores.')).toBeVisible();
+  await expect(page.getByText('Nenhuma receita neste mês nem nos 12 anteriores.')).toBeVisible();
 });
 
 test('a compra feita depois do fechamento conta no mês seguinte, e a estimativa das faturas tem a linha dela', async ({ page }) => {
   // Com a farmácia, são 170 em 17 dias: 10 por dia nos 9 que faltam para fechar.
   await gravar(`${CASA}/purchases/padaria`, compra('2027-02-22', 'Padaria', -9000));
   await abrirRelatorios(page);
-  await expect(totais(page).nth(1)).toHaveText(`Despesas${reais(206000)}real ${reais(20000)}média ${reais(171250)}`);
+  await expect(totais(page).nth(1)).toHaveText(`DespesasQuanto gastamos neste mês?${reais(20000)}projetado ${reais(206000)}média ${reais(171250)}`);
   await expect(page.getByText('A compra no cartão conta no mês em que a fatura dela é paga.')).toBeVisible();
   await expect(grupos(page, 'Despesas').filter({ hasText: 'Estimativa' })).toHaveText(linha('Estimativa das faturas abertas', 9000, 0));
   await grupo(page, 'Estimativa das faturas abertas').click();
@@ -234,7 +284,7 @@ test('o que muda em outro aparelho aparece com o painel aberto, até ele ficar v
   await expect(meses(page).first()).toContainText(reais(25000));
   await apagar(`${CASA}/transactions/consulta`);
   await apagar(`${CASA}/transactions/dentista`);
-  await expect(painel(page)).toContainText('Nada aqui neste mês nem nos 6 anteriores.');
+  await expect(painel(page)).toContainText('Nada aqui neste mês nem nos 12 anteriores.');
   await botao(page, 'Fechar').click();
   await expect(grupos(page, 'Despesas').filter({ hasText: 'Saúde' })).toHaveCount(0);
 });
@@ -299,7 +349,6 @@ for (const largura of [1280, 1000, 999, 800, 600, 360]) {
       expect(await cabe(page)).toBe(true);
       // O quadro esconde o que passa dele, e a coluna cortada não apareceria na conta da página.
       expect(await page.locator('.quadro').evaluateAll((qs) => qs.every((q) => q.scrollWidth <= q.clientWidth))).toBe(true);
-      expect(await saldos(page).locator('.total').evaluateAll((ts) => ts.every((t) => t.scrollWidth <= t.clientWidth))).toBe(true);
       expect(await totais(page).evaluateAll((ts) => ts.every((t) => t.scrollWidth <= t.clientWidth))).toBe(true);
       await foto('relatorio', true);
       // A barra cheia tem o mesmo tamanho em todas as linhas, seja qual for o texto ao lado.
@@ -318,7 +367,7 @@ for (const largura of [1280, 1000, 999, 800, 600, 360]) {
       }
       await totais(page).last().click();
       expect(await cabeNoPainel(page)).toBe(true);
-      await foto('sobra', false);
+      await foto('resultado', false);
     });
   }
 }

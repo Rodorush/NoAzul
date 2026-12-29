@@ -6,7 +6,7 @@ import { podeMudar } from './previsto.ts';
 import { contasDoFluxo, mexeNoFluxo } from './saldoProjetado.ts';
 
 /** Quantos meses antes do que está à vista o relatório mostra, e no máximo quantos a média junta. */
-const MESES_ANTES = 6;
+const MESES_ANTES = 12;
 
 /**
  * O que põe valor no relatório.
@@ -37,6 +37,10 @@ export type ItemDoRelatorio = { mes: Mes; data: Dia; valorCentavos: number; prev
  */
 export type Soma = { valorCentavos: number; podeMudarCentavos: number; porMes: number[]; mediaCentavos: number | null };
 
+/** O que aconteceu mais o previsto de valor confirmado: a soma sem o que ainda pode mudar. */
+export const realDe = ({ valorCentavos, podeMudarCentavos }: Pick<Soma, 'valorCentavos' | 'podeMudarCentavos'>): number =>
+  valorCentavos - podeMudarCentavos;
+
 /** Os [itens] do mês à vista numa subcategoria ou, com a [categoria] `null`, direto na categoria do grupo. */
 export type Parte = Soma & { categoria: string | null; itens: ItemDoRelatorio[] };
 
@@ -55,11 +59,12 @@ export type Bloco = Soma & { grupos: Grupo[] };
 /**
  * As receitas e as despesas de um mês, por categoria, ao lado dos meses anteriores.
  *
- * @property meses o [mes] e os 6 anteriores, do mais novo para o mais antigo.
- * @property mesesDaMedia os que entram na média: os já encerrados, menos o primeiro da casa, que começou no meio.
- * @property sobra as receitas menos as despesas.
+ * @property meses o [mes] e os 12 anteriores, do mais novo para o mais antigo.
+ * @property mesesDaMedia os que entram na média: os 12 últimos já encerrados, menos o primeiro da casa, que começou no
+ * meio. No mês à frente, são os mesmos do mês de hoje, e podem não estar em [meses].
+ * @property resultado as receitas menos as despesas.
  */
-export type Relatorio = { mes: Mes; meses: Mes[]; mesesDaMedia: Mes[]; receitas: Bloco; despesas: Bloco; sobra: Soma };
+export type Relatorio = { mes: Mes; meses: Mes[]; mesesDaMedia: Mes[]; receitas: Bloco; despesas: Bloco; resultado: Soma };
 
 /**
  * O relatório do [mes], com o previsto junto, e quanto dele ainda pode mudar. Cada coisa conta uma vez:
@@ -72,24 +77,28 @@ export type Relatorio = { mes: Mes; meses: Mes[]; mesesDaMedia: Mes[]; receitas:
  * - A transferência não é gasto nem ganho.
  * - O que é de uma conta fora do fluxo de caixa não conta: só o saldo dela o mostra.
  *
- * Assim a sobra é igual às entradas menos as saídas do fluxo de caixa do mês, sem as transferências.
+ * Assim o resultado é igual às entradas menos as saídas do fluxo de caixa do mês, sem as transferências.
  *
  * @param faturas as da casa, com a projeção, como o fluxo de caixa as usa.
  */
 export function relatorioDoMes(casa: Casa, faturas: readonly Fatura[], mes: Mes, hoje: Dia): Relatorio {
   const meses = Array.from({ length: MESES_ANTES + 1 }, (_, i) => maisMeses(mes, -i));
   const inicio = primeiroMes(casa.lancamentos, faturas.flatMap((f) => f.itens.map((item) => item.compra)));
-  const mesesDaMedia = meses.slice(1).filter((m) => inicio !== null && m > inicio && m < mesDe(hoje));
-  const somaDe = (porMes: number[], podeMudarCentavos: number): Soma => {
-    const naMedia = porMes.filter((_, i) => mesesDaMedia.includes(meses[i]));
-    const mediaCentavos = naMedia.length === 0 ? null : dividir(somar(naMedia), naMedia.length);
-    return { valorCentavos: porMes[0], podeMudarCentavos, porMes, mediaCentavos };
+  const fimDaMedia = mes < mesDe(hoje) ? mes : mesDe(hoje);
+  const mesesDaMedia = Array.from({ length: MESES_ANTES }, (_, i) => maisMeses(fimDaMedia, -1 - i)).filter(
+    (m) => inicio !== null && m > inicio,
+  );
+  const somados = (itens: readonly ItemDoRelatorio[], valorDe = (i: ItemDoRelatorio) => i.valorCentavos): Soma => {
+    const somaDos = (quais: (i: ItemDoRelatorio) => boolean) => somar(itens.filter(quais).map(valorDe));
+    const porMes = meses.map((m) => somaDos((i) => i.mes === m));
+    const daMedia = somaDos((i) => mesesDaMedia.includes(i.mes));
+    return {
+      valorCentavos: porMes[0],
+      podeMudarCentavos: somaDos((i) => i.mes === mes && i.podeMudar),
+      porMes,
+      mediaCentavos: mesesDaMedia.length === 0 ? null : dividir(daMedia, mesesDaMedia.length),
+    };
   };
-  const somados = (itens: readonly ItemDoRelatorio[]) =>
-    somaDe(
-      meses.map((m) => somar(itens.filter((i) => i.mes === m).map((i) => i.valorCentavos))),
-      somar(itens.filter((i) => i.mes === mes && i.podeMudar).map((i) => i.valorCentavos)),
-    );
 
   const categorias = new Map(casa.categorias.map((c) => [c.id, c]));
   const bloco = (itens: readonly ItemDoRelatorio[]): Bloco => {
@@ -106,15 +115,12 @@ export function relatorioDoMes(casa: Casa, faturas: readonly Fatura[], mes: Mes,
     return { grupos: naOrdem(grupos, (g) => g.id, categorias), ...somados(itens) };
   };
 
-  const itens = itensDe(casa, faturas).filter((i) => meses.includes(i.mes));
+  const itens = itensDe(casa, faturas).filter((i) => meses.includes(i.mes) || mesesDaMedia.includes(i.mes));
   const ehReceita = (i: ItemDoRelatorio) => i.tipo === 'lancamento' && i.lancamento.natureza === 'receita';
   const receitas = bloco(itens.filter(ehReceita));
   const despesas = bloco(itens.filter((i) => !ehReceita(i)));
-  const sobra = somaDe(
-    receitas.porMes.map((valor, i) => valor - despesas.porMes[i]),
-    receitas.podeMudarCentavos - despesas.podeMudarCentavos,
-  );
-  return { mes, meses, mesesDaMedia, receitas, despesas, sobra };
+  const resultado = somados(itens, (i) => (ehReceita(i) ? i.valorCentavos : 0 - i.valorCentavos));
+  return { mes, meses, mesesDaMedia, receitas, despesas, resultado };
 }
 
 function agrupar<C>(itens: readonly ItemDoRelatorio[], chaveDe: (item: ItemDoRelatorio) => C): Map<C, ItemDoRelatorio[]> {

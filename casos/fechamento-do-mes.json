@@ -1,0 +1,140 @@
+{
+  "sobre": "Como o mês fecha, do saldo inicial ao final, só com o que é certo e com tudo. O que falta lançar é a diferença que a conferência encontra, e fica fora das receitas e das despesas.",
+  "casa": {
+    "contas": [
+      { "id": "corrente", "tipo": "caixa" },
+      { "id": "carteira", "tipo": "caixa" },
+      { "id": "reserva", "tipo": "investimento" }
+    ]
+  },
+  "casos": [
+    {
+      "nome": "o mês fecha: o saldo inicial, as receitas, as despesas, as transferências e o que falta lançar dão o saldo final",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-11-30", "valorCentavos": 100000 },
+        { "conta": "carteira", "data": "2026-11-30", "valorCentavos": 5000 },
+        { "conta": "corrente", "data": "2026-12-15", "valorCentavos": 420000 },
+        { "conta": "carteira", "data": "2026-12-15", "valorCentavos": 2000 }
+      ],
+      "lancamentos": [
+        { "id": "salario", "data": "2026-12-05", "valorCentavos": 500000, "status": "realizado", "conta": "corrente" },
+        { "id": "mercado", "data": "2026-12-06", "valorCentavos": -60000, "status": "realizado", "conta": "corrente" },
+        { "id": "feira", "data": "2026-12-07", "valorCentavos": -3500, "status": "realizado", "conta": "carteira" },
+        { "id": "saque", "data": "2026-12-08", "valorCentavos": -1000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "carteira" },
+        { "id": "aporte", "data": "2026-12-09", "valorCentavos": -150000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" },
+        { "id": "fatura paga", "data": "2026-12-10", "valorCentavos": -80000, "status": "realizado", "natureza": "fatura", "conta": "corrente" },
+        { "id": "resgate", "data": "2026-12-18", "valorCentavos": 20000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" },
+        { "id": "naReserva", "data": "2026-12-19", "valorCentavos": 700, "status": "realizado", "conta": "reserva" },
+        { "id": "luz", "data": "2026-12-20", "valorCentavos": -18000, "status": "previsto", "conta": "corrente" },
+        { "id": "imposto", "data": "2026-12-29", "valorCentavos": -40000, "status": "previsto", "conta": "corrente", "valorConfirmado": true }
+      ],
+      "esperado": {
+        "fechamento": [
+          {
+            "mes": "2026-11", "calculado": true,
+            "real": { "inicial": 105000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 105000 },
+            "projetado": { "inicial": 105000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 105000 }
+          },
+          {
+            "mes": "2026-12",
+            "real": { "inicial": 105000, "receitas": 500000, "despesas": 183500, "transferencias": -130000, "primeiraConferencia": 0, "semLancamento": 110500, "foraDoSaldo": 0, "final": 402000 },
+            "projetado": { "inicial": 105000, "receitas": 500000, "despesas": 201500, "transferencias": -130000, "primeiraConferencia": 0, "semLancamento": 110500, "foraDoSaldo": 0, "final": 384000 }
+          },
+          {
+            "mes": "2027-01",
+            "real": { "inicial": 402000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 402000 },
+            "projetado": { "inicial": 384000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 384000 }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "sem conferência antes do mês, o saldo inicial é calculado, e não há como saber o que falta lançar",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-15", "valorCentavos": 420000 }
+      ],
+      "lancamentos": [
+        { "id": "salario", "data": "2026-12-05", "valorCentavos": 500000, "status": "realizado", "conta": "corrente" },
+        { "id": "mercado", "data": "2026-12-06", "valorCentavos": -60000, "status": "realizado", "conta": "corrente" },
+        { "id": "aporte", "data": "2026-12-09", "valorCentavos": -150000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" },
+        { "id": "padaria", "data": "2026-12-16", "valorCentavos": -2000, "status": "realizado", "conta": "corrente" }
+      ],
+      "esperado": {
+        "fechamento": [
+          { "mes": "2026-11" },
+          {
+            "mes": "2026-12", "calculado": true,
+            "real": { "inicial": 130000, "receitas": 500000, "despesas": 62000, "transferencias": -150000, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 418000 },
+            "projetado": { "inicial": 130000, "receitas": 500000, "despesas": 62000, "transferencias": -150000, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 418000 }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a primeira conferência de uma conta tem a sua parte, fora da diferença",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-11-30", "valorCentavos": 100000 },
+        { "conta": "corrente", "data": "2026-12-15", "valorCentavos": 95000 },
+        { "conta": "carteira", "data": "2026-12-15", "valorCentavos": 30000 }
+      ],
+      "lancamentos": [
+        { "id": "mercado", "data": "2026-12-06", "valorCentavos": -4000, "status": "realizado", "conta": "corrente" }
+      ],
+      "esperado": {
+        "fechamento": [
+          {
+            "mes": "2026-12",
+            "real": { "inicial": 100000, "receitas": 0, "despesas": 4000, "transferencias": 0, "primeiraConferencia": 30000, "semLancamento": -1000, "foraDoSaldo": 0, "final": 125000 },
+            "projetado": { "inicial": 100000, "receitas": 0, "despesas": 4000, "transferencias": 0, "primeiraConferencia": 30000, "semLancamento": -1000, "foraDoSaldo": 0, "final": 125000 }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o realizado sem conta, sem a conferência do caixa todo, fica fora do saldo, e a conferência seguinte acha a falta dele",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-11-30", "valorCentavos": 100000 },
+        { "conta": "corrente", "data": "2027-01-10", "valorCentavos": 90000 }
+      ],
+      "lancamentos": [
+        { "id": "sem conta", "data": "2026-12-06", "valorCentavos": -10000, "status": "realizado" }
+      ],
+      "esperado": {
+        "fechamento": [
+          {
+            "mes": "2026-12",
+            "real": { "inicial": 100000, "receitas": 0, "despesas": 10000, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 10000, "final": 100000 },
+            "projetado": { "inicial": 100000, "receitas": 0, "despesas": 10000, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 10000, "final": 100000 }
+          },
+          {
+            "mes": "2027-01",
+            "real": { "inicial": 100000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": -10000, "foraDoSaldo": 0, "final": 90000 },
+            "projetado": { "inicial": 100000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": -10000, "foraDoSaldo": 0, "final": 90000 }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o que se lança numa conta ainda sem conferência fica fora do saldo, e a diferença é só a da conta conferida",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-11-30", "valorCentavos": 100000 },
+        { "conta": "corrente", "data": "2026-12-10", "valorCentavos": 65000 },
+        { "conta": "carteira", "data": "2026-12-10", "valorCentavos": 40000 }
+      ],
+      "lancamentos": [
+        { "id": "saque", "data": "2026-12-05", "valorCentavos": -30000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "carteira" },
+        { "id": "feira", "data": "2026-12-08", "valorCentavos": -2000, "status": "realizado", "conta": "carteira" },
+        { "id": "padaria", "data": "2026-12-11", "valorCentavos": -4000, "status": "realizado", "conta": "carteira" }
+      ],
+      "esperado": {
+        "fechamento": [
+          {
+            "mes": "2026-12",
+            "real": { "inicial": 100000, "receitas": 0, "despesas": 6000, "transferencias": 0, "primeiraConferencia": 40000, "semLancamento": -5000, "foraDoSaldo": -28000, "final": 101000 },
+            "projetado": { "inicial": 100000, "receitas": 0, "despesas": 6000, "transferencias": 0, "primeiraConferencia": 40000, "semLancamento": -5000, "foraDoSaldo": -28000, "final": 101000 }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -10,7 +10,7 @@ import { cabe, entrar, test } from './pagina.ts';
  */
 
 type Json = Record<string, string | number | boolean>;
-type Fluxo = { mes: string; conta?: string; anterior: number; linhas: [string, number, number, string][] };
+type Fluxo = { mes: string; conta?: string; anterior: number; calculado?: boolean; linhas: [string, number, number, string][] };
 const { casa, casos } = JSON.parse(readFileSync('../casos/casa-inteira.json', 'utf8')) as {
   casa: { hoje: string } & Record<'contas' | 'cartoes' | 'ancoras' | 'compras', Json[]>;
   casos: { lancamentos: Json[]; esperado: { fluxo: Fluxo[]; conferencia: { contas: [string, number, string][]; total: number } } }[];
@@ -58,7 +58,7 @@ async function abrirOMes(page: Page, mes: string) {
 }
 
 /** Confere cada linha da tabela: a descrição, a situação, o valor e o saldo. */
-async function conferirOFluxo(page: Page, { anterior, linhas: esperadas }: Fluxo) {
+async function conferirOFluxo(page: Page, { anterior, calculado, linhas: esperadas }: Fluxo) {
   const situacoes: Record<string, string> = {
     aReceber: 'a receber',
     recebido: 'recebido',
@@ -67,7 +67,8 @@ async function conferirOFluxo(page: Page, { anterior, linhas: esperadas }: Fluxo
     entreContas: 'entre contas',
   };
   await expect(linhas(page)).toHaveCount(esperadas.length + 1);
-  await expect(linhas(page).first()).toHaveText(`Saldo anterior${reais(anterior)}`);
+  const nota = calculado ? 'calculado pelos lançamentos, sem conferência antes deste mês' : '';
+  await expect(linhas(page).first()).toHaveText(`Saldo anterior${nota}${reais(anterior)}`);
   for (const [i, [id, valor, saldo, coluna]] of esperadas.entries()) {
     const linha = linhas(page).nth(i + 1);
     const nome = id.startsWith('fatura-azul') ? 'Fatura Azul' : id.startsWith('fatura-verde') ? 'Fatura Verde' : id;

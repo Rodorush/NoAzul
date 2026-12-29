@@ -1,4 +1,5 @@
 import { type Dia, mesDe } from '../../regras/dias.ts';
+import type { Fechamento, FechamentoDoMes } from '../../regras/fechamentoDoMes.ts';
 import type { Categoria } from '../../regras/modelos.ts';
 import type { Grupo, ItemDoRelatorio, Relatorio, Soma } from '../../regras/relatorio.ts';
 import type { Nomes } from '../comum/opcoes.ts';
@@ -9,16 +10,66 @@ import { diaEMes, diaMesEAno, mesPorExtenso, reais } from '../formatos.ts';
 
 export type Lado = 'receitas' | 'despesas';
 
-export const TITULO: Record<Lado | 'sobra', string> = { receitas: 'Receitas', despesas: 'Despesas', sobra: 'Sobra' };
+export const TITULO: Record<Lado | 'resultado', string> = { receitas: 'Receitas', despesas: 'Despesas', resultado: 'Resultado' };
 
-export const SOBRE_O_SALDO =
+/** A pergunta que cada parte do relatório responde, embaixo do título dela. */
+export const PERGUNTA = {
+  fechamento: 'Quanto tínhamos, o que mudou e quanto fica no fim do mês?',
+  receitas: 'Quanto ganhamos neste mês?',
+  despesas: 'Quanto gastamos neste mês?',
+  resultado: 'Quanto ganhamos a mais do que gastamos neste mês?',
+  porDespesa: 'Em que gastamos?',
+  porReceita: 'De onde veio o dinheiro?',
+};
+
+const SOBRE_O_SALDO =
   'O real tem o que já aconteceu e o previsto de valor confirmado. O projetado tem também o que ainda pode mudar, como a conta de luz e a fatura sem o valor do banco.';
 
 export const SEM_SALDO = 'Sem conferência até o fim deste mês, não há saldo.';
 
+const SOBRE_O_CALCULADO =
+  'Sem conferência antes deste mês, o saldo inicial é calculado pelos lançamentos. O que faltou lançar até a primeira conferência está dentro dele.';
+
+const SOBRE_O_SEM_LANCAMENTO =
+  'Sem lançamento é a diferença entre os saldos conferidos e os lançamentos. Ela fica fora do resultado e diminui quando se lança o que falta, com data de até o dia dela no fluxo de caixa, ou se põe a conta no lançamento que está sem.';
+
+const SOBRE_O_FORA_DO_SALDO =
+  'Fora do saldo é o que se lançou sem conta, ou numa conta antes da primeira conferência dela. Depois de conferir todas as contas, o que se lança assim já entra no saldo.';
+
+/** Uma linha do quadro que vai do saldo inicial ao final, com o sinal do que ela faz no saldo. */
+export type LinhaDoFechamento = { nome: string; real: number; projetado: number };
+
+/** O caminho do saldo inicial ao final. O que pode não haver no mês, como a transferência, só entra quando há. */
+export function linhasDoFechamento({ real, projetado }: FechamentoDoMes): LinhaDoFechamento[] {
+  const opcionais = [
+    { nome: 'Transferências', real: real.transferenciasCentavos, projetado: projetado.transferenciasCentavos },
+    { nome: 'Primeira conferência', real: real.primeiraConferenciaCentavos, projetado: projetado.primeiraConferenciaCentavos },
+    { nome: 'Sem lançamento', real: real.semLancamentoCentavos, projetado: projetado.semLancamentoCentavos },
+    { nome: 'Fora do saldo', real: real.foraDoSaldoCentavos, projetado: projetado.foraDoSaldoCentavos },
+  ];
+  return [
+    { nome: 'Saldo inicial', real: real.inicialCentavos, projetado: projetado.inicialCentavos },
+    { nome: TITULO.receitas, real: real.receitasCentavos, projetado: projetado.receitasCentavos },
+    { nome: TITULO.despesas, real: 0 - real.despesasCentavos, projetado: 0 - projetado.despesasCentavos },
+    ...opcionais.filter((linha) => linha.real !== 0 || linha.projetado !== 0),
+    { nome: 'Saldo final', real: real.finalCentavos, projetado: projetado.finalCentavos },
+  ];
+}
+
+/** O que explica o quadro: as duas colunas e, quando há, o saldo inicial calculado, o que falta lançar e o que não conta. */
+export function notasDoFechamento({ real, projetado, calculado }: FechamentoDoMes): string[] {
+  const ha = (valor: (f: Fechamento) => number) => valor(real) !== 0 || valor(projetado) !== 0;
+  return [
+    SOBRE_O_SALDO,
+    ...(calculado ? [SOBRE_O_CALCULADO] : []),
+    ...(ha((f) => f.semLancamentoCentavos) ? [SOBRE_O_SEM_LANCAMENTO] : []),
+    ...(ha((f) => f.foraDoSaldoCentavos) ? [SOBRE_O_FORA_DO_SALDO] : []),
+  ];
+}
+
 export const SEM_NADA: Record<Lado, string> = {
-  receitas: 'Nenhuma receita neste mês nem nos 6 anteriores.',
-  despesas: 'Nenhuma despesa neste mês nem nos 6 anteriores.',
+  receitas: 'Nenhuma receita neste mês nem nos 12 anteriores.',
+  despesas: 'Nenhuma despesa neste mês nem nos 12 anteriores.',
 };
 
 /** O que há nas linhas que não são uma categoria. */
@@ -56,7 +107,7 @@ export function textoDaMedia({ mes, mesesDaMedia }: Relatorio, hoje: Dia): strin
         ? `A média é de 1 mês: ${mesPorExtenso(ultimo)}.`
         : `A média é de ${mesesDaMedia.length} meses: de ${mesPorExtenso(primeiro)} a ${mesPorExtenso(ultimo)}.`;
   const comACompra = `${daMedia} A compra no cartão conta no mês em que a fatura dela é paga.`;
-  return mes < mesDe(hoje) ? comACompra : `${comACompra} O previsto está na soma, com a estimativa das faturas abertas.`;
+  return mes < mesDe(hoje) ? comACompra : `${comACompra} O projetado e os valores por categoria somam também o que ainda pode mudar, com a estimativa das faturas abertas.`;
 }
 
 /** "média R$ 90,00", ou `null` quando nenhum mês conta nela. */
@@ -64,9 +115,9 @@ export function textoMedia(centavos: number | null): string | null {
   return centavos === null ? null : `média ${reais(centavos)}`;
 }
 
-/** "real R$ 90,00", sem o que ainda pode mudar, ou `null` quando ele é o próprio valor projetado. */
-export function textoReal({ valorCentavos, podeMudarCentavos }: Soma): string | null {
-  return podeMudarCentavos === 0 ? null : `real ${reais(valorCentavos - podeMudarCentavos)}`;
+/** "projetado R$ 90,00", com o que ainda pode mudar, ou `null` quando ele é o próprio valor real. */
+export function textoProjetado({ valorCentavos, podeMudarCentavos }: Soma): string | null {
+  return podeMudarCentavos === 0 ? null : `projetado ${reais(valorCentavos)}`;
 }
 
 /**

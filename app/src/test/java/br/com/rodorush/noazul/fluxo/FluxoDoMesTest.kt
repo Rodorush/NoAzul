@@ -8,7 +8,9 @@ import br.com.rodorush.noazul.lancamento.StatusLancamento
 import java.time.LocalDate
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FluxoDoMesTest {
@@ -42,7 +44,7 @@ class FluxoDoMesTest {
         FluxoDoMes.de(ancoras, lancamentos, contas, dezembro, conta)
 
     /** Cada linha como (dia, valor, saldo). */
-    private fun FluxoDoMes.resumo() = linhas.map { Triple(it.lancamento.data.dayOfMonth, it.valor, it.saldo) }
+    private fun FluxoDoMes.resumo() = linhas.map { Triple(it.data.dayOfMonth, it.valor, it.saldo) }
 
     @Test
     fun `o saldo parte do fim do mes anterior e anda linha a linha`() {
@@ -62,9 +64,10 @@ class FluxoDoMesTest {
     }
 
     @Test
-    fun `o realizado ate a ancora aparece com o valor e nao muda o saldo`() {
+    fun `sem conferencia antes do mes, o saldo anterior e calculado ate a primeira`() {
         val f = fluxo(listOf(Ancora(null, dia(14), 500_000)), listOf(realizado(dia(4), 300_000), realizado(dia(16), -10_000)))
-        assertEquals(500_000L, f.saldoAnterior)
+        assertEquals(200_000L, f.saldoAnterior)
+        assertTrue(f.calculado)
         assertEquals(listOf(Triple(4, 300_000L, 500_000L), Triple(16, -10_000L, 490_000L)), f.resumo())
     }
 
@@ -86,7 +89,7 @@ class FluxoDoMesTest {
         val projecao = SaldoProjetado.projetar(ancoras, lancamentos, contas, dia(1), dia(31))!!
         val f = fluxo(ancoras, lancamentos)
 
-        val ultimaDoDia = f.linhas.groupBy { it.lancamento.data }.mapValues { (_, linhas) -> linhas.last().saldo }
+        val ultimaDoDia = f.linhas.filter { it.data >= dia(14) }.groupBy { it.data }.mapValues { (_, linhas) -> linhas.last().saldo }
         for ((data, saldo) in ultimaDoDia) {
             assertEquals("dia $data", projecao.dias.single { it.data == data }.saldoCentavos, saldo)
         }
@@ -99,7 +102,7 @@ class FluxoDoMesTest {
         val segunda = previsto(dia(5), -100)
         val entrada = previsto(dia(5), 500)
         val f = fluxo(listOf(Ancora(null, dia(1), 100)), listOf(primeira, segunda, entrada))
-        assertEquals(listOf(entrada, primeira, segunda), f.linhas.map { it.lancamento })
+        assertEquals(listOf(entrada, primeira, segunda), f.lancamentos.map { it.lancamento })
         assertEquals(listOf(600L, 300L, 200L), f.linhas.map { it.saldo })
     }
 
@@ -119,7 +122,7 @@ class FluxoDoMesTest {
         assertEquals("corrente", corrente.conta)
         assertEquals(1_000L, corrente.saldoAnterior)
         assertEquals(listOf(Triple(5, -200L, 800L), Triple(9, 40L, 840L)), corrente.resumo())
-        assertEquals(Coluna.A_RECEBER, corrente.linhas.last().coluna)
+        assertEquals(Coluna.A_RECEBER, corrente.lancamentos.last().coluna)
 
         assertEquals(listOf(Triple(6, -50L, 250L), Triple(9, -40L, 210L)), fluxo(ancoras, lancamentos, conta = "carteira").resumo())
 
@@ -150,21 +153,24 @@ class FluxoDoMesTest {
     }
 
     @Test
-    fun `o mes parte das ancoras de ate o fim dele, como a aba da planilha com a sua conferencia`() {
+    fun `cada mes parte do saldo final do anterior, e a diferenca da conferencia e uma linha no dia dela`() {
         val novembro = YearMonth.of(2026, 11)
         val ancoras = listOf(Ancora(null, novembro.atDay(20), 1_000), Ancora(null, dia(17), 5_000))
         val lancamentos = listOf(realizado(novembro.atDay(10), -300), realizado(novembro.atDay(25), -200), realizado(dia(5), -100))
 
         val nov = FluxoDoMes.de(ancoras, lancamentos, contas, novembro)
-        assertEquals(1_000L, nov.saldoAnterior)
+        assertEquals(1_300L, nov.saldoAnterior)
         assertEquals(listOf(Triple(10, -300L, 1_000L), Triple(25, -200L, 800L)), nov.resumo())
-        assertEquals(5_000L, fluxo(ancoras, lancamentos).saldoAnterior)
+        val dez = fluxo(ancoras, lancamentos)
+        assertEquals(nov.saldoFinal, dez.saldoAnterior)
+        assertFalse(dez.calculado)
+        assertEquals(LinhaDoFluxo.DaConferencia(dia(17), 4_300, 5_000, primeira = false), dez.linhas.last())
         // Outubro acabou antes da primeira conferência.
         assertNull(FluxoDoMes.de(ancoras, lancamentos, contas, YearMonth.of(2026, 10)).saldoAnterior)
     }
 
     @Test
-    fun `o desde e o dia da ancora mais antiga que o mes usa`() {
+    fun `o desde e o dia da ancora mais antiga que o saldo do fim do mes anterior usa`() {
         val ancoras = listOf(
             Ancora("corrente", LocalDate.of(2026, 10, 15), 1),
             Ancora("corrente", LocalDate.of(2027, 1, 1), 2),
@@ -172,7 +178,8 @@ class FluxoDoMesTest {
             Ancora("reserva", LocalDate.of(2026, 9, 1), 4),
         )
         assertEquals(LocalDate.of(2026, 10, 15), FluxoDoMes.desde(ancoras, contas, dezembro))
-        assertEquals(dia(20), FluxoDoMes.desde(ancoras, contas, YearMonth.of(2027, 1)))
+        assertEquals(LocalDate.of(2026, 10, 15), FluxoDoMes.desde(ancoras, contas, YearMonth.of(2027, 1)))
+        assertEquals(dia(20), FluxoDoMes.desde(ancoras, contas, YearMonth.of(2027, 2)))
         assertNull(FluxoDoMes.desde(ancoras, contas, YearMonth.of(2026, 9)))
     }
 
@@ -186,13 +193,13 @@ class FluxoDoMesTest {
     @Test
     fun `a coluna segue o status e o sinal do valor mostrado`() {
         val l = previsto(dia(5), -100)
-        assertEquals(Coluna.A_PAGAR, LinhaDoFluxo(l, -100, null).coluna)
+        assertEquals(Coluna.A_PAGAR, LinhaDoFluxo.DoLancamento(l, -100, null).coluna)
         // A fatura que os estornos zeraram.
-        assertEquals(Coluna.A_PAGAR, LinhaDoFluxo(l, 0, null).coluna)
-        assertEquals(Coluna.A_RECEBER, LinhaDoFluxo(l, 100, null).coluna)
+        assertEquals(Coluna.A_PAGAR, LinhaDoFluxo.DoLancamento(l, 0, null).coluna)
+        assertEquals(Coluna.A_RECEBER, LinhaDoFluxo.DoLancamento(l, 100, null).coluna)
         val r = l.copy(status = StatusLancamento.REALIZADO)
-        assertEquals(Coluna.PAGO, LinhaDoFluxo(r, -100, null).coluna)
-        assertEquals(Coluna.RECEBIDO, LinhaDoFluxo(r, 100, null).coluna)
-        assertEquals(Coluna.ENTRE_CONTAS, LinhaDoFluxo(r, 100, null, entreContas = true).coluna)
+        assertEquals(Coluna.PAGO, LinhaDoFluxo.DoLancamento(r, -100, null).coluna)
+        assertEquals(Coluna.RECEBIDO, LinhaDoFluxo.DoLancamento(r, 100, null).coluna)
+        assertEquals(Coluna.ENTRE_CONTAS, LinhaDoFluxo.DoLancamento(r, 100, null, entreContas = true).coluna)
     }
 }

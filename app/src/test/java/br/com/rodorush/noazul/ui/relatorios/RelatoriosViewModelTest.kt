@@ -12,7 +12,6 @@ import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
-import br.com.rodorush.noazul.lancamento.SaldoDoMes
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RegraDoDia
@@ -94,13 +93,13 @@ class RelatoriosViewModelTest {
         observar()
         assertEquals(YearMonth.of(2027, 3), pronto().relatorio.mes)
         // No real ficam de fora a luz e a fatura sem o valor do banco, de R$ 50,00 em compras.
-        assertEquals(SaldoDoMes(850_000, 825_000), pronto().saldo)
+        assertEquals(850_000L to 825_000L, pronto().fechamento?.run { real.finalCentavos to projetado.finalCentavos })
         assertEquals(175_000L, pronto().relatorio.despesas.soma.valorCentavos)
         assertEquals(150_000L, pronto().relatorio.despesas.soma.realCentavos)
 
         viewModel.mesAnterior()
         assertEquals(YearMonth.of(2027, 2), pronto().relatorio.mes)
-        assertNull(pronto().saldo)
+        assertNull(pronto().fechamento)
         viewModel.proximoMes()
         viewModel.proximoMes()
         assertEquals(YearMonth.of(2027, 4), pronto().relatorio.mes)

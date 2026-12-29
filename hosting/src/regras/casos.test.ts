@@ -19,15 +19,16 @@ import { enesimoUtil, feriados, proximoUtil } from './diasUteis.ts';
 import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSinal } from './dinheiro.ts';
 import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
 import { aberta, type Fatura, faturasDe, porPagar } from './faturas.ts';
+import { type Fechamento, fechamentoDoMes } from './fechamentoDoMes.ts';
 import { desde, fluxoDoMes } from './fluxoDoMes.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
 import { avisoNoVermelho, type MenorSaldo } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from './modelos.ts';
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
-import { podeMudar, saldoDoMes } from './previsto.ts';
+import { podeMudar } from './previsto.ts';
 import { realizado } from './realizar.ts';
 import { aGerar, aoSalvar, dataEm, ocorrencia, validarRecorrencia } from './recorrencias.ts';
-import { type Bloco, type ItemDoRelatorio, relatorioDoMes, type Soma } from './relatorio.ts';
+import { type Bloco, type ItemDoRelatorio, realDe, relatorioDoMes, type Soma } from './relatorio.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
 import { lugarDe, nomeDoLugar, sugerida, sugestaoDe } from './sugestaoDeCategoria.ts';
 import { deEPara, transferencia } from './transferencia.ts';
@@ -216,10 +217,10 @@ function resultado(caso: Json, esperado: Json): Json {
       const achadas = baixas(casa.lancamentos);
       return Object.fromEntries(Object.keys(ids).map((id) => [id, baixa(achadas.get(id), naLista(id))]));
     },
-    saldoDoMes: (perguntas: { mes: Mes }[]) =>
+    fechamento: (perguntas: { mes: Mes }[]) =>
       perguntas.map(({ mes }) => {
-        const saldo = saldoDoMes({ faturas: noDia?.faturas ?? semProjecao, movimento }, mes);
-        return { mes, ...(saldo !== null && { real: saldo.realCentavos, projetado: saldo.projetadoCentavos }) };
+        const f = fechamentoDoMes({ faturas: noDia?.faturas ?? semProjecao, movimento }, mes);
+        return { mes, ...(f !== null && { ...(f.calculado && { calculado: true }), real: fechamento(f.real), projetado: fechamento(f.projetado) }) };
       }),
     relatorio: (perguntas: PerguntaDeRelatorio[]) => perguntas.map((p) => relatorio(casa, comHoje(), comHoje().hoje, p)),
     documento: (perguntas: { lancamento?: Json; compra?: Json }[]) =>
@@ -289,14 +290,27 @@ function resultado(caso: Json, esperado: Json): Json {
 }
 
 /** O que o caso confere do relatório: de cada bloco, só o que ele pede, com a `ordem` das linhas no lugar delas. */
-type PerguntaDeRelatorio = { mes: Mes; mesesDaMedia?: Mes[]; receitas?: Json; despesas?: Json; sobra?: Json };
+type PerguntaDeRelatorio = { mes: Mes; mesesDaMedia?: Mes[]; receitas?: Json; despesas?: Json; resultado?: Json };
 
-/** Em todo caso, a sobra e a parte real dela têm de bater com o fluxo de caixa, mês a mês. */
+const fechamento = (f: Fechamento) => Object.fromEntries(Object.entries(f).map(([campo, valor]) => [campo.replace('Centavos', ''), valor]));
+
+/** Em todo caso, o resultado e a parte real dele têm de bater com o fluxo de caixa, mês a mês, e os totais, com o fechamento. */
 function relatorio(casa: Casa, noDia: CasaNoDia, hoje: Dia, pergunta: PerguntaDeRelatorio) {
   const r = relatorioDoMes(casa, noDia.faturas, pergunta.mes, hoje);
-  expect(r.sobra.porMes, 'a sobra é a do fluxo de caixa').toEqual(r.meses.map((mes) => sobraDoFluxo(noDia, mes).projetada));
-  expect(r.sobra.valorCentavos - r.sobra.podeMudarCentavos, 'a sobra real é a do fluxo').toBe(sobraDoFluxo(noDia, r.mes).real);
-  const tudo = { ...r, receitas: bloco(r.receitas), despesas: bloco(r.despesas), sobra: soma(r.sobra) };
+  expect(r.resultado.porMes, 'o resultado é o do fluxo de caixa').toEqual(r.meses.map((mes) => resultadoDoFluxo(noDia, mes).projetada));
+  expect(realDe(r.resultado), 'o resultado real é o do fluxo').toBe(resultadoDoFluxo(noDia, r.mes).real);
+  const { receitas, despesas } = r;
+  const f = fechamentoDoMes(noDia, r.mes);
+  expect(f, 'a casa tem uma conferência do caixa todo antes de tudo').not.toBeNull();
+  const totais = (lado?: Fechamento) => [lado?.receitasCentavos, lado?.despesasCentavos, lado?.semLancamentoCentavos, lado?.foraDoSaldoCentavos];
+  expect(totais(f?.projetado), 'o fechamento tem os totais').toEqual([receitas.valorCentavos, despesas.valorCentavos, 0, 0]);
+  expect(totais(f?.real), 'o fechamento real tem os totais reais').toEqual([
+    realDe(receitas),
+    realDe(despesas),
+    0,
+    0,
+  ]);
+  const tudo = { ...r, receitas: bloco(r.receitas), despesas: bloco(r.despesas), resultado: soma(r.resultado) };
   return Object.fromEntries(
     Object.entries(pergunta).map(([parte, pedido]) => {
       const obtido = tudo[parte as keyof PerguntaDeRelatorio] as Json;
@@ -307,9 +321,9 @@ function relatorio(casa: Casa, noDia: CasaNoDia, hoje: Dia, pergunta: PerguntaDe
 }
 
 /** As entradas menos as saídas do fluxo de caixa do [mes], sem as transferências: com tudo, e só com o que já é certo. */
-function sobraDoFluxo({ faturas, movimento }: CasaNoDia, mes: Mes) {
-  const linhas = fluxoDoMes(movimento, mes).linhas.filter((l) => l.lancamento.natureza !== 'transferencia');
-  const certas = linhas.filter(({ lancamento: l }) => !podeMudar(l, faturas.find((f) => f.id === l.id)));
+function resultadoDoFluxo({ faturas, movimento }: CasaNoDia, mes: Mes) {
+  const linhas = fluxoDoMes(movimento, mes).linhas.filter((l) => l.lancamento !== null && l.lancamento.natureza !== 'transferencia');
+  const certas = linhas.filter(({ lancamento: l }) => l !== null && !podeMudar(l, faturas.find((f) => f.id === l.id)));
   return { projetada: somar(linhas.map((l) => l.valor)), real: somar(certas.map((l) => l.valor)) };
 }
 
@@ -456,7 +470,8 @@ function fluxo(movimento: Movimento, mes: Mes, conta: string | null) {
     ...(f.conta !== null && { conta: f.conta }),
     ...(inicio !== null && { desde: inicio }),
     ...(f.saldoAnterior !== null && { anterior: f.saldoAnterior }),
-    linhas: f.linhas.map((l) => [l.lancamento.id, l.valor, l.saldo, l.coluna]),
+    ...(f.calculado && { calculado: true }),
+    linhas: f.linhas.map((l) => [l.lancamento === null ? l.data : l.lancamento.id, l.valor, l.saldo, l.coluna]),
     ...(f.saldoFinal !== null && { final: f.saldoFinal }),
   };
 }

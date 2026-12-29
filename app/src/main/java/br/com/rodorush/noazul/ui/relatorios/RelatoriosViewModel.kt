@@ -12,10 +12,10 @@ import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.Faturas
 import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
 import br.com.rodorush.noazul.fluxo.AncoraRepository
+import br.com.rodorush.noazul.fluxo.FechamentoDoMes
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
-import br.com.rodorush.noazul.lancamento.SaldoDoMes
 import br.com.rodorush.noazul.recorrencia.GeracaoDoPrevisto
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
 import br.com.rodorush.noazul.relatorio.Relatorio
@@ -47,14 +47,14 @@ sealed interface EstadoRelatorios {
     /**
      * O relatório de um mês da casa [hid].
      *
-     * @property saldo o do fluxo de caixa no fim do mês, ou `null` sem nenhuma conferência até lá.
+     * @property fechamento do saldo inicial ao final do fluxo de caixa no mês, ou `null` sem nenhuma conferência até lá.
      * @property lancamentos os da casa, de qualquer data, como as [compras].
      * @property sugestao a categoria que o histórico da casa sugere para cada lugar.
      */
     data class Pronto(
         val hid: String,
         val relatorio: Relatorio,
-        val saldo: SaldoDoMes?,
+        val fechamento: FechamentoDoMes?,
         val cadastros: Cadastros,
         val lancamentos: List<Lancamento> = emptyList(),
         val compras: List<Compra> = emptyList(),
@@ -161,7 +161,7 @@ class RelatoriosViewModel(
                 EstadoRelatorios.Pronto(
                     hid = hid,
                     relatorio = Relatorio.de(lancamentos, faturas, c.categorias, c.contas, m, dia),
-                    saldo = SaldoDoMes.de(a, noSaldo, c.contas, faturas, m),
+                    fechamento = FechamentoDoMes.de(a, noSaldo, c.contas, faturas, m),
                     cadastros = c,
                     lancamentos = lancamentos,
                     compras = lista,

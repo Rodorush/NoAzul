@@ -210,6 +210,11 @@
     <string name="fluxo_fatura_a_pagar">%1$s %2$s · %3$s</string>
     <string name="fluxo_sem_conferencia">sem conferência</string>
     <string name="fluxo_saldo_anterior">Saldo anterior</string>
+    <string name="fluxo_saldo_calculado">calculado pelos lançamentos, sem conferência antes deste mês</string>
+    <string name="fluxo_sem_lancamento">Sem lançamento</string>
+    <string name="fluxo_sobre_o_sem_lancamento">diferença entre a conferência e os lançamentos</string>
+    <string name="fluxo_primeira_conferencia">Primeira conferência</string>
+    <string name="fluxo_sobre_a_primeira_conferencia">o que a conta já tinha, fora os lançamentos</string>
     <string name="fluxo_conta_sem_conferencia">Esta conta não tem saldo conferido até o fim deste mês.</string>
     <string name="fluxo_casa_sem_conferencia">Nenhum saldo conferido até o fim deste mês.</string>
     <!-- Se o valor do previsto é certo, depois de "a pagar" ou "a receber". -->
@@ -381,7 +386,20 @@
     <string name="caixa_de_entrada_aviso">Aviso do banco</string>
 
     <string name="relatorios_titulo">Relatórios</string>
-    <string name="relatorios_saldo">Saldo no fim do mês</string>
+    <string name="relatorios_como_fecha">Como o mês fecha</string>
+    <string name="relatorios_pergunta_do_fechamento">Quanto tínhamos, o que mudou e quanto fica no fim do mês?</string>
+    <string name="relatorios_pergunta_das_receitas">Quanto ganhamos neste mês?</string>
+    <string name="relatorios_pergunta_das_despesas">Quanto gastamos neste mês?</string>
+    <string name="relatorios_pergunta_do_resultado">Quanto ganhamos a mais do que gastamos neste mês?</string>
+    <string name="relatorios_pergunta_por_despesa">Em que gastamos?</string>
+    <string name="relatorios_pergunta_por_receita">De onde veio o dinheiro?</string>
+    <string name="relatorios_saldo_inicial">Saldo inicial</string>
+    <string name="relatorios_transferencias">Transferências</string>
+    <string name="relatorios_fora_do_saldo">Fora do saldo</string>
+    <string name="relatorios_saldo_final">Saldo final</string>
+    <string name="relatorios_sobre_o_calculado">Sem conferência antes deste mês, o saldo inicial é calculado pelos lançamentos. O que faltou lançar até a primeira conferência está dentro dele.</string>
+    <string name="relatorios_sobre_o_sem_lancamento">Sem lançamento é a diferença entre os saldos conferidos e os lançamentos. Ela fica fora do resultado e diminui quando se lança o que falta, com data de até o dia dela no fluxo de caixa, ou se põe a conta no lançamento que está sem.</string>
+    <string name="relatorios_sobre_o_fora_do_saldo">Fora do saldo é o que se lançou sem conta, ou numa conta antes da primeira conferência dela. Depois de conferir todas as contas, o que se lança assim já entra no saldo.</string>
     <string name="relatorios_real">Real</string>
     <string name="relatorios_projetado">Projetado</string>
     <string name="relatorios_sobre_o_saldo">O real tem o que já aconteceu e o previsto de valor confirmado. O projetado tem também o que ainda pode mudar, como a conta de luz e a fatura sem o valor do banco.</string>
@@ -389,26 +407,26 @@
     <string name="relatorios_no_mes">No mês</string>
     <string name="relatorios_receitas">Receitas</string>
     <string name="relatorios_despesas">Despesas</string>
-    <string name="relatorios_sobra">Sobra</string>
-    <!-- Embaixo do valor projetado, só quando os dois são diferentes. -->
-    <string name="relatorios_valor_real">real %1$s</string>
+    <string name="relatorios_resultado">Resultado</string>
+    <!-- Embaixo do valor real, só quando os dois são diferentes. -->
+    <string name="relatorios_valor_projetado">projetado %1$s</string>
     <string name="relatorios_media">média %1$s</string>
     <string name="relatorios_sem_media">Sem média ainda: ela precisa de um mês inteiro antes deste, e o primeiro mês da casa não conta.</string>
     <string name="relatorios_media_de_um_mes">A média é de 1 mês: %1$s.</string>
-    <!-- Com 2 a 6 meses, do primeiro ao último. -->
+    <!-- Com 2 a 12 meses, do primeiro ao último. -->
     <string name="relatorios_media_de_meses">A média é de %1$d meses: de %2$s a %3$s.</string>
-    <string name="relatorios_previsto_na_soma">O previsto está na soma, com a estimativa das faturas abertas.</string>
+    <string name="relatorios_previsto_na_soma">O projetado e os valores por categoria somam também o que ainda pode mudar, com a estimativa das faturas abertas.</string>
     <string name="relatorios_mes_da_compra">A compra no cartão conta no mês em que a fatura dela é paga.</string>
     <string name="relatorios_despesas_por_categoria">Despesas por categoria</string>
     <string name="relatorios_receitas_por_categoria">Receitas por categoria</string>
-    <string name="relatorios_sem_despesa">Nenhuma despesa neste mês nem nos 6 anteriores.</string>
-    <string name="relatorios_sem_receita">Nenhuma receita neste mês nem nos 6 anteriores.</string>
+    <string name="relatorios_sem_despesa">Nenhuma despesa neste mês nem nos 12 anteriores.</string>
+    <string name="relatorios_sem_receita">Nenhuma receita neste mês nem nos 12 anteriores.</string>
     <string name="relatorios_sem_categoria">Sem categoria</string>
     <string name="relatorios_sem_compra">Fatura sem compra lançada</string>
     <string name="relatorios_sobre_a_fatura">O que as faturas com o valor do banco cobraram além das compras lançadas: tarifa, juros ou compra que faltou lançar. Com o sinal de menos, o banco cobrou menos que as compras.</string>
     <string name="relatorios_estimativa">Estimativa das faturas abertas</string>
     <string name="relatorios_sobre_a_estimativa">O que as faturas abertas e as próximas ainda devem receber de compras até fechar, pela média por dia de cada cartão. A compra nova vai para a categoria dela, e a estimativa diminui.</string>
-    <string name="relatorios_nada">Nada aqui neste mês nem nos 6 anteriores.</string>
+    <string name="relatorios_nada">Nada aqui neste mês nem nos 12 anteriores.</string>
     <string name="relatorios_mes_a_mes">Mês a mês</string>
     <string name="relatorios_fora_da_media">fora da média</string>
     <!-- "Em março de 2027, R$ 180,00 ainda pode mudar." -->
