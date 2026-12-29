@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,10 +50,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,6 +73,7 @@ import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.fluxo.LinhaDoFluxo
 import br.com.rodorush.noazul.fluxo.MenorSaldo
+import br.com.rodorush.noazul.fluxo.SaldoNoFim
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
@@ -93,11 +93,12 @@ import br.com.rodorush.noazul.ui.comum.FORMATO_DIA
 import br.com.rodorush.noazul.ui.comum.FaixaSugestoes
 import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
 import br.com.rodorush.noazul.ui.comum.Mensagem
-import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_ACEITAR_TODAS
+import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_A_FAIXA
 import br.com.rodorush.noazul.ui.comum.SeletorMes
 import br.com.rodorush.noazul.ui.comum.comSinal
 import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
+import br.com.rodorush.noazul.ui.comum.mesCurto
 import br.com.rodorush.noazul.ui.comum.textoNoCampo
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import br.com.rodorush.noazul.ui.theme.corDoPrevisto
@@ -170,7 +171,7 @@ fun LancamentosRota(
  * cartão, que soma as compras do ciclo. Tocar na fatura mostra as compras e deixa pôr o valor do banco.
  *
  * A linha sem categoria, de um lugar que já teve uma, mostra a que o app sugere, num botão que a aceita.
- * Com duas ou mais, o topo da lista aceita todas de uma vez. A linha do aviso do banco perto de um previsto parecido
+ * Com duas ou mais, o topo da lista abre a janela que as mostra e aceita as marcadas. A linha do aviso do banco perto de um previsto parecido
  * mostra o botão que dá baixa nele.
  *
  * Os nomes seguem "Lancamentos" porque a tela nasceu como a lista de lançamentos do mês.
@@ -280,10 +281,9 @@ fun LancamentosScreen(
                 is EstadoLancamentos.Pronto -> {
                     val topo: @Composable () -> Unit = {
                         FaixaContas(
-                            estado.conferencia,
+                            estado,
                             Faturas.porPagar(estado.faturas, estado.cadastros.contas, hoje),
-                            nomesDasContas(estado.cadastros.contas),
-                            estado.fluxo.conta,
+                            hoje,
                             onEscolherConta,
                             onFatura = { faturaAberta = it },
                         )
@@ -293,7 +293,7 @@ fun LancamentosScreen(
                             onConferir = { conferindo = estado.fluxo.conta.orEmpty() },
                         )
                         if (estado.pendentes > 0) FaixaCaixaDeEntrada(estado.pendentes, onCaixaDeEntrada)
-                        estado.menorSaldo?.let { FaixaMenorSaldo(it, hoje, estado.conferencia.total, onAbrirNoDia) }
+                        estado.menorSaldo?.let { FaixaMenorSaldo(it, hoje, estado.conferencia, onAbrirNoDia) }
                         SeletorMes(estado.mes, onMesAnterior, onProximoMes)
                     }
                     // Com o celular deitado, o topo fixo não deixaria lugar para a lista: ele rola junto com ela.
@@ -391,8 +391,11 @@ fun LancamentosScreen(
         pronto.faturas.firstOrNull { it.id == idFatura }?.let {
             DialogoFatura(
                 fatura = it,
+                vizinhas = Faturas.vizinhas(pronto.faturas, it),
+                uso = Faturas.usoDoLimite(it.cartao, pronto.faturas, hoje),
                 cadastros = pronto.cadastros,
                 hoje = hoje,
+                onTrocar = { outra -> faturaAberta = outra.id },
                 onSalvar = onSalvarFatura,
                 onVoltarAsCompras = onVoltarAsCompras,
                 onAbrirCompra = { compra -> compraAberta = compra },
@@ -429,67 +432,93 @@ private fun novoEm(mes: YearMonth, hoje: LocalDate): LocalDate =
     if (YearMonth.from(hoje) == mes) hoje else mes.atDay(1)
 
 /**
- * "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o que o app espera no banco
- * hoje, o mesmo número da conferência. A [escolhida] é a que a lista mostra, ou `null` no total. Depois das contas, uma
- * entrada por fatura a pagar, com o gasto até agora, que a abre.
+ * "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o que o app espera no banco hoje, o mesmo
+ * número da conferência, e o saldo no fim do mês à vista. A escolhida é a que a lista mostra. Depois das contas, uma
+ * entrada por fatura a pagar, que a abre, com o gasto até agora e quanto ela deve somar no fechamento.
  *
  * @param faturas as que ainda não foram pagas, de todos os cartões.
- * @param nomes o de cada conta da casa, pelo id.
  */
 @Composable
 private fun FaixaContas(
-    conferencia: Conferencia,
+    pronto: EstadoLancamentos.Pronto,
     faturas: List<Fatura>,
-    nomes: Map<String, String>,
-    escolhida: String?,
+    hoje: LocalDate,
     onEscolher: (String?) -> Unit,
     onFatura: (String) -> Unit,
 ) {
+    val nomes = nomesDasContas(pronto.cadastros.contas)
+    val escolhida = pronto.fluxo.conta
+    val conta: @Composable (String?, String, Long?) -> Unit = { id, nome, saldo ->
+        FilterChip(
+            selected = escolhida == id,
+            onClick = { onEscolher(id) },
+            label = { NomeEValores(nome, saldo?.let { daConta(it, pronto.noFim[id], pronto.mes, hoje) }.orEmpty()) },
+        )
+    }
     LazyRow(
         Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item {
-            FilterChip(
-                selected = escolhida == null,
-                onClick = { onEscolher(null) },
-                label = { NomeESaldo(stringResource(R.string.fluxo_todas), conferencia.total) },
-            )
-        }
-        items(conferencia.contas, key = { it.conta.id }) { c ->
-            FilterChip(
-                selected = escolhida == c.conta.id,
-                onClick = { onEscolher(c.conta.id) },
-                label = { NomeESaldo(nomes.getValue(c.conta.id), c.esperadoNoBanco) },
-            )
+        item { conta(null, stringResource(R.string.fluxo_todas), pronto.conferencia.total) }
+        items(pronto.conferencia.contas, key = { it.conta.id }) { c ->
+            conta(c.conta.id, nomes.getValue(c.conta.id), c.esperadoNoBanco)
         }
         items(faturas, key = { it.id }) { f ->
-            val (dia, valor) = f.lancamento.data.format(FORMATO_DIA) to Dinheiro.formatar(-f.lancamento.valorCentavos)
-            AssistChip(
-                onClick = { onFatura(f.id) },
-                label = { Text(stringResource(R.string.fluxo_fatura_a_pagar, f.lancamento.descricao, dia, valor)) },
-            )
+            val nome = stringResource(R.string.fluxo_fatura_a_pagar, f.lancamento.descricao, f.lancamento.data.format(FORMATO_DIA))
+            AssistChip(onClick = { onFatura(f.id) }, label = { NomeEValores(nome, daFatura(f, hoje)) })
         }
     }
 }
 
-/** O [nome] e o saldo na cor dele, ou "sem conferência", com o [saldo] em `null`. */
+/** O valor de agora ou o projetado de uma conta ou de uma fatura, com o que ele é. */
+private data class ValorNoTopo(val rotulo: String, val centavos: Long, val cor: Color)
+
+/** O [saldo] de hoje e o do fim do [mes], que falta no mês de antes da primeira conferência. */
 @Composable
-private fun NomeESaldo(nome: String, saldo: Long?) {
-    val semConferencia = stringResource(R.string.fluxo_sem_conferencia)
-    val cor = saldo?.let { corDoSaldo(it) } ?: Color.Unspecified
-    Text(
-        buildAnnotatedString {
-            append("$nome · ")
-            withStyle(SpanStyle(color = cor)) { append(saldo?.let(Dinheiro::formatar) ?: semConferencia) }
-        },
+private fun daConta(saldo: Long, noFim: SaldoNoFim?, mes: YearMonth, hoje: LocalDate): List<ValorNoTopo> = listOfNotNull(
+    ValorNoTopo(stringResource(R.string.fluxo_hoje), saldo, corDoSaldo(saldo, projecao = false)),
+    noFim?.let {
+        val rotulo = stringResource(R.string.fluxo_fim_do_mes, mesCurto(mes))
+        ValorNoTopo(rotulo, it.saldoCentavos, corDoSaldo(it.saldoCentavos, it.ehProjecao(hoje)))
+    },
+)
+
+/** A despesa vem sem o sinal, e é ele que dá a cor. */
+@Composable
+private fun daFatura(fatura: Fatura, hoje: LocalDate): List<ValorNoTopo> {
+    val gasto = fatura.lancamento.valorCentavos
+    // Na que ainda soma as compras, o valor é o gasto até agora. Nas outras, o que falta pagar.
+    val rotulo = if (fatura.gravada == null && fatura.aberta(hoje)) R.string.fluxo_ate_agora else R.string.fluxo_a_pagar
+    return listOfNotNull(
+        ValorNoTopo(stringResource(rotulo), -gasto, corDoSaldo(gasto, projecao = false)),
+        fatura.projecao?.let { ValorNoTopo(stringResource(R.string.fluxo_ao_fechar), -it.valorCentavos, corDoSaldo(it.valorCentavos, projecao = true)) },
     )
 }
 
+/** O [nome] e, embaixo, cada valor na cor dele, ou "sem conferência", sem nenhum. */
+@Composable
+private fun NomeEValores(nome: String, valores: List<ValorNoTopo>) {
+    Column(
+        Modifier
+            .width(IntrinsicSize.Max)
+            .padding(vertical = 6.dp),
+    ) {
+        Text(nome)
+        if (valores.isEmpty()) Text(stringResource(R.string.fluxo_sem_conferencia), style = MaterialTheme.typography.bodySmall)
+        for ((rotulo, centavos, cor) in valores) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(rotulo, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                Text(Dinheiro.formatar(centavos), color = cor, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
 /**
- * O dia da última conferência da conta [escolhida], com o botão que confere só ela. No total, com a
- * [escolhida] em `null`, o dia da conferência mais antiga entre as contas, e o botão confere todas.
+ * O dia da última conferência da conta [escolhida] e quanto se pode gastar nela com o cheque especial, com o botão que
+ * confere só ela. No total, com a [escolhida] em `null`, o dia da conferência mais antiga entre as contas, e o botão
+ * confere todas.
  */
 @Composable
 private fun FaixaConferencia(conferencia: Conferencia, escolhida: String?, onConferir: () -> Unit) {
@@ -501,7 +530,12 @@ private fun FaixaConferencia(conferencia: Conferencia, escolhida: String?, onCon
             .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        // A folga é para as três linhas da conta com cheque especial não encostarem nos cartões.
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(vertical = 8.dp),
+        ) {
             if (dia == null) {
                 Text(
                     stringResource(if (conta != null) R.string.conferencia_nenhuma_na_conta else R.string.conferencia_nenhuma),
@@ -525,20 +559,32 @@ private fun FaixaConferencia(conferencia: Conferencia, escolhida: String?, onCon
                     )
                 }
             }
+            conta?.conta?.chequeEspecialCentavos?.let {
+                val limite = stringResource(R.string.fluxo_cheque_especial, Dinheiro.formatar(it))
+                val disponivel = conta.disponivel?.let { sobra -> stringResource(R.string.fluxo_disponivel, Dinheiro.formatar(sobra)) }
+                Text(
+                    listOfNotNull(limite, disponivel).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         TextButton(onClick = onConferir) { Text(stringResource(R.string.conferencia_conferir)) }
     }
 }
 
 /**
- * O menor saldo do total até o fim do mês seguinte, onde o casal lê antes de percorrer a lista: em vermelho
- * quando ele fica negativo. Aparece igual com uma conta escolhida.
+ * O menor saldo do total até o fim do mês seguinte, onde o casal lê antes de percorrer a lista: em vermelho quando o do
+ * banco já é negativo, e em laranja quando ele ainda vai ficar, com o que passa do cheque especial das contas. Aparece
+ * igual com uma conta escolhida.
  *
- * @param noBanco o que o app espera no banco hoje no total.
+ * @param conferencia de onde saem o que o app espera no banco hoje e o cheque especial das contas.
  * @param onAbrir abre o total no mês do dia do menor saldo.
  */
 @Composable
-private fun FaixaMenorSaldo(menor: MenorSaldo, hoje: LocalDate, noBanco: Long?, onAbrir: (LocalDate) -> Unit) {
+private fun FaixaMenorSaldo(menor: MenorSaldo, hoje: LocalDate, conferencia: Conferencia, onAbrir: (LocalDate) -> Unit) {
+    val noBanco = conferencia.total
+    val texto = textoDoMenorSaldo(menor, hoje, noBanco)
     Row(
         Modifier
             .fillMaxWidth()
@@ -548,10 +594,18 @@ private fun FaixaMenorSaldo(menor: MenorSaldo, hoje: LocalDate, noBanco: Long?, 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            textoDoMenorSaldo(menor, hoje, noBanco),
+            when (val fora = menor.foraDoChequeEspecial(hoje, noBanco, conferencia.chequeEspecial)) {
+                null -> texto
+                0L -> stringResource(R.string.menor_saldo_cabe_no_cheque, texto)
+                else -> stringResource(R.string.menor_saldo_passa_do_cheque, texto, Dinheiro.formatar(fora))
+            },
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium,
-            color = if (menor.primeiroNegativo != null) corDoSaldo(menor.menor.saldoCentavos) else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = when (menor.aviso(hoje, noBanco)) {
+                null -> MaterialTheme.colorScheme.onSurfaceVariant
+                AvisoNoVermelho.JA_ESTA, AvisoNoVermelho.JA_ESTA_E_PIORA -> corDoSaldo(menor.menor.saldoCentavos, projecao = false)
+                else -> corDoSaldo(menor.menor.saldoCentavos, projecao = true)
+            },
         )
         // Só o sinal de que a linha se toca: o texto dela já diz o dia.
         Icon(painterResource(R.drawable.ic_proximo), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -696,7 +750,6 @@ private fun ListaLancamentos(
     onAceitarSugestoes: (List<Lancamento>) -> Unit,
 ) {
     val fluxo = pronto.fluxo
-    val comSugestao = fluxo.lancamentos.map { it.lancamento }.filter { pronto.sugestao.para(it) != null }
     val faturas = pronto.faturas.associateBy { it.id }
     val planilha = stringResource(R.string.lancamentos_planilha)
     val recorrente = stringResource(R.string.lancamentos_recorrente)
@@ -707,6 +760,12 @@ private fun ListaLancamentos(
     val desconhecido = stringResource(R.string.lancamentos_desconhecido)
     val dePara = stringResource(R.string.lancamentos_de_para)
     val nomes = nomesDasCategorias(pronto.cadastros.categorias)
+    val sugestoes = fluxo.lancamentos.mapNotNull { linha ->
+        val l = linha.lancamento
+        val categoria = pronto.sugestao.para(l) ?: return@mapNotNull null
+        nomes[categoria]?.let { SugestaoNaLista(l.id, l.data, l.descricao, linha.valor, categoria, it) }
+    }
+    var vendoSugestoes by rememberSaveable { mutableStateOf(false) }
     val contas = nomesDasContas(pronto.cadastros.contas)
     val nomeDaConta = { id: String? -> if (id == null) semConta else contas[id] ?: desconhecido }
     val toque = LocalToqueDuplo.current
@@ -715,12 +774,10 @@ private fun ListaLancamentos(
     // A margem de baixo deixa o último item livre do botão de adicionar.
     LazyColumn(Modifier.fillMaxSize(), rolagem, contentPadding = PaddingValues(bottom = 88.dp)) {
         topo?.let { item { Column { it() } } }
-        if (comSugestao.size >= SUGESTOES_PARA_ACEITAR_TODAS) {
-            item {
-                FaixaSugestoes(comSugestao.size, Modifier.padding(start = 16.dp, end = 8.dp)) { onAceitarSugestoes(comSugestao) }
-            }
+        if (sugestoes.size >= SUGESTOES_PARA_A_FAIXA) {
+            item { FaixaSugestoes(sugestoes.size, PaddingValues(horizontal = 16.dp)) { vendoSugestoes = true } }
         }
-        item { SaldoAnterior(fluxo) }
+        item { SaldoAnterior(fluxo, hoje) }
         if (fluxo.linhas.isEmpty()) {
             item {
                 Text(
@@ -775,7 +832,8 @@ private fun ListaLancamentos(
                             val cor = if (linha.entreContas) Color.Unspecified else corDoValor(linha.valor)
                             Text(Dinheiro.formatar(linha.valor), style = MaterialTheme.typography.bodyLarge, color = cor)
                             linha.saldo?.let {
-                                Text(Dinheiro.formatar(it), style = MaterialTheme.typography.bodySmall, color = corDoSaldo(it))
+                                val cor = corDoSaldo(it, projecao = linha.temPrevisto)
+                                Text(Dinheiro.formatar(it), style = MaterialTheme.typography.bodySmall, color = cor)
                             }
                         }
                         // À esquerda do ✓, que assim não sai do lugar quando este some.
@@ -814,6 +872,13 @@ private fun ListaLancamentos(
             )
         }
     }
+    if (vendoSugestoes) {
+        DialogoSugestoes(
+            sugestoes,
+            onAceitar = { ids -> onAceitarSugestoes(fluxo.lancamentos.map { it.lancamento }.filter { it.id in ids }) },
+            onFechar = { vendoSugestoes = false },
+        )
+    }
 }
 
 private fun chave(linha: LinhaDoFluxo): String = when (linha) {
@@ -831,7 +896,8 @@ private fun DaConferencia(linha: LinhaDoFluxo.DaConferencia) {
         trailingContent = {
             Column(horizontalAlignment = Alignment.End) {
                 Text(Dinheiro.formatar(linha.valor), style = MaterialTheme.typography.bodyLarge, color = corDoValor(linha.valor))
-                Text(Dinheiro.formatar(linha.saldo), style = MaterialTheme.typography.bodySmall, color = corDoSaldo(linha.saldo))
+                val cor = corDoSaldo(linha.saldo, projecao = linha.temPrevisto)
+                Text(Dinheiro.formatar(linha.saldo), style = MaterialTheme.typography.bodySmall, color = cor)
             }
         },
     )
@@ -858,8 +924,8 @@ private fun textoProjetada(fatura: Fatura): String =
  * calculado e, sem âncora, o que falta conferir.
  */
 @Composable
-private fun SaldoAnterior(fluxo: FluxoDoMes) {
-    val saldo = fluxo.saldoAnterior
+private fun SaldoAnterior(fluxo: FluxoDoMes, hoje: LocalDate) {
+    val saldo = fluxo.anterior
     val nota = when {
         fluxo.calculado -> R.string.fluxo_saldo_calculado
         saldo != null -> null
@@ -869,7 +935,12 @@ private fun SaldoAnterior(fluxo: FluxoDoMes) {
     ListItem(
         headlineContent = { Text(stringResource(R.string.fluxo_saldo_anterior)) },
         supportingContent = nota?.let { { Text(stringResource(it)) } },
-        trailingContent = saldo?.let { { Text(Dinheiro.formatar(it), style = MaterialTheme.typography.bodyLarge, color = corDoSaldo(it)) } },
+        trailingContent = saldo?.let {
+            {
+                val cor = corDoSaldo(it.saldoCentavos, it.ehProjecao(hoje))
+                Text(Dinheiro.formatar(it.saldoCentavos), style = MaterialTheme.typography.bodyLarge, color = cor)
+            }
+        },
     )
 }
 

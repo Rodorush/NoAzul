@@ -68,8 +68,10 @@
     <string name="cadastros_conta_no_fluxo">no fluxo de caixa</string>
     <string name="cadastros_conta_sub">Subconta de %1$s</string>
     <string name="cadastros_conta_saldo">saldo de %1$s</string>
+    <string name="cadastros_conta_cheque_especial">cheque especial de %1$s</string>
     <string name="cadastros_cartao_detalhe">%1$s · fecha dia %2$d, vence dia %3$d · débito em %4$s</string>
     <string name="cadastros_cartao_finais">finais %1$s</string>
+    <string name="cadastros_cartao_limite">limite de %1$s</string>
     <string name="cadastros_categoria_primeiro_nivel">Categoria</string>
     <string name="cadastros_categoria_sub">Subcategoria de %1$s</string>
     <string name="cadastros_desconhecido">(não encontrado)</string>
@@ -90,6 +92,10 @@
     <string name="cadastros_subconta_dica">A conta corrente em que ela fica, como a caixinha dentro da conta do banco. O saldo continua à parte.</string>
     <string name="cadastros_cashback">Recebe o cashback</string>
     <string name="cadastros_cashback_dica">O cashback que o banco avisa entra nesta subconta, e não na conta corrente.</string>
+    <string name="cadastros_cheque_especial">Cheque especial (opcional)</string>
+    <string name="cadastros_cheque_especial_dica">Até quanto o banco cobre a conta negativa. É crédito, e não entra no saldo.</string>
+    <string name="cadastros_limite">Limite do cartão (opcional)</string>
+    <string name="cadastros_limite_dica">O limite total que o banco dá. A fatura diz quanto dele já foi usado e quanto resta.</string>
     <string name="cadastros_saldo">Saldo pelo app: %1$s</string>
     <string name="cadastros_conferir_saldo">Conferir saldo</string>
     <string name="cadastros_fluxo_de_caixa">Fluxo de caixa</string>
@@ -126,6 +132,9 @@
     <string name="cadastros_erro_mae">Escolha uma categoria de primeiro nível.</string>
     <string name="cadastros_erro_subconta">A subconta é um investimento dentro de uma conta corrente.</string>
     <string name="cadastros_erro_cashback">Outra subconta desta conta já recebe o cashback.</string>
+    <string name="cadastros_erro_cheque_especial">O cheque especial é maior que zero e só da conta corrente.</string>
+    <string name="cadastros_erro_limite_do_cartao">O limite do cartão é maior que zero.</string>
+    <string name="cadastros_erro_limite">Um valor maior que zero, como 1.234,56. Vazio é sem limite.</string>
     <string name="cadastros_erro_tipo">O tipo da conta não muda depois de criada.</string>
     <string name="cadastros_erro_nivel">A categoria não muda de nível depois de criada.</string>
     <string name="cadastros_erro_indisponivel">Os cadastros ainda não carregaram.</string>
@@ -185,7 +194,13 @@
         <item quantity="one">%d categoria sugerida</item>
         <item quantity="other">%d categorias sugeridas</item>
     </plurals>
-    <string name="sugestao_aceitar_todas">Aceitar todas</string>
+    <!-- A janela que a faixa abre, com uma caixa de marcar por sugestão. -->
+    <string name="sugestoes_titulo">Categorias sugeridas</string>
+    <string name="sugestoes_instrucao">Desmarque a que não serve. Ela continua sem categoria.</string>
+    <string name="sugestoes_nenhuma">Nenhuma categoria sugerida agora.</string>
+    <!-- O dia e a categoria. -->
+    <string name="sugestoes_detalhe">%1$s · %2$s</string>
+    <string name="sugestoes_aceitar">Aceitar selecionadas (%1$d)</string>
     <!-- O previsto e o dia dele. -->
     <string name="confirmar_mudou">Este previsto já foi pago, mudou ou foi apagado em outro aparelho. Nada foi salvo.</string>
     <string name="confirmar_sem_conexao">Sem conexão, o valor não foi confirmado. Confirmar precisa de rede, para não mexer no que já foi pago.</string>
@@ -211,7 +226,13 @@
     <string name="lancamentos_falha_ao_conferir">O servidor recusou o saldo conferido.</string>
 
     <string name="fluxo_todas">Todas</string>
-    <string name="fluxo_fatura_a_pagar">%1$s %2$s · %3$s</string>
+    <string name="fluxo_hoje">hoje</string>
+    <string name="fluxo_fim_do_mes">fim de %1$s</string>
+    <string name="fluxo_ate_agora">até agora</string>
+    <string name="fluxo_ao_fechar">ao fechar</string>
+    <string name="fluxo_fatura_a_pagar">%1$s %2$s</string>
+    <string name="fluxo_cheque_especial">Cheque especial de %1$s</string>
+    <string name="fluxo_disponivel">disponível %1$s</string>
     <string name="fluxo_sem_conferencia">sem conferência</string>
     <string name="fluxo_saldo_anterior">Saldo anterior</string>
     <string name="fluxo_saldo_calculado">calculado pelos lançamentos, sem conferência antes deste mês</string>
@@ -236,6 +257,10 @@
     <string name="fluxo_fatura_projetada">projetada, com %1$s em compras</string>
     <string name="fluxo_fatura_projetada_sem_compras">projetada, ainda sem compras</string>
 
+    <string name="faturas_anterior">Fatura anterior</string>
+    <string name="faturas_proxima">Próxima fatura</string>
+    <string name="faturas_por_salvar">Salve ou cancele a mudança para ir a outra fatura.</string>
+    <string name="faturas_limite">Limite de %1$s · usado %2$s · disponível %3$s</string>
     <string name="faturas_datas">%1$s · vence em %2$s · debitada em %3$s</string>
     <string name="faturas_valor_dica">A soma das compras. Troque pelo valor do banco quando ele for diferente.</string>
     <plurals name="faturas_projetada">
@@ -269,6 +294,9 @@
     <string name="menor_saldo_fica">O fluxo de caixa fica em %1$s %2$s</string>
     <string name="menor_saldo_entra_e_piora">O fluxo de caixa entra no vermelho %1$s e chega a %2$s %3$s</string>
     <string name="menor_saldo_ja_no_vermelho">O fluxo de caixa já está no vermelho e chega a %1$s %2$s</string>
+    <!-- O aviso do saldo no vermelho e o cheque especial das contas. -->
+    <string name="menor_saldo_cabe_no_cheque">%1$s. Cabe no cheque especial</string>
+    <string name="menor_saldo_passa_do_cheque">%1$s. Passa do cheque especial em %2$s</string>
     <string name="menor_saldo_no_azul">Não fica no vermelho até %1$s. Menor saldo: %2$s %3$s</string>
 
     <string name="conferencia_nenhuma">Nenhum saldo conferido</string>

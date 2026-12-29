@@ -4,6 +4,8 @@ import { FUSO } from '../regras/pendente.ts';
 const REAIS = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const MES = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
+const MES_CURTO = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' });
+
 const DIA_E_HORA = new Intl.DateTimeFormat('pt-BR', {
   timeZone: FUSO,
   day: '2-digit',
@@ -19,9 +21,13 @@ export function reais(centavos: number): string {
   return REAIS.format(`${sinal}${digitos.slice(0, -2)}.${digitos.slice(-2)}` as `${number}`);
 }
 
-/** A classe da cor de um saldo: azul no positivo e vermelho no negativo. O zero fica na cor do texto em volta. */
-export function corDoSaldo(centavos: number): string | undefined {
-  return centavos > 0 ? 'noAzul' : corDoValor(centavos);
+/**
+ * A classe da cor de um saldo: verde ou vermelho no real, e azul ou laranja na [projecao]. O zero fica na cor do texto
+ * em volta.
+ */
+export function corDoSaldo(centavos: number, projecao: boolean): string | undefined {
+  if (!projecao || centavos === 0) return corDoValor(centavos);
+  return centavos > 0 ? 'noAzul' : 'noLaranja';
 }
 
 /** A classe da cor do valor de um lançamento: verde no que entra e vermelho no que sai. */
@@ -43,6 +49,11 @@ export function diaMesEAno(dia: Dia): string {
 /** "05/12 17:21", em Brasília, para o [instante] em milissegundos. */
 export function diaEHora(instante: number): string {
   return DIA_E_HORA.format(instante).replace(',', '');
+}
+
+/** "dez". */
+export function mesCurto(mes: Mes): string {
+  return MES_CURTO.format(new Date(`${mes}-01T00:00:00Z`)).replace('.', '');
 }
 
 /** "dezembro de 2026". */

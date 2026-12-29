@@ -57,6 +57,8 @@ export type Cadastros = Pick<Casa, Cadastro['parte']>;
  * - `subcontaInvalida`: a subconta não é um investimento, ou a mãe dela não é uma conta corrente. É também o erro de quem
  *   recebe o cashback sem ser subconta.
  * - `cashbackRepetido`: outra subconta ativa da mesma mãe já recebe o cashback, e o aviso não saberia em qual cair.
+ * - `chequeEspecialInvalido`: o cheque especial não é maior que zero, ou a conta não é corrente.
+ * - `limiteInvalido`: o limite do cartão não é maior que zero.
  */
 export type ErroDoCadastro =
   | 'nomeVazio'
@@ -71,6 +73,8 @@ export type ErroDoCadastro =
   | 'maeInvalida'
   | 'subcontaInvalida'
   | 'cashbackRepetido'
+  | 'chequeEspecialInvalido'
+  | 'limiteInvalido'
   | 'tipoImutavel'
   | 'nivelImutavel';
 
@@ -148,6 +152,8 @@ function erroDaConta(conta: Conta, base: Cadastros): ErroDoCadastro | null {
   if ((conta.mae !== null || conta.recebeCashback) && !subcontaValida(conta, base)) return 'subcontaInvalida';
   const recebe = (c: Conta) => c.recebeCashback && !c.arquivada && c.mae === conta.mae;
   if (recebe(conta) && base.contas.some((outra) => outra.id !== conta.id && recebe(outra))) return 'cashbackRepetido';
+  const { chequeEspecialCentavos } = conta;
+  if (chequeEspecialCentavos !== null && (chequeEspecialCentavos <= 0 || conta.tipo !== 'caixa')) return 'chequeEspecialInvalido';
   if (!conta.fluxoDeCaixa && base.cartoes.some((k) => !k.arquivada && k.contaDebito === conta.id)) return 'contaDebitaCartao';
   return null;
 }
@@ -165,7 +171,8 @@ function erroDoCartao(cartao: Cartao, base: Cadastros): ErroDoCadastro | null {
   if (finais.length > FINAIS_MAX || !finais.every(ehFinal) || new Set(finais).size !== finais.length) return 'finaisInvalidos';
   const repete = (outro: Cartao) =>
     outro.id !== cartao.id && !outro.arquivada && outro.banco === cartao.banco && outro.finais.some((final) => finais.includes(final));
-  return !cartao.arquivada && base.cartoes.some(repete) ? 'finalRepetido' : null;
+  if (!cartao.arquivada && base.cartoes.some(repete)) return 'finalRepetido';
+  return cartao.limiteCentavos !== null && cartao.limiteCentavos <= 0 ? 'limiteInvalido' : null;
 }
 
 function erroDaCategoria(categoria: Categoria, base: Cadastros): ErroDoCadastro | null {

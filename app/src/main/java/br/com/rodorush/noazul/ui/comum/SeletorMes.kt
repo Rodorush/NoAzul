@@ -22,17 +22,44 @@ import java.util.Locale
 /** "março de 2027". */
 internal val FORMATO_MES: DateTimeFormatter = DateTimeFormatter.ofPattern("LLLL 'de' yyyy", Locale.forLanguageTag("pt-BR"))
 
+private val FORMATO_MES_CURTO: DateTimeFormatter = DateTimeFormatter.ofPattern("LLL", Locale.forLanguageTag("pt-BR"))
+
+/** "dez". */
+internal fun mesCurto(mes: YearMonth): String = mes.format(FORMATO_MES_CURTO).removeSuffix(".")
+
 /** O mês à vista, entre as setas que levam ao anterior e ao seguinte. */
 @Composable
 internal fun SeletorMes(mes: YearMonth, onMesAnterior: () -> Unit, onProximoMes: () -> Unit) {
+    MesEntreSetas(
+        mes,
+        stringResource(R.string.lancamentos_mes_anterior),
+        stringResource(R.string.lancamentos_proximo_mes),
+        onMesAnterior,
+        onProximoMes,
+        Modifier.padding(horizontal = 8.dp),
+    )
+}
+
+/**
+ * O [mes] entre duas setas, com o nome de cada uma para o leitor de tela.
+ *
+ * @param onAnterior `null` trava a seta, como o [onProximo].
+ */
+@Composable
+internal fun MesEntreSetas(
+    mes: YearMonth,
+    anterior: String,
+    proximo: String,
+    onAnterior: (() -> Unit)?,
+    onProximo: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp),
+        modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onMesAnterior) {
-            Icon(painterResource(R.drawable.ic_anterior), stringResource(R.string.lancamentos_mes_anterior))
+        IconButton(onClick = { onAnterior?.invoke() }, enabled = onAnterior != null) {
+            Icon(painterResource(R.drawable.ic_anterior), anterior)
         }
         Text(
             mes.format(FORMATO_MES),
@@ -40,8 +67,8 @@ internal fun SeletorMes(mes: YearMonth, onMesAnterior: () -> Unit, onProximoMes:
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
         )
-        IconButton(onClick = onProximoMes) {
-            Icon(painterResource(R.drawable.ic_proximo), stringResource(R.string.lancamentos_proximo_mes))
+        IconButton(onClick = { onProximo?.invoke() }, enabled = onProximo != null) {
+            Icon(painterResource(R.drawable.ic_proximo), proximo)
         }
     }
 }

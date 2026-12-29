@@ -21,6 +21,8 @@ export type Pessoa = { id: string; nome: string; nomeCompleto: string | null; en
  * investimento é subconta. O saldo e a marca do fluxo de caixa continuam os dela, à parte dos da mãe.
  * @property recebeCashback se é nesta subconta que cai o cashback que o banco da mãe avisa. No máximo uma por mãe. Sem
  * nenhuma, o cashback cai na conta corrente.
+ * @property chequeEspecialCentavos até quanto o banco cobre a conta corrente negativa, maior que zero, ou `null` sem ele.
+ * É crédito, e não dinheiro da casa: nunca entra no saldo.
  */
 export type Conta = {
   id: string;
@@ -32,6 +34,7 @@ export type Conta = {
   fluxoDeCaixa: boolean;
   mae: string | null;
   recebeCashback: boolean;
+  chequeEspecialCentavos: number | null;
 };
 
 /**
@@ -40,6 +43,7 @@ export type Conta = {
  * @property titular id da pessoa dona dele.
  * @property banco o emissor, ou `null` quando não foi dito.
  * @property finais os 4 últimos dígitos de cada cartão da mesma fatura, como o físico e o virtual.
+ * @property limiteCentavos o limite de crédito dado pelo banco, maior que zero, ou `null` quando não foi dito.
  */
 export type Cartao = {
   id: string;
@@ -51,6 +55,7 @@ export type Cartao = {
   diaFechamento: number;
   diaVencimento: number;
   arquivada: boolean;
+  limiteCentavos: number | null;
 };
 
 /** De onde o lançamento ou a compra veio: do casal, da planilha de referência ou do aviso do banco. */

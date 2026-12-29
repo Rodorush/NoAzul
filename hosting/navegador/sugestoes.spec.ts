@@ -75,7 +75,21 @@ const doMes = (page: Page, descricao: string) =>
 /** Os botões à vista: cada linha tem um para a tela larga e outro para a estreita. */
 const sugeridas = (page: Page) => page.getByRole('button', { name: /^Aceitar a categoria sugerida: / });
 const sugerida = (page: Page, descricao: string) => doMes(page, descricao).getByRole('button', { name: /^Aceitar a categoria sugerida: / });
-const aceitarTodas = (page: Page) => page.getByRole('button', { name: 'Aceitar todas' });
+const faixa = (page: Page) => page.locator('.faixa');
+const aceitarMarcadas = (page: Page) => painel(page).getByRole('button', { name: /^Aceitar selecionadas/ });
+const marca = (page: Page, nome: string) => painel(page).getByRole('checkbox', { name: nome });
+
+/** Abre a janela das sugestões, da lista ou da fatura à vista. */
+async function verSugestoes(page: Page) {
+  await faixa(page).last().click();
+  await expect(painel(page).getByRole('heading', { level: 2 })).toHaveText('Categorias sugeridas');
+}
+
+/** Aceita todas pela janela, que abre com elas marcadas. */
+async function aceitarTodas(page: Page) {
+  await verSugestoes(page);
+  await aceitarMarcadas(page).click();
+}
 const daCompra = (page: Page, nome: string) =>
   painel(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: nome, exact: true }) });
 const campo = (page: Page, rotulo: string) => painel(page).getByLabel(rotulo, { exact: true });
@@ -135,24 +149,95 @@ test.describe('na lista do mês', () => {
     expect(envios).toHaveLength(3);
   });
 
-  test('Aceitar todas grava as que estão à vista, e a faixa some com uma só', async ({ page }) => {
+  test('a faixa abre a janela com cada uma marcada, e ver e cancelar não grava', async ({ page, context }) => {
+    const envios = await contarEnvios(context);
     await entrar(page, 'Ana');
-    await expect(page.locator('.faixa')).toContainText('3 categorias sugeridas');
-    await aceitarTodas(page).click();
-    await expect(sugeridas(page)).toHaveCount(0);
-    await expect(page.locator('.faixa')).toHaveCount(0);
+    await expect(faixa(page)).toContainText('3 categorias sugeridas');
+    await verSugestoes(page);
+    await expect(painel(page).getByRole('listitem')).toHaveText([
+      /^PADARIA07\/12 · Comida-R\$\s9,00$/,
+      /^CARONAS X4AB708\/12 · Transporte › Uber-R\$\s21,00$/,
+      /^Caronas09\/12 · Transporte › Uber-R\$\s15,00$/,
+    ]);
+    for (const caixa of await painel(page).getByRole('checkbox').all()) await expect(caixa).toBeChecked();
+    await expect(aceitarMarcadas(page)).toHaveText('Aceitar selecionadas (3)');
+    await botao(page, 'Cancelar').click();
+    await expect(paineis(page)).toHaveCount(0);
+    await expect(sugeridas(page)).toHaveCount(3);
+    expect(envios).toEqual([]);
+  });
+
+  test('só as marcadas são gravadas, e a desmarcada continua sugerida na linha dela', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await verSugestoes(page);
+    // O clique vale na linha toda, e não só na caixa.
+    await painel(page).getByText('07/12 · Comida').click();
+    await expect(marca(page, 'PADARIA')).not.toBeChecked();
+    await expect(aceitarMarcadas(page)).toHaveText('Aceitar selecionadas (2)');
+    await aceitarMarcadas(page).click();
+    await expect(paineis(page)).toHaveCount(0);
+    await expect(sugeridas(page)).toHaveCount(1);
+    await expect(sugerida(page, 'PADARIA')).toHaveText('Comida?');
+    // Com uma só, basta o botão dela.
+    await expect(faixa(page)).toHaveCount(0);
     await expect(barra(page)).toBeEmpty();
-    expect(await lancamentos()).toEqual(comCategorias(LANCAMENTOS, { carona: 'uber', 'cap-x1': 'uber', 'imp-1': 'comida' }));
+    expect(await lancamentos()).toEqual(comCategorias(LANCAMENTOS, { carona: 'uber', 'cap-x1': 'uber' }));
     expect(await compras()).toEqual(COMPRAS);
+  });
+
+  test('sem nenhuma marcada, o botão trava, e marcar de novo o solta', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await verSugestoes(page);
+    for (const caixa of await painel(page).getByRole('checkbox').all()) await caixa.uncheck();
+    await expect(aceitarMarcadas(page)).toHaveText('Aceitar selecionadas (0)');
+    await expect(aceitarMarcadas(page)).toBeDisabled();
+    // Pelo teclado, o espaço marca e o Enter aceita.
+    await marca(page, 'CARONAS X4AB7').press('Space');
+    await expect(aceitarMarcadas(page)).toHaveText('Aceitar selecionadas (1)');
+    await marca(page, 'CARONAS X4AB7').press('Enter');
+    await expect(paineis(page)).toHaveCount(0);
+    await expect(sugeridas(page)).toHaveCount(2);
+    expect(await lancamentos()).toEqual(comCategorias(LANCAMENTOS, { 'cap-x1': 'uber' }));
+  });
+
+  test('a que chega com a janela aberta, ou que muda de categoria, vem desmarcada', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await verSugestoes(page);
+    const nova = { ...manual, data: '2026-12-10', descricao: 'Padaria', valorCentavos: -333, conta: 'corrente' };
+    await gravar(`${CASA}/transactions/nova`, nova);
+    await expect(painel(page).getByRole('listitem')).toHaveCount(4);
+    await expect(marca(page, 'Padaria 10/12')).not.toBeChecked();
+    // O histórico do lugar muda em outro aparelho, e a sugestão passa a ser outra.
+    await gravar(`${CASA}/purchases/corrida`, { ...COMPRAS.corrida, categoria: 'comida' });
+    await expect(painel(page).getByText('09/12 · Comida')).toBeVisible();
+    await expect(marca(page, 'Caronas 09/12')).not.toBeChecked();
+    await expect(aceitarMarcadas(page)).toHaveText('Aceitar selecionadas (1)');
+    await aceitarMarcadas(page).click();
+    await expect(paineis(page)).toHaveCount(0);
+    await expect(doMes(page, 'PADARIA').getByRole('cell').nth(2)).toHaveText('Comida');
+    expect(await lancamentos()).toEqual({ ...comCategorias(LANCAMENTOS, { 'imp-1': 'comida' }), nova });
+  });
+
+  test('a janela que esvazia diz que não há mais nenhuma', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await verSugestoes(page);
+    for (const id of ['carona', 'cap-x1', 'imp-1']) await gravar(`${CASA}/transactions/${id}`, { ...LANCAMENTOS[id], categoria: 'transporte' });
+    await expect(painel(page)).toContainText('Nenhuma categoria sugerida agora.');
+    await expect(aceitarMarcadas(page)).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(paineis(page)).toHaveCount(0);
   });
 
   test('por conta, a faixa conta só as linhas dela', async ({ page }) => {
     await entrar(page, 'Ana');
     await page.getByRole('group', { name: 'Contas' }).getByRole('button', { name: /Banco da Ana/ }).click();
-    await expect(page.locator('.faixa')).toContainText('2 categorias sugeridas');
+    await expect(faixa(page)).toContainText('2 categorias sugeridas');
+    await verSugestoes(page);
+    await expect(painel(page).getByRole('listitem')).toHaveCount(2);
+    await botao(page, 'Cancelar').click();
     await sugerida(page, 'Caronas').click();
     await expect(sugeridas(page)).toHaveCount(1);
-    await expect(page.locator('.faixa')).toHaveCount(0);
+    await expect(faixa(page)).toHaveCount(0);
   });
 
   test('pelo teclado, o Enter no botão aceita sem abrir a linha', async ({ page }) => {
@@ -171,7 +256,7 @@ test.describe('na fatura', () => {
     const botoes = painel(page).getByRole('button', { name: /^Aceitar a categoria sugerida: / });
     await expect(botoes).toHaveCount(2);
     await expect(daCompra(page, 'Estorno: Padaria').getByRole('button')).toHaveCount(1);
-    await expect(painel(page).locator('.faixa')).toContainText('2 categorias sugeridas');
+    await expect(faixa(page).last()).toContainText('2 categorias sugeridas');
     await daCompra(page, 'DL *Caronas 1/2').getByRole('button', { name: `Aceitar a categoria sugerida: ${UBER}` }).click();
     await expect(daCompra(page, 'DL *Caronas 1/2')).toContainText(`push · ${UBER}`);
     await expect(botoes).toHaveCount(1);
@@ -181,10 +266,18 @@ test.describe('na fatura', () => {
     expect(await lancamentos()).toEqual(LANCAMENTOS);
   });
 
-  test('Aceitar todas grava as compras, e a da fatura fechada recebe a dela lá', async ({ page }) => {
+  test('a janela grava as compras, e a da fatura fechada recebe a dela lá', async ({ page }) => {
     await entrar(page, 'Ana');
     await abrirFatura(page);
-    await painel(page).getByRole('button', { name: 'Aceitar todas' }).click();
+    await verSugestoes(page);
+    await expect(paineis(page)).toHaveCount(2);
+    // A parcelada aparece como na fatura: a parcela e o valor dela.
+    await expect(painel(page).getByRole('listitem')).toHaveText([
+      /^Padaria01\/12 · Comida-R\$\s11,00$/,
+      /^DL \*Caronas 1\/202\/12 · Transporte › Uber-R\$\s25,00$/,
+    ]);
+    await aceitarMarcadas(page).click();
+    await expect(paineis(page)).toHaveCount(1);
     await expect(daCompra(page, 'Padaria')).toContainText('Comida');
     await expect(painel(page).getByRole('button', { name: /^Aceitar a categoria/ })).toHaveCount(0);
     expect(await compras()).toEqual(comCategorias(COMPRAS, { paes: 'comida', 'cap-x2': 'uber' }));
@@ -403,15 +496,16 @@ test.describe('quando aceitar falha', () => {
     await context.setOffline(true);
     await sugerida(page, 'Caronas').click();
     await expect(barra(page)).toContainText('Sem conexão. Nada foi salvo.');
-    await aceitarTodas(page).click();
-    await expect(aceitarTodas(page)).toBeEnabled();
+    await aceitarTodas(page);
+    await expect(paineis(page)).toHaveCount(0);
+    await expect(faixa(page)).toBeEnabled();
     await expect(barra(page)).toContainText('Sem conexão. Nada foi salvo.');
     await expect(sugeridas(page)).toHaveCount(3);
     await context.setOffline(false);
     await expect(page.getByText('Estes números são de antes de ela cair.')).toBeHidden({ timeout: 20_000 });
     await page.waitForTimeout(3_000);
     expect(await lancamentos()).toEqual(LANCAMENTOS);
-    await aceitarTodas(page).click();
+    await aceitarTodas(page);
     await expect(sugeridas(page)).toHaveCount(0);
   });
 
@@ -422,11 +516,15 @@ test.describe('quando aceitar falha', () => {
     await sugerida(page, 'Caronas').click();
     await expect(sugerida(page, 'Caronas')).toBeDisabled();
     await expect(sugerida(page, 'PADARIA')).toBeEnabled();
-    await aceitarTodas(page).click();
+    await verSugestoes(page);
+    // A que já está a caminho não se aceita outra vez.
+    await expect(marca(page, 'Caronas 09/12')).toBeDisabled();
+    await expect(aceitarMarcadas(page)).toHaveText('Aceitar selecionadas (2)');
+    await aceitarMarcadas(page).click();
     await expect(page.getByRole('button', { name: 'Aceitando…' })).toBeDisabled();
     await expect(barra(page)).toContainText('Sem conexão. Nada foi salvo.', { timeout: 15_000 });
-    await expect(aceitarTodas(page)).toBeEnabled();
-    // Os dois de "Aceitar todas" saíram depois, e o prazo deles acaba depois.
+    await expect(faixa(page)).toBeEnabled();
+    // Os dois da janela saíram depois, e o prazo deles acaba depois.
     await expect(sugerida(page, 'PADARIA')).toBeEnabled({ timeout: 15_000 });
     await expect(sugerida(page, 'Caronas')).toBeEnabled();
     await presas.soltar();
@@ -438,7 +536,7 @@ test.describe('quando aceitar falha', () => {
     await entrar(page, 'Ana');
     await expect(sugeridas(page)).toHaveCount(3);
     await trocarRegras(SO_LEITURA);
-    await aceitarTodas(page).click();
+    await aceitarTodas(page);
     await expect(barra(page)).toContainText('O servidor recusou. Nada foi salvo.');
     await barra(page).getByRole('button', { name: 'Fechar' }).click();
     await abrirFatura(page);
@@ -464,7 +562,7 @@ test.describe('quando aceitar falha', () => {
     // Gravou, e a escuta trouxe a categoria mesmo sem a resposta.
     await expect(sugeridas(page)).toHaveCount(2);
     await context.unroute(/documents:commit/);
-    await aceitarTodas(page).click();
+    await aceitarTodas(page);
     await expect(sugeridas(page)).toHaveCount(0);
     expect(await lancamentos()).toEqual(comCategorias(LANCAMENTOS, { carona: 'uber', 'cap-x1': 'uber', 'imp-1': 'comida' }));
   });
@@ -475,7 +573,10 @@ test.describe('quando aceitar falha', () => {
     const envios = await contarEnvios(context);
     await sugerida(page, 'Caronas').dblclick();
     await expect(sugeridas(page)).toHaveCount(2);
-    await aceitarTodas(page).dblclick();
+    await faixa(page).dblclick();
+    await expect(paineis(page)).toHaveCount(1);
+    await expect(aceitarMarcadas(page)).toHaveText('Aceitar selecionadas (2)');
+    await aceitarMarcadas(page).dblclick();
     await expect(sugeridas(page)).toHaveCount(0);
     await page.waitForTimeout(1_000);
     expect(envios).toHaveLength(3);
@@ -509,7 +610,7 @@ test.describe('quando aceitar falha', () => {
         match /{tudo=**} { allow read: if true; }
         match /households/{h}/transactions/{id} { allow update: if id != 'cap-x1'; }
       } }`);
-    await aceitarTodas(page).click();
+    await aceitarTodas(page);
     await expect(barra(page)).toContainText(
       'Nem tudo foi salvo: 1 de 3 categorias sem confirmação do servidor. Tente de novo: nada se repete.',
     );
@@ -610,6 +711,11 @@ for (const [largura, tema] of [[1280, 'light'], [1280, 'dark'], [360, 'light'], 
     await expect(sugeridas(page)).toHaveCount(3);
     expect(await cabe(page)).toBe(true);
     await retrato('lista');
+    await verSugestoes(page);
+    expect(await cabeNoPainel(page)).toBe(true);
+    await expect(aceitarMarcadas(page)).toBeInViewport({ ratio: 1 });
+    await retrato('janela');
+    await botao(page, 'Cancelar').click();
     await abrirFatura(page);
     expect(await cabeNoPainel(page)).toBe(true);
     await retrato('fatura');

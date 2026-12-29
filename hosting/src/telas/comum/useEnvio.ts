@@ -9,7 +9,8 @@ export type Envio = {
   erro: string | null;
   /** Se alguma tentativa ficou sem resposta: o item pode já estar gravado. */
   incerto: boolean;
-  recusar: (erro: string) => void;
+  /** Mostra por que a tentativa nem saiu. O `null` apaga o erro que está à vista. */
+  recusar: (erro: string | null) => void;
   /**
    * Faz a [acao] no [alvo], espera o servidor e fecha o painel. Enquanto espera, outro pedido não faz nada.
    *

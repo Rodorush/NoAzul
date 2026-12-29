@@ -1,7 +1,7 @@
 import { somar } from './centavos.ts';
 import { type Dia, fimDoMes, maisDias, type Mes, mesDe } from './dias.ts';
 import type { Ancora, Conta, Lancamento } from './modelos.ts';
-import { ancorasVigentes, contasDoFluxo, efeitosNoCaixa, type Movimento, moveNoSaldo, projetar } from './saldoProjetado.ts';
+import { ancorasVigentes, contasDoFluxo, efeitosNoCaixa, type Movimento, moveNoSaldo, projetar, type SaldoDoDia } from './saldoProjetado.ts';
 
 /**
  * A coluna em que a linha cai: as quatro da planilha, pelo status e pelo sinal do valor, e a da transferência
@@ -15,8 +15,9 @@ export type Coluna = 'aReceber' | 'recebido' | 'aPagar' | 'pago' | 'entreContas'
  * @property valor o que a linha mostra: no total, o que o lançamento põe no fluxo de caixa ou tira dele, e numa
  * conta, o que ele move nela. Na `entreContas`, é o valor sem sinal.
  * @property saldo o saldo projetado depois da linha, ou `null` sem âncora de onde partir.
+ * @property temPrevisto se há algum previsto dentro do [saldo], mesmo o atrasado: ele ainda é uma projeção.
  */
-export type LinhaDeLancamento = { lancamento: Lancamento; valor: number; saldo: number | null; coluna: Coluna };
+export type LinhaDeLancamento = { lancamento: Lancamento; valor: number; saldo: number | null; coluna: Coluna; temPrevisto: boolean };
 
 /**
  * O que a conferência do dia [data] mudou no saldo, depois dos lançamentos do dia:
@@ -31,6 +32,7 @@ export type LinhaDeConferencia = {
   valor: number;
   saldo: number;
   coluna: 'semLancamento' | 'primeiraConferencia';
+  temPrevisto: boolean;
 };
 
 export type LinhaDoFluxo = LinhaDeLancamento | LinhaDeConferencia;
@@ -49,6 +51,7 @@ export type LinhaDoFluxo = LinhaDeLancamento | LinhaDeConferencia;
  * @property saldoAnterior o saldo final do mês anterior ou, no mês da primeira conferência, o que se calcula dela para
  * trás.
  * @property calculado se o [saldoAnterior] é calculado: o que faltou lançar até a primeira conferência fica dentro dele.
+ * @property anteriorTemPrevisto se há um previsto de antes do mês dentro do [saldoAnterior].
  * @property linhas as que mexem no fluxo de caixa ou, numa conta, nela, em ordem de data. No mesmo dia, as saídas
  * vêm depois das entradas, para o saldo do meio do dia não ficar negativo à toa, e a conferência, por último.
  */
@@ -57,6 +60,7 @@ export type FluxoDoMes = {
   conta: string | null;
   saldoAnterior: number | null;
   calculado: boolean;
+  anteriorTemPrevisto: boolean;
   linhas: LinhaDoFluxo[];
   saldoFinal: number | null;
 };
@@ -77,8 +81,8 @@ export function fluxoDoMes(movimento: Movimento, mes: Mes, conta: string | null 
   const conferidas = ate(movimento.ancoras, fimDoMes(mes)).filter((a) => ancorasVigentes([a], caixa, conta).size > 0);
   const dias = [...new Set(conferidas.map((a) => a.data))].sort();
   if (dias.length === 0) {
-    const linhas = doMes.map((linha) => ({ ...linha, saldo: null }));
-    return { mes, conta, saldoAnterior: null, calculado: false, linhas, saldoFinal: null };
+    const linhas = doMes.map((linha) => ({ ...linha, saldo: null, temPrevisto: false }));
+    return { mes, conta, saldoAnterior: null, calculado: false, anteriorTemPrevisto: false, linhas, saldoFinal: null };
   }
 
   const [primeira] = dias;
@@ -94,18 +98,23 @@ export function fluxoDoMes(movimento: Movimento, mes: Mes, conta: string | null 
     ? saldoEm(primeira) - somar(ateAPrimeira.map((linha) => move(linha.lancamento)))
     : saldoEm(vespera);
 
+  const anteriorTemPrevisto = temPrevistoAte(movimento, vespera, conta);
+
   let saldo = saldoAnterior;
+  let temPrevisto = anteriorTemPrevisto;
   const linhas: LinhaDoFluxo[] = [];
   const acertar = (data: Dia, valor: number, coluna: LinhaDeConferencia['coluna']) => {
     if (valor === 0) return;
     saldo += valor;
-    linhas.push({ lancamento: null, data, valor, saldo, coluna });
+    linhas.push({ lancamento: null, data, valor, saldo, coluna, temPrevisto });
   };
   const aConferir = dias.filter((dia) => dia > vespera && dia > primeira);
   for (const dia of [...new Set([...doMes.map((linha) => linha.lancamento.data), ...aConferir])].sort()) {
     for (const linha of doMes.filter((l) => l.lancamento.data === dia)) {
-      saldo += move(linha.lancamento);
-      linhas.push({ ...linha, saldo });
+      const movido = move(linha.lancamento);
+      saldo += movido;
+      temPrevisto ||= linha.lancamento.status === 'previsto' && movido !== 0;
+      linhas.push({ ...linha, saldo, temPrevisto });
     }
     if (!aConferir.includes(dia)) continue;
     const antes = vigentesAte(maisDias(dia, -1));
@@ -113,7 +122,42 @@ export function fluxoDoMes(movimento: Movimento, mes: Mes, conta: string | null 
     acertar(dia, somar(novas.map((a) => trazido(a, jaMovido(movimento.lancamentos, a, antes, caixa)))), 'primeiraConferencia');
     acertar(dia, saldoEm(dia) - saldo, 'semLancamento');
   }
-  return { mes, conta, saldoAnterior, calculado, linhas, saldoFinal: saldo };
+  return { mes, conta, saldoAnterior, calculado, anteriorTemPrevisto, linhas, saldoFinal: saldo };
+}
+
+/**
+ * O saldo no fim do dia [data].
+ *
+ * @property temPrevisto se há algum previsto dentro dele, mesmo o atrasado.
+ */
+export type SaldoNoFim = SaldoDoDia & { temPrevisto: boolean };
+
+/**
+ * O saldo no fim do [mes], sem as linhas: o mesmo `saldoFinal` do [fluxoDoMes], com os mesmos parâmetros. `null` sem
+ * âncora até lá.
+ */
+export function saldoNoFim(movimento: Movimento, mes: Mes, conta: string | null = null): SaldoNoFim | null {
+  const fim = fimDoMes(mes);
+  const projecao = projetar({ ...movimento, ancoras: ate(movimento.ancoras, fim) }, fim, fim, conta);
+  return projecao && { ...projecao.final, temPrevisto: temPrevistoAte(movimento, fim, conta) };
+}
+
+/** O saldo do fim do mês anterior, de onde o [fluxo] parte, ou `null` sem âncora até o fim do mês. */
+export function anteriorDe({ mes, saldoAnterior, anteriorTemPrevisto }: FluxoDoMes): SaldoNoFim | null {
+  if (saldoAnterior === null) return null;
+  return { data: maisDias(`${mes}-01`, -1), saldoCentavos: saldoAnterior, temPrevisto: anteriorTemPrevisto };
+}
+
+/** Se o saldo do fim do dia [data] é uma projeção: tem previsto dentro, ou é de um dia que ainda não acabou. */
+export function ehProjecao({ data, temPrevisto }: SaldoNoFim, hoje: Dia): boolean {
+  return temPrevisto || data >= hoje;
+}
+
+/** Se algum previsto com data de até [dia] move o saldo, no total ou na [conta]. */
+function temPrevistoAte({ lancamentos, contas }: Movimento, dia: Dia, conta: string | null): boolean {
+  const caixa = contasDoFluxo(contas);
+  // O previsto move o saldo com qualquer data, e por isso não precisa das âncoras.
+  return lancamentos.some((l) => l.status === 'previsto' && l.data <= dia && moveNoSaldo(l, new Map(), caixa, conta) !== 0);
 }
 
 /** Os lançamentos do [mes] que mexem no fluxo de caixa ou na [conta], na ordem das linhas e ainda sem o saldo. */

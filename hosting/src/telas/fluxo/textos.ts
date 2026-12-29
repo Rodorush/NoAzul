@@ -1,14 +1,14 @@
-import type { Conferencia } from '../../regras/conferencia.ts';
+import { chequeEspecialDe, type Conferencia, disponivel } from '../../regras/conferencia.ts';
 import type { Dia } from '../../regras/dias.ts';
-import { aberta, type Fatura, type ItemDaFatura } from '../../regras/faturas.ts';
+import { aberta, type Fatura, type ItemDaFatura, type UsoDoLimite } from '../../regras/faturas.ts';
 import type { Coluna, LinhaDeConferencia, LinhaDeLancamento } from '../../regras/fluxoDoMes.ts';
-import { avisoNoVermelho, type MenorSaldo } from '../../regras/menorSaldo.ts';
+import { avisoNoVermelho, foraDoChequeEspecial, type MenorSaldo } from '../../regras/menorSaldo.ts';
 import type { Lancamento } from '../../regras/modelos.ts';
 import type { Motivo, Pendente } from '../../regras/pendente.ts';
 import { podeConfirmar, podeMudar, podeRealizar } from '../../regras/previsto.ts';
 import { deEPara } from '../../regras/transferencia.ts';
 import type { Nomes } from '../comum/opcoes.ts';
-import { corDoValor, diaEMes, diaMesEAno, reais } from '../formatos.ts';
+import { corDoSaldo, corDoValor, diaEMes, diaMesEAno, reais } from '../formatos.ts';
 
 /* Os textos do fluxo de caixa, com as palavras do app (`strings.xml`). */
 
@@ -27,6 +27,7 @@ const TEXTO_DA_COLUNA: Record<Coluna, string> = {
  * fatura, a projeção e a origem.
  * @property detalhe tudo numa linha só, como no app, para a tela estreita.
  * @property cor a classe da cor do valor. A transferência entre contas do fluxo fica na cor do texto em volta.
+ * @property corDoSaldo a classe da cor do saldo, que é uma projeção quando há previsto dentro dele.
  * @property fundo a classe do fundo da linha, no previsto. O realizado não a tem.
  * @property aRealizar se o ✓ aparece.
  * @property aConfirmar se o botão que confirma o valor aparece, ao lado do ✓.
@@ -43,6 +44,7 @@ export type LinhaNaTela = {
   valor: number;
   cor: string | undefined;
   saldo: number | null;
+  corDoSaldo: string | undefined;
   fundo: 'podeMudar' | 'confirmado' | undefined;
   ehFatura: boolean;
   aRealizar: boolean;
@@ -86,6 +88,7 @@ export function linhaNaTela(linha: LinhaDeLancamento, faturas: ReadonlyMap<strin
     valor: linha.valor,
     cor: linha.coluna === 'entreContas' ? undefined : corDoValor(linha.valor),
     saldo: linha.saldo,
+    corDoSaldo: corDoSaldo(linha.saldo ?? 0, linha.temPrevisto),
     fundo: previsto ? (incerto ? 'podeMudar' : 'confirmado') : undefined,
     ehFatura: fatura !== undefined,
     aRealizar: podeRealizar(l, fatura),
@@ -109,6 +112,11 @@ export function textoFechamento(fatura: Fatura, hoje: Dia): string {
   return `${aberta(fatura, hoje) ? 'fecha' : 'fechada'} em ${diaEMes(fatura.fechamento)}`;
 }
 
+/** O que é o valor da [fatura] no topo: o gasto até agora, na que ainda soma as compras, ou o que falta pagar. */
+export function textoDoGasto(fatura: Fatura, hoje: Dia): string {
+  return fatura.gravada === null && aberta(fatura, hoje) ? 'até agora' : 'a pagar';
+}
+
 /** O que da fatura projetada já foi gasto: o resto do valor da linha é estimativa. */
 function textoProjetada(fatura: Fatura): string {
   if (fatura.itens.length === 0) return 'projetada, ainda sem compras';
@@ -122,6 +130,11 @@ export function textoDasDatas(fatura: Fatura, nomes: Nomes, hoje: Dia): string {
     `vence em ${diaMesEAno(fatura.vencimento)}`,
     `debitada em ${nomes.conta(fatura.lancamento.conta)}`,
   ].join(' · ');
+}
+
+/** O limite do cartão, quanto dele está usado e quanto resta. */
+export function textoDoLimite({ limiteCentavos, usadoCentavos, disponivelCentavos }: UsoDoLimite): string {
+  return `Limite de ${reais(limiteCentavos)} · usado ${reais(usadoCentavos)} · disponível ${reais(disponivelCentavos)}`;
 }
 
 /** O que a fatura já tem de compras e de onde o valor dela vem. */
@@ -170,6 +183,15 @@ export function textoDaConferencia(conferencia: Conferencia, conta: string | nul
   return `No banco hoje, pelo app. ${qual} ${diaEMes(dia)}.`;
 }
 
+/** O cheque especial da [conta] escolhida e quanto se pode gastar com ele, ou `null` sem conta ou sem cheque especial. */
+export function textoDoChequeEspecial({ contas }: Conferencia, conta: string | null): string | null {
+  const escolhida = contas.find((c) => c.conta.id === conta);
+  const limite = escolhida?.conta.chequeEspecialCentavos ?? null;
+  if (escolhida === undefined || limite === null) return null;
+  const sobra = disponivel(escolhida);
+  return `Cheque especial de ${reais(limite)}${sobra === null ? '' : ` · disponível ${reais(sobra)}`}`;
+}
+
 /** As contas que ainda não têm conferência, ou `null` se todas têm ou se nenhum saldo foi conferido. */
 export function textoSemConferencia({ conferidaEm, contasSemConferencia: n }: Conferencia): string | null {
   if (conferidaEm === null || n === 0) return null;
@@ -212,6 +234,13 @@ export function textoDoMenorSaldo(m: MenorSaldo, hoje: Dia, noBanco: number | nu
     case 'entraEPiora':
       return `O fluxo de caixa entra no vermelho ${textoDoDia(m.primeiroNegativo ?? hoje, hoje)} e chega a ${valor} ${dia}`;
   }
+}
+
+/** Se o saldo do aviso cabe no cheque especial das contas, ou `null` quando isso não se diz. */
+export function textoNoChequeEspecial(m: MenorSaldo, hoje: Dia, conferencia: Conferencia): string | null {
+  const fora = foraDoChequeEspecial(m, hoje, conferencia.total, chequeEspecialDe(conferencia));
+  if (fora === null) return null;
+  return fora === 0 ? 'Cabe no cheque especial' : `Passa do cheque especial em ${reais(fora)}`;
 }
 
 /** Quantos avisos do banco esperam na caixa de entrada. */

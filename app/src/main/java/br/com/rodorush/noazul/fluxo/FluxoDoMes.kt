@@ -19,11 +19,13 @@ enum class Coluna { A_RECEBER, RECEBIDO, A_PAGAR, PAGO, ENTRE_CONTAS }
  *
  * @property valor o que a linha mostra.
  * @property saldo o saldo projetado depois da linha, ou `null` sem âncora de onde partir.
+ * @property temPrevisto se há algum previsto dentro do [saldo], mesmo o atrasado: ele ainda é uma projeção.
  */
 sealed interface LinhaDoFluxo {
     val data: LocalDate
     val valor: Long
     val saldo: Long?
+    val temPrevisto: Boolean
 
     /**
      * Um lançamento.
@@ -37,6 +39,7 @@ sealed interface LinhaDoFluxo {
         override val valor: Long,
         override val saldo: Long?,
         val entreContas: Boolean = false,
+        override val temPrevisto: Boolean = false,
     ) : LinhaDoFluxo {
         override val data: LocalDate get() = lancamento.data
 
@@ -60,7 +63,19 @@ sealed interface LinhaDoFluxo {
         override val valor: Long,
         override val saldo: Long,
         val primeira: Boolean,
+        override val temPrevisto: Boolean = false,
     ) : LinhaDoFluxo
+}
+
+/**
+ * O saldo no fim do dia [data].
+ *
+ * @property temPrevisto se há algum previsto dentro dele, mesmo o atrasado.
+ */
+data class SaldoNoFim(val data: LocalDate, val saldoCentavos: Long, val temPrevisto: Boolean) {
+
+    /** Se ele é uma projeção: tem previsto dentro, ou é de um dia que ainda não acabou. */
+    fun ehProjecao(hoje: LocalDate): Boolean = temPrevisto || data >= hoje
 }
 
 /**
@@ -80,6 +95,7 @@ sealed interface LinhaDoFluxo {
  * @property calculado se o [saldoAnterior] é calculado: o que faltou lançar até a primeira conferência fica dentro dele.
  * @property linhas as que mexem no fluxo de caixa ou, numa conta, nela, em ordem de data. No mesmo dia, as saídas vêm
  * depois das entradas, para o saldo do meio do dia não ficar negativo à toa, e a conferência, por último.
+ * @property anteriorTemPrevisto se há um previsto de antes do mês dentro do [saldoAnterior].
  */
 data class FluxoDoMes(
     val mes: YearMonth,
@@ -87,6 +103,7 @@ data class FluxoDoMes(
     val saldoAnterior: Long?,
     val calculado: Boolean,
     val linhas: List<LinhaDoFluxo>,
+    val anteriorTemPrevisto: Boolean = false,
 ) {
 
     /** Os lançamentos do mês, sem o que as conferências mudaram. */
@@ -94,6 +111,9 @@ data class FluxoDoMes(
 
     /** O saldo projetado no fim do mês, ou `null` sem âncora. */
     val saldoFinal: Long? get() = if (linhas.isEmpty()) saldoAnterior else linhas.last().saldo
+
+    /** O [saldoAnterior], com o dia dele, ou `null` sem âncora. */
+    val anterior: SaldoNoFim? get() = saldoAnterior?.let { SaldoNoFim(mes.atDay(1).minusDays(1), it, anteriorTemPrevisto) }
 
     companion object {
 
@@ -139,19 +159,24 @@ data class FluxoDoMes(
             val anterior =
                 if (calculado) saldoEm(primeira) - doMes.filter { it.data <= primeira }.sumOf { move(it.lancamento) } else saldoEm(vespera)
 
+            val anteriorTemPrevisto = temPrevistoAte(vespera, lancamentos, caixa, conta)
+
             var saldo = anterior
+            var temPrevisto = anteriorTemPrevisto
             val linhas = mutableListOf<LinhaDoFluxo>()
             val acertar = { data: LocalDate, valor: Long, ehPrimeira: Boolean ->
                 if (valor != 0L) {
                     saldo += valor
-                    linhas += LinhaDoFluxo.DaConferencia(data, valor, saldo, ehPrimeira)
+                    linhas += LinhaDoFluxo.DaConferencia(data, valor, saldo, ehPrimeira, temPrevisto)
                 }
             }
             val aConferir = dias.filter { it > vespera && it > primeira }
             for (dia in (doMes.map { it.data } + aConferir).distinct().sorted()) {
                 for (linha in doMes.filter { it.data == dia }) {
-                    saldo += move(linha.lancamento)
-                    linhas += linha.copy(saldo = saldo)
+                    val movido = move(linha.lancamento)
+                    saldo += movido
+                    temPrevisto = temPrevisto || linha.lancamento.status == StatusLancamento.PREVISTO && movido != 0L
+                    linhas += linha.copy(saldo = saldo, temPrevisto = temPrevisto)
                 }
                 if (dia in aConferir) {
                     val antes = vigentesAte(dia.minusDays(1))
@@ -160,8 +185,31 @@ data class FluxoDoMes(
                     acertar(dia, saldoEm(dia) - saldo, false)
                 }
             }
-            return FluxoDoMes(mes, conta, anterior, calculado, linhas)
+            return FluxoDoMes(mes, conta, anterior, calculado, linhas, anteriorTemPrevisto)
         }
+
+        /**
+         * O saldo no fim do [mes], sem as linhas: o mesmo [saldoFinal] do fluxo que [de] monta, com os mesmos
+         * parâmetros. `null` sem âncora até lá.
+         */
+        fun saldoNoFim(
+            ancoras: List<Ancora>,
+            lancamentos: List<Lancamento>,
+            contas: List<Conta>,
+            mes: YearMonth,
+            conta: String? = null,
+        ): SaldoNoFim? {
+            val fim = mes.atEndOfMonth()
+            val final = SaldoProjetado.projetar(ancoras.ate(fim), lancamentos, contas, fim, fim, conta)?.final ?: return null
+            return SaldoNoFim(fim, final.saldoCentavos, temPrevistoAte(fim, lancamentos, SaldoProjetado.contasDoFluxo(contas), conta))
+        }
+
+        /** Se algum previsto com data de até [dia] move o saldo, no total ou na [conta]. */
+        private fun temPrevistoAte(dia: LocalDate, lancamentos: List<Lancamento>, caixa: Set<String>, conta: String?): Boolean =
+            // O previsto move o saldo com qualquer data, e por isso não precisa das âncoras.
+            lancamentos.any {
+                it.status == StatusLancamento.PREVISTO && it.data <= dia && SaldoProjetado.movimento(it, emptyMap(), caixa, conta) != 0L
+            }
 
         /**
          * Se [ancora] é a primeira de uma conta. Não é quando a do caixa todo veio de uma conferência de campo único, sem

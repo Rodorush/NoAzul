@@ -81,6 +81,12 @@ service cloud.firestore {
       return !('banco' in d) || (d.banco is string && d.banco.matches('[a-z]{1,20}'));
     }
 
+    // O crédito que o banco dá, no cheque especial da conta e no limite do
+    // cartão. Sem ele, o campo não existe.
+    function limiteValido(centavos) {
+      return centavos is int && centavos > 0;
+    }
+
     // O tipo não muda depois de criado: a conta caixa que debita um cartão
     // não pode virar investimento. A marca fluxoDeCaixa, que decide se o saldo
     // da conta entra no fluxo de caixa, não depende do tipo e muda quando o
@@ -89,7 +95,7 @@ service cloud.firestore {
     function contaValida(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa'])
-        && d.keys().hasOnly(['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa', 'banco', 'mae', 'recebeCashback'])
+        && d.keys().hasOnly(['nome', 'tipo', 'titular', 'arquivada', 'fluxoDeCaixa', 'banco', 'mae', 'recebeCashback', 'chequeEspecialCentavos'])
         && cadastroValido(d)
         && d.tipo in ['caixa', 'investimento']
         && d.fluxoDeCaixa is bool
@@ -97,7 +103,8 @@ service cloud.firestore {
         && pessoaDaCasa(hid, d.titular)
         && (!('mae' in d) || (d.tipo == 'investimento' && idValido(d.mae)
           && get(doc(hid, 'accounts', d.mae)).data.tipo == 'caixa'))
-        && (!('recebeCashback' in d) || (d.recebeCashback == true && 'mae' in d));
+        && (!('recebeCashback' in d) || (d.recebeCashback == true && 'mae' in d))
+        && (!('chequeEspecialCentavos' in d) || (d.tipo == 'caixa' && limiteValido(d.chequeEspecialCentavos)));
     }
 
     function diaDoMes(v) {
@@ -110,10 +117,11 @@ service cloud.firestore {
     function cartaoValido(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['nome', 'titular', 'contaDebito', 'diaFechamento', 'diaVencimento', 'arquivada'])
-        && d.keys().hasOnly(['nome', 'titular', 'contaDebito', 'diaFechamento', 'diaVencimento', 'arquivada', 'banco', 'finais'])
+        && d.keys().hasOnly(['nome', 'titular', 'contaDebito', 'diaFechamento', 'diaVencimento', 'arquivada', 'banco', 'finais', 'limiteCentavos'])
         && cadastroValido(d)
         && bancoValido(d)
         && (!('finais' in d) || (d.finais is string && d.finais.matches('[0-9]{4}(,[0-9]{4}){0,9}')))
+        && (!('limiteCentavos' in d) || limiteValido(d.limiteCentavos))
         && pessoaDaCasa(hid, d.titular)
         && diaDoMes(d.diaFechamento)
         && diaDoMes(d.diaVencimento)

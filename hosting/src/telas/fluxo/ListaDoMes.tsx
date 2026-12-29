@@ -1,4 +1,5 @@
-import type { FluxoDoMes, LinhaDeConferencia } from '../../regras/fluxoDoMes.ts';
+import type { Dia } from '../../regras/dias.ts';
+import { anteriorDe, ehProjecao, type FluxoDoMes, type LinhaDeConferencia } from '../../regras/fluxoDoMes.ts';
 import type { Lancamento } from '../../regras/modelos.ts';
 import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
 import { corDoSaldo, corDoValor, diaEMes, mesPorExtenso, reais } from '../formatos.ts';
@@ -7,6 +8,7 @@ import { type LinhaNaTela, TEXTO_DA_CONFERENCIA } from './textos.ts';
 
 type Props = {
   fluxo: FluxoDoMes;
+  hoje: Dia;
   linhas: readonly (LinhaNaTela | LinhaDeConferencia)[];
   /** A categoria sugerida para o que ainda não tem uma, pelo id. */
   sugestoes: ReadonlyMap<string, SugestaoNaTela>;
@@ -27,7 +29,7 @@ type Props = {
  * navegador tira os da tabela quando o estilo muda a forma dela.
  */
 export function ListaDoMes(props: Props) {
-  const { fluxo, linhas, sugestoes, baixas, gravando, aoAbrir, aoRealizar, aoConfirmar, aoAceitar, aoDarBaixa } = props;
+  const { fluxo, hoje, linhas, sugestoes, baixas, gravando, aoAbrir, aoRealizar, aoConfirmar, aoAceitar, aoDarBaixa } = props;
   return (
     <div className="quadro">
       <table role="table" aria-label={`Lançamentos de ${mesPorExtenso(fluxo.mes)}`}>
@@ -44,7 +46,7 @@ export function ListaDoMes(props: Props) {
           </tr>
         </thead>
         <tbody role="rowgroup">
-          <SaldoAnterior fluxo={fluxo} />
+          <SaldoAnterior fluxo={fluxo} hoje={hoje} />
           {linhas.map((linha) =>
             'lancamento' in linha ? (
               <DaConferencia key={linha.data + linha.coluna} linha={linha} />
@@ -79,18 +81,20 @@ function Titulo({ numero = false, children }: { numero?: boolean; children: stri
 }
 
 /** O saldo do fim do mês anterior, de onde o das linhas parte. Diz quando ele é calculado e, sem conferência, o que falta. */
-function SaldoAnterior({ fluxo: { saldoAnterior, calculado, conta } }: { fluxo: FluxoDoMes }) {
+function SaldoAnterior({ fluxo, hoje }: { fluxo: FluxoDoMes; hoje: Dia }) {
+  const { calculado, conta } = fluxo;
+  const anterior = anteriorDe(fluxo);
   const falta = conta === null ? 'Nenhum saldo conferido até o fim deste mês.' : 'Esta conta não tem saldo conferido até o fim deste mês.';
   return (
     <tr role="row" className="anterior">
       <td role="cell" className="larga" />
       <td role="cell" className="descricao" colSpan={5}>
         Saldo anterior
-        {saldoAnterior === null && <small>{falta}</small>}
+        {anterior === null && <small>{falta}</small>}
         {calculado && <small>calculado pelos lançamentos, sem conferência antes deste mês</small>}
       </td>
       <td role="cell" className="numero valor">
-        {saldoAnterior !== null && <span className={corDoSaldo(saldoAnterior)}>{reais(saldoAnterior)}</span>}
+        {anterior && <span className={corDoSaldo(anterior.saldoCentavos, ehProjecao(anterior, hoje))}>{reais(anterior.saldoCentavos)}</span>}
       </td>
       <td role="cell" className="larga" />
     </tr>
@@ -98,7 +102,7 @@ function SaldoAnterior({ fluxo: { saldoAnterior, calculado, conta } }: { fluxo: 
 }
 
 /** O que a conferência de um dia mudou no saldo sem lançamento nenhum. Não se abre: some conforme se lança o que falta. */
-function DaConferencia({ linha: { data, valor, saldo, coluna } }: { linha: LinhaDeConferencia }) {
+function DaConferencia({ linha: { data, valor, saldo, coluna, temPrevisto } }: { linha: LinhaDeConferencia }) {
   const { nome, detalhe } = TEXTO_DA_CONFERENCIA[coluna];
   return (
     <tr role="row">
@@ -114,7 +118,7 @@ function DaConferencia({ linha: { data, valor, saldo, coluna } }: { linha: Linha
         <span className={corDoValor(valor)}>{reais(valor)}</span>
       </td>
       <td role="cell" className="numero saldo">
-        <span className={corDoSaldo(saldo)}>{reais(saldo)}</span>
+        <span className={corDoSaldo(saldo, temPrevisto)}>{reais(saldo)}</span>
       </td>
       <td role="cell" className="larga" />
     </tr>
@@ -176,7 +180,7 @@ function Linha({ linha, sugestao, baixa, gravando, aoAbrir, aoRealizar, aoConfir
         <span className={linha.cor}>{reais(linha.valor)}</span>
       </td>
       <td role="cell" className="numero saldo">
-        {linha.saldo !== null && <span className={corDoSaldo(linha.saldo)}>{reais(linha.saldo)}</span>}
+        {linha.saldo !== null && <span className={linha.corDoSaldo}>{reais(linha.saldo)}</span>}
       </td>
       <td role="cell" className="marcar">
         {/* À esquerda do ✓, que assim não sai do lugar quando este some. */}

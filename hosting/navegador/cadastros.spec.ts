@@ -1,5 +1,5 @@
 import { type BrowserContext, expect, type Page } from '@playwright/test';
-import { mesPorExtenso } from '../src/telas/formatos.ts';
+import { mesPorExtenso, reais } from '../src/telas/formatos.ts';
 import { criarContaGoogle, gravar, lerColecao, SO_LEITURA, trocarRegras, type Valor } from './emuladores.ts';
 import { barra, botao, cabe, cabeNoPainel, entrar, linha, paineis, painel, passarOToqueDuplo, preencher, prender, test } from './pagina.ts';
 
@@ -120,13 +120,13 @@ test.describe('criar', () => {
     expect(poupanca.campos).toEqual({ nome: 'Poupança', tipo: 'caixa', titular: daniEm, banco: 'itau', fluxoDeCaixa: true, arquivada: false });
 
     await abrir(page, 'Cartões');
-    await preencher(page, { Nome: 'Verde', Titular: 'Ana', 'Débito da fatura': 'Poupança', 'Dia do fechamento': '3', 'Dia do vencimento': '10', 'Finais do cartão': '1111, 2222 1111' });
+    await preencher(page, { Nome: 'Verde', Titular: 'Ana', 'Débito da fatura': 'Poupança', 'Dia do fechamento': '3', 'Dia do vencimento': '10', 'Finais do cartão': '1111, 2222 1111', 'Limite do cartão (opcional)': '5.000,00' });
     // O banco é o da conta de débito até ser tocado.
     await expect(painel(page).getByLabel('Banco')).toHaveValue('itau');
     await clicarEFechar(page, 'Salvar');
-    await expect(item(page, 'Verde')).toContainText('Itaú · Ana · fecha dia 3, vence dia 10 · débito em Poupança · finais 1111, 2222');
+    await expect(item(page, 'Verde')).toContainText(`Itaú · Ana · fecha dia 3, vence dia 10 · débito em Poupança · finais 1111, 2222 · limite de ${reais(500000)}`);
     expect((await oNovo('cards')).campos).toEqual({
-      nome: 'Verde', titular: 'ana', contaDebito: poupanca.id, diaFechamento: 3, diaVencimento: 10, banco: 'itau', finais: '1111,2222', arquivada: false,
+      nome: 'Verde', titular: 'ana', contaDebito: poupanca.id, diaFechamento: 3, diaVencimento: 10, banco: 'itau', finais: '1111,2222', limiteCentavos: 500000, arquivada: false,
     });
 
     await abrir(page, 'Categorias');
@@ -209,6 +209,30 @@ test.describe('criar', () => {
     await preencher(page, { 'Subconta de': 'Nenhuma' });
     await clicarEFechar(page, 'Salvar');
     expect((await oNovo('accounts')).campos).toEqual(campos);
+  });
+
+  test('o cheque especial é só da conta corrente, recusa o zero e sai do documento ao esvaziar o campo', async ({ page }) => {
+    await abrirCadastros(page);
+    await abrir(page, 'Contas', 'Reserva');
+    const cheque = painel(page).getByLabel('Cheque especial (opcional)');
+    await expect(cheque).toHaveCount(0);
+    await clicarEFechar(page, 'Cancelar');
+
+    await abrir(page, 'Contas', 'Banco da Ana');
+    await cheque.fill('0');
+    await expect(cheque).toHaveAccessibleDescription(/maior que zero/);
+    await expect(botao(page, 'Salvar')).toBeDisabled();
+    await cheque.fill('1.500,00');
+    await clicarEFechar(page, 'Salvar');
+    const corrente = async () => (await lerColecao(`${CASA}/accounts`)).corrente;
+    expect(await corrente()).toEqual({ ...ANTES.accounts.corrente, chequeEspecialCentavos: 150000 });
+    await expect(item(page, 'Banco da Ana')).toContainText(`cheque especial de ${reais(150000)}`);
+
+    await abrir(page, 'Contas', 'Banco da Ana');
+    await expect(cheque).toHaveValue('1500,00');
+    await cheque.fill('');
+    await clicarEFechar(page, 'Salvar');
+    expect(await corrente()).toEqual(ANTES.accounts.corrente);
   });
 
   test('só uma subconta de cada conta recebe o cashback, e a marca sai do documento ao desmarcar', async ({ page }) => {
@@ -441,6 +465,7 @@ test.describe('a recusa diz o motivo, e nada é enviado', () => {
       ['Dia do fechamento', '0', '20', 'O dia vai de 1 a 31.'],
       ['Dia do vencimento', '32', '28', 'O dia vai de 1 a 31.'],
       ['Finais do cartão', '0001, 56', '0001', 'Cada final tem 4 dígitos, separados por vírgula.'],
+      ['Limite do cartão (opcional)', '0', '', 'Um valor maior que zero, como 1.234,56. Vazio é sem limite.'],
     ]) {
       await preencher(page, { [campo]: valor });
       await expect(painel(page)).toContainText(motivo);

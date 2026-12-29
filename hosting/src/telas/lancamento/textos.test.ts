@@ -10,6 +10,7 @@ const azul: Cartao = {
   titular: 'p1',
   banco: null,
   finais: [],
+  limiteCentavos: null,
   contaDebito: 'c1',
   diaFechamento: 20,
   diaVencimento: 28,
@@ -39,6 +40,7 @@ const conta = (id: string, nome: string): Conta => ({
   fluxoDeCaixa: true,
   mae: null,
   recebeCashback: false,
+  chequeEspecialCentavos: null,
 });
 
 const nomes = nomesDe({

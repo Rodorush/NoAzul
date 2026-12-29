@@ -15,11 +15,14 @@ import {
   textoDaProjecao,
   textoDasDatas,
   textoDasSugestoes,
+  textoDoChequeEspecial,
   textoDoItem,
+  textoDoLimite,
   textoDoMenorSaldo,
   textoDoMotivo,
   textoDosPendentes,
   textoDoValor,
+  textoNoChequeEspecial,
   textoSemConferencia,
 } from './textos.ts';
 
@@ -38,6 +41,7 @@ const conta = (id: string, nome: string, tipo: Conta['tipo'] = 'caixa'): Conta =
   fluxoDeCaixa: tipo === 'caixa',
   mae: null,
   recebeCashback: false,
+  chequeEspecialCentavos: null,
 });
 
 const lancamento = (id: string, valorCentavos: number, resto: Partial<Lancamento> = {}): Lancamento => ({
@@ -78,6 +82,7 @@ const azul: Cartao = {
   titular: 'p1',
   banco: null,
   finais: [],
+  limiteCentavos: null,
   contaDebito: 'c1',
   diaFechamento: 20,
   diaVencimento: 28,
@@ -226,23 +231,30 @@ describe('a fatura', () => {
   });
 });
 
+test('o limite do cartão, com o disponível negativo quando o usado passa dele', () => {
+  const uso = { limiteCentavos: 500000, usadoCentavos: 350000, disponivelCentavos: 150000 };
+  expect(comum(textoDoLimite(uso))).toBe('Limite de R$ 5.000,00 · usado R$ 3.500,00 · disponível R$ 1.500,00');
+  expect(comum(textoDoLimite({ ...uso, usadoCentavos: 510000, disponivelCentavos: -10000 }))).toContain('disponível -R$ 100,00');
+});
+
 test('a contagem das sugestões tem singular', () => {
   expect([1, 2].map(textoDasSugestoes)).toEqual(['1 categoria sugerida', '2 categorias sugeridas']);
 });
 
-describe('a conferência', () => {
-  const base: Conferencia = {
-    hoje: '2026-12-10',
-    contas: [],
-    total: 0,
-    conferidaEm: '2026-12-08',
-    emDiasDiferentes: false,
-    contasSemConferencia: 0,
-    semConta: 0,
-    realizadosSemConta: [],
-    movidoHojeSemAncora: 0,
-  };
+/** A conferência a que cada teste muda só o que olha. */
+const base: Conferencia = {
+  hoje: '2026-12-10',
+  contas: [],
+  total: 0,
+  conferidaEm: '2026-12-08',
+  emDiasDiferentes: false,
+  contasSemConferencia: 0,
+  semConta: 0,
+  realizadosSemConta: [],
+  movidoHojeSemAncora: 0,
+};
 
+describe('a conferência', () => {
   test('no total', () => {
     expect(textoDaConferencia(base, null)).toBe('No banco hoje, pelo app. Conferido em 08/12.');
     expect(textoDaConferencia({ ...base, emDiasDiferentes: true }, null)).toBe(
@@ -258,6 +270,18 @@ describe('a conferência', () => {
     ];
     expect(textoDaConferencia({ ...base, contas, emDiasDiferentes: true }, 'c1')).toBe('No banco hoje, pelo app. Conferido em 09/12.');
     expect(textoDaConferencia({ ...base, contas }, 'c2')).toBe('Esta conta ainda não foi conferida.');
+  });
+
+  test('o cheque especial é só da conta escolhida que o tem, com o disponível depois da primeira conferência', () => {
+    const contas = [
+      { conta: { ...conta('c1', 'Corrente'), chequeEspecialCentavos: 150000 }, esperadoNoBanco: -20000, conferidaEm: '2026-12-09', movidoHoje: 0 },
+      { conta: conta('c2', 'Carteira'), esperadoNoBanco: 100, conferidaEm: '2026-12-09', movidoHoje: 0 },
+      { conta: { ...conta('c3', 'Nova'), chequeEspecialCentavos: 100 }, esperadoNoBanco: null, conferidaEm: null, movidoHoje: 0 },
+    ];
+    const texto = (id: string | null) => textoDoChequeEspecial({ ...base, contas }, id);
+    expect(comum(texto('c1') ?? '')).toBe('Cheque especial de R$ 1.500,00 · disponível R$ 1.300,00');
+    expect(comum(texto('c3') ?? '')).toBe('Cheque especial de R$ 1,00');
+    expect([texto('c2'), texto(null)]).toEqual([null, null]);
   });
 
   test('a diferença com o sinal dela, só quando há uma', () => {
@@ -295,6 +319,20 @@ describe('o menor saldo', () => {
     expect(texto(m(-9000, '2026-12-20', HOJE), 1000)).toBe(
       'O fluxo de caixa entra no vermelho hoje e chega a -R$ 90,00 em 20/12',
     );
+  });
+
+  test('no vermelho, se ele cabe no cheque especial das contas', () => {
+    const noCheque = (menor: MenorSaldo, chequeEspecialCentavos: number | null) => {
+      const corrente = { ...conta('c1', 'Corrente'), chequeEspecialCentavos };
+      const contas = [{ conta: corrente, esperadoNoBanco: 1000, conferidaEm: '2026-12-09', movidoHoje: 0 }];
+      const t = textoNoChequeEspecial(menor, HOJE, { ...base, contas, total: 1000 });
+      return t === null ? null : comum(t);
+    };
+    const vermelho = m(-5000, '2026-12-20', '2026-12-20');
+    expect(noCheque(vermelho, 5000)).toBe('Cabe no cheque especial');
+    expect(noCheque(vermelho, 3000)).toBe('Passa do cheque especial em R$ 20,00');
+    expect(noCheque(vermelho, null)).toBeNull();
+    expect(noCheque(m(5000, HOJE, null), 5000)).toBeNull();
   });
 
   test('sem vermelho, o menor saldo com o dia', () => {

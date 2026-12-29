@@ -111,6 +111,9 @@ test('o mês fecha do saldo inicial ao final, e o previsto confirmado passa para
     fecha('Transferências', -70000),
     fecha('Saldo final', 510000, 510000, 342000),
   ]);
+  // Só o realizado é saldo real, em verde. O resultado também é projeção, até o mês encerrar.
+  await expect(fechamento(page).last().getByRole('cell')).toHaveClass(['entra', 'noAzul', 'noAzul']);
+  await expect(totais(page).last().locator('strong')).toHaveClass('noAzul');
   await expect(page.getByText('o saldo inicial é calculado pelos lançamentos')).toBeVisible();
   await gravar(`${CASA}/transactions/aluguel3`, { ...DOCUMENTOS['transactions/aluguel3'], valorConfirmado: true });
   await expect(fechamento(page).last()).toHaveText(fecha('Saldo final', 510000, 360000, 342000));
@@ -120,6 +123,7 @@ test('o mês fecha do saldo inicial ao final, e o previsto confirmado passa para
   await seta(page, 'Mês anterior').click();
   await expect(page.getByText('Sem conferência até o fim deste mês, não há saldo.')).toBeVisible();
   await expect(fechamento(page)).toHaveCount(0);
+  await expect(totais(page).last().locator('strong')).toHaveClass('entra');
   // O mês seguinte parte do saldo final deste.
   for (let i = 0; i < 2; i++) await seta(page, 'Próximo mês').click();
   await expect(fechamento(page).nth(1)).toHaveText(fecha('Saldo inicial', 510000, 360000, 342000));

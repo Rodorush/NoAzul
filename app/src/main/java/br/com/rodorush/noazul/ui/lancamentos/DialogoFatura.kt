@@ -1,12 +1,13 @@
 package br.com.rodorush.noazul.ui.lancamentos
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -41,8 +42,10 @@ import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.fatura.Faturas
+import br.com.rodorush.noazul.fatura.FaturasVizinhas
 import br.com.rodorush.noazul.fatura.ItemDaFatura
 import br.com.rodorush.noazul.fatura.SituacaoDoItem
+import br.com.rodorush.noazul.fatura.UsoDoLimite
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
@@ -54,9 +57,10 @@ import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.CampoData
 import br.com.rodorush.noazul.ui.comum.FaixaSugestoes
+import br.com.rodorush.noazul.ui.comum.MesEntreSetas
 import br.com.rodorush.noazul.ui.comum.Opcoes
 import br.com.rodorush.noazul.ui.comum.Rotulo
-import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_ACEITAR_TODAS
+import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_A_FAIXA
 import br.com.rodorush.noazul.ui.comum.Seletor
 import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
@@ -75,7 +79,7 @@ private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forL
  * deve somar no fechamento. "Voltar às compras" apaga o valor gravado. A compra estornada
  * aparece riscada, e o crédito do estorno de uma fatura já fechada, numa linha própria. Tocar numa compra
  * ou no crédito dela a abre por cima. A compra sem categoria mostra a que o app sugere, num botão que a
- * aceita.
+ * aceita, e com duas ou mais uma faixa abre a janela que as mostra juntas.
  *
  * Marcar como realizada a fatura que ainda vai vencer passa a data para hoje, enquanto o casal não escolhe
  * outra.
@@ -83,6 +87,12 @@ private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forL
  * O formulário segue a fatura enquanto o casal não mexe nele: a compra editada por cima muda o valor à
  * vista.
  *
+ * As setas levam à fatura anterior e à seguinte do cartão, no mesmo diálogo. Com uma mudança por salvar elas
+ * travam, para não a perder.
+ *
+ * @param vizinhas as faturas do mesmo cartão a que as setas levam.
+ * @param uso quanto do limite do cartão está usado, ou `null` se ele não tem limite.
+ * @param onTrocar mostra outra fatura no lugar desta.
  * @param onSalvar grava a fatura e devolve o erro que impediu a gravação, ou `null`. O `true` diz que a soma das
  * compras é o valor do banco.
  * @param onAbrirCompra abre a compra do id.
@@ -91,8 +101,11 @@ private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forL
 @Composable
 internal fun DialogoFatura(
     fatura: Fatura,
+    vizinhas: FaturasVizinhas,
+    uso: UsoDoLimite?,
     cadastros: Cadastros,
     hoje: LocalDate,
+    onTrocar: (Fatura) -> Unit,
     onSalvar: (Lancamento, Boolean) -> ErroLancamento?,
     onVoltarAsCompras: (Fatura) -> Unit,
     onAbrirCompra: (String) -> Unit,
@@ -101,12 +114,13 @@ internal fun DialogoFatura(
     onAceitarSugestoes: (List<Compra>) -> Unit,
 ) {
     val atual = fatura.lancamento
-    // O que o casal mudou, ou null para seguir a fatura.
-    var valorEditado by rememberSaveable { mutableStateOf<String?>(null) }
-    var dataEditada by rememberSaveable { mutableStateOf<String?>(null) }
-    var statusEscolhido by rememberSaveable { mutableStateOf<StatusLancamento?>(null) }
-    var marcadoDoBanco by rememberSaveable { mutableStateOf(false) }
-    var erro by remember { mutableStateOf<ErroLancamento?>(null) }
+    // O que o casal mudou, ou null para seguir a fatura. Recomeça a cada fatura que a seta traz.
+    var valorEditado by rememberSaveable(fatura.id) { mutableStateOf<String?>(null) }
+    var dataEditada by rememberSaveable(fatura.id) { mutableStateOf<String?>(null) }
+    var statusEscolhido by rememberSaveable(fatura.id) { mutableStateOf<StatusLancamento?>(null) }
+    var marcadoDoBanco by rememberSaveable(fatura.id) { mutableStateOf(false) }
+    var erro by remember(fatura.id) { mutableStateOf<ErroLancamento?>(null) }
+    val rolagem = rememberSaveable(fatura.id, saver = ScrollState.Saver) { ScrollState(0) }
 
     val valor = valorEditado ?: Dinheiro.paraEditar(atual.valorCentavos)
     val status = statusEscolhido ?: atual.status
@@ -118,14 +132,37 @@ internal fun DialogoFatura(
     // O valor trocado já grava a fatura, e a gravada já tem o do banco.
     val confirma = fatura.gravada == null && status == StatusLancamento.PREVISTO && centavos != null && centavos > 0 &&
         -centavos == atual.valorCentavos
+    val porSalvar = valor != Dinheiro.paraEditar(atual.valorCentavos) || dia != atual.data || status != atual.status ||
+        (confirma && marcadoDoBanco)
+    val temVizinha = vizinhas.anterior != null || vizinhas.seguinte != null
     val nomeDaConta = nomesDasContas(cadastros.contas)[atual.conta] ?: stringResource(R.string.lancamentos_desconhecido)
+    val nomes = nomesDasCategorias(cadastros.categorias)
+    // O crédito é de uma compra que está noutra fatura, e a sugestão aparece lá.
+    val sugestoes = fatura.itens.filter { it.situacao != SituacaoDoItem.CREDITO }.mapNotNull { item ->
+        val categoria = sugestao.para(item.compra) ?: return@mapNotNull null
+        val nome = nomes[categoria] ?: return@mapNotNull null
+        SugestaoNaLista(item.compra.id, item.data, nomeDoItemDaFatura(item), item.valorCentavos, categoria, nome)
+    }
+    var vendoSugestoes by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onFechar,
         modifier = Modifier.ignorarToqueNoQueMudou(),
         title = { Text(Faturas.descricao(fatura.cartao)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                // Na altura toda, o diálogo não encolhe na fatura curta, e as setas ficam no mesmo lugar.
+                (if (temVizinha) Modifier.fillMaxHeight() else Modifier).verticalScroll(rolagem),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                MesEntreSetas(
+                    fatura.mes,
+                    stringResource(R.string.faturas_anterior),
+                    stringResource(R.string.faturas_proxima),
+                    vizinhas.anterior?.takeUnless { porSalvar }?.let { { onTrocar(it) } },
+                    vizinhas.seguinte?.takeUnless { porSalvar }?.let { { onTrocar(it) } },
+                )
+                if (porSalvar && temVizinha) Rotulo(stringResource(R.string.faturas_por_salvar))
                 Text(
                     stringResource(
                         R.string.faturas_datas,
@@ -135,6 +172,17 @@ internal fun DialogoFatura(
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                uso?.let {
+                    Text(
+                        stringResource(
+                            R.string.faturas_limite,
+                            Dinheiro.formatar(it.limiteCentavos),
+                            Dinheiro.formatar(it.usadoCentavos),
+                            Dinheiro.formatar(it.disponivelCentavos),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
                 OutlinedTextField(
                     value = valor,
                     onValueChange = { valorEditado = it },
@@ -189,11 +237,7 @@ internal fun DialogoFatura(
                 if (fatura.itens.isEmpty()) {
                     Text(stringResource(R.string.faturas_sem_compras), style = MaterialTheme.typography.bodyMedium)
                 }
-                val comSugestao = fatura.itens.filter { it.situacao != SituacaoDoItem.CREDITO && sugestao.para(it.compra) != null }.map { it.compra }
-                if (comSugestao.size >= SUGESTOES_PARA_ACEITAR_TODAS) {
-                    FaixaSugestoes(comSugestao.size) { onAceitarSugestoes(comSugestao) }
-                }
-                val nomes = nomesDasCategorias(cadastros.categorias)
+                if (sugestoes.size >= SUGESTOES_PARA_A_FAIXA) FaixaSugestoes(sugestoes.size) { vendoSugestoes = true }
                 val doPush = stringResource(R.string.lancamentos_do_push)
                 fatura.itens.forEach { item ->
                     val compra = item.compra
@@ -248,6 +292,13 @@ internal fun DialogoFatura(
             }
         },
     )
+    if (vendoSugestoes) {
+        DialogoSugestoes(
+            sugestoes,
+            onAceitar = { ids -> onAceitarSugestoes(fatura.itens.map { it.compra }.distinct().filter { it.id in ids }) },
+            onFechar = { vendoSugestoes = false },
+        )
+    }
 }
 
 /**

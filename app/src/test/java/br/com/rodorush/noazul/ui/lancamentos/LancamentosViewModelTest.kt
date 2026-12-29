@@ -691,6 +691,11 @@ class LancamentosViewModelTest {
         assertNull(pronto().fluxo.conta)
         assertEquals(listOf("m2", "m1"), pronto().fluxo.lancamentos.map { it.lancamento.id })
         assertEquals(1_300L, pronto().fluxo.saldoAnterior)
+        // O topo tem o saldo do fim do mês de todas, que é o da última linha, e o de cada conta, escolhida ou não.
+        assertEquals(
+            mapOf(null to pronto().fluxo.saldoFinal, "corrente" to 800L, "carteira" to 300L),
+            pronto().noFim.mapValues { it.value.saldoCentavos },
+        )
 
         viewModel.escolherConta("corrente")
         assertEquals("corrente", pronto().fluxo.conta)
@@ -700,6 +705,7 @@ class LancamentosViewModelTest {
 
         cadastros.contas.value = listOf(corrente.copy(fluxoDeCaixa = false), carteira)
         assertNull(pronto().fluxo.conta)
+        assertEquals(setOf(null, "carteira"), pronto().noFim.keys)
         cadastros.contas.value = listOf(corrente.copy(arquivada = true), carteira)
         assertNull(pronto().fluxo.conta)
 

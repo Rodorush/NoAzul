@@ -75,6 +75,8 @@ enum class Banco(val valor: String, val nome: String) {
  * Só o investimento é subconta. O saldo e a marca do fluxo de caixa continuam os dela, à parte dos da mãe.
  * @property recebeCashback se é nesta subconta que cai o cashback que o banco da mãe avisa. No máximo uma por mãe. Sem
  * nenhuma, o cashback cai na conta corrente.
+ * @property chequeEspecialCentavos até quanto o banco cobre a conta corrente negativa, maior que zero, ou `null` sem ele.
+ * É crédito, e não dinheiro da casa: nunca entra no saldo.
  */
 data class Conta(
     override val id: String,
@@ -86,6 +88,7 @@ data class Conta(
     val banco: Banco? = null,
     val mae: String? = null,
     val recebeCashback: Boolean = false,
+    val chequeEspecialCentavos: Long? = null,
 ) : Cadastro
 
 /**
@@ -97,6 +100,7 @@ data class Conta(
  * @property banco o emissor do cartão, ou `null` quando não foi dito.
  * @property finais os 4 últimos dígitos de cada cartão da mesma fatura, como o físico e o virtual. O
  * aviso do push que traz o final cai no cartão do mesmo banco que tem esse final.
+ * @property limiteCentavos o limite de crédito dado pelo banco, maior que zero, ou `null` quando não foi dito.
  */
 data class Cartao(
     override val id: String,
@@ -108,6 +112,7 @@ data class Cartao(
     override val arquivada: Boolean = false,
     val banco: Banco? = null,
     val finais: List<String> = emptyList(),
+    val limiteCentavos: Long? = null,
 ) : Cadastro
 
 /**

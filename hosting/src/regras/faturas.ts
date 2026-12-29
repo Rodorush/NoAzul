@@ -95,6 +95,37 @@ export function porPagar(faturas: readonly Fatura[], contas: readonly Conta[], h
   });
 }
 
+/** A fatura que vence antes e a que vence depois da [fatura], no mesmo cartão, ou `null` na ponta. O mês sem fatura se pula. */
+export function vizinhas(faturas: readonly Fatura[], fatura: Fatura): { anterior: Fatura | null; seguinte: Fatura | null } {
+  // Em ordem de vencimento, que num cartão só é a dos meses.
+  const doCartao = faturas.filter((f) => f.cartao.id === fatura.cartao.id).sort(ordemDasFaturas);
+  return {
+    anterior: doCartao.findLast((f) => f.mes < fatura.mes) ?? null,
+    seguinte: doCartao.find((f) => f.mes > fatura.mes) ?? null,
+  };
+}
+
+/**
+ * O limite de um cartão e quanto dele as faturas por pagar já usam.
+ *
+ * @property usadoCentavos positivo, ou zero sem nada por pagar.
+ * @property disponivelCentavos quanto ainda se pode gastar no cartão, negativo quando o usado passa do limite.
+ */
+export type UsoDoLimite = { limiteCentavos: number; usadoCentavos: number; disponivelCentavos: number };
+
+/**
+ * Quanto do limite do cartão já está usado, ou `null` se ele não tem limite. Conta o valor de toda fatura dele que
+ * ainda não foi paga, com as parcelas dos meses seguintes. A estimativa da projeção fica de fora, porque ainda não foi
+ * gasta. O crédito de estorno que passa das compras da fatura abate as outras enquanto ela não fecha.
+ */
+export function usoDoLimite({ id, limiteCentavos }: Cartao, faturas: readonly Fatura[], hoje: Dia): UsoDoLimite | null {
+  if (limiteCentavos === null) return null;
+  const porPagar = faturas.filter((f) => f.cartao.id === id && f.lancamento.status === 'previsto');
+  const valores = porPagar.map((f) => (f.gravada === null && aberta(f, hoje) ? f.somaCentavos : f.lancamento.valorCentavos));
+  const usadoCentavos = Math.max(0 - somar(valores), 0);
+  return { limiteCentavos, usadoCentavos, disponivelCentavos: limiteCentavos - usadoCentavos };
+}
+
 /**
  * As faturas dos [cartoes] com compra ou com fatura gravada, em ordem de vencimento. A compra e a fatura
  * gravada de cartão que não está em [cartoes] ficam de fora.

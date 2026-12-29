@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { corDoSaldo, corDoValor, diaEHora, diaEMes, diaMesEAno, mesPorExtenso, reais } from './formatos.ts';
+import { corDoSaldo, corDoValor, diaEHora, diaEMes, diaMesEAno, mesCurto, mesPorExtenso, reais } from './formatos.ts';
 
 test('os centavos viram reais sem passar por fração', () => {
   const comum = (centavos: number) => reais(centavos).replaceAll('\u00a0', ' ');
@@ -18,9 +18,10 @@ test('os centavos viram reais sem passar por fração', () => {
   expect(comum(Number.MAX_SAFE_INTEGER)).toBe('R$ 90.071.992.547.409,91');
 });
 
-test('a cor é a do sinal: verde e vermelho no valor, azul e vermelho no saldo, e nenhuma no zero', () => {
+test('a cor é a do sinal: verde e vermelho no valor e no saldo real, azul e laranja na projeção, e nenhuma no zero', () => {
   expect([1, -1, 0].map(corDoValor)).toEqual(['entra', 'negativo', undefined]);
-  expect([1, -1, 0].map(corDoSaldo)).toEqual(['noAzul', 'negativo', undefined]);
+  expect([1, -1, 0].map((centavos) => corDoSaldo(centavos, false))).toEqual(['entra', 'negativo', undefined]);
+  expect([1, -1, 0].map((centavos) => corDoSaldo(centavos, true))).toEqual(['noAzul', 'noLaranja', undefined]);
 });
 
 test('a hora do aviso é a de Brasília, com o dia dela', () => {
@@ -33,4 +34,5 @@ test('os dias e os meses como no app', () => {
   expect(diaMesEAno('2027-01-05')).toBe('05/01/2027');
   expect(mesPorExtenso('2027-01')).toBe('janeiro de 2027');
   expect(mesPorExtenso('2026-12')).toBe('dezembro de 2026');
+  expect(['2026-12', '2027-01'].map(mesCurto)).toEqual(['dez', 'jan']);
 });

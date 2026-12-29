@@ -29,6 +29,7 @@ import {
   contasDeDebito,
   contasMaes,
   diaDigitado,
+  limiteValido,
   maes,
   maeEscolhida,
   mudaOsDias,
@@ -213,6 +214,14 @@ function CamposDaConta({ campos, casa, aoAbrir, criado, mudar }: PropsDaParte) {
       />
       <Titular campos={campos} casa={casa} aoAbrir={aoAbrir} mudar={mudar} />
       <SelecaoDoBanco campos={campos} casa={casa} mudar={mudar} />
+      {campos.tipo === 'caixa' && (
+        <CampoDoLimite
+          rotulo="Cheque especial (opcional)"
+          valor={campos.chequeEspecial}
+          dica="Até quanto o banco cobre a conta negativa. É crédito, e não entra no saldo."
+          aoMudar={(chequeEspecial) => mudar({ chequeEspecial })}
+        />
+      )}
     </>
   );
 }
@@ -252,6 +261,12 @@ function CamposDoCartao({ campos, casa, aoAbrir, naCasa, mudar }: PropsDaParte &
             : 'Os 4 últimos dígitos de cada cartão desta fatura, como o físico e o virtual. Exemplo: 0001, 5678'
         }
         aoMudar={(finais) => mudar({ finais })}
+      />
+      <CampoDoLimite
+        rotulo="Limite do cartão (opcional)"
+        valor={campos.limite}
+        dica="O limite total que o banco dá. A fatura diz quanto dele já foi usado e quanto resta."
+        aoMudar={(limite) => mudar({ limite })}
       />
     </>
   );
@@ -299,6 +314,21 @@ function SelecaoDoBanco({ campos, casa, mudar }: PropsDoCampo) {
       opcional
       dica="É por ele que o aviso do banco acha onde cair."
       aoMudar={(banco) => mudar({ banco: banco as Banco | '' })}
+    />
+  );
+}
+
+/** Um valor em reais que pode ficar vazio. */
+function CampoDoLimite({ rotulo, valor, dica, aoMudar }: { rotulo: string; valor: string; dica: string; aoMudar: (valor: string) => void }) {
+  const invalido = !limiteValido(valor);
+  return (
+    <CampoDeTexto
+      rotulo={rotulo}
+      inputMode="decimal"
+      valor={valor}
+      invalido={invalido}
+      dica={invalido ? 'Um valor maior que zero, como 1.234,56. Vazio é sem limite.' : dica}
+      aoMudar={aoMudar}
     />
   );
 }

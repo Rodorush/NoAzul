@@ -1,5 +1,5 @@
 {
-  "sobre": "O menor saldo do total das contas do fluxo de caixa até o fim do mês seguinte, como [dia, saldo], e o aviso quando ele fica no vermelho.",
+  "sobre": "O menor saldo do total das contas do fluxo de caixa até o fim do mês seguinte, como [dia, saldo], o aviso quando ele fica no vermelho e se ele cabe no cheque especial.",
   "casa": {
     "hoje": "2026-12-10",
     "contas": [
@@ -177,6 +177,86 @@
       ],
       "esperado": {
         "menor": { "ate": "2027-01-31", "menor": ["2026-12-20", -7000], "negativoEm": "2026-12-20", "aviso": "fica" }
+      }
+    },
+    {
+      "nome": "o que fica no vermelho cabe na soma dos cheques especiais, e o disponível é o saldo de hoje mais o dela",
+      "contas": [
+        { "id": "corrente", "tipo": "caixa", "chequeEspecialCentavos": 3000 },
+        { "id": "carteira", "tipo": "caixa", "chequeEspecialCentavos": 500 }
+      ],
+      "lancamentos": [{ "id": "a", "data": "2026-12-20", "valorCentavos": -18000, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "menor": { "ate": "2027-01-31", "menor": ["2026-12-20", -3000], "negativoEm": "2026-12-20", "aviso": "fica", "foraDoChequeEspecial": 0 },
+        "chequeEspecial": { "contas": [["corrente", 3000, 13000], ["carteira", 500, 5500]], "total": 3500 }
+      }
+    },
+    {
+      "nome": "no limite exato, ainda cabe no cheque especial",
+      "contas": [
+        { "id": "corrente", "tipo": "caixa", "chequeEspecialCentavos": 3000 },
+        { "id": "carteira", "tipo": "caixa", "chequeEspecialCentavos": 500 }
+      ],
+      "lancamentos": [{ "id": "a", "data": "2026-12-20", "valorCentavos": -18500, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "menor": { "ate": "2027-01-31", "menor": ["2026-12-20", -3500], "negativoEm": "2026-12-20", "aviso": "fica", "foraDoChequeEspecial": 0 }
+      }
+    },
+    {
+      "nome": "um centavo além do cheque especial já passa dele",
+      "contas": [
+        { "id": "corrente", "tipo": "caixa", "chequeEspecialCentavos": 3000 },
+        { "id": "carteira", "tipo": "caixa", "chequeEspecialCentavos": 500 }
+      ],
+      "lancamentos": [{ "id": "a", "data": "2026-12-20", "valorCentavos": -18501, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "menor": { "ate": "2027-01-31", "menor": ["2026-12-20", -3501], "negativoEm": "2026-12-20", "aviso": "fica", "foraDoChequeEspecial": 1 }
+      }
+    },
+    {
+      "nome": "o cheque especial da conta fora do fluxo e o da arquivada não contam",
+      "contas": [
+        { "id": "corrente", "tipo": "caixa", "chequeEspecialCentavos": 3000 },
+        { "id": "carteira", "tipo": "caixa" },
+        { "id": "paralela", "tipo": "caixa", "fluxoDeCaixa": false, "chequeEspecialCentavos": 9000 },
+        { "id": "velha", "tipo": "caixa", "arquivada": true, "chequeEspecialCentavos": 9000 }
+      ],
+      "lancamentos": [{ "id": "a", "data": "2026-12-20", "valorCentavos": -19000, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "menor": { "ate": "2027-01-31", "menor": ["2026-12-20", -4000], "negativoEm": "2026-12-20", "aviso": "fica", "foraDoChequeEspecial": 1000 },
+        "chequeEspecial": { "contas": [["corrente", 3000, 13000]], "total": 3000 }
+      }
+    },
+    {
+      "nome": "quando o pior é o do banco, é com ele que o cheque especial se compara",
+      "contas": [{ "id": "corrente", "tipo": "caixa", "chequeEspecialCentavos": 1800 }],
+      "ancoras": [{ "conta": "corrente", "data": "2026-12-09", "valorCentavos": -2000 }],
+      "lancamentos": [{ "id": "a", "data": "2026-12-10", "valorCentavos": 500, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "menor": { "ate": "2027-01-31", "menor": ["2026-12-10", -1500], "negativoEm": "2026-12-10", "aviso": "jaEsta", "foraDoChequeEspecial": 200 },
+        "chequeEspecial": { "contas": [["corrente", 1800, -200]], "total": 1800 }
+      }
+    },
+    {
+      "nome": "o banco já negativo que ainda piora se compara pelo pior",
+      "contas": [{ "id": "corrente", "tipo": "caixa", "chequeEspecialCentavos": 31000 }],
+      "ancoras": [{ "conta": "corrente", "data": "2026-12-09", "valorCentavos": -2000 }],
+      "lancamentos": [{ "id": "a", "data": "2026-12-20", "valorCentavos": -30000, "status": "previsto", "conta": "corrente" }],
+      "esperado": {
+        "menor": { "ate": "2027-01-31", "menor": ["2026-12-20", -32000], "negativoEm": "2026-12-10", "aviso": "jaEstaEPiora", "foraDoChequeEspecial": 1000 },
+        "chequeEspecial": { "contas": [["corrente", 31000, 29000]], "total": 31000 }
+      }
+    },
+    {
+      "nome": "fora do vermelho, o aviso não fala do cheque especial, e a conta sem conferência não tem o disponível",
+      "contas": [
+        { "id": "corrente", "tipo": "caixa", "chequeEspecialCentavos": 3000 },
+        { "id": "carteira", "tipo": "caixa", "chequeEspecialCentavos": 500 }
+      ],
+      "ancoras": [{ "conta": "corrente", "data": "2026-12-09", "valorCentavos": 10000 }],
+      "esperado": {
+        "menor": { "ate": "2027-01-31", "menor": ["2026-12-10", 10000] },
+        "chequeEspecial": { "contas": [["corrente", 3000, 13000], ["carteira", 500, null]], "total": 3500 }
       }
     },
     {

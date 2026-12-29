@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Gravacao, Item, Resultado } from '../../casa/gravacao.ts';
 import { useHoje } from '../../casa/useHoje.ts';
 import { baixas as baixasDe } from '../../regras/baixa.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
 import { conferenciaDe } from '../../regras/conferencia.ts';
 import { type Dia, hojeNoAparelho, mesDe } from '../../regras/dias.ts';
-import { porPagar } from '../../regras/faturas.ts';
-import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
+import { porPagar, usoDoLimite, vizinhas } from '../../regras/faturas.ts';
+import { fluxoDoMes, saldoNoFim } from '../../regras/fluxoDoMes.ts';
 import { lugaresConhecidos } from '../../regras/lugaresConhecidos.ts';
 import type { Casa, Categoria, Conta, Lancamento } from '../../regras/modelos.ts';
 import { descricaoSugerida, diaDoAviso, idDoLancamento, type Pendente } from '../../regras/pendente.ts';
@@ -28,8 +28,8 @@ import { ListaDoMes } from './ListaDoMes.tsx';
 import { PainelDaCaixa } from './PainelDaCaixa.tsx';
 import { PainelDaConferencia } from './PainelDaConferencia.tsx';
 import { PainelDaFatura } from './PainelDaFatura.tsx';
-import { type SugestaoNaTela, sugestoesPara } from './sugestoes.ts';
-import { FaixaDeSugestoes } from './Sugestoes.tsx';
+import { type SugestaoNaTela, sugestoesDaFatura, sugestoesDoMes } from './sugestoes.ts';
+import { FaixaDeSugestoes, PainelDasSugestoes } from './Sugestoes.tsx';
 import { type LinhaNaTela, linhaNaTela, textoDosPendentes } from './textos.ts';
 import type { Vista } from './useVista.ts';
 
@@ -38,12 +38,13 @@ const DA_BAIXA: Alvo = { parte: 'baixa' };
 const DO_PREVISTO: Alvo = { parte: 'previsto' };
 
 /**
- * A fatura do id, a caixa de entrada, a conferência de uma conta ou de todas, ou o formulário de um lançamento ou
- * de uma compra, novo ou como estava ao abrir. O `aviso` é o do banco que o novo resolve. Por cima do formulário, o
- * cadastro da categoria nova, que ele recebe pelo `aoSalva`.
+ * A fatura do id, as categorias sugeridas da fatura ou do mês, a caixa de entrada, a conferência de uma conta ou de
+ * todas, ou o formulário de um lançamento ou de uma compra, novo ou como estava ao abrir. O `aviso` é o do banco que
+ * o novo resolve. Por cima do formulário, o cadastro da categoria nova, que ele recebe pelo `aoSalva`.
  */
 type PainelAberto =
   | { tipo: 'fatura'; id: string }
+  | { tipo: 'sugestoes'; fatura: string | null }
   | { tipo: 'caixa' }
   | { tipo: 'conferencia'; conta: Conta | null }
   | { tipo: 'formulario'; id: string; abertoCom: Item | Campos; aviso?: Pendente }
@@ -55,7 +56,7 @@ type Props = { casa: Casa; pendentes: readonly Pendente[]; gravacao: Gravacao; a
 export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props) {
   const hoje = useHoje();
   const { mes, mudarMes, escolhida, escolher } = vista;
-  const { pilha, abrir, fechar } = usePaineis<PainelAberto>();
+  const { pilha, abrir, trocar, fechar } = usePaineis<PainelAberto>();
   // O que tem um pedido a caminho do servidor, fora dos formulários: o ✓, o valor confirmado, a baixa, a categoria aceita e os botões da caixa de entrada.
   const [gravando, setGravando] = useState<ReadonlySet<string>>(new Set());
 
@@ -63,6 +64,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
   // A conta que saiu do fluxo de caixa ou foi arquivada volta ao total.
   const conta = conferencia.contas.some((c) => c.conta.id === escolhida) ? escolhida : null;
   const fluxo = useMemo(() => fluxoDoMes(movimento, mes, conta), [movimento, mes, conta]);
+  const noFim = useCallback((id: string | null) => saldoNoFim(movimento, mes, id), [movimento, mes]);
   const nomes = useMemo(() => nomesDe(casa), [casa]);
   const linhas = useMemo(() => {
     const porId = new Map(faturas.map((f) => [f.id, f]));
@@ -70,10 +72,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
   }, [fluxo, faturas, nomes, hoje]);
   const sugestao = useMemo(() => sugestaoDe(casa), [casa]);
   const lugares = useMemo(() => lugaresConhecidos(casa, hoje, sugestao), [casa, hoje, sugestao]);
-  const sugestoes = useMemo(() => {
-    const itens = fluxo.linhas.flatMap(({ lancamento }): Item[] => (lancamento === null ? [] : [{ parte: 'lancamentos', valor: lancamento }]));
-    return sugestoesPara(itens, sugestao, nomes);
-  }, [fluxo, sugestao, nomes]);
+  const sugestoes = useMemo(() => sugestoesDoMes(fluxo, sugestao, nomes), [fluxo, sugestao, nomes]);
 
   const baixas = useMemo(() => baixasDe(casa.lancamentos), [casa]);
 
@@ -190,6 +189,9 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
     <section className="tela fluxo" aria-label="Fluxo de caixa">
       <Contas
         conferencia={conferencia}
+        hoje={hoje}
+        mes={mes}
+        noFim={noFim}
         faturas={porPagar(faturas, casa.contas, hoje)}
         nomes={nomes}
         escolhida={conta}
@@ -203,15 +205,16 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
           <span aria-hidden="true">›</span>
         </button>
       )}
-      {menor && <AvisoDoMenorSaldo menor={menor} noBanco={conferencia.total} hoje={hoje} aoAbrir={abrirNoDia} />}
+      {menor && <AvisoDoMenorSaldo menor={menor} conferencia={conferencia} hoje={hoje} aoAbrir={abrirNoDia} />}
       <SeletorDeMes mes={mes} aoMudar={mudarMes}>
         <button type="button" className="adicionar" onClick={adicionar}>
           Adicionar
         </button>
       </SeletorDeMes>
-      <FaixaDeSugestoes sugestoes={sugestoes} gravando={gravando} aoAceitar={aceitar} />
+      <FaixaDeSugestoes sugestoes={sugestoes} gravando={gravando} aoVer={() => abrir({ tipo: 'sugestoes', fatura: null })} />
       <ListaDoMes
         fluxo={fluxo}
+        hoje={hoje}
         linhas={linhas}
         sugestoes={sugestoes}
         baixas={baixas}
@@ -282,16 +285,35 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
             </PainelDaConferencia>
           );
         }
+        if (painel.tipo === 'sugestoes') {
+          const daFatura = faturas.find((f) => f.id === painel.fatura);
+          return (
+            <PainelDasSugestoes
+              key="sugestoes"
+              sugestoes={daFatura ? sugestoesDaFatura(daFatura, sugestao, nomes) : sugestoes}
+              gravando={gravando}
+              aoAceitar={aceitar}
+              aoFechar={comuns.aoFechar}
+            >
+              <BarraDeAviso avisos={avisos} />
+            </PainelDasSugestoes>
+          );
+        }
         const fatura = faturas.find((f) => f.id === painel.id);
         return (
           fatura && (
             <PainelDaFatura
-              key={fatura.id}
+              // A mesma para todas: a seta troca a fatura no painel aberto, sem o fechar.
+              key="fatura"
               {...comuns}
               fatura={fatura}
+              vizinhas={vizinhas(faturas, fatura)}
+              uso={usoDoLimite(fatura.cartao, faturas, hoje)}
+              aoTrocar={({ id }) => trocar(i, { tipo: 'fatura', id })}
               sugestao={sugestao}
               gravando={gravando}
               aoAceitar={aceitar}
+              aoVerSugestoes={() => abrir({ tipo: 'sugestoes', fatura: fatura.id })}
               aoAbrirCompra={(valor) => abrir({ tipo: 'formulario', id: valor.id, abertoCom: { parte: 'compras', valor } })}
               aoVoltar={(gravada) => avisos.apagou(gravada, 'A fatura voltou à soma das compras.')}
             >

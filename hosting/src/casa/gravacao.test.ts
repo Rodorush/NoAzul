@@ -431,23 +431,23 @@ describe('os cadastros', () => {
   const pessoa: Cadastro = { parte: 'pessoas', valor: { id: 'p1', nome: 'Ana', nomeCompleto: null, entrouNoApp: false, arquivada: false } };
   const conta: Cadastro = {
     parte: 'contas',
-    valor: { id: 'c1', nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: 'inter', arquivada: false, fluxoDeCaixa: true, mae: null, recebeCashback: false },
+    valor: { id: 'c1', nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: 'inter', arquivada: false, fluxoDeCaixa: true, mae: null, recebeCashback: false, chequeEspecialCentavos: 150000 },
   };
   const dias = { contaDebito: 'c1', diaFechamento: 20, diaVencimento: 28 };
-  const cartao = (finais: string[]): Cadastro => ({
+  const cartao = (finais: string[], limiteCentavos: number | null): Cadastro => ({
     parte: 'cartoes',
-    valor: { id: 'azul', nome: 'Azul', titular: 'p1', banco: null, finais, ...dias, arquivada: false },
+    valor: { id: 'azul', nome: 'Azul', titular: 'p1', banco: null, finais, ...dias, arquivada: false, limiteCentavos },
   });
   const uber = (mae: string | null): Cadastro => ({ parte: 'categorias', valor: { id: 'u', nome: 'Uber', mae, arquivada: false } });
 
   test('o novo vai ativo, sem os campos vazios, e salvar de novo deixa um só', async () => {
-    for (const novo of [pessoa, conta, cartao(['0001', '5678']), uber('t')]) {
+    for (const novo of [pessoa, conta, cartao(['0001', '5678'], 500000), uber('t')]) {
       expect(await gravacao.cadastrar(novo, true)).toBe('feito');
     }
     expect([...documentos]).toEqual([
       [P1, { nome: 'Ana', arquivada: false }],
-      [C1, { nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: 'inter', fluxoDeCaixa: true, arquivada: false }],
-      [AZUL, { nome: 'Azul', titular: 'p1', ...dias, finais: '0001,5678', arquivada: false }],
+      [C1, { nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: 'inter', fluxoDeCaixa: true, chequeEspecialCentavos: 150000, arquivada: false }],
+      [AZUL, { nome: 'Azul', titular: 'p1', ...dias, finais: '0001,5678', limiteCentavos: 500000, arquivada: false }],
       [UBER, { nome: 'Uber', mae: 't', arquivada: false }],
     ]);
     expect(await gravacao.cadastrar(conta, true)).toBe('feito');
@@ -456,11 +456,11 @@ describe('os cadastros', () => {
 
   test('o editado mantém o uid e o arquivamento do servidor, e o campo esvaziado sai', async () => {
     documentos.set(P1, { nome: 'Velha', nomeCompleto: 'Ana Exemplo', uid: 'x', arquivada: true });
-    documentos.set(AZUL, { nome: 'Azul', finais: '0001', banco: 'bb', arquivada: false });
+    documentos.set(AZUL, { nome: 'Azul', finais: '0001', banco: 'bb', limiteCentavos: 500000, arquivada: false });
     expect(await gravacao.cadastrar(pessoa, false)).toBe('feito');
     expect(documentos.get(P1)).toEqual({ nome: 'Ana', nomeCompleto: 'APAGAR', uid: 'x', arquivada: true });
-    expect(await gravacao.cadastrar(cartao([]), false)).toBe('feito');
-    expect(documentos.get(AZUL)).toEqual({ nome: 'Azul', titular: 'p1', ...dias, finais: 'APAGAR', banco: 'APAGAR', arquivada: false });
+    expect(await gravacao.cadastrar(cartao([], null), false)).toBe('feito');
+    expect(documentos.get(AZUL)).toEqual({ nome: 'Azul', titular: 'p1', ...dias, finais: 'APAGAR', banco: 'APAGAR', limiteCentavos: 'APAGAR', arquivada: false });
   });
 
   test('a subconta do cashback leva a marca, que sai do documento ao desmarcar', async () => {
@@ -523,7 +523,7 @@ describe('as recorrências', () => {
     ...resto,
   });
   const contas: Conta[] = [
-    { id: 'c1', nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: null, arquivada: false, fluxoDeCaixa: true, mae: null, recebeCashback: false },
+    { id: 'c1', nome: 'Corrente', tipo: 'caixa', titular: 'p1', banco: null, arquivada: false, fluxoDeCaixa: true, mae: null, recebeCashback: false, chequeEspecialCentavos: null },
   ];
   const gerado = (resto: object = {}) => {
     documentos.set(R1, { ...DOC_R1, geradoAte: '2027-01', ...resto });

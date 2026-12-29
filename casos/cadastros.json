@@ -115,6 +115,25 @@
       }
     },
     {
+      "nome": "o cheque especial é opcional, maior que zero e só da conta corrente, no fluxo de caixa ou não",
+      "conta": { "id": "nova", "nome": "Nova", "tipo": "caixa", "titular": "ana", "chequeEspecialCentavos": 150000 },
+      "esperado": {
+        "validarConta": [
+          { "com": {} },
+          { "com": { "chequeEspecialCentavos": null } },
+          { "com": { "chequeEspecialCentavos": 1 } },
+          { "com": { "chequeEspecialCentavos": 0 }, "erro": "chequeEspecialInvalido" },
+          { "com": { "chequeEspecialCentavos": -1 }, "erro": "chequeEspecialInvalido" },
+          { "com": { "fluxoDeCaixa": false } },
+          { "com": { "id": "outra" } },
+          { "com": { "tipo": "investimento" }, "erro": "chequeEspecialInvalido" },
+          { "com": { "tipo": "investimento", "mae": "corrente" }, "erro": "chequeEspecialInvalido" },
+          { "com": { "id": "outra", "tipo": "investimento" }, "erro": "tipoImutavel" },
+          { "com": { "id": "corrente", "fluxoDeCaixa": false }, "erro": "contaDebitaCartao" }
+        ]
+      }
+    },
+    {
       "nome": "a subconta vem logo depois da mãe, com o nome dela na frente, e o resto fica na ordem em que veio",
       "contas": [
         { "id": "cofre", "nome": "Cofre", "tipo": "investimento", "mae": "nu" },
@@ -154,6 +173,20 @@
           { "com": { "diaVencimento": 0 }, "erro": "diaInvalido" },
           { "com": { "diaFechamento": 32 }, "erro": "diaInvalido" },
           { "com": { "diaVencimento": 32 }, "erro": "diaInvalido" }
+        ]
+      }
+    },
+    {
+      "nome": "o limite do cartão é opcional e maior que zero",
+      "cartao": { "id": "novo", "nome": "Novo", "titular": "ana", "contaDebito": "corrente", "diaFechamento": 3, "diaVencimento": 10, "limiteCentavos": 500000 },
+      "esperado": {
+        "validarCartao": [
+          { "com": {} },
+          { "com": { "limiteCentavos": null } },
+          { "com": { "limiteCentavos": 1 } },
+          { "com": { "limiteCentavos": 0 }, "erro": "limiteInvalido" },
+          { "com": { "limiteCentavos": -1 }, "erro": "limiteInvalido" },
+          { "com": { "limiteCentavos": 0, "diaVencimento": 0 }, "erro": "diaInvalido" }
         ]
       }
     },

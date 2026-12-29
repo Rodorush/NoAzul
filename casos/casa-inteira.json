@@ -56,7 +56,7 @@
               ["saque", 10000, 49500, "entreContas"],
               ["fatura-azul-2026-12", -32000, 17500, "aPagar"]
             ],
-            "final": 17500
+            "final": 17500, "projecaoDesde": "aluguel"
           },
           {
             "mes": "2027-01", "desde": "2026-12-09", "anterior": 17500,
@@ -66,12 +66,12 @@
               ["salario-jan", 500000, 384920, "aReceber"],
               ["fatura-azul-2027-01", -34000, 350920, "aPagar"]
             ],
-            "final": 350920
+            "final": 350920, "projecaoDesde": "anterior"
           },
           {
             "mes": "2027-03", "desde": "2026-12-09", "anterior": 350920,
             "linhas": [["fatura-azul-2027-02", -3000, 347920, "aPagar"]],
-            "final": 347920
+            "final": 347920, "projecaoDesde": "anterior"
           },
           {
             "mes": "2026-12", "conta": "corrente", "desde": "2026-12-09", "anterior": -300000, "calculado": true,
@@ -83,17 +83,17 @@
               ["saque", -10000, 12000, "aPagar"],
               ["fatura-azul-2026-12", -32000, -20000, "aPagar"]
             ],
-            "final": -20000
+            "final": -20000, "projecaoDesde": "aluguel"
           },
           {
             "mes": "2026-12", "conta": "carteira", "desde": "2026-12-09", "anterior": 30000, "calculado": true,
             "linhas": [["saque", 10000, 40000, "aReceber"]],
-            "final": 40000
+            "final": 40000, "projecaoDesde": "saque"
           },
           {
             "mes": "2027-01", "conta": "carteira", "desde": "2026-12-09", "anterior": 40000,
             "linhas": [["fatura-verde-2027-01", -12580, 27420, "aPagar"]],
-            "final": 27420
+            "final": 27420, "projecaoDesde": "anterior"
           }
         ],
         "menor": { "ate": "2027-01-31", "menor": ["2027-01-05", -115080], "negativoEm": "2027-01-05", "aviso": "fica" },
@@ -114,7 +114,7 @@
           {
             "mes": "2026-12", "desde": "2026-12-09", "anterior": 230000, "calculado": true,
             "linhas": [["fatura-azul-2026-12", -33333, 196667, "aPagar"]],
-            "final": 196667
+            "final": 196667, "projecaoDesde": "fatura-azul-2026-12"
           }
         ],
         "saldo": [
