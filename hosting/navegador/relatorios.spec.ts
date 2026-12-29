@@ -86,7 +86,7 @@ test('o mês tem os totais e uma linha por categoria, da maior para a menor, com
   await expect(totais(page)).toHaveText([
     `ReceitasQuanto ganhamos neste mês?${reais(500000)}média ${reais(450000)}`,
     `DespesasQuanto gastamos neste mês?${reais(188000)}real ${reais(20000)}média ${reais(171250)}`,
-    `SobraQuanto ganhamos a mais do que gastamos neste mês?${reais(312000)}real ${reais(480000)}média ${reais(278750)}`,
+    `ResultadoQuanto ganhamos a mais do que gastamos neste mês?${reais(312000)}real ${reais(480000)}média ${reais(278750)}`,
   ]);
   await expect(page.getByText('A média é de 2 meses: de janeiro de 2027 a fevereiro de 2027.')).toBeVisible();
   await expect(grupos(page, 'Despesas')).toHaveText([
@@ -123,7 +123,7 @@ test('o mês fecha do saldo inicial ao final, e o previsto confirmado passa para
   await expect(page.getByText('o saldo inicial é calculado pelos lançamentos')).toHaveCount(0);
 });
 
-test('o que a conferência acha e ninguém lançou tem a linha dele, fora da sobra, até ser lançado', async ({ page }, info) => {
+test('o que a conferência acha e ninguém lançou tem a linha dele, fora do resultado, até ser lançado', async ({ page }, info) => {
   // Até o dia 9, os lançamentos dão 5.100: faltam 300 no banco.
   await gravar(`${CASA}/anchors/conta-corrente-2027-03-09`, { conta: 'corrente', data: '2027-03-09', valorCentavos: 480000 });
   await abrirRelatorios(page);
@@ -131,7 +131,7 @@ test('o que a conferência acha e ninguém lançou tem a linha dele, fora da sob
   await expect(daDiferenca).toHaveText(fecha('Sem lançamento', -30000));
   await expect(fechamento(page).last()).toHaveText(fecha('Saldo final', 480000, 312000));
   await expect(totais(page).nth(2)).toContainText(reais(312000));
-  await expect(page.getByText('Ela fica fora da sobra e diminui quando se lança o que falta')).toBeVisible();
+  await expect(page.getByText('Ela fica fora do resultado e diminui quando se lança o que falta')).toBeVisible();
 
   await menu(page, 'Fluxo de caixa').click();
   const noFluxo = page.getByRole('table').getByRole('row').filter({ hasText: 'Sem lançamento' });
@@ -185,7 +185,7 @@ test('a categoria se abre no mês a mês, nas subcategorias e nos lançamentos d
 
 test('cada total se abre mês a mês', async ({ page }) => {
   await abrirRelatorios(page);
-  const primeiros = { Receitas: [500000, 500000, 400000], Despesas: [188000, 162500, 180000], Sobra: [312000, 337500, 220000] };
+  const primeiros = { Receitas: [500000, 500000, 400000], Despesas: [188000, 162500, 180000], Resultado: [312000, 337500, 220000] };
   for (const [nome, valores] of Object.entries(primeiros)) {
     await totais(page).filter({ hasText: nome }).click();
     await expect(painel(page).getByRole('heading', { level: 2 })).toHaveText(nome);
@@ -361,7 +361,7 @@ for (const largura of [1280, 1000, 999, 800, 600, 360]) {
       }
       await totais(page).last().click();
       expect(await cabeNoPainel(page)).toBe(true);
-      await foto('sobra', false);
+      await foto('resultado', false);
     });
   }
 }

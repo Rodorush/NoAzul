@@ -122,7 +122,7 @@ data class Bloco(val grupos: List<Grupo>, val soma: Soma)
  *
  * @property meses o [mes] e os 6 anteriores, do mais novo para o mais antigo.
  * @property mesesDaMedia os que entram na média: os já encerrados, menos o primeiro da casa, que começou no meio.
- * @property sobra as receitas menos as despesas.
+ * @property resultado as receitas menos as despesas.
  */
 data class Relatorio(
     val mes: YearMonth,
@@ -130,7 +130,7 @@ data class Relatorio(
     val mesesDaMedia: List<YearMonth>,
     val receitas: Bloco,
     val despesas: Bloco,
-    val sobra: Soma,
+    val resultado: Soma,
 ) {
     companion object {
 
@@ -148,7 +148,7 @@ data class Relatorio(
          * - A transferência não é gasto nem ganho.
          * - O que é de uma conta fora do fluxo de caixa não conta: só o saldo dela o mostra.
          *
-         * Assim a sobra é igual às entradas menos as saídas do fluxo de caixa do mês, sem as transferências.
+         * Assim o resultado é igual às entradas menos as saídas do fluxo de caixa do mês, sem as transferências.
          *
          * @param lancamentos os da casa, de qualquer data, só com as faturas gravadas.
          * @param faturas as da casa, de qualquer mês, com a projeção, como o fluxo de caixa as usa.
@@ -174,11 +174,11 @@ data class Relatorio(
             }
             val receitas = somas.bloco(deReceita)
             val despesas = somas.bloco(deDespesa)
-            val sobra = somas.soma(
+            val resultado = somas.soma(
                 receitas.soma.porMes.zip(despesas.soma.porMes, Long::minus),
                 receitas.soma.podeMudarCentavos - despesas.soma.podeMudarCentavos,
             )
-            return Relatorio(mes, meses, mesesDaMedia, receitas, despesas, sobra)
+            return Relatorio(mes, meses, mesesDaMedia, receitas, despesas, resultado)
         }
 
         /**

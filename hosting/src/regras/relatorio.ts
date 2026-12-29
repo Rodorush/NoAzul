@@ -57,9 +57,9 @@ export type Bloco = Soma & { grupos: Grupo[] };
  *
  * @property meses o [mes] e os 6 anteriores, do mais novo para o mais antigo.
  * @property mesesDaMedia os que entram na média: os já encerrados, menos o primeiro da casa, que começou no meio.
- * @property sobra as receitas menos as despesas.
+ * @property resultado as receitas menos as despesas.
  */
-export type Relatorio = { mes: Mes; meses: Mes[]; mesesDaMedia: Mes[]; receitas: Bloco; despesas: Bloco; sobra: Soma };
+export type Relatorio = { mes: Mes; meses: Mes[]; mesesDaMedia: Mes[]; receitas: Bloco; despesas: Bloco; resultado: Soma };
 
 /**
  * O relatório do [mes], com o previsto junto, e quanto dele ainda pode mudar. Cada coisa conta uma vez:
@@ -72,7 +72,7 @@ export type Relatorio = { mes: Mes; meses: Mes[]; mesesDaMedia: Mes[]; receitas:
  * - A transferência não é gasto nem ganho.
  * - O que é de uma conta fora do fluxo de caixa não conta: só o saldo dela o mostra.
  *
- * Assim a sobra é igual às entradas menos as saídas do fluxo de caixa do mês, sem as transferências.
+ * Assim o resultado é igual às entradas menos as saídas do fluxo de caixa do mês, sem as transferências.
  *
  * @param faturas as da casa, com a projeção, como o fluxo de caixa as usa.
  */
@@ -110,11 +110,11 @@ export function relatorioDoMes(casa: Casa, faturas: readonly Fatura[], mes: Mes,
   const ehReceita = (i: ItemDoRelatorio) => i.tipo === 'lancamento' && i.lancamento.natureza === 'receita';
   const receitas = bloco(itens.filter(ehReceita));
   const despesas = bloco(itens.filter((i) => !ehReceita(i)));
-  const sobra = somaDe(
+  const resultado = somaDe(
     receitas.porMes.map((valor, i) => valor - despesas.porMes[i]),
     receitas.podeMudarCentavos - despesas.podeMudarCentavos,
   );
-  return { mes, meses, mesesDaMedia, receitas, despesas, sobra };
+  return { mes, meses, mesesDaMedia, receitas, despesas, resultado };
 }
 
 function agrupar<C>(itens: readonly ItemDoRelatorio[], chaveDe: (item: ItemDoRelatorio) => C): Map<C, ItemDoRelatorio[]> {

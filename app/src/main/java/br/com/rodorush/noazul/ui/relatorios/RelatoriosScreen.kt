@@ -95,14 +95,14 @@ import org.koin.compose.viewmodel.koinViewModel
 private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
 
 /**
- * Os três totais do mês. A [SOBRA] não tem linhas por categoria.
+ * Os três totais do mês. O [RESULTADO] não tem linhas por categoria.
  *
  * @property pergunta a que o total responde, embaixo do nome dele.
  */
 private enum class Total(@StringRes val nome: Int, @StringRes val pergunta: Int) {
     RECEITAS(R.string.relatorios_receitas, R.string.relatorios_pergunta_das_receitas),
     DESPESAS(R.string.relatorios_despesas, R.string.relatorios_pergunta_das_despesas),
-    SOBRA(R.string.relatorios_sobra, R.string.relatorios_pergunta_da_sobra),
+    RESULTADO(R.string.relatorios_resultado, R.string.relatorios_pergunta_do_resultado),
 }
 
 /** Os relatórios ligados ao [RelatoriosViewModel]. */
@@ -366,7 +366,7 @@ private fun LinhaDoTotal(qual: Total, soma: Soma, onAbrir: () -> Unit) {
     val cor = when (qual) {
         Total.RECEITAS -> corDoValor(valor)
         Total.DESPESAS -> corDoValor(-valor)
-        Total.SOBRA -> corDoSaldo(valor)
+        Total.RESULTADO -> corDoSaldo(valor)
     }
     val detalhe = listOfNotNull(textoReal(soma), textoMedia(soma.mediaCentavos))
     ListItem(
@@ -431,7 +431,7 @@ private fun Detalhe(pronto: EstadoRelatorios.Pronto, total: Total, idDoGrupo: St
             return@LazyColumn
         }
         val soma = grupo?.soma ?: r.soma(total)
-        item { MesAMes(r, soma, comBarras = total != Total.SOBRA) }
+        item { MesAMes(r, soma, comBarras = total != Total.RESULTADO) }
         if (soma.podeMudarCentavos != 0L) {
             item {
                 Text(
@@ -503,7 +503,7 @@ private fun MesAMes(r: Relatorio, soma: Soma, comBarras: Boolean) {
                     .fillMaxWidth()
                     .semantics(mergeDescendants = true) {},
             ) {
-                // A sobra é um saldo. Nas receitas e nas despesas, só o que vai contra o lado delas se destaca.
+                // O resultado é um saldo. Nas receitas e nas despesas, só o que vai contra o lado delas se destaca.
                 val cor = if (!comBarras || valor < 0) corDoSaldo(valor) else Color.Unspecified
                 NomeEValor(mes.format(FORMATO_MES), valor, if (i == 0) FontWeight.Bold else null, cor)
                 if (comBarras) Medida(valor, null, maximo)
@@ -555,12 +555,12 @@ private fun Medida(valor: Long, media: Long?, maximo: Long) {
     }
 }
 
-private fun Relatorio.soma(total: Total): Soma = bloco(total)?.soma ?: sobra
+private fun Relatorio.soma(total: Total): Soma = bloco(total)?.soma ?: resultado
 
 private fun Relatorio.bloco(total: Total): Bloco? = when (total) {
     Total.RECEITAS -> receitas
     Total.DESPESAS -> despesas
-    Total.SOBRA -> null
+    Total.RESULTADO -> null
 }
 
 @Composable

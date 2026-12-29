@@ -71,7 +71,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 | Relatórios | Uma categoria |
 |:---:|:---:|
-| <img src="docs/screenshots/relatorios.png" width="240" alt="Relatório de janeiro, com o quadro que vai do saldo inicial ao final, no real e no projetado, e as receitas, as despesas e a sobra"> | <img src="docs/screenshots/relatorio-da-categoria.png" width="240" alt="A categoria Moradia mês a mês, com quanto ainda pode mudar e os lançamentos de cada subcategoria"> |
+| <img src="docs/screenshots/relatorios.png" width="240" alt="Relatório de janeiro, com o quadro que vai do saldo inicial ao final, no real e no projetado, e as receitas, as despesas e o resultado"> | <img src="docs/screenshots/relatorio-da-categoria.png" width="240" alt="A categoria Moradia mês a mês, com quanto ainda pode mudar e os lançamentos de cada subcategoria"> |
 | O saldo real e o projetado no fim do mês, e para onde o dinheiro vai | O mês a mês e o que há em cada subcategoria |
 
 ---
@@ -213,22 +213,22 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - Se a conta que se confere sai do fluxo de caixa em outro aparelho, a tela diz isso e não salva.
 
 ### Relatórios
-- No app, pelo botão da tela inicial ou pelo do topo do fluxo de caixa. No navegador, na tela Relatórios do menu, com os mesmos números. Mostram um mês: como ele fecha, do saldo inicial ao final, as receitas, as despesas e a sobra, e uma linha por categoria, da maior para a menor, com a média dos meses anteriores ao lado. Embaixo de cada título vem a pergunta que ele responde, como "Quanto ganhamos a mais do que gastamos neste mês?", na sobra. No app, o mês começa no de hoje. No navegador, é o mesmo do fluxo de caixa.
+- No app, pelo botão da tela inicial ou pelo do topo do fluxo de caixa. No navegador, na tela Relatórios do menu, com os mesmos números. Mostram um mês: como ele fecha, do saldo inicial ao final, as receitas, as despesas e o resultado, e uma linha por categoria, da maior para a menor, com a média dos meses anteriores ao lado. Embaixo de cada título vem a pergunta que ele responde, como "Quanto ganhamos a mais do que gastamos neste mês?", no resultado. No app, o mês começa no de hoje. No navegador, é o mesmo do fluxo de caixa.
 - **Como o mês fecha** (`fluxo/FechamentoDoMes.kt` e, na página, `regras/fechamentoDoMes.ts`): um quadro com o saldo inicial das contas do fluxo de caixa, as receitas, as despesas, as transferências e o saldo final, numa coluna para o real e outra para o projetado. As linhas sempre somam o saldo final.
-  - A linha "Sem lançamento" é a diferença que as conferências do mês acharam e nenhum lançamento explica. Ela fica fora da sobra, porque não se sabe se é receita, despesa ou transferência.
+  - A linha "Sem lançamento" é a diferença que as conferências do mês acharam e nenhum lançamento explica. Ela fica fora do resultado, porque não se sabe se é receita, despesa ou transferência.
   - A linha "Fora do saldo" é o que se lançou sem mover o saldo: sem conta, ou numa conta ainda sem conferência, quando nunca houve a de todas. Vem com o sinal trocado, porque tira do quadro o que o saldo não tem.
   - Sem conferência antes do mês, o saldo inicial é calculado, e não há como saber o que falta lançar até a primeira. A tela diz isso.
   - O real parte da última conferência e soma o que aconteceu e o previsto de valor confirmado, com a fatura que tem o valor do banco.
   - O projetado soma também o que ainda pode mudar: o previsto sem a marca, a fatura sem o valor do banco e a estimativa dela. É o saldo final do fluxo de caixa.
   - O mês que acabou antes da primeira conferência não tem saldo, e a tela diz isso.
-- **As receitas, as despesas e a sobra** são as projetadas. Quando há algo que pode mudar, a tela mostra ao lado o real, sem ele.
+- **As receitas, as despesas e o resultado** são os projetados. Quando há algo que pode mudar, a tela mostra ao lado o real, sem ele.
 - **O que conta, uma vez só** (`relatorio/Relatorio.kt` e, na página, `regras/relatorio.ts`):
   - A receita e a despesa, no mês da data. O previsto soma junto, também o atrasado.
   - A compra no cartão, na categoria dela, no mês em que a fatura é paga. A parcelada conta uma parcela em cada fatura, com o resto dos centavos na primeira. O crédito do estorno abate na fatura em que cai, e a compra riscada não conta. A compra entra no real quando a fatura tem o valor do banco.
   - Da fatura com o valor do banco, a diferença para as compras, na linha "Fatura sem compra lançada". Quando o banco cobra menos que as compras, a diferença é negativa.
   - Da fatura aberta e da que ainda não abriu, a estimativa do que falta comprar, na linha "Estimativa das faturas abertas". É a mesma do fluxo de caixa, e vai dando lugar às compras.
   - A transferência, com o aporte, o resgate e o saque, não conta: não é gasto nem ganho.
-  - Assim, a sobra do mês é igual às entradas menos as saídas do fluxo de caixa, sem as transferências.
+  - Assim, o resultado do mês é igual às entradas menos as saídas do fluxo de caixa, sem as transferências.
 - **A média** é a dos meses que já acabaram, até 6. O primeiro mês da casa, que é o da primeira captura ou do primeiro lançamento da planilha, fica de fora, porque começou no meio.
 - **Tocar numa categoria** mostra quanto ela somou no mês e em cada um dos 6 anteriores, quanto do mês ainda pode mudar, as subcategorias e os lançamentos e compras de cada uma. Tocar num deles abre o formulário, e a categoria escolhida ali muda o relatório na hora. Tocar num total mostra o mês a mês dele.
 - A categoria sem nada no mês aparece com zero, se teve algo num dos 6 anteriores. A arquivada continua com o que já tem.
@@ -658,7 +658,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `documento`: os campos exatos que vão para o Firestore.
   - `podeMudar`: se o valor de cada lançamento ainda pode mudar.
   - `fechamento`: o caminho do saldo `inicial` ao `final` de cada `mes`, no `real` e no `projetado`, os dois de fora sem conferência até lá.
-  - `relatorio`: num `mes`, os meses da média e, nas `receitas`, nas `despesas` e na `sobra`, o `valor`, o que `podeMudar`, o `porMes` e a `media`. A `ordem` das categorias vem inteira, e os `grupos`, só os que o caso confere.
+  - `relatorio`: num `mes`, os meses da média e, nas `receitas`, nas `despesas` e no `resultado`, o `valor`, o que `podeMudar`, o `porMes` e a `media`. A `ordem` das categorias vem inteira, e os `grupos`, só os que o caso confere.
   - `diasDaRecorrencia`, o dia dela em cada mês, e `previstoDaRecorrencia`, o id e os campos do previsto de um mês.
   - `gerar`: o previsto que falta nascer, em `[id, dia]`, e o novo `geradoAte`. Sem `nascem`, nada falta.
   - `salvarRecorrencia`: o documento que se `grava` e, do previsto já nascido, os que `trocam` e os que `somem`. `gravada` é a que está no servidor.

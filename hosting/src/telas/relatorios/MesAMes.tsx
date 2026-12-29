@@ -14,7 +14,7 @@ type Props = {
 export function MesAMes({ relatorio: { meses, mesesDaMedia }, soma: { porMes, mediaCentavos }, semBarras = false }: Props) {
   const maximo = Math.max(...porMes, mediaCentavos ?? 0);
   const media = textoMedia(mediaCentavos);
-  // A sobra é um saldo. Nas receitas e nas despesas, só o que vai contra o lado delas se destaca.
+  // O resultado é um saldo. Nas receitas e nas despesas, só o que vai contra o lado delas se destaca.
   const corDoMes = (centavos: number) => (semBarras || centavos < 0 ? corDoSaldo(centavos) : undefined);
   return (
     <>

@@ -42,12 +42,12 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - O lançamento aponta para uma subcategoria ou só para a categoria.
    - Relatórios, médias e orçamento por categoria somam as subcategorias dela.
    - A sugestão automática propõe o nível mais fundo que o histórico sustenta.
-8. **O relatório do mês soma as receitas e as despesas por categoria, com o previsto junto**, e cada coisa conta uma vez. Ele mostra o real e o projetado, no quadro que vai do saldo inicial ao final e nas receitas, despesas e sobra.
+8. **O relatório do mês soma as receitas e as despesas por categoria, com o previsto junto**, e cada coisa conta uma vez. Ele mostra o real e o projetado, no quadro que vai do saldo inicial ao final e nas receitas, despesas e resultado.
    - Real é o que aconteceu mais o previsto de valor confirmado. Projetado é o real mais o que ainda pode mudar. A média e o mês a mês são do projetado.
-   - A sobra do mês é igual às entradas menos as saídas do fluxo de caixa, sem as transferências. Todo caso de `casos/relatorio.json` confere isso nos dois lados.
+   - O resultado do mês é igual às entradas menos as saídas do fluxo de caixa, sem as transferências. Todo caso de `casos/relatorio.json` confere isso nos dois lados.
    - A compra no cartão conta na categoria dela, no mês em que a fatura é paga, e a parcelada, uma parcela em cada fatura. O crédito do estorno abate na fatura em que cai, e a compra riscada não conta.
    - Da fatura com o valor do banco, entra também a diferença para as compras. Da que ainda recebe compras, entra a estimativa, numa linha própria, porque não tem categoria.
-   - A transferência não conta nas receitas, nas despesas nem na sobra, e o "Sem lançamento" também não. Os dois têm linha própria no quadro, que sempre fecha.
+   - A transferência não conta nas receitas, nas despesas nem no resultado, e o "Sem lançamento" também não. Os dois têm linha própria no quadro, que sempre fecha.
    - A média é a dos meses encerrados, até 6, sem o primeiro mês da casa, que começou no meio.
 
 ## Convenções

@@ -290,15 +290,15 @@ function resultado(caso: Json, esperado: Json): Json {
 }
 
 /** O que o caso confere do relatório: de cada bloco, só o que ele pede, com a `ordem` das linhas no lugar delas. */
-type PerguntaDeRelatorio = { mes: Mes; mesesDaMedia?: Mes[]; receitas?: Json; despesas?: Json; sobra?: Json };
+type PerguntaDeRelatorio = { mes: Mes; mesesDaMedia?: Mes[]; receitas?: Json; despesas?: Json; resultado?: Json };
 
 const fechamento = (f: Fechamento) => Object.fromEntries(Object.entries(f).map(([campo, valor]) => [campo.replace('Centavos', ''), valor]));
 
-/** Em todo caso, a sobra e a parte real dela têm de bater com o fluxo de caixa, mês a mês, e os totais, com o fechamento. */
+/** Em todo caso, o resultado e a parte real dele têm de bater com o fluxo de caixa, mês a mês, e os totais, com o fechamento. */
 function relatorio(casa: Casa, noDia: CasaNoDia, hoje: Dia, pergunta: PerguntaDeRelatorio) {
   const r = relatorioDoMes(casa, noDia.faturas, pergunta.mes, hoje);
-  expect(r.sobra.porMes, 'a sobra é a do fluxo de caixa').toEqual(r.meses.map((mes) => sobraDoFluxo(noDia, mes).projetada));
-  expect(r.sobra.valorCentavos - r.sobra.podeMudarCentavos, 'a sobra real é a do fluxo').toBe(sobraDoFluxo(noDia, r.mes).real);
+  expect(r.resultado.porMes, 'o resultado é o do fluxo de caixa').toEqual(r.meses.map((mes) => resultadoDoFluxo(noDia, mes).projetada));
+  expect(r.resultado.valorCentavos - r.resultado.podeMudarCentavos, 'o resultado real é o do fluxo').toBe(resultadoDoFluxo(noDia, r.mes).real);
   const { receitas, despesas } = r;
   const f = fechamentoDoMes(noDia, r.mes);
   expect(f, 'a casa tem uma conferência do caixa todo antes de tudo').not.toBeNull();
@@ -310,7 +310,7 @@ function relatorio(casa: Casa, noDia: CasaNoDia, hoje: Dia, pergunta: PerguntaDe
     0,
     0,
   ]);
-  const tudo = { ...r, receitas: bloco(r.receitas), despesas: bloco(r.despesas), sobra: soma(r.sobra) };
+  const tudo = { ...r, receitas: bloco(r.receitas), despesas: bloco(r.despesas), resultado: soma(r.resultado) };
   return Object.fromEntries(
     Object.entries(pergunta).map(([parte, pedido]) => {
       const obtido = tudo[parte as keyof PerguntaDeRelatorio] as Json;
@@ -321,7 +321,7 @@ function relatorio(casa: Casa, noDia: CasaNoDia, hoje: Dia, pergunta: PerguntaDe
 }
 
 /** As entradas menos as saídas do fluxo de caixa do [mes], sem as transferências: com tudo, e só com o que já é certo. */
-function sobraDoFluxo({ faturas, movimento }: CasaNoDia, mes: Mes) {
+function resultadoDoFluxo({ faturas, movimento }: CasaNoDia, mes: Mes) {
   const linhas = fluxoDoMes(movimento, mes).linhas.filter((l) => l.lancamento !== null && l.lancamento.natureza !== 'transferencia');
   const certas = linhas.filter(({ lancamento: l }) => l !== null && !podeMudar(l, faturas.find((f) => f.id === l.id)));
   return { projetada: somar(linhas.map((l) => l.valor)), real: somar(certas.map((l) => l.valor)) };

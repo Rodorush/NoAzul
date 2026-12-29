@@ -1,5 +1,5 @@
 {
-  "sobre": "O relatório de um mês, por categoria, com o valor projetado, a parte dele que ainda pode mudar e a média. A compra no cartão conta no mês em que a fatura dela é paga, e quem lê confere também que a sobra é igual às entradas menos as saídas do fluxo de caixa do mês, sem as transferências, e que as receitas e as despesas são as do fechamento do mês. Hoje é 10/03/2027. O cartão fecha no dia 20 e vence no 28 do mesmo mês.",
+  "sobre": "O relatório de um mês, por categoria, com o valor projetado, a parte dele que ainda pode mudar e a média. A compra no cartão conta no mês em que a fatura dela é paga, e quem lê confere também que o resultado é igual às entradas menos as saídas do fluxo de caixa do mês, sem as transferências, e que as receitas e as despesas são as do fechamento do mês. Hoje é 10/03/2027. O cartão fecha no dia 20 e vence no 28 do mesmo mês.",
   "casa": {
     "hoje": "2027-03-10",
     "contas": [{ "id": "corrente", "tipo": "caixa" }, { "id": "reserva", "tipo": "investimento" }],
@@ -95,7 +95,7 @@
                 }
               ]
             },
-            "sobra": { "valor": 325000, "podeMudar": -150000, "porMes": [325000, 293667, 198000, 1000, 0, 0, 0], "media": 245833 }
+            "resultado": { "valor": 325000, "podeMudar": -150000, "porMes": [325000, 293667, 198000, 1000, 0, 0, 0], "media": 245833 }
           }
         ]
       }
@@ -306,7 +306,7 @@
                 }
               ]
             },
-            "sobra": { "valor": 1316, "podeMudar": 3300, "porMes": [1316, 0, 0, 0, 0, 0, 0], "media": null }
+            "resultado": { "valor": 1316, "podeMudar": 3300, "porMes": [1316, 0, 0, 0, 0, 0, 0], "media": null }
           }
         ]
       }
@@ -362,7 +362,7 @@
                 }
               ]
             },
-            "sobra": { "valor": -4285, "podeMudar": -4285, "porMes": [-4285, 0, 0, 0, 0, 0, 0], "media": null }
+            "resultado": { "valor": -4285, "podeMudar": -4285, "porMes": [-4285, 0, 0, 0, 0, 0, 0], "media": null }
           },
           { "mes": "2027-04", "despesas": { "valor": 4428, "podeMudar": 4428, "ordem": ["estimativa", "transporte", "semCategoria"] } }
         ]
@@ -489,7 +489,7 @@
             "mes": "2027-03",
             "receitas": { "valor": 3000 },
             "despesas": { "valor": 2000 },
-            "sobra": { "valor": 1000 }
+            "resultado": { "valor": 1000 }
           }
         ]
       }

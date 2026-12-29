@@ -61,7 +61,7 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
       <SeletorDeMes mes={mes} aoMudar={mudarMes} />
       <ComoFecha fechamento={fechamento} />
       <div role="group" aria-label="Totais" className="totais">
-        {(['receitas', 'despesas', 'sobra'] as const).map((qual) => (
+        {(['receitas', 'despesas', 'resultado'] as const).map((qual) => (
           <Total key={qual} qual={qual} soma={relatorio[qual]} aoAbrir={() => abrir({ tipo: 'total', qual })} />
         ))}
       </div>
@@ -116,7 +116,7 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
         }
         return (
           <Painel key={painel.qual} titulo={TITULO[painel.qual]} ocupado={false} foraFecha aoFechar={aoFechar}>
-            <MesAMes relatorio={relatorio} soma={relatorio[painel.qual]} semBarras={painel.qual === 'sobra'} />
+            <MesAMes relatorio={relatorio} soma={relatorio[painel.qual]} semBarras={painel.qual === 'resultado'} />
             <footer className="acoes">
               <button type="button" className="discreto" onClick={aoFechar}>
                 Fechar
@@ -189,7 +189,7 @@ function ComoFecha({ fechamento }: { fechamento: FechamentoDoMes | null }) {
 const COR: Record<keyof typeof TITULO, (centavos: number) => string | undefined> = {
   receitas: corDoValor,
   despesas: (centavos) => corDoValor(0 - centavos),
-  sobra: corDoSaldo,
+  resultado: corDoSaldo,
 };
 
 function Total({ qual, soma, aoAbrir }: { qual: keyof typeof TITULO; soma: Soma; aoAbrir: () => void }) {

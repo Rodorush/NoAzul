@@ -505,10 +505,10 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     private fun relatorio(pergunta: JSONObject): JSONObject {
         val dia = requireNotNull(hoje) { "falta o hoje" }
         val r = Relatorio.de(lancamentos, projetadas(dia), categorias, contas, YearMonth.parse(pergunta.getString("mes")), dia)
-        // Em todo caso, a sobra e a parte real dela têm de bater com o fluxo de caixa, mês a mês.
-        assertEquals("a sobra é a do fluxo de caixa", r.meses.map { sobraDoFluxo(it) }, r.sobra.porMes)
+        // Em todo caso, o resultado e a parte real dele têm de bater com o fluxo de caixa, mês a mês.
+        assertEquals("o resultado é o do fluxo de caixa", r.meses.map { resultadoDoFluxo(it) }, r.resultado.porMes)
         val incertos = projetadas(dia).associateBy { it.id }
-        assertEquals("a sobra real é a do fluxo", sobraDoFluxo(r.mes) { !podeMudar(it, incertos[it.id]) }, r.sobra.realCentavos)
+        assertEquals("o resultado real é o do fluxo", resultadoDoFluxo(r.mes) { !podeMudar(it, incertos[it.id]) }, r.resultado.realCentavos)
         val f = requireNotNull(fechamentoDe(r.mes)) { "a casa não tem uma conferência do caixa todo antes de tudo" }
         val totais = { lado: Fechamento ->
             listOf(lado.receitasCentavos, lado.despesasCentavos, lado.semLancamentoCentavos, lado.foraDoSaldoCentavos)
@@ -524,7 +524,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
                 }
                 "receitas" -> bloco(r.receitas)
                 "despesas" -> bloco(r.despesas)
-                "sobra" -> soma(r.sobra)
+                "resultado" -> soma(r.resultado)
                 else -> error("o relatório não tem \"$parte\"")
             }
             obtido.put(parte, JSONObject(tudo, campos(pergunta.getJSONObject(parte)).toTypedArray()))
@@ -533,7 +533,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     }
 
     /** As entradas menos as saídas do fluxo de caixa do [mes], sem as transferências, só com o que [conta]. */
-    private fun sobraDoFluxo(mes: YearMonth, conta: (Lancamento) -> Boolean = { true }): Long =
+    private fun resultadoDoFluxo(mes: YearMonth, conta: (Lancamento) -> Boolean = { true }): Long =
         FluxoDoMes.de(ancoras, comFaturas, contas, mes).lancamentos
             .filter { it.lancamento.natureza != Natureza.TRANSFERENCIA && conta(it.lancamento) }
             .sumOf { it.valor }

@@ -10,14 +10,14 @@ import { diaEMes, diaMesEAno, mesPorExtenso, reais } from '../formatos.ts';
 
 export type Lado = 'receitas' | 'despesas';
 
-export const TITULO: Record<Lado | 'sobra', string> = { receitas: 'Receitas', despesas: 'Despesas', sobra: 'Sobra' };
+export const TITULO: Record<Lado | 'resultado', string> = { receitas: 'Receitas', despesas: 'Despesas', resultado: 'Resultado' };
 
 /** A pergunta que cada parte do relatório responde, embaixo do título dela. */
 export const PERGUNTA = {
   fechamento: 'Quanto tínhamos, o que mudou e quanto fica no fim do mês?',
   receitas: 'Quanto ganhamos neste mês?',
   despesas: 'Quanto gastamos neste mês?',
-  sobra: 'Quanto ganhamos a mais do que gastamos neste mês?',
+  resultado: 'Quanto ganhamos a mais do que gastamos neste mês?',
   porDespesa: 'Em que gastamos?',
   porReceita: 'De onde veio o dinheiro?',
 };
@@ -31,7 +31,7 @@ const SOBRE_O_CALCULADO =
   'Sem conferência antes deste mês, o saldo inicial é calculado pelos lançamentos. O que faltou lançar até a primeira conferência está dentro dele.';
 
 const SOBRE_O_SEM_LANCAMENTO =
-  'Sem lançamento é a diferença entre os saldos conferidos e os lançamentos. Ela fica fora da sobra e diminui quando se lança o que falta, com data de até o dia dela no fluxo de caixa, ou se põe a conta no lançamento que está sem.';
+  'Sem lançamento é a diferença entre os saldos conferidos e os lançamentos. Ela fica fora do resultado e diminui quando se lança o que falta, com data de até o dia dela no fluxo de caixa, ou se põe a conta no lançamento que está sem.';
 
 const SOBRE_O_FORA_DO_SALDO =
   'Fora do saldo é o que se lançou sem conta, ou numa conta antes da primeira conferência dela. Depois de conferir todas as contas, o que se lança assim já entra no saldo.';
