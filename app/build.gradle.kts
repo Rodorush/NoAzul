@@ -6,10 +6,13 @@ plugins {
 }
 
 /** A tag da versão, sem o "v". Fora dela, a última tag e o commit, com "-dirty" se há mudança sem commit. */
-val versaoDoGit = providers.exec {
-    commandLine("git", "describe", "--tags", "--match", "v[0-9]*", "--always", "--dirty")
-    isIgnoreExitValue = true
-}.standardOutput.asText.map { it.trim().removePrefix("v").ifEmpty { "0 (sem git)" } }
+val versaoDoGit = runCatching {
+    // Lança exceção sem o executável do git, e fora de um repositório devolve o texto vazio.
+    providers.exec {
+        commandLine("git", "describe", "--tags", "--match", "v[0-9]*", "--always", "--dirty")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim().removePrefix("v")
+}.getOrDefault("").ifEmpty { "0 (sem git)" }
 
 android {
     namespace = "br.com.rodorush.noazul"
@@ -20,7 +23,7 @@ android {
         minSdk = 28
         targetSdk = 35
         versionCode = 1
-        versionName = versaoDoGit.get()
+        versionName = versaoDoGit
     }
 
     buildTypes {

@@ -7,6 +7,7 @@ const responder = (resposta: () => Promise<Response>) => vi.stubGlobal('fetch', 
 
 test('a versão do build vem do git, sem o "v" da tag', () => {
   expect(VERSAO).toMatch(/^[0-9a-f]/);
+  expect(VERSAO).not.toContain('sem git');
 });
 
 test('a versão no ar é a do arquivo que a publicação grava', async () => {

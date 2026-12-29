@@ -99,6 +99,13 @@ button.discreto {
   overflow-wrap: anywhere;
 }
 
+/* Acompanha a rolagem: quem volta para a aba pode estar no meio da lista. */
+.versao-nova {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
 .versao-nova > div {
   display: flex;
   align-items: center;

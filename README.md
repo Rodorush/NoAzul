@@ -492,6 +492,7 @@ O predeploy roda os testes unitários e o build, e para sem publicar se um deles
 A versão é a tag `vX.Y.Z` na `main`. Novidade aumenta o `Y`, e só correção, o `Z`. A tag vem antes de compilar, com a árvore limpa:
 
 ```bash
+git switch main && git pull --ff-only
 git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0
 firebase deploy --only hosting
 ./gradlew installDebug

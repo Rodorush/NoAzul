@@ -152,7 +152,6 @@ test('a versão aparece antes e depois de entrar, e a aba antiga avisa que há o
   await escolherConta(page, 'Ana');
   await expect(contas(page)).toHaveCount(3);
   await expect(page.getByText(`versão ${versao}`, { exact: true })).toBeVisible();
-  await voltarParaAAba();
   await expect(aviso).toBeHidden();
 
   // Publicada outra versão com um formulário aberto: o aviso aparece, e o que foi digitado continua.
@@ -167,8 +166,24 @@ test('a versão aparece antes e depois de entrar, e a aba antiga avisa que há o
     expect(await cabe(page)).toBe(true);
   }
 
-  await page.unroute('**/versao.json');
+  // O aviso acompanha a lista rolada.
   await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+  await page.setViewportSize({ width: 360, height: 400 });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  await expect(aviso).toBeInViewport();
+
+  // Sem resposta, o que se sabia continua. Com a versão desta página, o aviso some.
+  await page.route('**/versao.json', (rota) => rota.fulfill({ body: '<!doctype html>' }));
+  await voltarParaAAba();
+  await expect(aviso).toBeVisible();
+  await page.unrouteAll();
+  await voltarParaAAba();
+  await expect(aviso).toBeHidden();
+
+  await page.route('**/versao.json', (rota) => rota.fulfill({ json: { versao: '99.0.0' } }));
+  await voltarParaAAba();
+  await page.unrouteAll();
   await page.getByRole('button', { name: 'Recarregar' }).click();
   await expect(contas(page)).toHaveCount(3);
   await expect(aviso).toBeHidden();
