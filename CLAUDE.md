@@ -85,6 +85,7 @@ Andamento, pontos, ciclos e horas ficam no quadro privado do Trello: https://tre
 - Cada ciclo é uma sprint, com branch própria. A `main` recebe por PR (`gh pr create` e `gh pr merge --merge`).
 - No máximo 2 cartões em `Em andamento`.
 - **Teste no celular é do Claude**, pelo `adb`, antes de o cartão ir para `Em teste`. O comentário diz o que foi observado em cada passo. O usuário só entra no passo que só ele pode fazer. O aparelho e as receitas estão na skill `android-ambiente`.
+- **Toda publicação tem versão**, uma tag `vX.Y.Z` na `main`, posta depois do merge e antes do build da página e do app: novidade sobe o `Y`, e só correção, o `Z`. A `v1.0.0` é a da aprovação do C7. O passo a passo está no `README.md`, em Publicar uma versão. O relatório da entrega diz o número, que é como o usuário sabe se está na versão certa.
 - Cartão terminado vai para `Em teste` com comentário dizendo o commit e como testar. Só vai para `Concluído` com o OK do usuário, e nesse momento entram as horas dele.
 - Ao fechar um ciclo, gravar os números em `docs/sprints/ciclo-N.md`.
 - Nenhum segredo nem dado financeiro real entra em cartão.

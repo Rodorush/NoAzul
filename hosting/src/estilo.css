@@ -85,6 +85,27 @@ button.discreto {
 
 .cabecalho h1 {
   color: var(--azul);
+  line-height: 1.2;
+}
+
+/* A versão entre duas tags é comprida, e quebra em vez de empurrar o menu. */
+:is(.cabecalho, .login) small {
+  display: block;
+  max-width: 12em;
+  color: var(--texto-fraco);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.versao-nova > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--borda);
+  background: var(--cartao);
 }
 
 .menu {

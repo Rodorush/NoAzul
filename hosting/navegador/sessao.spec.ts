@@ -138,3 +138,38 @@ for (const largura of [1280, 360]) {
     });
   }
 }
+
+test('a versão aparece antes e depois de entrar, e a aba antiga avisa que há outra, sem recarregar sozinha', async ({ page }) => {
+  const { versao } = await (await page.request.get('/versao.json')).json();
+  const aviso = page.getByText('Há uma versão nova da página.');
+  const voltarParaAAba = async () => {
+    const lida = page.waitForResponse('**/versao.json');
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await lida;
+  };
+  await page.goto('/');
+  await expect(page.getByText(`versão ${versao}`, { exact: true })).toBeVisible();
+  await escolherConta(page, 'Ana');
+  await expect(contas(page)).toHaveCount(3);
+  await expect(page.getByText(`versão ${versao}`, { exact: true })).toBeVisible();
+  await voltarParaAAba();
+  await expect(aviso).toBeHidden();
+
+  // Publicada outra versão com um formulário aberto: o aviso aparece, e o que foi digitado continua.
+  await page.route('**/versao.json', (rota) => rota.fulfill({ json: { versao: '99.0.0' } }));
+  await page.getByRole('button', { name: 'Adicionar' }).click();
+  await page.getByRole('dialog').getByLabel('Descrição').fill('Feira');
+  await voltarParaAAba();
+  await expect(aviso).toBeVisible();
+  await expect(page.getByRole('dialog').getByLabel('Descrição')).toHaveValue('Feira');
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await cabe(page)).toBe(true);
+  }
+
+  await page.unroute('**/versao.json');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+  await page.getByRole('button', { name: 'Recarregar' }).click();
+  await expect(contas(page)).toHaveCount(3);
+  await expect(aviso).toBeHidden();
+});

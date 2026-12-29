@@ -82,6 +82,10 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - No app, login com Google pelo Credential Manager e pelo Firebase Authentication.
 - No navegador, a janela de login do Google. Quem é membro da casa vê o fluxo de caixa dela, e quem não é vê que a conta não está em nenhuma casa. O login fica salvo até o Sair.
 
+### Versão
+- O app mostra a versão na tela inicial, embaixo do Sair, e a página, embaixo do nome dela, em toda tela. Os dois publicados juntos mostram o mesmo número, que é o da tag do git ([Publicar uma versão](#7-publicar-uma-versão)).
+- A aba do navegador aberta antes de uma publicação continua na versão antiga. Quando se volta para ela, a página avisa que há uma versão nova e oferece Recarregar. Ela não recarrega sozinha, para não perder o que está sendo digitado.
+
 ### Coletor de notificações
 - Lê só as notificações dos apps de banco e da Carteira do Google listados em `captura/Allowlist.kt`. As dos outros apps são descartadas antes de o texto ser lido.
 - Grava o texto bruto e o canal da notificação em `households/{hid}/captures`, sem interpretá-los. A maioria dos bancos manda a propaganda num canal próprio, e a Cloud Function a descarta por ele. Com o cache offline do Firestore, a captura feita sem rede sobe quando a conexão volta, e a casa sai do cache quando a consulta ao servidor falha por rede.
@@ -483,6 +487,20 @@ firebase deploy --only hosting
 
 O predeploy roda os testes unitários e o build, e para sem publicar se um deles falha. `firebase hosting:disable` tira a página do ar.
 
+### 7. Publicar uma versão
+
+A versão é a tag `vX.Y.Z` na `main`. Novidade aumenta o `Y`, e só correção, o `Z`. A tag vem antes de compilar, com a árvore limpa:
+
+```bash
+git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0
+firebase deploy --only hosting
+./gradlew installDebug
+```
+
+- **O número sai do `git describe`** no build da página (`hosting/vite.config.ts`) e no do app (`app/build.gradle.kts`), e não se escreve em nenhum outro lugar.
+- **O build fora de uma tag** mostra a última tag, quantos commits vieram depois e o commit, como `0.2.0-3-g1f22013`, ou só o commit, se não há tag. O `-dirty` no fim diz que havia mudança sem commit.
+- **A publicação da página** põe no ar também o `versao.json`, que a aba aberta compara com a versão dela.
+
 ---
 
 ## Estrutura do repositório
@@ -527,6 +545,7 @@ NoAzul/
 │   │   ├── casa/                 Leitura da casa ao vivo, uma escuta por coleção, a gravação e a geração do previsto
 │   │   ├── regras/               Saldo, faturas, menor saldo, saldo no banco, lançamento, recorrências, cadastros e relatório, com os mesmos resultados do app
 │   │   ├── telas/                Uma tela por situação, com `fluxo/`, `relatorios/`, `recorrencias/`, `cadastros/`, o formulário em `lancamento/` e o que elas usam em `comum/`
+│   │   ├── versao.ts             A versão do build e a que está no ar
 │   │   └── estilo.css            As cores do app, no claro e no escuro
 │   ├── navegador/                Testes com navegador, nos emuladores
 │   └── public/                   Ícone e robots.txt
