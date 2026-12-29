@@ -16,7 +16,7 @@ import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.fluxo.SaldoDoDia
 import br.com.rodorush.noazul.lancamento.ErroLancamento
-import br.com.rodorush.noazul.lancamento.FalhaNaBaixa
+import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
@@ -259,10 +259,31 @@ class LancamentosViewModelTest {
 
         listOf(mercado, daRecorrencia, certo, pago).forEach { assertNull(viewModel.confirmar(it)) }
 
-        assertEquals(
-            listOf("casa1" to mercado.copy(valorConfirmado = true), "casa1" to daRecorrencia.copy(valorConfirmado = true)),
-            repositorio.salvos,
-        )
+        assertEquals(listOf("casa1" to mercado, "casa1" to daRecorrencia), repositorio.confirmados)
+        // O documento inteiro desfaria o que mudou enquanto a tela não sabe, como a baixa do aviso do banco.
+        assertTrue(repositorio.salvos.isEmpty())
+        assertNull(viewModel.aviso.value)
+    }
+
+    @Test
+    fun `confirmar espera o servidor, uma vez so, e a falha diz por que e se pede de novo`() = runTest(despachante) {
+        repositorio.lancamentos.value = listOf(mercado)
+        observar()
+
+        FalhaNoPrevisto.entries.forEachIndexed { i, falha ->
+            assertNull(viewModel.confirmar(mercado))
+            assertNull(viewModel.confirmar(mercado))
+            assertEquals(i + 1, repositorio.confirmados.size)
+            assertEquals(setOf(mercado.id), viewModel.aCaminho.value)
+            repositorio.respostasDoConfirmar[i](falha)
+            assertTrue(viewModel.aCaminho.value.isEmpty())
+            assertEquals(AvisoLancamentos.NaoConfirmado(falha), viewModel.aviso.value)
+        }
+
+        viewModel.avisoVisto()
+        viewModel.confirmar(mercado)
+        repositorio.respostasDoConfirmar.last()(null)
+        assertTrue(viewModel.aCaminho.value.isEmpty())
         assertNull(viewModel.aviso.value)
     }
 
@@ -275,7 +296,7 @@ class LancamentosViewModelTest {
         assertEquals(ErroLancamento.CATEGORIA_INVALIDA, viewModel.confirmar(semCategoria))
 
         assertEquals(AvisoLancamentos.NaoGravado(ErroLancamento.CATEGORIA_INVALIDA), viewModel.aviso.value)
-        assertTrue(repositorio.salvos.isEmpty())
+        assertTrue(repositorio.confirmados.isEmpty())
     }
 
     @Test
@@ -419,9 +440,9 @@ class LancamentosViewModelTest {
         viewModel.darBaixa(avisoDaLuz)
         assertEquals(listOf(Triple("casa1", luzDeJaneiro, avisoDaLuz)), repositorio.baixas)
         assertNull(viewModel.aviso.value)
-        assertEquals(setOf("luz", "cap-x9"), viewModel.emBaixa.value)
+        assertEquals(setOf("luz", "cap-x9"), viewModel.aCaminho.value)
         repositorio.respostasDasBaixas.single()(null)
-        assertTrue(viewModel.emBaixa.value.isEmpty())
+        assertTrue(viewModel.aCaminho.value.isEmpty())
         assertEquals(AvisoLancamentos.BaixaDada(luzDeJaneiro), viewModel.aviso.value)
 
         viewModel.desfazer()
@@ -436,7 +457,7 @@ class LancamentosViewModelTest {
         viewModel.darBaixa(luzDeJaneiro)
         assertTrue(repositorio.baixas.isEmpty())
 
-        FalhaNaBaixa.entries.forEachIndexed { i, falha ->
+        FalhaNoPrevisto.entries.forEachIndexed { i, falha ->
             viewModel.darBaixa(avisoDaLuz)
             repositorio.respostasDasBaixas[i](falha)
             assertEquals(AvisoLancamentos.BaixaNaoDada(falha), viewModel.aviso.value)
@@ -905,20 +926,29 @@ class LancamentosViewModelTest {
     }
 
     @Test
-    fun `confirmar grava a fatura com a soma das compras, e a projetada e a gravada ficam como estao`() = runTest(despachante) {
+    fun `confirmar grava a fatura fechada com a soma das compras, e a aberta e a gravada ficam como estao`() = runTest(despachante) {
         comCompras(feira)
         observar()
-        val derivada = faturaDeDezembro().derivada
+        fun confirmarALinha() = assertNull(viewModel.confirmar(pronto().fluxo.lancamentos.single().lancamento))
 
-        assertNull(viewModel.confirmar(pronto().fluxo.lancamentos.single().lancamento))
-        assertEquals(listOf("casa1" to derivada), repositorio.salvos)
+        // Aberta até 20/12, sem projeção por ter poucos dias de histórico, e depois com ela.
+        assertNull(faturaDeDezembro().projecao)
+        confirmarALinha()
+        comCompras(doCicloAberto)
+        confirmarALinha()
+        assertTrue(repositorio.confirmados.isEmpty())
+
+        comCompras(feira)
+        cadastros.cartoes.value = listOf(nubank.copy(diaFechamento = 15))
+        val derivada = faturaDeDezembro().derivada
+        confirmarALinha()
+        assertEquals(listOf("casa1" to derivada), repositorio.confirmados)
+        repositorio.respostasDoConfirmar.single()(null)
 
         repositorio.lancamentos.value = listOf(derivada)
-        assertNull(viewModel.confirmar(pronto().fluxo.lancamentos.single().lancamento))
-        repositorio.lancamentos.value = emptyList()
-        comCompras(doCicloAberto)
-        assertNull(viewModel.confirmar(pronto().fluxo.lancamentos.single().lancamento))
-        assertEquals(1, repositorio.salvos.size)
+        confirmarALinha()
+        assertEquals(1, repositorio.confirmados.size)
+        assertTrue(repositorio.salvos.isEmpty())
     }
 
     @Test

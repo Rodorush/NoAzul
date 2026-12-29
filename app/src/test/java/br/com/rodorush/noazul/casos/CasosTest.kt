@@ -467,9 +467,10 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     }
 
     private fun confirmar(pergunta: JSONObject): JSONObject {
+        val dia = requireNotNull(hoje) { "falta o hoje" }
         val naLista = comFaturas.single { it.id == pergunta.getString("id") }
-        val fatura = (hoje?.let(::projetadas) ?: Faturas.de(compras, cartoes, lancamentos)).firstOrNull { it.id == naLista.id }
-        val grava = if (podeConfirmar(naLista, fatura)) JSONObject(camposDoLancamento(confirmado(naLista))) else JSONObject.NULL
+        val fatura = projetadas(dia).firstOrNull { it.id == naLista.id }
+        val grava = if (podeConfirmar(naLista, fatura, dia)) JSONObject(camposDoLancamento(confirmado(naLista))) else JSONObject.NULL
         return copia(pergunta, "id").put("grava", grava)
     }
 

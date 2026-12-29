@@ -782,6 +782,14 @@ describe('lançamentos', () => {
     await assertFails(updateDoc(doc(db('ana'), `${T}/imp1`), { valorConfirmado: true }));
   });
 
+  test('confirmar grava só a marca, e o previsto que foi pago enquanto isso continua pago', async () => {
+    await assertSucceeds(gravar('ana', `${T}/n1`, lancamento()));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${T}/n1`), { valorConfirmado: true }));
+    await assertSucceeds(gravar('bia', `${T}/n1`, lancamento({ status: 'realizado' })));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/n1`), { valorConfirmado: true }));
+    await assertFails(updateDoc(doc(db('ana'), `${T}/sumiu`), { valorConfirmado: true }));
+  });
+
   test('conta do fluxo de caixa e categoria ou subcategoria são opcionais', async () => {
     await assertSucceeds(gravar('ana', `${T}/n1`, lancamento({ conta: 'corrente', categoria: 'uber' })));
     await assertSucceeds(gravar('ana', `${T}/n2`, lancamento({ categoria: 'transporte' })));

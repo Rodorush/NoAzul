@@ -87,7 +87,7 @@ export function linhaNaTela(linha: LinhaDeLancamento, faturas: ReadonlyMap<strin
     previsto,
     ehFatura: fatura !== undefined,
     aRealizar: podeRealizar(l, fatura),
-    aConfirmar: podeConfirmar(l, fatura),
+    aConfirmar: podeConfirmar(l, fatura, hoje),
   };
 }
 

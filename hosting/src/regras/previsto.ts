@@ -1,4 +1,5 @@
-import type { Fatura } from './faturas.ts';
+import type { Dia } from './dias.ts';
+import { aberta, type Fatura } from './faturas.ts';
 import type { Lancamento } from './modelos.ts';
 
 /**
@@ -23,12 +24,13 @@ export function podeRealizar(l: Lancamento, fatura: Fatura | undefined): boolean
 }
 
 /**
- * Se o valor de [l] se confirma pela lista, no botão ao lado do ✓: o que tem o ✓ e ainda pode mudar.
+ * Se o valor de [l] se confirma pela lista, no botão ao lado do ✓: o que tem o ✓ e ainda pode mudar. A fatura, só depois
+ * de fechada: a que ainda recebe compras pode ter o ✓ sem ter o valor final, como na véspera do fechamento.
  *
  * @param fatura como em [podeMudar].
  */
-export function podeConfirmar(l: Lancamento, fatura: Fatura | undefined): boolean {
-  return podeRealizar(l, fatura) && podeMudar(l, fatura);
+export function podeConfirmar(l: Lancamento, fatura: Fatura | undefined, hoje: Dia): boolean {
+  return podeRealizar(l, fatura) && podeMudar(l, fatura) && !(fatura && aberta(fatura, hoje));
 }
 
 /**

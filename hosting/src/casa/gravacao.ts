@@ -24,6 +24,7 @@ import {
 import type { Dia } from '../regras/dias.ts';
 import type { Ancora, Compra, Conta, Lancamento, Recorrencia } from '../regras/modelos.ts';
 import { expiraEm, type Pendente, STATUS_PENDENTES } from '../regras/pendente.ts';
+import { confirmado } from '../regras/previsto.ts';
 import { aGerar, aoSalvar, mesesGerados, ocorrencia } from '../regras/recorrencias.ts';
 import { codigoDoErro, registrarFalha } from '../registro.ts';
 import { comPrazo, FalhaDeRede } from '../sessao/rede.ts';
@@ -62,6 +63,11 @@ export type Gravacao = {
    * tê-lo marcado agora mesmo, e nada o marcaria de novo.
    */
   salvar: (item: Item, novo: boolean, manterEstorno?: boolean) => Promise<Resultado>;
+  /**
+   * Confirma o valor do [previsto]: grava só a marca ou, na fatura, a soma das compras, que a tela mostra. O que já foi
+   * pago, ou está com outro valor, como em outro aparelho, fica como está.
+   */
+  confirmar: (previsto: Lancamento) => Promise<Resultado>;
   /** Grava só a [categoria] do [item]. O que já ganhou uma, como em outro aparelho, fica como está. */
   categorizar: (item: Item, categoria: string) => Promise<Resultado>;
   /** Apaga o [item]. O que já não existe conta como apagado. */
@@ -179,6 +185,17 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
         if (origem === 'manual') t.set(gravado.ref, documentoDe(item));
         else if (item.parte === 'lancamentos') t.update(gravado.ref, { categoria: categoria ?? deleteField() });
         else t.update(gravado.ref, { categoria: categoria ?? deleteField(), estornadaEm: item.valor.estornadaEm ?? deleteField() });
+        return 'feito';
+      }),
+    confirmar: (previsto) =>
+      transacao(refDoLancamento(previsto.id), (t, gravado) => {
+        if (previsto.natureza === 'fatura' && !gravado.exists()) {
+          t.set(gravado.ref, documentoDoLancamento(confirmado(previsto)));
+          return 'feito';
+        }
+        // A fatura gravada já está confirmada, e o previsto ainda não.
+        if (gravado.get('status') !== 'previsto' || gravado.get('valorCentavos') !== previsto.valorCentavos) return 'sumiu';
+        if (previsto.natureza !== 'fatura') t.update(gravado.ref, { valorConfirmado: true });
         return 'feito';
       }),
     categorizar: (item, categoria) =>

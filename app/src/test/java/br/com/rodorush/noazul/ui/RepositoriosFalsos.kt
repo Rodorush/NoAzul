@@ -13,7 +13,7 @@ import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.CompraRepository
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.AncoraRepository
-import br.com.rodorush.noazul.lancamento.FalhaNaBaixa
+import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.Natureza
@@ -67,6 +67,10 @@ internal class LancamentoRepositoryFalso : LancamentoRepository {
     val consultas = mutableListOf<Pair<String, YearMonth>>()
     val cortes = mutableListOf<Pair<String, LocalDate>>()
     val salvos = mutableListOf<Pair<String, Lancamento>>()
+
+    /** O que se pediu para confirmar, e as respostas, que ficam a caminho até o teste chamá-las. */
+    val confirmados = mutableListOf<Pair<String, Lancamento>>()
+    val respostasDoConfirmar = mutableListOf<(FalhaNoPrevisto?) -> Unit>()
     val apagados = mutableListOf<Pair<String, String>>()
 
     /** As baixas pedidas e as desfeitas: a casa, o previsto e o lançamento do aviso. */
@@ -74,7 +78,7 @@ internal class LancamentoRepositoryFalso : LancamentoRepository {
     val baixasDesfeitas = mutableListOf<Triple<String, Lancamento, Lancamento>>()
 
     /** Responde às baixas pedidas, na ordem delas. A baixa fica a caminho até o teste chamá-la. */
-    val respostasDasBaixas = mutableListOf<(FalhaNaBaixa?) -> Unit>()
+    val respostasDasBaixas = mutableListOf<(FalhaNoPrevisto?) -> Unit>()
     var falharLeitura = false
     var falharHistorico = false
 
@@ -114,11 +118,16 @@ internal class LancamentoRepositoryFalso : LancamentoRepository {
         if (recusar) aoFalhar() else salvos += hid to lancamento
     }
 
+    override fun confirmar(hid: String, previsto: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit) {
+        confirmados += hid to previsto
+        respostasDoConfirmar += aoTerminar
+    }
+
     override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) {
         if (recusar) aoFalhar() else apagados += hid to id
     }
 
-    override fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoTerminar: (FalhaNaBaixa?) -> Unit) {
+    override fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit) {
         baixas += Triple(hid, previsto, doBanco)
         respostasDasBaixas += aoTerminar
     }

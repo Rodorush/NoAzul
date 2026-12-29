@@ -215,7 +215,7 @@ function resultado(caso: Json, esperado: Json): Json {
       perguntas.map(({ id }) => {
         const l = naLista(id);
         const fatura = (noDia?.faturas ?? semProjecao).find((f) => f.id === id);
-        return { id, grava: podeConfirmar(l, fatura) ? documentoDoLancamento(confirmado(l)) : null };
+        return { id, grava: podeConfirmar(l, fatura, comHoje().hoje) ? documentoDoLancamento(confirmado(l)) : null };
       }),
     podeMudar: (ids: Json) =>
       Object.fromEntries(Object.keys(ids).map((id) => [id, podeMudar(naLista(id), semProjecao.find((f) => f.id === id))])),

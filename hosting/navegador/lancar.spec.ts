@@ -365,6 +365,28 @@ test.describe('confirmar o valor', () => {
     expect(await lancamentos()).toEqual({ mercado, luz });
   });
 
+  test('na véspera do fechamento, a fatura tem o ✓ e ainda não se confirma', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-19T09:00:00'));
+    await entrar(page, 'Ana');
+    await expect(linha(page, 'Fatura Azul')).toContainText('fecha em 20/12');
+    await expect(marcar(page, 'Fatura Azul')).toHaveCount(1);
+    await expect(confirmar(page, 'Fatura Azul')).toHaveCount(0);
+  });
+
+  test('o previsto que o aviso do banco pagou nesse meio-tempo continua pago', async ({ page, context }) => {
+    await entrar(page, 'Ana');
+    await expect(confirmar(page, 'Luz')).toHaveCount(1);
+    // A tela ainda mostra o previsto: a leitura da transação fica presa até a baixa chegar ao servidor.
+    const presas = await prender(context, /documents:batchGet/);
+    await confirmar(page, 'Luz').click();
+    const pago = { ...luz, data: '2026-12-10', valorCentavos: -21000, status: 'realizado' };
+    await gravar(`${CASA}/transactions/luz`, pago);
+    await presas.soltar();
+    await expect(barra(page)).toContainText('Este previsto já foi pago, mudou ou foi apagado em outro aparelho. Nada foi salvo.');
+    await expect(linha(page, 'Luz')).toContainText('pago');
+    expect((await lancamentos()).luz).toEqual(pago);
+  });
+
   test('o clique duplo grava uma vez, e não abre a linha nem a realiza', async ({ page, context }) => {
     let envios = 0;
     await context.route(/documents:commit/, (rota) => {

@@ -120,7 +120,7 @@ fun LancamentosRota(
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val aviso by viewModel.aviso.collectAsStateWithLifecycle()
-    val emBaixa by viewModel.emBaixa.collectAsStateWithLifecycle()
+    val aCaminho by viewModel.aCaminho.collectAsStateWithLifecycle()
     LancamentosScreen(
         estado = estado,
         aviso = aviso,
@@ -137,7 +137,7 @@ fun LancamentosRota(
         onRealizar = { viewModel.realizar(it) },
         onConfirmar = { viewModel.confirmar(it) },
         onDarBaixa = viewModel::darBaixa,
-        emBaixa = emBaixa,
+        aCaminho = aCaminho,
         onConferir = { viewModel.conferir(it) },
         onConferirConta = { conta, saldo -> viewModel.conferirConta(conta, saldo) },
         onApagar = viewModel::apagar,
@@ -175,7 +175,7 @@ fun LancamentosRota(
  * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
  * @param onConfirmar confirma o valor do previsto que pode mudar. Na fatura, a soma das compras vira o valor do banco.
  * @param onDarBaixa paga com o lançamento do aviso do banco o previsto que o app aponta para ele.
- * @param emBaixa os ids das linhas que esperam o servidor por uma baixa: elas não se tocam até ele responder.
+ * @param aCaminho os ids das linhas que esperam o servidor, por uma baixa ou por confirmar: elas não se tocam até ele responder.
  * @param onConferir grava as âncoras para o saldo de cada conta no banco, pelo id, em centavos, com
  * sinal.
  * @param onConferirConta grava só a âncora da conta do id, para o saldo dela no banco, em centavos, com
@@ -208,7 +208,7 @@ fun LancamentosScreen(
     onRealizar: (Lancamento) -> Unit,
     onConfirmar: (Lancamento) -> Unit,
     onDarBaixa: (Lancamento) -> Unit,
-    emBaixa: Set<String>,
+    aCaminho: Set<String>,
     onConferir: (Map<String, Long>) -> Unit,
     onConferirConta: (String, Long) -> Unit,
     onApagar: (Lancamento) -> Unit,
@@ -304,7 +304,7 @@ fun LancamentosScreen(
                         onRealizar = onRealizar,
                         onConfirmar = onConfirmar,
                         onDarBaixa = onDarBaixa,
-                        emBaixa = emBaixa,
+                        aCaminho = aCaminho,
                         onAceitarSugestoes = onAceitarSugestoes,
                     )
                 }
@@ -688,7 +688,7 @@ private fun ListaLancamentos(
     onRealizar: (Lancamento) -> Unit,
     onConfirmar: (Lancamento) -> Unit,
     onDarBaixa: (Lancamento) -> Unit,
-    emBaixa: Set<String>,
+    aCaminho: Set<String>,
     onAceitarSugestoes: (List<Lancamento>) -> Unit,
 ) {
     val fluxo = pronto.fluxo
@@ -735,7 +735,7 @@ private fun ListaLancamentos(
             }
             val l = (linha as LinhaDoFluxo.DoLancamento).lancamento
             val ehPrevisto = l.status == StatusLancamento.PREVISTO
-            val livre = l.id !in emBaixa
+            val livre = l.id !in aCaminho
             val fatura = faturas[l.id]?.takeIf { l.cartao != null }
             val detalhe = listOfNotNull(
                 l.data.format(FORMATO_DIA),
@@ -775,7 +775,7 @@ private fun ListaLancamentos(
                             }
                         }
                         // À esquerda do ✓, que assim não sai do lugar quando este some.
-                        if (podeConfirmar(l, fatura)) {
+                        if (podeConfirmar(l, fatura, hoje)) {
                             IconButton(
                                 onClick = {
                                     toque.mudou()
@@ -916,7 +916,7 @@ private fun LancamentosScreenPreview() {
             onRealizar = {},
             onConfirmar = {},
             onDarBaixa = {},
-            emBaixa = emptySet(),
+            aCaminho = emptySet(),
             onConferir = {},
             onConferirConta = { _, _ -> },
             onApagar = {},

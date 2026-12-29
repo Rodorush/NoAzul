@@ -35,6 +35,7 @@ import type { Vista } from './useVista.ts';
 
 const DO_AVISO: Alvo = { parte: 'aviso' };
 const DA_BAIXA: Alvo = { parte: 'baixa' };
+const DO_PREVISTO: Alvo = { parte: 'previsto' };
 
 /**
  * A fatura do id, a caixa de entrada, a conferência de uma conta ou de todas, ou o formulário de um lançamento ou
@@ -115,18 +116,30 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
     else avisos.avisar(textoDaFalha(acao, resultado, alvo));
   };
 
-  /** Grava o que [mudar] faz com o previsto da linha, sem abrir o formulário: o ✓ e o valor confirmado. */
-  const marcar = (id: string, mudar: (previsto: Lancamento, agora: Dia) => Lancamento) => {
+  /** Faz com o previsto da linha [id] o que [mudar] diz, sem abrir o formulário, e manda gravar se ele pode ser salvo. */
+  const marcar = (id: string, mudar: (l: Lancamento, agora: Dia) => Lancamento, gravar: (mudado: Lancamento, previsto: Lancamento) => void) => {
     const previsto = movimento.lancamentos.find((l) => l.id === id);
     if (previsto === undefined) return;
     const agora = hojeNoAparelho();
-    const valor = mudar(previsto, agora);
-    const erro = validarLancamento(valor, casa, casa.lancamentos.find((l) => l.id === id) ?? null, agora);
-    if (erro !== null) return avisos.avisar(textoDoErro(erro, valor.natureza));
-    const item: Item = { parte: 'lancamentos', valor };
-    // A fatura que ainda é a soma das compras não tem documento.
-    pedir(id, 'salvar', item, () => gravacao.salvar(item, valor.cartao !== null));
+    const mudado = mudar(previsto, agora);
+    const erro = validarLancamento(mudado, casa, casa.lancamentos.find((l) => l.id === id) ?? null, agora);
+    if (erro !== null) return avisos.avisar(textoDoErro(erro, mudado.natureza));
+    gravar(mudado, previsto);
   };
+
+  const realizar = (id: string) =>
+    marcar(
+      id,
+      (previsto, agora) => realizado(previsto, faturas, agora),
+      (valor) => {
+        const item: Item = { parte: 'lancamentos', valor };
+        // A fatura que ainda é a soma das compras não tem documento.
+        pedir(id, 'salvar', item, () => gravacao.salvar(item, valor.cartao !== null));
+      },
+    );
+
+  const confirmar = (id: string) =>
+    marcar(id, confirmado, (_, previsto) => pedir(id, 'salvar', DO_PREVISTO, () => gravacao.confirmar(previsto)));
 
   /** Dá baixa no previsto do lançamento [id], que veio do aviso do banco. */
   const darBaixa = (id: string) => {
@@ -204,8 +217,8 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
         baixas={baixas}
         gravando={gravando}
         aoAbrir={abrirLinha}
-        aoRealizar={(id) => marcar(id, (previsto, agora) => realizado(previsto, faturas, agora))}
-        aoConfirmar={(id) => marcar(id, confirmado)}
+        aoRealizar={realizar}
+        aoConfirmar={confirmar}
         aoAceitar={(aceita) => aceitar([aceita])}
         aoDarBaixa={darBaixa}
       />

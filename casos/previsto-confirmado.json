@@ -35,7 +35,8 @@
       }
     },
     {
-      "nome": "confirmar põe só a marca, com a data que o previsto tem, e grava a fatura com a soma das compras",
+      "nome": "confirmar põe só a marca, com a data que o previsto tem, e grava a fatura com a soma das compras desde o dia em que ela fecha",
+      "hoje": "2027-01-20",
       "esperado": {
         "confirmar": [
           {
@@ -55,6 +56,7 @@
     },
     {
       "nome": "o já confirmado, o realizado, a fatura com o valor do banco e o da planilha não têm o que confirmar",
+      "hoje": "2027-01-20",
       "esperado": {
         "confirmar": [
           { "id": "salario", "grava": null },
@@ -66,7 +68,28 @@
       }
     },
     {
+      "nome": "a fatura que ainda recebe compras não se confirma, mesmo sem projeção: na véspera do fechamento, falta o dia de hoje",
+      "hoje": "2027-01-19",
+      "esperado": { "confirmar": [{ "id": "fatura-azul-2027-01", "grava": null }] }
+    },
+    {
+      "nome": "nem a de uma parcela à frente, que fica sem projeção: a de janeiro já fechou, e as seguintes não",
+      "hoje": "2027-01-20",
+      "compras": [{ "id": "sofa", "cartao": "azul", "data": "2027-01-04", "valorCentavos": -90000, "parcelas": 3 }],
+      "esperado": {
+        "confirmar": [
+          {
+            "id": "fatura-azul-2027-01",
+            "grava": { "data": "2027-01-28", "descricao": "Fatura Azul", "valorCentavos": -30000, "status": "previsto", "natureza": "fatura", "origem": "manual", "conta": "corrente", "cartao": "azul" }
+          },
+          { "id": "fatura-azul-2027-02", "grava": null },
+          { "id": "fatura-azul-2027-03", "grava": null }
+        ]
+      }
+    },
+    {
       "nome": "a fatura que o estorno zerou não tem o que confirmar",
+      "hoje": "2027-01-20",
       "compras": [{ "id": "loja", "cartao": "azul", "data": "2027-01-04", "valorCentavos": -4000, "estornadaEm": "2027-01-06" }],
       "esperado": { "confirmar": [{ "id": "fatura-azul-2027-01", "grava": null }] }
     },

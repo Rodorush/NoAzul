@@ -11,6 +11,7 @@ import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.lancamento.confirmado
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,10 +34,13 @@ internal class EdicaoDeLancamentos(
     /** Devolve o último apagado, ou o previsto e o lançamento da última baixa, na casa de onde saiu. */
     private var desfazerUltimo: (() -> Unit)? = null
 
-    private val _emBaixa = MutableStateFlow<Set<String>>(emptySet())
+    private val _aCaminho = MutableStateFlow<Set<String>>(emptySet())
 
-    /** Os ids do previsto e do lançamento do aviso de cada baixa a caminho do servidor. */
-    val emBaixa: StateFlow<Set<String>> = _emBaixa.asStateFlow()
+    /**
+     * Os ids do que está a caminho do servidor: o previsto e o lançamento do aviso de cada baixa, e o previsto que se
+     * confirma.
+     */
+    val aCaminho: StateFlow<Set<String>> = _aCaminho.asStateFlow()
 
     fun avisar(aviso: AvisoLancamentos) {
         _aviso.value = aviso
@@ -56,6 +60,24 @@ internal class EdicaoDeLancamentos(
     fun salvar(hid: String, lancamento: Lancamento, base: Cadastros, original: Lancamento?): ErroLancamento? {
         ValidacaoLancamento.validar(lancamento, base, original, hoje())?.let { return it }
         repositorio.salvar(hid, lancamento) { avisar(AvisoLancamentos.FalhaAoSalvar) }
+        return null
+    }
+
+    /**
+     * Valida e confirma o valor do [previsto] na casa [hid]. O segundo pedido, com o primeiro a caminho, não vale.
+     *
+     * @return o erro que impediu o pedido, ou `null`. O que o servidor não confirma chega depois, em [aviso].
+     */
+    fun confirmar(hid: String, previsto: Lancamento, base: Cadastros): ErroLancamento? {
+        // A fatura que se confirma ainda não está gravada.
+        val original = previsto.takeUnless(::ehFatura)
+        ValidacaoLancamento.validar(confirmado(previsto), base, original, hoje())?.let { return it }
+        if (previsto.id in _aCaminho.value) return null
+        _aCaminho.value += previsto.id
+        repositorio.confirmar(hid, previsto) { falha ->
+            _aCaminho.value -= previsto.id
+            if (falha != null) avisar(AvisoLancamentos.NaoConfirmado(falha))
+        }
         return null
     }
 
@@ -110,10 +132,10 @@ internal class EdicaoDeLancamentos(
      */
     fun darBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento) {
         val dela = setOf(previsto.id, doBanco.id)
-        if (_emBaixa.value.any { it in dela }) return
-        _emBaixa.value += dela
+        if (_aCaminho.value.any { it in dela }) return
+        _aCaminho.value += dela
         repositorio.darBaixa(hid, previsto, doBanco) { falha ->
-            _emBaixa.value -= dela
+            _aCaminho.value -= dela
             if (falha == null) {
                 desfazerUltimo = { repositorio.desfazerBaixa(hid, previsto, doBanco) { avisar(AvisoLancamentos.FalhaAoSalvar) } }
                 avisar(AvisoLancamentos.BaixaDada(previsto))

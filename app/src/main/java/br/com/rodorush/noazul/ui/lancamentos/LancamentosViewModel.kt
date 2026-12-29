@@ -25,12 +25,11 @@ import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.lancamento.ErroLancamento
-import br.com.rodorush.noazul.lancamento.FalhaNaBaixa
+import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.baixas
-import br.com.rodorush.noazul.lancamento.confirmado
 import br.com.rodorush.noazul.lancamento.podeConfirmar
 import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.GeracaoDoPrevisto
@@ -127,7 +126,10 @@ sealed interface AvisoLancamentos {
     data class BaixaDada(val previsto: Lancamento) : AvisoLancamentos
 
     /** A baixa não foi dada, pela [falha], e nada foi gravado. */
-    data class BaixaNaoDada(val falha: FalhaNaBaixa) : AvisoLancamentos
+    data class BaixaNaoDada(val falha: FalhaNoPrevisto) : AvisoLancamentos
+
+    /** O valor do previsto não foi confirmado, pela [falha], e nada foi gravado. */
+    data class NaoConfirmado(val falha: FalhaNoPrevisto) : AvisoLancamentos
 
     /** O ✓ ou o botão de confirmar, na lista, não gravou o lançamento, pelo [erro]. */
     data class NaoGravado(val erro: ErroLancamento) : AvisoLancamentos
@@ -172,8 +174,8 @@ class LancamentosViewModel(
     private val edicao = EdicaoDeLancamentos(repositorio, compras, hoje)
     val aviso: StateFlow<AvisoLancamentos?> = edicao.aviso
 
-    /** Os ids das duas linhas de cada baixa que espera o servidor: até ele responder, nada muda nelas. */
-    val emBaixa: StateFlow<Set<String>> = edicao.emBaixa
+    /** Os ids das linhas que esperam o servidor, por uma baixa ou por confirmar: até ele responder, nada muda nelas. */
+    val aCaminho: StateFlow<Set<String>> = edicao.aCaminho
 
     /** A conta do último [EstadoLancamentos.Pronto] emitido. */
     private var uidDoPronto: String? = null
@@ -297,13 +299,15 @@ class LancamentosViewModel(
     }
 
     /**
-     * Confirma o valor do previsto, como [confirmado] diz. Na fatura, a soma das compras fica como o valor do banco. O
-     * que não tem o que confirmar ([podeConfirmar]) fica como está. O erro chega também em [aviso], como em [realizar].
+     * Confirma o valor do previsto, com a marca e mais nada. Na fatura, a soma das compras fica como o valor do banco. O
+     * que não tem o que confirmar ([podeConfirmar]) fica como está. O erro chega também em [aviso], como em [realizar], e
+     * a resposta do servidor, que pode achar o previsto já pago, só nele.
      */
     fun confirmar(lancamento: Lancamento): ErroLancamento? {
-        val fatura = (estado.value as? EstadoLancamentos.Pronto)?.faturas?.firstOrNull { it.id == lancamento.id }
-        if (!podeConfirmar(lancamento, fatura)) return null
-        return salvar(confirmado(lancamento), valorDoBanco = fatura != null)?.also {
+        val pronto = estado.value as? EstadoLancamentos.Pronto ?: return null
+        val fatura = pronto.faturas.firstOrNull { it.id == lancamento.id }
+        if (!podeConfirmar(lancamento, fatura, hoje())) return null
+        return edicao.confirmar(pronto.hid, lancamento, pronto.cadastros)?.also {
             edicao.avisar(AvisoLancamentos.NaoGravado(it))
         }
     }
