@@ -53,6 +53,7 @@ import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.TipoConta
+import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
@@ -187,6 +188,7 @@ private fun ListaRecorrencias(
     val confirmado = stringResource(R.string.recorrencias_valor_confirmado)
     val nomes = nomesDasCategorias(pronto.cadastros.categorias)
     val contas = pronto.cadastros.contas
+    val nomeDaConta = nomesDasContas(contas)
     val visiveis = pronto.recorrencias.filter { mostrarArquivadas || !it.arquivada }
     // A margem de baixo deixa o último item livre do botão de adicionar.
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
@@ -219,7 +221,7 @@ private fun ListaRecorrencias(
                 arquivada.takeIf { r.arquivada },
                 textoDaRegra(r),
                 confirmado.takeIf { r.valorConfirmado },
-                r.conta?.let { id -> contas.firstOrNull { it.id == id }?.nome },
+                r.conta?.let { nomeDaConta[it] },
                 r.categoria?.let { nomes[it] },
             ).joinToString(" · ")
             ListItem(

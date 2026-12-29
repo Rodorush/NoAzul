@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import type { Categoria, Compra, Lancamento } from '../../regras/modelos.ts';
+import { type ItemDaFatura, montarFatura } from '../../regras/faturas.ts';
+import type { Cartao, Categoria, Compra, Lancamento } from '../../regras/modelos.ts';
 import type { ItemDoRelatorio, Relatorio } from '../../regras/relatorio.ts';
 import type { Nomes } from '../comum/opcoes.ts';
 import { itemNaTela, nomeDaParte, nomeDoGrupo, textoDaMedia, textoMedia, textoReal } from './textos.ts';
@@ -42,6 +43,18 @@ const compra: Compra = {
   estornadaEm: null,
 };
 
+const azul: Cartao = {
+  id: 'azul',
+  nome: 'Azul',
+  titular: 'p1',
+  banco: null,
+  finais: [],
+  contaDebito: 'c1',
+  diaFechamento: 20,
+  diaVencimento: 28,
+  arquivada: false,
+};
+
 describe('um item', () => {
   const comuns = { mes: '2027-03', data: '2027-03-05', valorCentavos: 150000, previsto: false, podeMudar: false };
   const naTela = (item: ItemDoRelatorio) => {
@@ -58,11 +71,24 @@ describe('um item', () => {
     expect(l({ origem: 'captura' })).toEqual(['l1', 'Aluguel', '05/03/2027 · push · Corrente']);
   });
 
-  test('a compra diz a parcela e o cartão', () => {
-    const c = (resto: Partial<Compra>, previsto = false) =>
-      naTela({ ...comuns, data: compra.data, previsto, tipo: 'compra', compra: { ...compra, ...resto }, parcela: 2 });
-    expect(c({}, true)).toEqual(['k1', 'Loja 2/3', '25/02/2027 · prevista · push · Azul']);
-    expect(c({ parcelas: 1, origem: 'manual' })).toEqual(['k1', 'Loja', '25/02/2027 · Azul']);
+  test('a compra diz a parcela e a fatura em que é paga, e o crédito, que é um estorno', () => {
+    const c = (resto: Partial<Compra>, podeMudar = false, doItem: Partial<ItemDaFatura> = {}) => {
+      const item: ItemDaFatura = { compra: { ...compra, ...resto }, parcela: 2, valorCentavos: -3000, situacao: 'cobrado', data: compra.data, ...doItem };
+      return naTela({ ...comuns, data: item.data, previsto: podeMudar, podeMudar, tipo: 'compra', item, fatura: montarFatura(azul, '2027-04') });
+    };
+    expect(c({}, true)).toEqual(['k1', 'Loja 2/3', '25/02/2027 · pode mudar · push · fatura Azul de 28/04']);
+    expect(c({ parcelas: 1, origem: 'manual' })).toEqual(['k1', 'Loja', '25/02/2027 · fatura Azul de 28/04']);
+    const credito = { parcela: 0, situacao: 'credito', data: '2027-03-22' } as const;
+    expect(c({ origem: 'manual' }, false, credito)).toEqual(['k1', 'Estorno: Loja', '22/03/2027 · fatura Azul de 28/04']);
+  });
+
+  test('a estimativa diz a média por dia do cartão, e não se abre', () => {
+    const e = (dias: number) => {
+      const fatura = montarFatura(azul, '2027-03', [], null, { valorCentavos: -1800, porDiaCentavos: -200, dias, cicloInteiro: false });
+      return naTela({ ...comuns, data: '2027-03-29', previsto: true, podeMudar: true, tipo: 'estimativa', fatura });
+    };
+    expect(e(9)).toEqual([null, 'Fatura Azul', '29/03/2027 · pode mudar · R$ 2,00 por dia em 9 dias']);
+    expect(e(1)).toEqual([null, 'Fatura Azul', '29/03/2027 · pode mudar · R$ 2,00 por dia em 1 dia']);
   });
 
   test('a fatura diz o que o banco cobrou e o que as compras somam, e não se abre', () => {
@@ -74,6 +100,7 @@ describe('um item', () => {
         comprasCentavos,
       });
     expect(f(-5834)).toEqual([null, 'Fatura Azul', '05/03/2027 · o banco cobrou R$ 50,00, e as compras somam R$ 58,34']);
+    expect(f(8000, { valorCentavos: 0 })).toEqual([null, 'Fatura Azul', '05/03/2027 · os estornos passam das compras em R$ 80,00']);
     expect(f(0, { origem: 'import' })).toEqual([null, 'Fatura Azul', '05/03/2027 · planilha · nenhuma compra lançada']);
   });
 });
@@ -83,18 +110,20 @@ test('o nome da linha e o da subcategoria', () => {
     { id: 't', nome: 'Transporte', mae: null, arquivada: false },
     { id: 'u', nome: 'Uber', mae: 't', arquivada: false },
   ];
-  expect(['t', 'semCategoria', 'semCompra'].map((id) => nomeDoGrupo(id, categorias))).toEqual([
+  expect(['t', 'semCategoria', 'semCompra', 'estimativa'].map((id) => nomeDoGrupo(id, categorias))).toEqual([
     'Transporte',
     'Sem categoria',
     'Fatura sem compra lançada',
+    'Estimativa das faturas abertas',
   ]);
   expect(['u', null].map((id) => nomeDaParte(id, categorias))).toEqual(['Uber', 'Sem subcategoria']);
 });
 
-test('de que meses é a média, e o que fica fora da soma no mês que não acabou', () => {
+test('de que meses é a média, em que mês conta a compra, e o que há do previsto no mês que não acabou', () => {
   const texto = (mes: string, mesesDaMedia: string[]) => textoDaMedia({ mes, mesesDaMedia } as Relatorio, HOJE);
-  const ressalva = ' O previsto está na soma, menos as compras no cartão que ainda vão ser feitas.';
-  expect(texto('2027-02', ['2027-01'])).toBe('A média é de 1 mês: janeiro de 2027.');
+  const daCompra = ' A compra no cartão conta no mês em que a fatura dela é paga.';
+  const ressalva = `${daCompra} O previsto está na soma, com a estimativa das faturas abertas.`;
+  expect(texto('2027-02', ['2027-01'])).toBe(`A média é de 1 mês: janeiro de 2027.${daCompra}`);
   expect(texto('2027-03', ['2027-02', '2027-01', '2026-12'])).toBe(
     `A média é de 3 meses: de dezembro de 2026 a fevereiro de 2027.${ressalva}`,
   );

@@ -214,6 +214,11 @@ small {
   gap: 8px;
 }
 
+/* As contas e as faturas dividem a mesma faixa. */
+.contas > [role='group'] {
+  display: contents;
+}
+
 .fluxo .conta {
   display: grid;
   align-content: center;
@@ -637,6 +642,11 @@ tbody tr {
     min-width: 7em;
     overflow-wrap: anywhere;
   }
+
+  /* Cabe "a receber" numa linha. O "entre contas" quebra em duas quando a tabela aperta. */
+  .situacao {
+    min-width: 5.5em;
+  }
 }
 
 /* Cada linha como a do app: a descrição e o detalhe à esquerda, o valor e o saldo à direita. */
@@ -1014,6 +1024,14 @@ input[aria-invalid='true'] {
 .entrada button {
   flex-shrink: 0;
   padding: 0 16px;
+}
+
+.saldoDaConta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 /* Os botões do painel, sempre à vista no fim dele. */

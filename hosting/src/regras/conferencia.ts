@@ -112,6 +112,22 @@ export function conferenciaDe(movimento: Movimento, hoje: Dia): Conferencia {
   };
 }
 
+/**
+ * A conferência só da [conta], esteja ou não no fluxo de caixa: para ela, é como se fosse a única da casa. É assim que se
+ * confere a conta fora do fluxo, que não entra na de todas ([conferenciaDe]).
+ */
+export function conferenciaDaConta({ ancoras, lancamentos }: Pick<Movimento, 'ancoras' | 'lancamentos'>, conta: Conta, hoje: Dia): Conferencia {
+  const sozinha = conferenciaDe(
+    {
+      contas: [{ ...conta, fluxoDeCaixa: true, arquivada: false }],
+      ancoras: ancoras.filter((a) => a.conta === conta.id),
+      lancamentos: lancamentos.filter((l) => l.conta === conta.id || l.contraConta === conta.id),
+    },
+    hoje,
+  );
+  return { ...sozinha, contas: sozinha.contas.map((c) => ({ ...c, conta })) };
+}
+
 /** O [saldo] informado menos o que se espera na conta: o que falta lançar ou marcar com ✓. `null` sem âncora. */
 export function diferenca({ esperadoNoBanco }: ContaNaConferencia, saldo: number): number | null {
   return esperadoNoBanco === null ? null : saldo - esperadoNoBanco;

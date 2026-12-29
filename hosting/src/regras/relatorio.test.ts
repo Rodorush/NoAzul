@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
+import { casaNoDia } from './casaNoDia.ts';
 import { somar } from './centavos.ts';
 import { maisMeses, type Mes, mesesDe } from './dias.ts';
-import type { Cartao, Casa, Categoria, Compra, Lancamento } from './modelos.ts';
+import type { Cartao, Casa, Categoria, Compra, Conta, Lancamento } from './modelos.ts';
 import { relatorioDoMes } from './relatorio.ts';
 
 /*
@@ -10,6 +11,18 @@ import { relatorioDoMes } from './relatorio.ts';
  */
 
 const HOJE = '2027-03-10';
+
+const corrente: Conta = {
+  id: 'corrente',
+  nome: 'Corrente',
+  tipo: 'caixa',
+  titular: 'p1',
+  banco: null,
+  arquivada: false,
+  fluxoDeCaixa: true,
+  mae: null,
+  recebeCashback: false,
+};
 
 const lancamento = (id: string, data: string, valorCentavos: number, resto: Partial<Lancamento> = {}): Lancamento => ({
   id,
@@ -60,7 +73,7 @@ const azul: Cartao = {
 
 const vazia: Casa = {
   pessoas: [],
-  contas: [],
+  contas: [corrente],
   cartoes: [azul],
   categorias: [
     categoria('moradia'),
@@ -109,11 +122,14 @@ const casa: Casa = {
   ],
 };
 
+const { faturas } = casaNoDia(casa, HOJE);
+const noMes = (mes: Mes) => relatorioDoMes(casa, faturas, mes, HOJE);
+
 test('as partes somam o grupo, os grupos somam o total, e os meses somam tudo o que há na casa', () => {
   const meses = mesesDe('2026-11', '2028-01');
   const total = { receitas: 0, despesas: 0 };
   for (const mes of meses) {
-    const r = relatorioDoMes(casa, mes, HOJE);
+    const r = noMes(mes);
     for (const lado of ['receitas', 'despesas'] as const) {
       const { grupos, valorCentavos, podeMudarCentavos, porMes } = r[lado];
       expect(porMes).toEqual(porMes.map((_, i) => somar(grupos.map((g) => g.porMes[i]))));
@@ -123,13 +139,13 @@ test('as partes somam o grupo, os grupos somam o total, e os meses somam tudo o 
         for (const p of g.partes) expect(somar(p.itens.map((i) => i.valorCentavos))).toBe(p.valorCentavos);
       }
       // O que um mês diz dos anteriores é o que cada um deles diz de si.
-      expect(porMes).toEqual(porMes.map((_, i) => relatorioDoMes(casa, maisMeses(mes, -i), HOJE)[lado].valorCentavos));
+      expect(porMes).toEqual(porMes.map((_, i) => noMes(maisMeses(mes, -i))[lado].valorCentavos));
       total[lado] += valorCentavos;
     }
   }
   const soma = (natureza: Lancamento['natureza']) =>
     somar(casa.lancamentos.filter((l) => l.natureza === natureza).map((l) => l.valorCentavos));
   expect(total.receitas).toBe(soma('receita'));
-  // As parcelas que ainda não caíram numa fatura gravada: as 9 últimas da tv.
-  expect(total.despesas).toBe(0 - soma('despesa') - soma('fatura') + 9 * 10000);
+  // As faturas que ainda não foram gravadas: as 9 últimas parcelas da tv e a estimativa da de abril, 55,00 em 29 dias.
+  expect(total.despesas).toBe(0 - soma('despesa') - soma('fatura') + 9 * 10000 + 5879);
 });

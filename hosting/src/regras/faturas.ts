@@ -1,8 +1,9 @@
 import { dividir, somar } from './centavos.ts';
 import { type Dia, diaNoMes, maisMeses, type Mes, mesDe } from './dias.ts';
 import { proximoUtil } from './diasUteis.ts';
-import type { Cartao, Compra, Lancamento } from './modelos.ts';
+import type { Cartao, Compra, Conta, Lancamento } from './modelos.ts';
 import type { ProjecaoDaFatura } from './projecaoDaFatura.ts';
+import { contasDoFluxo, mexeNoFluxo } from './saldoProjetado.ts';
 
 /**
  * Uma parcela de [compra] dentro de uma fatura, ou o crédito do estorno dela.
@@ -78,6 +79,20 @@ export function vencimento(cartao: Cartao, mes: Mes): Dia {
 /** Se a [fatura] ainda recebe compras no dia [hoje]. */
 export function aberta(fatura: Fatura, hoje: Dia): boolean {
   return hoje < fatura.fechamento;
+}
+
+/**
+ * As [faturas] que ainda não foram pagas e têm compra, na ordem delas: a que recebe as compras de [hoje], em cada
+ * cartão, e as que já fecharam. Ficam de fora a que ainda não abriu, a que fechou em zero, que não se paga, e a que
+ * não debita numa das [contas] do fluxo de caixa.
+ */
+export function porPagar(faturas: readonly Fatura[], contas: readonly Conta[], hoje: Dia): Fatura[] {
+  const caixa = contasDoFluxo(contas);
+  return faturas.filter((fatura) => {
+    const { cartao, mes, itens, lancamento } = fatura;
+    const temCompra = itens.length > 0 && (lancamento.valorCentavos !== 0 || aberta(fatura, hoje));
+    return lancamento.status === 'previsto' && temCompra && mes <= mesDaCompra(cartao, hoje) && mexeNoFluxo(lancamento, caixa);
+  });
 }
 
 /**

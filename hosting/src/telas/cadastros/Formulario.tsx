@@ -13,10 +13,12 @@ import {
   NOME_MAX,
   validarCadastro,
 } from '../../regras/cadastros.ts';
+import type { ContaNaConferencia } from '../../regras/conferencia.ts';
 import { CampoDeTexto, Escolha, Marca, Selecao } from '../comum/campos.tsx';
 import { type Alvo, textoDoErroDoCadastro, textoSumiu } from '../comum/mensagens.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
+import { reais } from '../formatos.ts';
 import {
   acharCadastro,
   bancoDos,
@@ -25,8 +27,10 @@ import {
   camposDe,
   camposNovos,
   contasDeDebito,
+  contasMaes,
   diaDigitado,
   maes,
+  maeEscolhida,
   mudaOsDias,
   noFluxo,
   type Parte,
@@ -44,8 +48,12 @@ type Props = {
   /** O cadastro como estava ao abrir, ou `null` num novo. */
   aoAbrir: Cadastro | null;
   casa: Cadastros;
+  /** O saldo da conta, se ela está fora do fluxo de caixa. A do fluxo se confere lá. */
+  saldo?: ContaNaConferencia;
   gravacao: Gravacao;
   avisar: (erro: string) => void;
+  /** Abre a conferência da conta por cima do formulário, que fica como está. */
+  aoConferir: () => void;
   aoFechar: () => void;
 };
 
@@ -53,7 +61,7 @@ type Props = {
  * O formulário de criar, editar e arquivar um cadastro, como o do app. Arquivar e restaurar gravam só isso, sem o
  * que foi digitado.
  */
-export function Formulario({ parte, id, aoAbrir, casa, gravacao, avisar, aoFechar }: Props) {
+export function Formulario({ parte, id, aoAbrir, casa, saldo, gravacao, avisar, aoConferir, aoFechar }: Props) {
   const novo = aoAbrir === null;
   const [campos, setCampos] = useState<Campos>(() => (aoAbrir ? camposDe(aoAbrir) : camposNovos(casa)));
   const { enviando, erro, incerto, recusar, enviar } = useEnvio(avisar, aoFechar);
@@ -106,6 +114,20 @@ export function Formulario({ parte, id, aoAbrir, casa, gravacao, avisar, aoFecha
         {parte === 'contas' && <CamposDaConta {...comuns} />}
         {parte === 'cartoes' && <CamposDoCartao {...comuns} naCasa={naCasa} />}
         {parte === 'categorias' && <CamposDaCategoria {...comuns} />}
+        {!novo && saldo !== undefined && (
+          <div className="saldoDaConta">
+            {saldo.esperadoNoBanco === null ? (
+              <p>Esta conta ainda não foi conferida.</p>
+            ) : (
+              <p>
+                Saldo pelo app: <span className="numero">{reais(saldo.esperadoNoBanco)}</span>
+              </p>
+            )}
+            <button type="button" className="discreto" aria-haspopup="dialog" onClick={aoConferir}>
+              Conferir saldo
+            </button>
+          </div>
+        )}
       </fieldset>
       <p role="alert" className="erro">
         {sumiu ? textoSumiu(ALVO) : erro}
@@ -155,12 +177,32 @@ function CamposDaPessoa({ campos, mudar }: PropsDaParte) {
 }
 
 function CamposDaConta({ campos, casa, aoAbrir, criado, mudar }: PropsDaParte) {
+  const contas = contasMaes(casa, aoAbrir?.parte === 'contas' ? aoAbrir.valor.mae : null);
   return (
     <>
       <div className="campo">
         <Escolha rotulo="Tipo" valor={campos.tipo} opcoes={TEXTO_DO_TIPO} disabled={criado} aoMudar={(tipo) => mudar({ tipo })} />
         {criado && <small>O tipo não muda depois de criada.</small>}
       </div>
+      {campos.tipo === 'investimento' && contas.length > 0 && (
+        <Selecao
+          rotulo="Subconta de"
+          valor={campos.contaMae}
+          opcoes={contas}
+          vazio="Nenhuma"
+          opcional
+          dica="A conta corrente em que ela fica, como a caixinha dentro da conta do banco. O saldo continua à parte."
+          aoMudar={(contaMae) => mudar({ contaMae })}
+        />
+      )}
+      {maeEscolhida(campos) !== null && (
+        <Marca
+          rotulo="Recebe o cashback"
+          valor={campos.recebeCashback}
+          dica="O cashback que o banco avisa entra nesta subconta, e não na conta corrente."
+          aoMudar={(recebeCashback) => mudar({ recebeCashback })}
+        />
+      )}
       <Marca
         rotulo="Fluxo de caixa"
         valor={noFluxo(campos)}

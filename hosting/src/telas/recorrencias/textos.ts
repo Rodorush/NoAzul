@@ -1,3 +1,4 @@
+import { nomesDasContas } from '../../regras/cadastros.ts';
 import type { Casa, Recorrencia } from '../../regras/modelos.ts';
 import { contaNoFluxo } from '../../regras/recorrencias.ts';
 import { nomesDasCategorias } from '../comum/opcoes.ts';
@@ -18,6 +19,7 @@ export function linhasDe(
   comArquivadas: boolean,
 ): LinhaDaRecorrencia[] {
   const nomes = nomesDasCategorias(categorias);
+  const nomeDaConta = nomesDasContas(contas);
   return recorrencias
     .filter((r) => comArquivadas || !r.arquivada)
     .map((r) => ({
@@ -26,7 +28,7 @@ export function linhasDe(
         r.arquivada && 'Arquivada',
         r.regra === 'fixo' ? `todo dia ${r.dia}` : `${r.dia}º dia útil`,
         r.valorConfirmado && 'valor confirmado',
-        contas.find((c) => c.id === r.conta)?.nome,
+        r.conta !== null && nomeDaConta.get(r.conta),
         r.categoria !== null && nomes.get(r.categoria),
       ]
         .filter((parte) => parte)

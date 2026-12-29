@@ -50,6 +50,8 @@ const DO_CADASTRO: Record<ErroDoCadastro, string> = {
   finaisInvalidos: `O cartão tem até ${FINAIS_MAX} finais, de 4 dígitos cada.`,
   finalRepetido: 'Um destes finais já é de outro cartão ativo do mesmo banco.',
   maeInvalida: 'Escolha uma categoria de primeiro nível.',
+  subcontaInvalida: 'A subconta é um investimento dentro de uma conta corrente.',
+  cashbackRepetido: 'Outra subconta desta conta já recebe o cashback.',
   tipoImutavel: 'O tipo da conta não muda depois de criada.',
   nivelImutavel: 'A categoria não muda de nível depois de criada.',
 };

@@ -65,6 +65,8 @@
     </plurals>
     <string name="cadastros_conta_detalhe">%1$s · %2$s</string>
     <string name="cadastros_conta_no_fluxo">no fluxo de caixa</string>
+    <string name="cadastros_conta_sub">Subconta de %1$s</string>
+    <string name="cadastros_conta_saldo">saldo de %1$s</string>
     <string name="cadastros_cartao_detalhe">%1$s · fecha dia %2$d, vence dia %3$d · débito em %4$s</string>
     <string name="cadastros_cartao_finais">finais %1$s</string>
     <string name="cadastros_categoria_primeiro_nivel">Categoria</string>
@@ -82,6 +84,13 @@
     <string name="cadastros_tipo_caixa">Conta corrente</string>
     <string name="cadastros_tipo_investimento">Investimento</string>
     <string name="cadastros_tipo_fixo">O tipo não muda depois de criada.</string>
+    <string name="cadastros_subconta_de">Subconta de</string>
+    <string name="cadastros_subconta_nenhuma">Nenhuma</string>
+    <string name="cadastros_subconta_dica">A conta corrente em que ela fica, como a caixinha dentro da conta do banco. O saldo continua à parte.</string>
+    <string name="cadastros_cashback">Recebe o cashback</string>
+    <string name="cadastros_cashback_dica">O cashback que o banco avisa entra nesta subconta, e não na conta corrente.</string>
+    <string name="cadastros_saldo">Saldo pelo app: %1$s</string>
+    <string name="cadastros_conferir_saldo">Conferir saldo</string>
     <string name="cadastros_fluxo_de_caixa">Fluxo de caixa</string>
     <string name="cadastros_fluxo_de_caixa_dica">O saldo desta conta entra no fluxo de caixa.</string>
     <string name="cadastros_titular">Titular</string>
@@ -114,6 +123,8 @@
     <string name="cadastros_erro_finais_max">O cartão tem até %1$d finais, de 4 dígitos cada.</string>
     <string name="cadastros_erro_final_repetido">Um destes finais já é de outro cartão ativo do mesmo banco.</string>
     <string name="cadastros_erro_mae">Escolha uma categoria de primeiro nível.</string>
+    <string name="cadastros_erro_subconta">A subconta é um investimento dentro de uma conta corrente.</string>
+    <string name="cadastros_erro_cashback">Outra subconta desta conta já recebe o cashback.</string>
     <string name="cadastros_erro_tipo">O tipo da conta não muda depois de criada.</string>
     <string name="cadastros_erro_nivel">A categoria não muda de nível depois de criada.</string>
     <string name="cadastros_erro_indisponivel">Os cadastros ainda não carregaram.</string>
@@ -196,6 +207,7 @@
     <string name="lancamentos_falha_ao_conferir">O servidor recusou o saldo conferido.</string>
 
     <string name="fluxo_todas">Todas</string>
+    <string name="fluxo_fatura_a_pagar">%1$s %2$s · %3$s</string>
     <string name="fluxo_sem_conferencia">sem conferência</string>
     <string name="fluxo_saldo_anterior">Saldo anterior</string>
     <string name="fluxo_conta_sem_conferencia">Esta conta não tem saldo conferido até o fim deste mês.</string>
@@ -208,6 +220,7 @@
     <string name="fluxo_recebido">recebido</string>
     <string name="fluxo_a_pagar">a pagar</string>
     <string name="fluxo_pago">pago</string>
+    <string name="fluxo_entre_contas">entre contas</string>
     <!-- A compra do dia do fechamento já vai para a fatura seguinte. -->
     <string name="fluxo_fatura_fecha">fecha em %1$s</string>
     <string name="fluxo_fatura_fechada">fechada em %1$s</string>
@@ -384,7 +397,8 @@
     <string name="relatorios_media_de_um_mes">A média é de 1 mês: %1$s.</string>
     <!-- Com 2 a 6 meses, do primeiro ao último. -->
     <string name="relatorios_media_de_meses">A média é de %1$d meses: de %2$s a %3$s.</string>
-    <string name="relatorios_previsto_na_soma">O previsto está na soma, menos as compras no cartão que ainda vão ser feitas.</string>
+    <string name="relatorios_previsto_na_soma">O previsto está na soma, com a estimativa das faturas abertas.</string>
+    <string name="relatorios_mes_da_compra">A compra no cartão conta no mês em que a fatura dela é paga.</string>
     <string name="relatorios_despesas_por_categoria">Despesas por categoria</string>
     <string name="relatorios_receitas_por_categoria">Receitas por categoria</string>
     <string name="relatorios_sem_despesa">Nenhuma despesa neste mês nem nos 6 anteriores.</string>
@@ -392,6 +406,8 @@
     <string name="relatorios_sem_categoria">Sem categoria</string>
     <string name="relatorios_sem_compra">Fatura sem compra lançada</string>
     <string name="relatorios_sobre_a_fatura">O que as faturas com o valor do banco cobraram além das compras lançadas: tarifa, juros ou compra que faltou lançar. Com o sinal de menos, o banco cobrou menos que as compras.</string>
+    <string name="relatorios_estimativa">Estimativa das faturas abertas</string>
+    <string name="relatorios_sobre_a_estimativa">O que as faturas abertas e as próximas ainda devem receber de compras até fechar, pela média por dia de cada cartão. A compra nova vai para a categoria dela, e a estimativa diminui.</string>
     <string name="relatorios_nada">Nada aqui neste mês nem nos 6 anteriores.</string>
     <string name="relatorios_mes_a_mes">Mês a mês</string>
     <string name="relatorios_fora_da_media">fora da média</string>
@@ -405,4 +421,10 @@
     <string name="relatorios_prevista">prevista</string>
     <string name="relatorios_fatura_sem_compra">nenhuma compra lançada</string>
     <string name="relatorios_fatura_cobrou">o banco cobrou %1$s, e as compras somam %2$s</string>
+    <string name="relatorios_estornos_passam">os estornos passam das compras em %1$s</string>
+    <string name="relatorios_da_fatura">fatura %1$s de %2$s</string>
+    <plurals name="relatorios_por_dia">
+        <item quantity="one">%1$s por dia em %2$d dia</item>
+        <item quantity="other">%1$s por dia em %2$d dias</item>
+    </plurals>
 </resources>

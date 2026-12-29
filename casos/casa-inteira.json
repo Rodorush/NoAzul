@@ -53,7 +53,7 @@
               ["mercado", -8000, 102000, "pago"],
               ["sem-conta", -2500, 99500, "pago"],
               ["aporte", -50000, 49500, "aPagar"],
-              ["saque", -10000, 49500, "aPagar"],
+              ["saque", 10000, 49500, "entreContas"],
               ["fatura-azul-2026-12", -32000, 17500, "aPagar"]
             ],
             "final": 17500

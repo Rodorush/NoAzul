@@ -47,7 +47,7 @@ sealed interface EstadoCaixaDeEntrada {
 
 /** Aviso que chega depois de uma ação na caixa de entrada. */
 sealed interface AvisoCaixaDeEntrada {
-    /** O servidor recusou o lançamento, o descarte ou a nova leitura, e a captura volta como estava. */
+    /** O servidor recusou o lançamento, o descarte, o desfazer ou a nova leitura, e a captura volta como estava. */
     data object FalhaAoSalvar : AvisoCaixaDeEntrada
 
     /** A [captura] foi descartada, e o aviso oferece desfazer. */
@@ -83,7 +83,7 @@ class CaixaDeEntradaViewModel(
     /** A conta do último [EstadoCaixaDeEntrada.Pronto] emitido. */
     private var uidDoPronto: String? = null
 
-    /** Devolve a última captura descartada à Cloud Function, na casa de onde saiu. */
+    /** Devolve a última captura descartada à caixa, na casa de onde saiu. */
     private var desfazerDescarte: (() -> Unit)? = null
 
     /** Lê de novo a casa e as capturas, depois de a casa não ser achada ou de a leitura falhar. */
@@ -115,11 +115,11 @@ class CaixaDeEntradaViewModel(
         return null
     }
 
-    /** Descarta a [captura] e avisa com a opção de desfazer, que a manda ler de novo. */
+    /** Descarta a [captura] e avisa com a opção de desfazer, que a devolve como estava. */
     fun descartar(captura: Pendente) {
         val pronto = prontoCom(captura) ?: return
         val hid = pronto.hid
-        desfazerDescarte = { repositorio.lerDeNovo(hid, captura.id) { _aviso.value = AvisoCaixaDeEntrada.FalhaAoSalvar } }
+        desfazerDescarte = { repositorio.devolver(hid, captura) { _aviso.value = AvisoCaixaDeEntrada.FalhaAoSalvar } }
         // O aviso vem antes: a recusa do servidor chega depois e toma o lugar dele.
         _aviso.value = AvisoCaixaDeEntrada.Descartada(captura)
         repositorio.descartar(hid, captura) { _aviso.value = AvisoCaixaDeEntrada.FalhaAoSalvar }
@@ -135,7 +135,7 @@ class CaixaDeEntradaViewModel(
         repositorio.lerDeNovo(pronto.hid, captura.id) { _aviso.value = AvisoCaixaDeEntrada.FalhaAoSalvar }
     }
 
-    /** Devolve a última captura descartada à Cloud Function, que a lê de novo e a traz de volta à caixa. */
+    /** Devolve a última captura descartada à caixa, como ela estava. */
     fun desfazer() {
         val acao = desfazerDescarte ?: return
         desfazerDescarte = null

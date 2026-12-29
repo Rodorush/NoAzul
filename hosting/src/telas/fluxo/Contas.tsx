@@ -1,35 +1,55 @@
 import { useEffect, useRef } from 'react';
 import type { Conferencia } from '../../regras/conferencia.ts';
-import { corDoSaldo, reais } from '../formatos.ts';
+import type { Fatura } from '../../regras/faturas.ts';
+import type { Nomes } from '../comum/opcoes.ts';
+import { corDoSaldo, diaEMes, reais } from '../formatos.ts';
 import { textoDaConferencia, textoSemConferencia } from './textos.ts';
 
 type Props = {
   conferencia: Conferencia;
+  /** As que ainda não foram pagas, de todos os cartões. */
+  faturas: readonly Fatura[];
+  nomes: Nomes;
   escolhida: string | null;
   aoEscolher: (conta: string | null) => void;
+  aoAbrirFatura: (id: string) => void;
   /** Confere a conta escolhida ou, no total, todas. */
   aoConferir: () => void;
 };
 
 /**
  * O saldo de hoje no banco, no total e em cada conta, e de quando ele é, com o botão que o confere. O botão de
- * cada conta escolhe o que a lista mostra.
+ * cada conta escolhe o que a lista mostra. Depois delas, um botão por fatura a pagar, com o gasto até agora, que a abre.
  */
-export function Contas({ conferencia, escolhida, aoEscolher, aoConferir }: Props) {
+export function Contas({ conferencia, faturas, nomes, escolhida, aoEscolher, aoAbrirFatura, aoConferir }: Props) {
   const semConferencia = escolhida === null ? textoSemConferencia(conferencia) : null;
   return (
     <>
-      <div role="group" aria-label="Contas" className="contas">
-        <Conta nome="Todas" saldo={conferencia.total} escolhida={escolhida === null} aoEscolher={() => aoEscolher(null)} />
-        {conferencia.contas.map(({ conta, esperadoNoBanco }) => (
-          <Conta
-            key={conta.id}
-            nome={conta.nome}
-            saldo={esperadoNoBanco}
-            escolhida={escolhida === conta.id}
-            aoEscolher={() => aoEscolher(conta.id)}
-          />
-        ))}
+      <div className="contas">
+        <div role="group" aria-label="Contas">
+          <Conta nome="Todas" saldo={conferencia.total} escolhida={escolhida === null} aoEscolher={() => aoEscolher(null)} />
+          {conferencia.contas.map(({ conta, esperadoNoBanco }) => (
+            <Conta
+              key={conta.id}
+              nome={nomes.conta(conta.id)}
+              saldo={esperadoNoBanco}
+              escolhida={escolhida === conta.id}
+              aoEscolher={() => aoEscolher(conta.id)}
+            />
+          ))}
+        </div>
+        {faturas.length > 0 && (
+          <div role="group" aria-label="Faturas a pagar">
+            {faturas.map(({ id, lancamento }) => (
+              <button key={id} type="button" className="conta" aria-haspopup="dialog" onClick={() => aoAbrirFatura(id)}>
+                <span>
+                  {lancamento.descricao} {diaEMes(lancamento.data)}
+                </span>
+                <strong>{reais(0 - lancamento.valorCentavos)}</strong>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="conferido">
         <p className="fraco">

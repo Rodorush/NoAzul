@@ -27,6 +27,7 @@ export type Resultado = { status: string; motivo?: string; carteira?: string; pa
 function contaDe(id: string, d: FirebaseFirestore.DocumentData): Conta {
   return {
     id, tipo: d.tipo, titular: d.titular, banco: d.banco, fluxoDeCaixa: d.fluxoDeCaixa === true, arquivada: d.arquivada === true,
+    mae: d.mae, recebeCashback: d.recebeCashback === true,
   };
 }
 

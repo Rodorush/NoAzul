@@ -1,8 +1,9 @@
 import { dividir, somar } from './centavos.ts';
 import { type Dia, maisMeses, type Mes, mesDe } from './dias.ts';
-import { faturasDe, valoresDasParcelas } from './faturas.ts';
+import type { Fatura, ItemDaFatura } from './faturas.ts';
 import type { Casa, Categoria, Compra, Lancamento } from './modelos.ts';
 import { podeMudar } from './previsto.ts';
+import { contasDoFluxo, mexeNoFluxo } from './saldoProjetado.ts';
 
 /** Quantos meses antes do que está à vista o relatório mostra, e no máximo quantos a média junta. */
 const MESES_ANTES = 6;
@@ -10,19 +11,20 @@ const MESES_ANTES = 6;
 /**
  * O que põe valor no relatório.
  *
- * @property valorCentavos o que ele soma no bloco dele: a receita e a despesa são positivas. Só a fatura pode ser
- * negativa, quando o banco cobrou menos que as compras lançadas.
- * @property previsto se ainda não aconteceu: o lançamento previsto, a compra com data futura e a parcela de um mês
- * que não chegou.
- * @property podeMudar se o valor ainda não é certo. O da compra e o da parcela já é, mesmo antes do dia.
- * @property parcela qual das parcelas da compra ela é, a partir de 1.
- * @property comprasCentavos o que as compras lançadas somam na [fatura], negativo como ela. É 0 na que não tem nenhuma,
- * como a da planilha.
+ * @property mes o mês em que ele conta: o da data ou, na compra, o em que a fatura dela sai da conta.
+ * @property data o dia dele: na compra, o em que ela foi feita, e no crédito, o do estorno.
+ * @property valorCentavos o que ele soma no bloco dele: a receita e a despesa são positivas. O crédito do estorno é
+ * negativo, e a fatura também, quando o banco cobrou menos que as compras lançadas.
+ * @property previsto se ainda não aconteceu. A compra é prevista até a fatura dela ser paga.
+ * @property podeMudar se o valor ainda não é certo. O da compra se acerta com o valor do banco na fatura dela.
+ * @property comprasCentavos o que as compras lançadas somam na [fatura], negativo como ela, ou positivo se os créditos
+ * passam delas. É 0 na que não tem nenhuma, como a da planilha.
  */
 export type ItemDoRelatorio = { mes: Mes; data: Dia; valorCentavos: number; previsto: boolean; podeMudar: boolean } & (
   | { tipo: 'lancamento'; lancamento: Lancamento }
-  | { tipo: 'compra'; compra: Compra; parcela: number }
+  | { tipo: 'compra'; item: ItemDaFatura; fatura: Fatura }
   | { tipo: 'fatura'; fatura: Lancamento; comprasCentavos: number }
+  | { tipo: 'estimativa'; fatura: Fatura }
 );
 
 /**
@@ -42,10 +44,10 @@ export type Parte = Soma & { categoria: string | null; itens: ItemDoRelatorio[] 
  * Uma linha do relatório, com o que há dentro dela.
  *
  * @property id o da categoria ou, nos outros dois tipos, o próprio [tipo].
- * @property tipo `semCategoria` junta o que não tem uma, e `semCompra`, o que as faturas cobraram além das compras
- * lançadas.
+ * @property tipo `semCategoria` junta o que não tem uma, `semCompra`, o que as faturas cobraram além das compras
+ * lançadas, e `estimativa`, o que as faturas abertas e as próximas ainda devem receber de compras.
  */
-export type Grupo = Soma & { id: string; tipo: 'categoria' | 'semCategoria' | 'semCompra'; partes: Parte[] };
+export type Grupo = Soma & { id: string; tipo: 'categoria' | 'semCategoria' | 'semCompra' | 'estimativa'; partes: Parte[] };
 
 /** As receitas ou as despesas, com os [grupos] do maior valor para o menor. */
 export type Bloco = Soma & { grupos: Grupo[] };
@@ -63,17 +65,20 @@ export type Relatorio = { mes: Mes; meses: Mes[]; mesesDaMedia: Mes[]; receitas:
  * O relatório do [mes], com o previsto junto, e quanto dele ainda pode mudar. Cada coisa conta uma vez:
  *
  * - A receita e a despesa contam no mês da data.
- * - A compra no cartão conta no mês em que foi feita, e a parcelada, uma parcela por mês a partir dele. A estornada não
- *   conta em mês nenhum.
- * - A fatura não conta, porque as compras dela já contam. Da que tem o valor do banco, conta a diferença para elas, no
- *   mês em que é paga. A da planilha, que não tem compra nenhuma, conta inteira.
+ * - A compra no cartão conta na categoria dela, no mês em que a fatura é paga, e a parcelada, uma parcela em cada
+ *   fatura. O crédito do estorno abate na fatura em que cai, e a compra riscada não conta.
+ * - Da fatura conta só o que passa das compras: a diferença para o valor do banco e, na que ainda recebe compras, a
+ *   estimativa do que falta. A da planilha, que não tem compra nenhuma, conta inteira.
  * - A transferência não é gasto nem ganho.
+ * - O que é de uma conta fora do fluxo de caixa não conta: só o saldo dela o mostra.
  *
- * O que a fatura aberta ainda deve receber de compras, que é só estimativa, fica de fora.
+ * Assim a sobra é igual às entradas menos as saídas do fluxo de caixa do mês, sem as transferências.
+ *
+ * @param faturas as da casa, com a projeção, como o fluxo de caixa as usa.
  */
-export function relatorioDoMes(casa: Casa, mes: Mes, hoje: Dia): Relatorio {
+export function relatorioDoMes(casa: Casa, faturas: readonly Fatura[], mes: Mes, hoje: Dia): Relatorio {
   const meses = Array.from({ length: MESES_ANTES + 1 }, (_, i) => maisMeses(mes, -i));
-  const inicio = primeiroMes(casa);
+  const inicio = primeiroMes(casa.lancamentos, faturas.flatMap((f) => f.itens.map((item) => item.compra)));
   const mesesDaMedia = meses.slice(1).filter((m) => inicio !== null && m > inicio && m < mesDe(hoje));
   const somaDe = (porMes: number[], podeMudarCentavos: number): Soma => {
     const naMedia = porMes.filter((_, i) => mesesDaMedia.includes(meses[i]));
@@ -95,13 +100,13 @@ export function relatorioDoMes(casa: Casa, mes: Mes, hoje: Dia): Relatorio {
         const doMes = daParte.filter((i) => i.mes === mes).sort((a, b) => (a.data === b.data ? 0 : a.data < b.data ? -1 : 1));
         return { categoria, itens: doMes, ...somados(daParte) };
       });
-      const tipo = id === 'semCategoria' || id === 'semCompra' ? id : 'categoria';
+      const tipo = id === 'semCategoria' || id === 'semCompra' || id === 'estimativa' ? id : 'categoria';
       return { id, tipo, partes: naOrdem(partes, (p) => p.categoria, categorias), ...somados(doGrupo) };
     });
     return { grupos: naOrdem(grupos, (g) => g.id, categorias), ...somados(itens) };
   };
 
-  const itens = itensDe(casa, hoje).filter((i) => meses.includes(i.mes));
+  const itens = itensDe(casa, faturas).filter((i) => meses.includes(i.mes));
   const ehReceita = (i: ItemDoRelatorio) => i.tipo === 'lancamento' && i.lancamento.natureza === 'receita';
   const receitas = bloco(itens.filter(ehReceita));
   const despesas = bloco(itens.filter((i) => !ehReceita(i)));
@@ -123,53 +128,47 @@ function agrupar<C>(itens: readonly ItemDoRelatorio[], chaveDe: (item: ItemDoRel
   return grupos;
 }
 
-/** Tudo o que conta na [casa], em qualquer mês. */
-function itensDe({ lancamentos, compras, cartoes }: Casa, hoje: Dia): ItemDoRelatorio[] {
-  const gravadas = new Map(
-    faturasDe(compras, cartoes, lancamentos)
-      .filter((f) => f.gravada !== null)
-      .map((f) => [f.id, f]),
-  );
-  const doLancamento = (l: Lancamento) => ({
-    mes: mesDe(l.data),
-    data: l.data,
-    previsto: l.status === 'previsto',
-    podeMudar: podeMudar(l, gravadas.get(l.id)),
-  });
+/** Tudo o que conta na [casa], em qualquer mês. A fatura que não é de um cartão dela, como a da planilha, vai inteira. */
+function itensDe({ contas, lancamentos }: Casa, faturas: readonly Fatura[]): ItemDoRelatorio[] {
+  const caixa = contasDoFluxo(contas);
+  const gravadas = new Set(faturas.flatMap((f) => (f.gravada === null ? [] : [f.gravada.id])));
+  const dosLancamentos = lancamentos
+    .filter((l) => l.natureza !== 'transferencia' && !gravadas.has(l.id) && mexeNoFluxo(l, caixa))
+    .map((l): ItemDoRelatorio => {
+      const comuns = { ...quando(l), podeMudar: podeMudar(l, undefined) };
+      if (l.natureza === 'receita') return { tipo: 'lancamento', ...comuns, valorCentavos: l.valorCentavos, lancamento: l };
+      const valorCentavos = 0 - l.valorCentavos;
+      if (l.natureza === 'despesa') return { tipo: 'lancamento', ...comuns, valorCentavos, lancamento: l };
+      return { tipo: 'fatura', ...comuns, valorCentavos, fatura: l, comprasCentavos: 0 };
+    });
+  return [...dosLancamentos, ...faturas.filter((f) => mexeNoFluxo(f.noFluxo, caixa)).flatMap(itensDaFatura)];
+}
+
+/** O que a [fatura] põe no mês em que é paga: as compras dela e o que passa delas. Juntos, somam o que ela tira da conta. */
+function itensDaFatura(fatura: Fatura): ItemDoRelatorio[] {
+  const { itens, lancamento, noFluxo, somaCentavos } = fatura;
+  const comuns = { ...quando(noFluxo), podeMudar: podeMudar(noFluxo, fatura) };
+  const semCompra = somaCentavos - lancamento.valorCentavos;
+  const estimativa = lancamento.valorCentavos - noFluxo.valorCentavos;
   return [
-    ...lancamentos.flatMap((l): ItemDoRelatorio[] => {
-      switch (l.natureza) {
-        case 'receita':
-          return [{ tipo: 'lancamento', ...doLancamento(l), valorCentavos: l.valorCentavos, lancamento: l }];
-        case 'despesa':
-          return [{ tipo: 'lancamento', ...doLancamento(l), valorCentavos: 0 - l.valorCentavos, lancamento: l }];
-        case 'fatura': {
-          const comprasCentavos = gravadas.get(l.id)?.somaCentavos ?? 0;
-          const valorCentavos = comprasCentavos - l.valorCentavos;
-          return valorCentavos === 0 ? [] : [{ tipo: 'fatura', ...doLancamento(l), valorCentavos, fatura: l, comprasCentavos }];
-        }
-        case 'transferencia':
-          return [];
-      }
-    }),
-    ...compras
-      .filter((c) => c.estornadaEm === null)
-      .flatMap((compra) =>
-        valoresDasParcelas(compra).map((valor, i): ItemDoRelatorio => {
-          const mes = maisMeses(mesDe(compra.data), i);
-          const previsto = compra.data > hoje || mes > mesDe(hoje);
-          return { tipo: 'compra', mes, data: compra.data, valorCentavos: 0 - valor, previsto, podeMudar: false, compra, parcela: i + 1 };
-        }),
-      ),
+    ...itens
+      .filter((item) => item.situacao !== 'riscado')
+      .map((item): ItemDoRelatorio => {
+        return { tipo: 'compra', ...comuns, data: item.data, valorCentavos: 0 - item.valorCentavos, item, fatura };
+      }),
+    ...(semCompra === 0 ? [] : [{ tipo: 'fatura' as const, ...comuns, valorCentavos: semCompra, fatura: lancamento, comprasCentavos: somaCentavos }]),
+    ...(estimativa === 0 ? [] : [{ tipo: 'estimativa' as const, ...comuns, valorCentavos: estimativa, fatura }]),
   ];
 }
+
+const quando = ({ data, status }: Lancamento) => ({ mes: mesDe(data), data, previsto: status === 'previsto' });
 
 /**
  * O primeiro mês com algo do push ou da planilha, que é desde quando o app vê a casa toda, ou `null` numa casa vazia. O
  * lançado à mão com data de antes não conta: sozinho, ele poria na média meses em que falta o resto. Sem nada do push
  * nem da planilha, vale o primeiro de todos.
  */
-function primeiroMes({ lancamentos, compras }: Casa): Mes | null {
+function primeiroMes(lancamentos: readonly Lancamento[], compras: readonly Compra[]): Mes | null {
   const todos = [...lancamentos, ...compras];
   const automaticos = todos.filter((i) => i.origem !== 'manual');
   const primeiro = (automaticos.length > 0 ? automaticos : todos).map((i) => i.data).sort()[0];
@@ -182,7 +181,8 @@ function primeiroMes({ lancamentos, compras }: Casa): Mes | null {
  */
 function lugarDoItem(item: ItemDoRelatorio, categorias: ReadonlyMap<string, Categoria>): { grupo: string; parte: string | null } {
   if (item.tipo === 'fatura') return { grupo: 'semCompra', parte: null };
-  const { categoria: id } = item.tipo === 'compra' ? item.compra : item.lancamento;
+  if (item.tipo === 'estimativa') return { grupo: 'estimativa', parte: null };
+  const { categoria: id } = item.tipo === 'compra' ? item.item.compra : item.lancamento;
   const categoria = categorias.get(id ?? '');
   if (categoria === undefined) return { grupo: 'semCategoria', parte: null };
   if (categoria.mae === null || !categorias.has(categoria.mae)) return { grupo: categoria.id, parte: null };

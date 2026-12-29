@@ -177,6 +177,67 @@ test.describe('criar', () => {
     await expect(banco).toHaveValue('xp');
   });
 
+  test('a subconta vem embaixo da conta corrente, leva o nome dela para as outras telas e sai dela depois', async ({ page }) => {
+    await abrirCadastros(page);
+    await abrir(page, 'Contas');
+    const subcontaDe = painel(page).getByLabel('Subconta de');
+    await expect(subcontaDe).toHaveCount(0);
+    await painel(page).getByLabel('Investimento').check();
+    await expect(subcontaDe.getByRole('option')).toHaveText(['Nenhuma', 'Banco da Ana', 'Carteira']);
+    await painel(page).getByLabel('Fluxo de caixa').check();
+    await preencher(page, { Nome: 'Um cofre', Titular: 'Ana', 'Subconta de': 'Banco da Ana' });
+    await clicarEFechar(page, 'Salvar');
+    const cofre = await oNovo('accounts');
+    const campos = { nome: 'Um cofre', tipo: 'investimento', titular: 'ana', fluxoDeCaixa: true, arquivada: false };
+    expect(cofre.campos).toEqual({ ...campos, mae: 'corrente' });
+    await expect(itens(page)).toContainText(['Banco da Ana', 'Um cofre', 'Carteira', 'Reserva']);
+    await expect(item(page, 'Um cofre')).toContainText('Subconta de Banco da Ana · Investimento · Ana · no fluxo de caixa');
+
+    // A mãe arquivada continua à vista por causa dela.
+    await gravar(`${CASA}/accounts/corrente`, { ...ANTES.accounts.corrente, arquivada: true });
+    await expect(item(page, 'Banco da Ana')).toContainText('Arquivado');
+
+    await menu(page, 'Fluxo de caixa').click();
+    await expect(page.getByRole('group', { name: 'Contas' })).toContainText('Banco da Ana › Um cofre');
+    await adicionar(page).click();
+    await expect(painel(page).getByLabel('Conta', { exact: true }).getByRole('option')).toHaveText(['Sem conta', 'Banco da Ana › Um cofre', 'Carteira']);
+    await clicarEFechar(page, 'Cancelar');
+
+    await menu(page, 'Cadastros').click();
+    await abrir(page, 'Contas', 'Um cofre');
+    await expect(painel(page).getByLabel('Subconta de').getByRole('option')).toHaveText(['Nenhuma', 'Banco da Ana', 'Carteira']);
+    await preencher(page, { 'Subconta de': 'Nenhuma' });
+    await clicarEFechar(page, 'Salvar');
+    expect((await oNovo('accounts')).campos).toEqual(campos);
+  });
+
+  test('só uma subconta de cada conta recebe o cashback, e a marca sai do documento ao desmarcar', async ({ page }) => {
+    await abrirCadastros(page);
+    await abrir(page, 'Contas', 'Reserva');
+    const cashback = painel(page).getByLabel('Recebe o cashback');
+    await expect(cashback).toHaveCount(0);
+    await preencher(page, { 'Subconta de': 'Banco da Ana' });
+    await cashback.check();
+    await clicarEFechar(page, 'Salvar');
+    const reserva = async () => (await lerColecao(`${CASA}/accounts`)).reserva;
+    expect(await reserva()).toEqual({ ...ANTES.accounts.reserva, mae: 'corrente', recebeCashback: true });
+
+    await abrir(page, 'Contas');
+    await painel(page).getByLabel('Investimento').check();
+    await preencher(page, { Nome: 'Outra', Titular: 'Ana', 'Subconta de': 'Banco da Ana' });
+    await cashback.check();
+    await botao(page, 'Salvar').click();
+    await expect(alerta(page)).toHaveText('Outra subconta desta conta já recebe o cashback.');
+    await preencher(page, { 'Subconta de': 'Carteira' });
+    await clicarEFechar(page, 'Salvar');
+    expect((await oNovo('accounts')).campos).toMatchObject({ mae: 'carteira', recebeCashback: true });
+
+    await abrir(page, 'Contas', 'Reserva');
+    await cashback.uncheck();
+    await clicarEFechar(page, 'Salvar');
+    expect(await reserva()).toEqual({ ...ANTES.accounts.reserva, mae: 'corrente' });
+  });
+
   test('com uma pessoa e uma conta só, elas já vêm escolhidas', async ({ page }) => {
     await gravar(`${CASA}/people/bia`, { ...ANTES.people.bia, arquivada: true });
     await gravar(`${CASA}/accounts/carteira`, { ...ANTES.accounts.carteira, arquivada: true });
@@ -282,6 +343,40 @@ test.describe('editar', () => {
     await clicarEFechar(page, 'Arquivar');
     expect((await ler()).people.bia).toEqual({ nome: 'Beatriz', arquivada: true });
   });
+});
+
+test('a conta fora do fluxo de caixa mostra o saldo e se confere no formulário, e o que entra nela não aparece no fluxo', async ({ page }) => {
+  const cashback = { ...mercado, descricao: 'Cashback', valorCentavos: 47, natureza: 'receita', conta: 'reserva' };
+  await gravar(`${CASA}/transactions/cashback`, cashback);
+  await gravar(`${CASA}/transactions/de-ontem`, { ...cashback, data: '2026-12-09' });
+  await abrirCadastros(page, 'Contas');
+  await expect(item(page, 'Reserva')).toContainText('Investimento · Bia');
+  await expect(item(page, 'Reserva')).not.toContainText('saldo de');
+  await expect(item(page, 'Banco da Ana')).not.toContainText('saldo de');
+
+  await abrir(page, 'Contas', 'Reserva');
+  await expect(painel(page)).toContainText('Esta conta ainda não foi conferida.');
+  await gravar(`${CASA}/anchors/conta-reserva-2026-12-08`, { conta: 'reserva', data: '2026-12-08', valorCentavos: 5000 });
+  await expect(painel(page)).toContainText(/Saldo pelo app: R\$\s50,94/);
+
+  await botao(page, 'Conferir saldo').click();
+  await expect(titulo(page)).toHaveText('Conferir Reserva');
+  const saldo = painel(page).getByLabel('Reserva', { exact: true });
+  await expect(saldo).toHaveValue('50,94');
+  await saldo.fill('52,00');
+  await expect(painel(page)).toContainText(/Diferença: \+R\$\s1,06/);
+  await expect(painel(page)).not.toContainText('falta lançar');
+  await botao(page, 'Salvar').click();
+  await expect(paineis(page)).toHaveCount(1);
+  await expect(painel(page)).toContainText(/Saldo pelo app: R\$\s52,00/);
+  expect((await lerColecao(`${CASA}/anchors`))['conta-reserva-2026-12-09']).toEqual({ conta: 'reserva', data: '2026-12-09', valorCentavos: 5153 });
+  await passarOToqueDuplo(page);
+  await clicarEFechar(page, 'Cancelar');
+  await expect(item(page, 'Reserva')).toContainText(/saldo de R\$\s52,00/);
+
+  await menu(page, 'Fluxo de caixa').click();
+  await expect(linha(page, 'Mercado')).toBeVisible();
+  await expect(linha(page, 'Cashback')).toHaveCount(0);
 });
 
 test('arquivar e restaurar gravam só isso, sem o que foi digitado, e o arquivado volta pela chave', async ({ page }) => {
@@ -594,6 +689,10 @@ for (const largura of [1280, 360]) {
         await foto(`${daAba}-formulario`);
         await clicarEFechar(page, 'Cancelar');
       }
+      await abrir(page, 'Contas', 'Reserva');
+      await botao(page, 'Conferir saldo').scrollIntoViewIfNeeded();
+      expect(await cabeNoPainel(page)).toBe(true);
+      await foto('saldo');
     });
   }
 }

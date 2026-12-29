@@ -42,8 +42,9 @@ describe('o documento completo', () => {
   });
 
   test('o banco que a página não conhece vira null, e os finais saem do texto', () => {
-    expect(contaDe('c1', { ...CONTA, banco: 'inter' })).toEqual({ id: 'c1', ...CONTA, banco: 'inter' });
-    expect(contaDe('c1', { ...CONTA, banco: 'outro' })).toEqual({ id: 'c1', ...CONTA, banco: null });
+    expect(contaDe('c1', { ...CONTA, banco: 'inter' })).toEqual({ id: 'c1', ...CONTA, banco: 'inter', mae: null, recebeCashback: false });
+    expect(contaDe('c1', { ...CONTA, mae: 'c0', recebeCashback: true })).toMatchObject({ mae: 'c0', recebeCashback: true });
+    expect(contaDe('c1', { ...CONTA, banco: 'outro' })).toEqual({ id: 'c1', ...CONTA, banco: null, mae: null, recebeCashback: false });
     expect(cartaoDe('k1', { ...CARTAO, banco: 'bb', finais: '0001,5678' })).toEqual({ id: 'k1', ...CARTAO, banco: 'bb', finais: ['0001', '5678'] });
     expect(cartaoDe('k1', CARTAO)).toEqual({ id: 'k1', ...CARTAO, banco: null, finais: [] });
   });
@@ -121,6 +122,8 @@ test('a conta sem a marca do fluxo de caixa segue o tipo', () => {
   expect(contaDe('c1', antiga)?.fluxoDeCaixa).toBe(true);
   expect(contaDe('c1', { ...antiga, tipo: 'investimento' })?.fluxoDeCaixa).toBe(false);
   expect(contaDe('c1', { ...CONTA, tipo: 'investimento' })?.fluxoDeCaixa).toBe(true);
+  expect(contaDe('c1', CONTA)?.mae).toBeNull();
+  expect(contaDe('c1', { ...CONTA, tipo: 'investimento', mae: 'c2' })?.mae).toBe('c2');
 });
 
 test('o estorno com um dia que não existe não estorna a compra', () => {

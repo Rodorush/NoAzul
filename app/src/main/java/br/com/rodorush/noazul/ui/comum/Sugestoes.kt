@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cadastros
+import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.sugestao.LugarConhecido
 import java.time.format.DateTimeFormatter
@@ -127,7 +128,7 @@ internal fun DescricaoComLugares(
 /** Os [lugares], uma linha para cada: o nome e, embaixo, tudo o que o toque preenche. */
 @Composable
 private fun ListaDeLugares(lugares: List<LugarConhecido>, cadastros: Cadastros, onEscolher: (LugarConhecido) -> Unit) {
-    val contas = cadastros.contas.associate { it.id to it.nome }
+    val contas = nomesDasContas(cadastros.contas)
     val cartoes = cadastros.cartoes.associate { it.id to it.nome }
     val categorias = nomesDasCategorias(cadastros.categorias)
     val toque = LocalToqueDuplo.current

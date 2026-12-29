@@ -31,8 +31,8 @@ type PainelAberto =
 export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }: Props) {
   const hoje = useHoje();
   const { pilha, abrir, fechar } = usePaineis<PainelAberto>();
-  const relatorio = useMemo(() => relatorioDoMes(casa, mes, hoje), [casa, mes, hoje]);
   const noDia = useMemo(() => casaNoDia(casa, hoje), [casa, hoje]);
+  const relatorio = useMemo(() => relatorioDoMes(casa, noDia.faturas, mes, hoje), [casa, noDia, mes, hoje]);
   const saldo = useMemo(() => saldoDoMes(noDia, mes), [noDia, mes]);
   const nomes = useMemo(() => nomesDe(casa), [casa]);
   const sugestao = useMemo(() => sugestaoDe(casa), [casa]);

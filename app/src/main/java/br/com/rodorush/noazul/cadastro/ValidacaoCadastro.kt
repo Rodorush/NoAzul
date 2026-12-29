@@ -20,6 +20,15 @@ enum class ErroCadastro {
     /** O final já é de outro cartão ativo do mesmo banco, e o aviso do push não saberia qual é. */
     FINAL_REPETIDO,
     MAE_INVALIDA,
+
+    /**
+     * A subconta não é um investimento, ou a mãe dela não é uma conta corrente. É também o erro de quem recebe o
+     * cashback sem ser subconta.
+     */
+    SUBCONTA_INVALIDA,
+
+    /** Outra subconta ativa da mesma mãe já recebe o cashback, e o aviso não saberia em qual cair. */
+    CASHBACK_REPETIDO,
     TIPO_IMUTAVEL,
     NIVEL_IMUTAVEL,
 
@@ -80,11 +89,19 @@ object ValidacaoCadastro {
         return when {
             !titularExiste(conta.titular, base) -> ErroCadastro.TITULAR_INVALIDO
             anterior != null && anterior.tipo != conta.tipo -> ErroCadastro.TIPO_IMUTAVEL
+            (conta.mae != null || conta.recebeCashback) && !subcontaValida(conta, base) -> ErroCadastro.SUBCONTA_INVALIDA
+            conta.recebeCashback && !conta.arquivada && base.contas.any { outra ->
+                outra.id != conta.id && !outra.arquivada && outra.recebeCashback && outra.mae == conta.mae
+            } -> ErroCadastro.CASHBACK_REPETIDO
             !conta.fluxoDeCaixa && base.cartoes.any { !it.arquivada && it.contaDebito == conta.id } ->
                 ErroCadastro.CONTA_DEBITA_CARTAO
             else -> null
         }
     }
+
+    /** O tipo não muda, e assim a subconta nunca é mãe de outra. */
+    private fun subcontaValida(conta: Conta, base: Cadastros) =
+        conta.tipo == TipoConta.INVESTIMENTO && base.contas.any { it.id == conta.mae && it.tipo == TipoConta.CAIXA }
 
     private fun cartao(cartao: Cartao, base: Cadastros): ErroCadastro? = when {
         !titularExiste(cartao.titular, base) -> ErroCadastro.TITULAR_INVALIDO

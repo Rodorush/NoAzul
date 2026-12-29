@@ -33,6 +33,7 @@ import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import java.time.Instant
@@ -61,8 +62,10 @@ internal fun opcoesDeCartao(cartoes: List<Cartao>, atual: String?): List<Pair<St
     cartoes.filter { it.id == atual || !it.arquivada }.map { it.id to it.nome }
 
 /** As contas ativas do fluxo de caixa, de qualquer tipo, mais a [atual] se ela foi arquivada ou saiu do fluxo. */
-internal fun opcoesDeConta(contas: List<Conta>, atual: String?): List<Pair<String, String>> =
-    contas.filter { it.id == atual || (it.fluxoDeCaixa && !it.arquivada) }.map { it.id to it.nome }
+internal fun opcoesDeConta(contas: List<Conta>, atual: String?): List<Pair<String, String>> {
+    val nomes = nomesDasContas(contas)
+    return contas.filter { it.id == atual || (it.fluxoDeCaixa && !it.arquivada) }.map { it.id to nomes.getValue(it.id) }
+}
 
 /**
  * As contas ativas da casa, de qualquer tipo, com ou sem a marca do fluxo de caixa, mais a [atual] se
@@ -71,9 +74,10 @@ internal fun opcoesDeConta(contas: List<Conta>, atual: String?): List<Pair<Strin
 @Composable
 internal fun opcoesDeTransferencia(contas: List<Conta>, atual: String?): List<Pair<String, String>> {
     val fora = stringResource(R.string.lancamentos_fora_do_fluxo)
+    val nomes = nomesDasContas(contas)
     return contas
         .filter { it.id == atual || !it.arquivada }
-        .map { it.id to if (it.fluxoDeCaixa) it.nome else fora.format(it.nome) }
+        .map { it.id to nomes.getValue(it.id).let { nome -> if (it.fluxoDeCaixa) nome else fora.format(nome) } }
 }
 
 /** Cada categoria ativa seguida das subcategorias ativas dela, mais a [atual] se foi arquivada. */

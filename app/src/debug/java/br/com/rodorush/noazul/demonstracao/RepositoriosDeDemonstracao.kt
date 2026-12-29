@@ -139,10 +139,18 @@ private class ComprasDeDemonstracao(casa: CasaDeDemonstracao) : CompraRepository
         compras.update { lista -> lista.filter { it.id != id } }
 }
 
-private class CaixaDeEntradaDeDemonstracao(private val casa: CasaDeDemonstracao) : CaixaDeEntradaRepository {
-    override fun pendentes(hid: String) = flowOf(casa.pendentes)
+private class CaixaDeEntradaDeDemonstracao(casa: CasaDeDemonstracao) : CaixaDeEntradaRepository {
+    private val naCaixa = MutableStateFlow(casa.pendentes)
+
+    override fun pendentes(hid: String): Flow<List<Pendente>> = naCaixa
     override fun lancar(hid: String, captura: Pendente, lancamento: Lancamento, aoFalhar: () -> Unit) = Unit
     override fun lancarCompra(hid: String, captura: Pendente, compra: Compra, aoFalhar: () -> Unit) = Unit
-    override fun descartar(hid: String, captura: Pendente, aoFalhar: () -> Unit) = Unit
+
+    override fun descartar(hid: String, captura: Pendente, aoFalhar: () -> Unit) =
+        naCaixa.update { lista -> lista.filter { it.id != captura.id } }
+
+    override fun devolver(hid: String, captura: Pendente, aoFalhar: () -> Unit) =
+        naCaixa.update { lista -> (lista + captura).sortedByDescending { it.postedAt } }
+
     override fun lerDeNovo(hid: String, id: String, aoFalhar: () -> Unit) = Unit
 }

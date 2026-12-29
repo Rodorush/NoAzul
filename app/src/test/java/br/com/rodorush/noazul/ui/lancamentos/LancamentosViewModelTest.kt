@@ -1122,6 +1122,7 @@ class LancamentosViewModelTest {
         override fun lancar(hid: String, captura: Pendente, lancamento: Lancamento, aoFalhar: () -> Unit) = Unit
         override fun lancarCompra(hid: String, captura: Pendente, compra: Compra, aoFalhar: () -> Unit) = Unit
         override fun descartar(hid: String, captura: Pendente, aoFalhar: () -> Unit) = Unit
+        override fun devolver(hid: String, captura: Pendente, aoFalhar: () -> Unit) = Unit
         override fun lerDeNovo(hid: String, id: String, aoFalhar: () -> Unit) = Unit
     }
 }

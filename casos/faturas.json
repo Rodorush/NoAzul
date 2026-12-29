@@ -1,5 +1,5 @@
 {
-  "sobre": "As faturas que nascem das compras. Cada item é [compra, parcela, valor, situação, data]. O lançamento é [data, descrição, valor, status, natureza, origem, conta, cartão].",
+  "sobre": "As faturas que nascem das compras. Cada item é [compra, parcela, valor, situação, data]. O lançamento é [data, descrição, valor, status, natureza, origem, conta, cartão]. Em porPagar, as que o fluxo de caixa põe no topo, em [fatura, dia em que sai da conta, valor].",
   "casa": {
     "contas": [{ "id": "corrente", "tipo": "caixa" }],
     "cartoes": [
@@ -439,6 +439,67 @@
           }
         ]
       }
+    },
+    {
+      "nome": "por pagar estão a aberta de cada cartão e as que fecharam e ainda não foram pagas, com o gasto até agora",
+      "hoje": "2027-03-25",
+      "lancamentos": [
+        { "id": "fatura-azul-2027-03", "data": "2027-03-29", "valorCentavos": -1100, "status": "previsto", "natureza": "fatura", "cartao": "azul", "conta": "corrente" },
+        { "id": "fatura-verde-2027-03", "data": "2027-03-05", "valorCentavos": -700, "status": "realizado", "natureza": "fatura", "cartao": "verde", "conta": "corrente" }
+      ],
+      "compras": [
+        { "id": "atrasada", "cartao": "azul", "data": "2027-02-10", "valorCentavos": -400 },
+        { "id": "paga", "cartao": "verde", "data": "2027-02-10", "valorCentavos": -700 },
+        { "id": "verde", "cartao": "verde", "data": "2027-03-05", "valorCentavos": -3000 },
+        { "id": "com o valor do banco", "cartao": "azul", "data": "2027-03-10", "valorCentavos": -1000 },
+        { "id": "em 3x", "cartao": "azul", "data": "2027-03-22", "valorCentavos": -2000, "parcelas": 3 }
+      ],
+      "esperado": {
+        "porPagar": [
+          ["fatura-azul-2027-02", "2027-03-01", -400],
+          ["fatura-azul-2027-03", "2027-03-29", -1100],
+          ["fatura-verde-2027-04", "2027-04-05", -3000],
+          ["fatura-azul-2027-04", "2027-04-28", -668]
+        ]
+      }
+    },
+    {
+      "nome": "no dia do fechamento, a aberta já é a seguinte, e a fatura sem compra não fica por pagar",
+      "hoje": "2027-03-20",
+      "lancamentos": [
+        { "id": "fatura-azul-2027-03", "data": "2027-03-29", "valorCentavos": -500, "status": "previsto", "natureza": "fatura", "cartao": "azul", "conta": "corrente" }
+      ],
+      "compras": [
+        { "id": "de hoje", "cartao": "azul", "data": "2027-03-20", "valorCentavos": -900 },
+        { "id": "da que não abriu", "cartao": "azul", "data": "2027-04-20", "valorCentavos": -300 }
+      ],
+      "esperado": { "porPagar": [["fatura-azul-2027-04", "2027-04-28", -900]] }
+    },
+    {
+      "nome": "a fatura aberta que o estorno zerou continua por pagar, em zero",
+      "hoje": "2027-03-10",
+      "compras": [
+        { "id": "devolvida", "cartao": "azul", "data": "2027-03-05", "valorCentavos": -500, "estornadaEm": "2027-03-06" }
+      ],
+      "esperado": { "porPagar": [["fatura-azul-2027-03", "2027-03-29", 0]] }
+    },
+    {
+      "nome": "a fatura que fechou em zero e a que debita fora do fluxo de caixa não ficam por pagar",
+      "hoje": "2027-04-10",
+      "contas": [
+        { "id": "corrente", "tipo": "caixa" },
+        { "id": "parada", "tipo": "caixa", "fluxoDeCaixa": false }
+      ],
+      "cartoes": [
+        { "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28 },
+        { "id": "cinza", "nome": "Cinza", "contaDebito": "parada", "diaFechamento": 20, "diaVencimento": 28, "arquivada": true }
+      ],
+      "compras": [
+        { "id": "devolvida", "cartao": "azul", "data": "2027-03-05", "valorCentavos": -500, "estornadaEm": "2027-03-06" },
+        { "id": "de abril", "cartao": "azul", "data": "2027-04-01", "valorCentavos": -250 },
+        { "id": "de fora", "cartao": "cinza", "data": "2027-04-01", "valorCentavos": -300 }
+      ],
+      "esperado": { "porPagar": [["fatura-azul-2027-04", "2027-04-28", -250]] }
     }
   ]
 }

@@ -35,6 +35,8 @@ const conta = (id: string, tipo: Conta['tipo']): Conta => ({
   banco: null,
   arquivada: false,
   fluxoDeCaixa: tipo === 'caixa',
+  mae: null,
+  recebeCashback: false,
 });
 const CONTAS = [conta('investimento', 'investimento'), conta('outra-caixa', 'caixa')];
 
@@ -83,7 +85,7 @@ test.skipIf(!existsSync(ARQUIVO))('o relatório de cada aba tem as entradas e as
   const lancamentos = abas.flatMap((a) => a.lancamentos.map(lancamento)).map((l, i) => ({ ...l, id: String(i) }));
   const casa: Casa = { pessoas: [], contas: CONTAS, cartoes: [], categorias: [], lancamentos, compras: [], recorrencias: [], ancoras: [] };
   for (const { aba, mes, lancamentos: daAba } of abas) {
-    const { receitas, despesas } = relatorioDoMes(casa, mes, fimDoMes(mes));
+    const { receitas, despesas } = relatorioDoMes(casa, [], mes, fimDoMes(mes));
     const soma = (entra: boolean) =>
       somar(daAba.filter((l) => l.natureza !== 'transferencia' && l.valorCentavos > 0 === entra).map((l) => l.valorCentavos));
     expect(receitas.valorCentavos, `entradas da aba ${aba}`).toBe(soma(true));

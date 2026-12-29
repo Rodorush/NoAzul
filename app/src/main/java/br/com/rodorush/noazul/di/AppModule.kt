@@ -60,7 +60,7 @@ val appModule = module {
     viewModelOf(::SessaoViewModel)
     viewModelOf(::LoginViewModel)
     viewModelOf(::ColetorViewModel)
-    viewModelOf(::CadastrosViewModel)
+    viewModel { CadastrosViewModel(get(), get(), get(), get(), get()) }
     // Sem o viewModelOf: o dia de hoje fica no valor padrão do construtor.
     viewModel { LancamentosViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { RelatoriosViewModel(get(), get(), get(), get(), get(), get(), get()) }

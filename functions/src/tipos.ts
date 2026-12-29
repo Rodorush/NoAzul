@@ -16,8 +16,10 @@ export type Aviso =
   | { tipo: 'credito'; valorCentavos: number; estabelecimento: string; final?: string }
   /** Compra no débito, que sai da conta corrente. */
   | { tipo: 'debito'; valorCentavos: number; estabelecimento: string; final?: string }
-  /** Dinheiro que entrou na conta: Pix, TED, transferência ou cashback. */
+  /** Dinheiro que entrou na conta: Pix, TED ou transferência. */
   | ({ tipo: 'entrada'; valorCentavos: number; descricao: string } & OutroLado)
+  /** Cashback, que entra na subconta marcada para ele ou, sem nenhuma, na conta corrente. */
+  | { tipo: 'cashback'; valorCentavos: number; descricao: string }
   /** Dinheiro que saiu da conta por Pix ou transferência. */
   | ({ tipo: 'saida'; valorCentavos: number; descricao: string } & OutroLado)
   /** Saque no caixa eletrônico: o dinheiro passa da conta do banco para a conta Dinheiro. */
@@ -65,6 +67,10 @@ export interface Conta {
   banco?: string;
   fluxoDeCaixa: boolean;
   arquivada: boolean;
+  /** O id da conta corrente em que ela fica, só na subconta. */
+  mae?: string;
+  /** Se é a subconta em que cai o cashback do banco da mãe. */
+  recebeCashback?: boolean;
 }
 
 /** A pessoa da casa, com os campos que a Function usa. */

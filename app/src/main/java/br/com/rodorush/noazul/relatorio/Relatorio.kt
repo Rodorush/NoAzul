@@ -1,9 +1,12 @@
 package br.com.rodorush.noazul.relatorio
 
-import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Categoria
+import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.fatura.Compra
-import br.com.rodorush.noazul.fatura.Faturas
+import br.com.rodorush.noazul.fatura.Fatura
+import br.com.rodorush.noazul.fatura.ItemDaFatura
+import br.com.rodorush.noazul.fatura.SituacaoDoItem
+import br.com.rodorush.noazul.fluxo.SaldoProjetado
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
@@ -16,22 +19,22 @@ import java.util.Locale
 
 /** O que põe valor no relatório. */
 sealed interface ItemDoRelatorio {
+    /** O mês em que ele conta: o da data ou, na compra, o em que a fatura dela sai da conta. */
     val mes: YearMonth
+
+    /** O dia dele: na compra, o em que ela foi feita, e no crédito, o do estorno. */
     val data: LocalDate
 
     /**
-     * O que ele soma no bloco dele: a receita e a despesa são positivas. Só a fatura pode ser negativa, quando o
-     * banco cobrou menos que as compras lançadas.
+     * O que ele soma no bloco dele: a receita e a despesa são positivas. O crédito do estorno é negativo, e a fatura
+     * também, quando o banco cobrou menos que as compras lançadas.
      */
     val valorCentavos: Long
 
-    /**
-     * Se ainda não aconteceu: o lançamento previsto, a compra com data futura e a parcela de um mês que não
-     * chegou.
-     */
+    /** Se ainda não aconteceu. A compra é prevista até a fatura dela ser paga. */
     val previsto: Boolean
 
-    /** Se o valor ainda não é certo. O da compra e o da parcela já é, mesmo antes do dia. */
+    /** Se o valor ainda não é certo. O da compra se acerta com o valor do banco na fatura dela. */
     val podeMudar: Boolean
 
     data class DoLancamento(
@@ -44,23 +47,20 @@ sealed interface ItemDoRelatorio {
         override val previsto: Boolean get() = lancamento.status == StatusLancamento.PREVISTO
     }
 
-    /** @property parcela qual das parcelas da [compra] ela é, a partir de 1. */
-    data class DaCompra(
-        val compra: Compra,
-        val parcela: Int,
-        override val mes: YearMonth,
-        override val valorCentavos: Long,
-        override val previsto: Boolean,
-    ) : ItemDoRelatorio {
-        override val data: LocalDate get() = compra.data
-        override val podeMudar: Boolean get() = false
+    /** O [item] da [fatura]: a compra, uma parcela dela ou o crédito do estorno. */
+    data class DaCompra(val item: ItemDaFatura, val fatura: Fatura) : ItemDoRelatorio {
+        override val mes: YearMonth get() = YearMonth.from(fatura.noFluxo.data)
+        override val data: LocalDate get() = item.data
+        override val valorCentavos: Long get() = -item.valorCentavos
+        override val previsto: Boolean get() = fatura.noFluxo.status == StatusLancamento.PREVISTO
+        override val podeMudar: Boolean get() = podeMudar(fatura.noFluxo, fatura)
     }
 
     /**
      * O que a [fatura] cobrou além das compras lançadas.
      *
-     * @property comprasCentavos o que as compras lançadas somam nela, negativo como ela. É 0 na que não tem
-     * nenhuma, como a da planilha.
+     * @property comprasCentavos o que as compras lançadas somam nela, negativo como ela, ou positivo se os créditos
+     * passam delas. É 0 na que não tem nenhuma, como a da planilha.
      */
     data class DaFatura(
         val fatura: Lancamento,
@@ -71,6 +71,15 @@ sealed interface ItemDoRelatorio {
         override val data: LocalDate get() = fatura.data
         override val mes: YearMonth get() = YearMonth.from(data)
         override val previsto: Boolean get() = fatura.status == StatusLancamento.PREVISTO
+    }
+
+    /** O que a [fatura] ainda deve receber de compras até fechar, pela projeção dela. */
+    data class DaEstimativa(val fatura: Fatura) : ItemDoRelatorio {
+        override val valorCentavos: Long get() = fatura.lancamento.valorCentavos - fatura.noFluxo.valorCentavos
+        override val data: LocalDate get() = fatura.noFluxo.data
+        override val mes: YearMonth get() = YearMonth.from(data)
+        override val previsto: Boolean get() = true
+        override val podeMudar: Boolean get() = true
     }
 }
 
@@ -94,13 +103,14 @@ data class Parte(val categoria: String?, val itens: List<ItemDoRelatorio>, val s
 /**
  * Uma linha do relatório, com o que há dentro dela.
  *
- * @property id o da categoria, [SEM_CATEGORIA], com o que não tem uma, ou [SEM_COMPRA], com o que as faturas
- * cobraram além das compras lançadas.
+ * @property id o da categoria, [SEM_CATEGORIA], com o que não tem uma, [SEM_COMPRA], com o que as faturas cobraram além
+ * das compras lançadas, ou [ESTIMATIVA], com o que as faturas abertas e as próximas ainda devem receber de compras.
  */
 data class Grupo(val id: String, val partes: List<Parte>, val soma: Soma) {
     companion object {
         const val SEM_CATEGORIA = "semCategoria"
         const val SEM_COMPRA = "semCompra"
+        const val ESTIMATIVA = "estimativa"
     }
 }
 
@@ -131,71 +141,69 @@ data class Relatorio(
          * O relatório do [mes], com o previsto junto, e quanto dele ainda pode mudar. Cada coisa conta uma vez:
          *
          * - A receita e a despesa contam no mês da data.
-         * - A compra no cartão conta no mês em que foi feita, e a parcelada, uma parcela por mês a partir dele. A
-         *   estornada não conta em mês nenhum.
-         * - A fatura não conta, porque as compras dela já contam. Da que tem o valor do banco, conta a diferença
-         *   para elas, no mês em que é paga. A da planilha, que não tem compra nenhuma, conta inteira.
+         * - A compra no cartão conta na categoria dela, no mês em que a fatura é paga, e a parcelada, uma parcela em
+         *   cada fatura. O crédito do estorno abate na fatura em que cai, e a compra riscada não conta.
+         * - Da fatura conta só o que passa das compras: a diferença para o valor do banco e, na que ainda recebe
+         *   compras, a estimativa do que falta. A da planilha, que não tem compra nenhuma, conta inteira.
          * - A transferência não é gasto nem ganho.
+         * - O que é de uma conta fora do fluxo de caixa não conta: só o saldo dela o mostra.
          *
-         * O que a fatura aberta ainda deve receber de compras, que é só estimativa, fica de fora.
+         * Assim a sobra é igual às entradas menos as saídas do fluxo de caixa do mês, sem as transferências.
          *
          * @param lancamentos os da casa, de qualquer data, só com as faturas gravadas.
-         * @param compras as da casa, de qualquer data.
-         * @param cartoes os da casa, arquivados incluídos.
+         * @param faturas as da casa, de qualquer mês, com a projeção, como o fluxo de caixa as usa.
          * @param categorias as da casa, arquivadas incluídas.
+         * @param contas as da casa, arquivadas incluídas: é por elas que se sabe o que está no fluxo de caixa.
          */
         fun de(
             lancamentos: List<Lancamento>,
-            compras: List<Compra>,
-            cartoes: List<Cartao>,
+            faturas: List<Fatura>,
             categorias: List<Categoria>,
+            contas: List<Conta>,
             mes: YearMonth,
             hoje: LocalDate,
         ): Relatorio {
             val meses = (0..MESES_ANTES).map(mes::minusMonths)
-            val inicio = primeiroMes(lancamentos, compras)
+            val inicio = primeiroMes(lancamentos, faturas.flatMap { it.itens }.map { it.compra })
             val mesesDaMedia = meses.drop(1).filter { inicio != null && it > inicio && it < YearMonth.from(hoje) }
-            val contas = Contas(meses, mesesDaMedia, categorias.associateBy { it.id })
+            val somas = Contas(meses, mesesDaMedia, categorias.associateBy { it.id })
 
-            val itens = itensDe(lancamentos, compras, cartoes, hoje).filter { it.mes in meses }
+            val itens = itensDe(lancamentos, faturas, SaldoProjetado.contasDoFluxo(contas)).filter { it.mes in meses }
             val (deReceita, deDespesa) = itens.partition {
                 it is ItemDoRelatorio.DoLancamento && it.lancamento.natureza == Natureza.RECEITA
             }
-            val receitas = contas.bloco(deReceita)
-            val despesas = contas.bloco(deDespesa)
-            val sobra = contas.soma(
+            val receitas = somas.bloco(deReceita)
+            val despesas = somas.bloco(deDespesa)
+            val sobra = somas.soma(
                 receitas.soma.porMes.zip(despesas.soma.porMes, Long::minus),
                 receitas.soma.podeMudarCentavos - despesas.soma.podeMudarCentavos,
             )
             return Relatorio(mes, meses, mesesDaMedia, receitas, despesas, sobra)
         }
 
-        /** Tudo o que conta na casa, em qualquer mês. */
-        private fun itensDe(
-            lancamentos: List<Lancamento>,
-            compras: List<Compra>,
-            cartoes: List<Cartao>,
-            hoje: LocalDate,
-        ): List<ItemDoRelatorio> {
-            val gravadas = Faturas.de(compras, cartoes, lancamentos).filter { it.gravada != null }.associateBy { it.id }
-            val dosLancamentos = lancamentos.mapNotNull { l ->
-                val incerto = podeMudar(l, gravadas[l.id])
+        /**
+         * Tudo o que conta na casa, em qualquer mês, das contas de [caixa]. A fatura que não é de um cartão dela, como a
+         * da planilha, vai inteira.
+         */
+        private fun itensDe(lancamentos: List<Lancamento>, faturas: List<Fatura>, caixa: Set<String>): List<ItemDoRelatorio> {
+            val gravadas = faturas.mapNotNull { it.gravada?.id }.toSet()
+            val dosLancamentos = lancamentos.filter { it.id !in gravadas && SaldoProjetado.mexeNoFluxo(it, caixa) }.mapNotNull { l ->
+                val incerto = podeMudar(l, null)
                 when (l.natureza) {
                     Natureza.RECEITA -> ItemDoRelatorio.DoLancamento(l, l.valorCentavos, incerto)
                     Natureza.DESPESA -> ItemDoRelatorio.DoLancamento(l, -l.valorCentavos, incerto)
-                    Natureza.FATURA ->
-                        ItemDoRelatorio.DaFatura(l, gravadas[l.id]?.somaCentavos ?: 0, incerto).takeIf { it.valorCentavos != 0L }
+                    Natureza.FATURA -> ItemDoRelatorio.DaFatura(l, comprasCentavos = 0, incerto)
                     Natureza.TRANSFERENCIA -> null
                 }
             }
-            val mesDeHoje = YearMonth.from(hoje)
-            val dasCompras = compras.filter { it.estornadaEm == null }.flatMap { c ->
-                Faturas.valoresDasParcelas(c).mapIndexed { i, valor ->
-                    val mes = YearMonth.from(c.data).plusMonths(i.toLong())
-                    ItemDoRelatorio.DaCompra(c, i + 1, mes, -valor, previsto = c.data > hoje || mes > mesDeHoje)
-                }
-            }
-            return dosLancamentos + dasCompras
+            return dosLancamentos + faturas.filter { SaldoProjetado.mexeNoFluxo(it.noFluxo, caixa) }.flatMap(::itensDaFatura)
+        }
+
+        /** O que a [fatura] põe no mês em que é paga: as compras dela e o que passa delas. Juntos, somam o que ela tira da conta. */
+        private fun itensDaFatura(fatura: Fatura): List<ItemDoRelatorio> {
+            val compras = fatura.itens.filter { it.situacao != SituacaoDoItem.RISCADO }.map { ItemDoRelatorio.DaCompra(it, fatura) }
+            val doBanco = ItemDoRelatorio.DaFatura(fatura.lancamento, fatura.somaCentavos, podeMudar(fatura.lancamento, fatura))
+            return compras + listOf(doBanco, ItemDoRelatorio.DaEstimativa(fatura)).filter { it.valorCentavos != 0L }
         }
 
         /**
@@ -249,7 +257,8 @@ private class Contas(
     private fun lugarDo(item: ItemDoRelatorio): Pair<String, String?> {
         val id = when (item) {
             is ItemDoRelatorio.DaFatura -> return Grupo.SEM_COMPRA to null
-            is ItemDoRelatorio.DaCompra -> item.compra.categoria
+            is ItemDoRelatorio.DaEstimativa -> return Grupo.ESTIMATIVA to null
+            is ItemDoRelatorio.DaCompra -> item.item.compra.categoria
             is ItemDoRelatorio.DoLancamento -> item.lancamento.categoria
         }
         val categoria = categorias[id] ?: return Grupo.SEM_CATEGORIA to null

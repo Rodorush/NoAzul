@@ -12,7 +12,7 @@ const PROPAGANDA = /empréstimo|prêmio|Promoção|raspe|cofrinho|parcelar em at
 
 /**
  * Os avisos do Mercado Pago vistos nas capturas reais: a compra no cartão de crédito, que vem sem o
- * final, o estorno dela, o cashback e o Pix recebido, que entram na conta.
+ * final, o estorno dela, o cashback e o Pix recebido.
  */
 export function mercadoPago(titulo: string, texto: string): Leitura {
   let m = PAGOU.exec(titulo);
@@ -24,7 +24,7 @@ export function mercadoPago(titulo: string, texto: string): Leitura {
   m = ESTORNO.exec(titulo);
   if (m) return { tipo: 'estorno', valorCentavos: centavos(m[2], m[3]), estabelecimento: m[1] };
   m = CASHBACK.exec(titulo);
-  if (m) return { tipo: 'entrada', valorCentavos: centavos(m[1], m[2]), descricao: 'Cashback Mercado Pago' };
+  if (m) return { tipo: 'cashback', valorCentavos: centavos(m[1], m[2]), descricao: 'Cashback Mercado Pago' };
   m = RECEBEU.exec(titulo);
   const pix = m && PIX_RECEBIDO.exec(texto);
   if (m && pix) {

@@ -2,7 +2,8 @@ import { type Dia, mesDe } from '../../regras/dias.ts';
 import type { Categoria } from '../../regras/modelos.ts';
 import type { Grupo, ItemDoRelatorio, Relatorio, Soma } from '../../regras/relatorio.ts';
 import type { Nomes } from '../comum/opcoes.ts';
-import { diaMesEAno, mesPorExtenso, reais } from '../formatos.ts';
+import { textoDoItem } from '../fluxo/textos.ts';
+import { diaEMes, diaMesEAno, mesPorExtenso, reais } from '../formatos.ts';
 
 /* Os textos dos relatórios. */
 
@@ -20,17 +21,23 @@ export const SEM_NADA: Record<Lado, string> = {
   despesas: 'Nenhuma despesa neste mês nem nos 6 anteriores.',
 };
 
-export const SOBRE_A_FATURA =
-  'O que as faturas com o valor do banco cobraram além das compras lançadas: tarifa, juros ou compra que faltou lançar. Com o sinal de menos, o banco cobrou menos que as compras.';
+/** O que há nas linhas que não são uma categoria. */
+export const SOBRE_O_GRUPO: Partial<Record<Grupo['tipo'], string>> = {
+  semCompra:
+    'O que as faturas com o valor do banco cobraram além das compras lançadas: tarifa, juros ou compra que faltou lançar. Com o sinal de menos, o banco cobrou menos que as compras.',
+  estimativa:
+    'O que as faturas abertas e as próximas ainda devem receber de compras até fechar, pela média por dia de cada cartão. A compra nova vai para a categoria dela, e a estimativa diminui.',
+};
 
 const DOS_OUTROS: Record<Exclude<Grupo['tipo'], 'categoria'>, string> = {
   semCategoria: 'Sem categoria',
   semCompra: 'Fatura sem compra lançada',
+  estimativa: 'Estimativa das faturas abertas',
 };
 
 /** O nome da linha do relatório com este [id], que é o de uma categoria ou um dos outros tipos dela. */
 export function nomeDoGrupo(id: string, categorias: readonly Categoria[]): string {
-  if (id === 'semCategoria' || id === 'semCompra') return DOS_OUTROS[id];
+  if (id === 'semCategoria' || id === 'semCompra' || id === 'estimativa') return DOS_OUTROS[id];
   return categorias.find((c) => c.id === id)?.nome ?? DOS_OUTROS.semCategoria;
 }
 
@@ -39,7 +46,7 @@ export function nomeDaParte(id: string | null, categorias: readonly Categoria[])
   return categorias.find((c) => c.id === id)?.nome ?? 'Sem subcategoria';
 }
 
-/** De que meses a média é e, num mês que ainda não acabou, o que o relatório não conta. */
+/** De que meses a média é, em que mês conta a compra no cartão e, num mês que ainda não acabou, o que há do previsto. */
 export function textoDaMedia({ mes, mesesDaMedia }: Relatorio, hoje: Dia): string {
   const [ultimo, primeiro] = [mesesDaMedia[0], mesesDaMedia[mesesDaMedia.length - 1]];
   const daMedia =
@@ -48,7 +55,8 @@ export function textoDaMedia({ mes, mesesDaMedia }: Relatorio, hoje: Dia): strin
       : ultimo === primeiro
         ? `A média é de 1 mês: ${mesPorExtenso(ultimo)}.`
         : `A média é de ${mesesDaMedia.length} meses: de ${mesPorExtenso(primeiro)} a ${mesPorExtenso(ultimo)}.`;
-  return mes < mesDe(hoje) ? daMedia : `${daMedia} O previsto está na soma, menos as compras no cartão que ainda vão ser feitas.`;
+  const comACompra = `${daMedia} A compra no cartão conta no mês em que a fatura dela é paga.`;
+  return mes < mesDe(hoje) ? comACompra : `${comACompra} O previsto está na soma, com a estimativa das faturas abertas.`;
 }
 
 /** "média R$ 90,00", ou `null` quando nenhum mês conta nela. */
@@ -64,7 +72,7 @@ export function textoReal({ valorCentavos, podeMudarCentavos }: Soma): string | 
 /**
  * Um item do relatório como a tela o mostra.
  *
- * @property id o do lançamento ou da compra, ou `null` na fatura, que se abre no fluxo de caixa.
+ * @property id o do lançamento ou da compra, ou `null` na fatura e na estimativa, que se abrem no fluxo de caixa.
  */
 export type ItemNaTela = { chave: string; id: string | null; nome: string; detalhe: string; valorCentavos: number };
 
@@ -78,7 +86,9 @@ export function itemNaTela(item: ItemDoRelatorio, nomes: Nomes): ItemNaTela {
     const detalhe =
       item.comprasCentavos === 0
         ? 'nenhuma compra lançada'
-        : `o banco cobrou ${reais(0 - cobrado)}, e as compras somam ${reais(0 - item.comprasCentavos)}`;
+        : item.comprasCentavos > 0
+          ? `os estornos passam das compras em ${reais(item.comprasCentavos)}`
+          : `o banco cobrou ${reais(0 - cobrado)}, e as compras somam ${reais(0 - item.comprasCentavos)}`;
     return {
       chave: id,
       id: null,
@@ -88,14 +98,26 @@ export function itemNaTela(item: ItemDoRelatorio, nomes: Nomes): ItemNaTela {
     };
   }
   if (item.tipo === 'compra') {
-    const { compra, parcela } = item;
+    const { compra, parcela } = item.item;
     return {
-      chave: compra.id,
+      // O crédito do estorno pode cair no mesmo mês da compra dele.
+      chave: `${compra.id}-${parcela}`,
       id: compra.id,
-      nome: compra.parcelas > 1 ? `${compra.descricao} ${parcela}/${compra.parcelas}` : compra.descricao,
-      detalhe: juntas(dia, previsto && 'prevista', compra.origem === 'captura' && 'push', nomes.cartao(compra.cartao)),
+      nome: textoDoItem(item.item, nomes).nome,
+      detalhe: juntas(
+        dia,
+        item.podeMudar && 'pode mudar',
+        compra.origem === 'captura' && 'push',
+        `fatura ${item.fatura.cartao.nome} de ${diaEMes(item.fatura.noFluxo.data)}`,
+      ),
       valorCentavos,
     };
+  }
+  if (item.tipo === 'estimativa') {
+    const { lancamento, projecao } = item.fatura;
+    const { dias = 0, porDiaCentavos = 0 } = projecao ?? {};
+    const media = `${reais(0 - porDiaCentavos)} por dia em ${dias} ${dias === 1 ? 'dia' : 'dias'}`;
+    return { chave: lancamento.id, id: null, nome: lancamento.descricao, detalhe: juntas(dia, certeza, media), valorCentavos };
   }
   const { lancamento: l } = item;
   return {

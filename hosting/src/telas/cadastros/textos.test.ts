@@ -11,6 +11,8 @@ const conta = (id: string, nome: string, resto: Partial<Conta> = {}): Conta => (
   banco: null,
   arquivada: false,
   fluxoDeCaixa: true,
+  mae: null,
+  recebeCashback: false,
   ...resto,
 });
 const cartao = (id: string, resto: Partial<Cartao> = {}): Cartao => ({
@@ -37,6 +39,7 @@ const CASA: Cadastros = {
     conta('c1', 'Corrente', { banco: 'inter' }),
     conta('c2', 'Reserva', { tipo: 'investimento', fluxoDeCaixa: false }),
     conta('c3', 'Carteira', { titular: 'sumiu', arquivada: true }),
+    conta('c4', 'Cofre', { tipo: 'investimento', fluxoDeCaixa: false, mae: 'c3' }),
   ],
   cartoes: [cartao('Azul', { banco: 'bb', finais: ['0001', '5678'] }), cartao('Verde', { titular: 'bia', contaDebito: 'sumiu' })],
   categorias: [
@@ -56,16 +59,30 @@ const linhas = (parte: Parameters<typeof linhasDe>[0], comArquivados = false) =>
 
 describe('a linha', () => {
   test('da pessoa diz o que ela tem ativo e se entrou no app', () => {
-    expect(linhas('pessoas')).toEqual(['Ana: 2 contas · 1 cartão · Entrou no app', 'Bia: Nenhuma conta · 1 cartão · Ainda não entrou no app']);
+    expect(linhas('pessoas')).toEqual(['Ana: 3 contas · 1 cartão · Entrou no app', 'Bia: Nenhuma conta · 1 cartão · Ainda não entrou no app']);
     expect(linhas('pessoas', true)[2]).toBe('Caio: Arquivado · Nenhuma conta · Ainda não entrou no app');
   });
 
-  test('da conta diz o tipo, o titular, o banco e se está no fluxo', () => {
+  test('da conta diz a mãe, o tipo, o titular, o banco e se está no fluxo', () => {
     expect(linhas('contas', true)).toEqual([
       'Corrente: Conta corrente · Ana · Inter · no fluxo de caixa',
       'Reserva: Investimento · Ana',
       'Carteira: Arquivado · Conta corrente · (não encontrado) · no fluxo de caixa',
+      '  Cofre: Subconta de Carteira · Investimento · Ana',
     ]);
+    // A mãe arquivada continua à vista enquanto tiver subconta ativa.
+    expect(linhas('contas')).toEqual(linhas('contas', true));
+    const semCofre = { ...CASA, contas: CASA.contas.slice(0, 3) };
+    expect(linhasDe('contas', semCofre, false)).toHaveLength(2);
+  });
+
+  test('da conta fora do fluxo diz o saldo dela, se já foi conferida', () => {
+    const comSaldo = (conta: Conta, esperadoNoBanco: number | null) =>
+      [conta.id, { conta, esperadoNoBanco, conferidaEm: null, movidoHoje: 0 }] as const;
+    const saldos = new Map([comSaldo(CASA.contas[1], -12_34), comSaldo(CASA.contas[3], null)]);
+    const detalhes = linhasDe('contas', CASA, false, saldos).map((l) => l.detalhe.replace(/\s/g, ' '));
+    expect(detalhes[1]).toBe('Investimento · Ana · saldo de -R$ 12,34');
+    expect(detalhes[3]).toBe('Subconta de Carteira · Investimento · Ana');
   });
 
   test('do cartão diz o banco, o titular, os dias, o débito e os finais', () => {

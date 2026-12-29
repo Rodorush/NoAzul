@@ -160,7 +160,7 @@ class RelatoriosViewModel(
             { m: YearMonth ->
                 EstadoRelatorios.Pronto(
                     hid = hid,
-                    relatorio = Relatorio.de(lancamentos, lista, c.cartoes, c.categorias, m, dia),
+                    relatorio = Relatorio.de(lancamentos, faturas, c.categorias, c.contas, m, dia),
                     saldo = SaldoDoMes.de(a, noSaldo, c.contas, faturas, m),
                     cadastros = c,
                     lancamentos = lancamentos,

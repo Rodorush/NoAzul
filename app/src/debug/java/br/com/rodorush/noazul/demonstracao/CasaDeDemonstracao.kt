@@ -47,7 +47,8 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         contas = listOf(
             Conta(ITAU, "Itaú", TipoConta.CAIXA, ANA, banco = Banco.ITAU),
             Conta(PICPAY, "PicPay", TipoConta.CAIXA, BRUNO, banco = Banco.PICPAY),
-            Conta(RESERVA, "Reserva de emergência", TipoConta.INVESTIMENTO, ANA, banco = Banco.ITAU),
+            Conta(RESERVA, "Reserva de emergência", TipoConta.INVESTIMENTO, ANA, banco = Banco.ITAU, mae = ITAU),
+            Conta(CASHBACK, "Cashback", TipoConta.INVESTIMENTO, BRUNO, banco = Banco.PICPAY, mae = PICPAY, recebeCashback = true),
         ),
         cartoes = listOf(
             Cartao(CARTAO, "Itaú", ANA, ITAU, diaFechamento = 28, diaVencimento = 5, banco = Banco.ITAU, finais = listOf("1234", "5678")),
@@ -109,8 +110,8 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
     val lancamentos: List<Lancamento> = doMesAnteriorAteHoje() + previstos() + revisaoDoCarro() + entreContas() + doPush() + faturasPagas
 
     /**
-     * Uma conferência de cada conta do fluxo de caixa, cinco dias antes de hoje. O saldo dela é o que faz
-     * a conta acabar o mês no saldo de [SALDOS_NO_FIM_DO_MES].
+     * Uma conferência de cada conta, cinco dias antes de hoje. Na do fluxo de caixa, o saldo é o que faz a
+     * conta acabar o mês no de [SALDOS_NO_FIM_DO_MES].
      */
     val ancoras: List<Ancora> = run {
         val dia = hoje.minusDays(6)
@@ -122,7 +123,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
                 SaldoProjetado.projetar(listOf(zerada), lancamentos + aPagar, cadastros.contas, fim, fim, conta),
             ).final.saldoCentavos
             zerada.copy(valorCentavos = saldo - movido)
-        }
+        } + listOf(Ancora(RESERVA, dia, 6_300_00), Ancora(CASHBACK, dia, 48_15))
     }
 
     val pendentes = listOf(
@@ -262,6 +263,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         private const val ITAU = "itau"
         private const val PICPAY = "picpay"
         private const val RESERVA = "reserva"
+        private const val CASHBACK = "cashback"
         private const val CARTAO = "cartao"
         private const val CARTAO_PICPAY = "cartao-picpay"
 

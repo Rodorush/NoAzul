@@ -137,9 +137,9 @@ describe('Mercado Pago', () => {
     assert.equal(mercadoPago('LOJA EXEMPLO te devolveu R$ 10 em cupons', 'Para mais detalhes, acesse aqui.'), null);
   });
 
-  test('o cashback entra na conta', () => {
+  test('o cashback tem o tipo dele, porque pode ter uma subconta', () => {
     assert.deepEqual(mercadoPago('Você ganhou R$ 0,47 de cashback', 'Continue usando seu Cartão de Crédito Mercado Pago para ganhar mais.'), {
-      tipo: 'entrada',
+      tipo: 'cashback',
       valorCentavos: 47,
       descricao: 'Cashback Mercado Pago',
     });

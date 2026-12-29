@@ -23,7 +23,7 @@ import {
 } from '../regras/documento.ts';
 import type { Dia } from '../regras/dias.ts';
 import type { Ancora, Compra, Conta, Lancamento, Recorrencia } from '../regras/modelos.ts';
-import { expiraEm, STATUS_PENDENTES } from '../regras/pendente.ts';
+import { expiraEm, type Pendente, STATUS_PENDENTES } from '../regras/pendente.ts';
 import { aGerar, aoSalvar, mesesGerados, ocorrencia } from '../regras/recorrencias.ts';
 import { codigoDoErro, registrarFalha } from '../registro.ts';
 import { comPrazo, FalhaDeRede } from '../sessao/rede.ts';
@@ -82,8 +82,8 @@ export type Gravacao = {
   lancarAviso: (id: string, item: Item) => Promise<Resultado>;
   /** Tira o aviso [id] da caixa de entrada. O Firestore o apaga 30 dias depois do dia dele. */
   descartarAviso: (id: string) => Promise<Resultado>;
-  /** Desfaz o descarte do aviso [id]: a Cloud Function o lê de novo e o põe de volta na caixa. */
-  devolverAviso: (id: string) => Promise<Resultado>;
+  /** Desfaz o descarte do [aviso], que volta à caixa com o status e o motivo que ele tem. */
+  devolverAviso: (aviso: Pendente) => Promise<Resultado>;
   /** Manda a Cloud Function ler de novo o aviso [id], do status `semCadastro`. */
   lerAvisoDeNovo: (id: string) => Promise<Resultado>;
   /** Grava as [ancoras] de uma conferência, todas ou nenhuma. A da mesma conta no mesmo dia é trocada. */
@@ -237,10 +237,10 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
         t.update(aviso.ref, { status: 'ignorada', motivo: 'descartada', expiraEm: new Timestamp(seconds, nanoseconds) });
         return 'feito';
       }),
-    devolverAviso: (id) =>
+    devolverAviso: ({ id, status, motivo }) =>
       transacao(refDoAviso(id), (t, aviso) => {
         if (!aviso.exists()) return 'sumiu';
-        if (foiDescartado(aviso)) t.update(aviso.ref, LER_DE_NOVO);
+        if (foiDescartado(aviso)) t.update(aviso.ref, { status, motivo: motivo ?? deleteField(), expiraEm: deleteField() });
         return 'feito';
       }),
     lerAvisoDeNovo: (id) =>
@@ -303,7 +303,7 @@ type Terminou = 'feito' | 'sumiu';
 type Escrita = (t: Transaction, gravado: DocumentSnapshot, ler: Ler) => Terminou | Promise<Terminou>;
 
 /** A Cloud Function lê o aviso que fica `nova`. O que a leitura anterior deixou sai. */
-const LER_DE_NOVO = { status: 'nova', motivo: deleteField(), expiraEm: deleteField() };
+const LER_DE_NOVO = { status: 'nova', motivo: deleteField() };
 
 const esperaNaCaixa = (aviso: DocumentSnapshot) => STATUS_PENDENTES.some((status) => status === aviso.get('status'));
 

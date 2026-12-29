@@ -89,6 +89,28 @@ describe('débito, Pix e TED', () => {
     assert.deepEqual(lancar('a', 'nubank', aviso, QUANDO, duas, cartoes), { semCadastro: 'contaAmbigua' });
   });
 
+  test('o cashback cai na subconta marcada do banco e, sem ela, na conta corrente', () => {
+    const cashback = (outras: Partial<Conta>[] = []) => {
+      const subconta = { tipo: 'investimento', titular: 'ana', fluxoDeCaixa: false, arquivada: false, recebeCashback: true };
+      const daCasa = [...contas, ...outras.map((c, i): Conta => ({ id: `sub${i}`, ...subconta, ...c }))];
+      return lancar('c1', 'nubank', { tipo: 'cashback', valorCentavos: 47, descricao: 'Cashback' }, QUANDO, daCasa, cartoes);
+    };
+    const contaDe = (r: ReturnType<typeof cashback>) => 'dados' in r && r.dados.conta;
+    assert.deepEqual(cashback([{ mae: 'nu' }]), {
+      colecao: 'transactions',
+      id: 'cap-c1',
+      dados: { data: '2026-12-15', descricao: 'Cashback', valorCentavos: 47, status: 'realizado', natureza: 'receita', origem: 'captura', conta: 'sub0', captura: 'c1' },
+    });
+    assert.equal(contaDe(cashback()), 'nu');
+    // A sem a marca, a arquivada, a de outro banco e a da conta arquivada não valem.
+    assert.equal(contaDe(cashback([{ mae: 'nu', recebeCashback: false }, { mae: 'nu', arquivada: true }, { mae: 'brad' }, { mae: 'itau-velha' }])), 'nu');
+    assert.deepEqual(cashback([{ mae: 'nu' }, { mae: 'nu' }]), { semCadastro: 'contaAmbigua' });
+    // Com duas correntes do banco, a marca vale onde estiver. Com uma em cada, vale a da que está no fluxo de caixa.
+    const parada: Partial<Conta> = { id: 'nu-parada', tipo: 'caixa', banco: 'nubank', recebeCashback: false };
+    assert.equal(contaDe(cashback([parada, { mae: 'nu-parada' }])), 'sub1');
+    assert.equal(contaDe(cashback([parada, { mae: 'nu-parada' }, { mae: 'nu' }])), 'sub2');
+  });
+
   test('das duas contas do banco, vale a que está no fluxo de caixa', () => {
     const duas = [...contas, { id: 'nu-parada', tipo: 'caixa', titular: 'ana', banco: 'nubank', fluxoDeCaixa: false, arquivada: false }];
     const r = lancar('a', 'nubank', { tipo: 'saida', valorCentavos: 1, descricao: 'Pix' }, QUANDO, duas, cartoes);

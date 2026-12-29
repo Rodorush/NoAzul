@@ -1,6 +1,8 @@
 package br.com.rodorush.noazul.fatura
 
 import br.com.rodorush.noazul.cadastro.Cartao
+import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.fluxo.SaldoProjetado
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
@@ -176,6 +178,20 @@ object Faturas {
                 fatura(cartao, mes, itens[chave].orEmpty(), dasGravadas[chave])
             }
             .sortedWith(ORDEM)
+    }
+
+    /**
+     * As [faturas] que ainda não foram pagas e têm compra, na ordem delas: a que recebe as compras de [hoje], em cada
+     * cartão, e as que já fecharam. Ficam de fora a que ainda não abriu, a que fechou em zero, que não se paga, e a que
+     * não debita numa das [contas] do fluxo de caixa.
+     */
+    fun porPagar(faturas: List<Fatura>, contas: List<Conta>, hoje: LocalDate): List<Fatura> {
+        val caixa = SaldoProjetado.contasDoFluxo(contas)
+        return faturas.filter {
+            val temCompra = it.itens.isNotEmpty() && (it.lancamento.valorCentavos != 0L || it.aberta(hoje))
+            it.lancamento.status == StatusLancamento.PREVISTO && temCompra &&
+                it.mes <= mesDaCompra(it.cartao, hoje) && SaldoProjetado.mexeNoFluxo(it.lancamento, caixa)
+        }
     }
 
     /** A fatura do [cartao] que vence no [mes], com os [itens] em ordem de data. */

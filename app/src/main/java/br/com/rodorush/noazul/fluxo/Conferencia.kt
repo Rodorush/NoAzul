@@ -152,6 +152,26 @@ data class Conferencia(
         }
 
         /**
+         * A conferência só da [conta], esteja ou não no fluxo de caixa: para ela, é como se fosse a única da casa. É
+         * assim que se confere a conta fora do fluxo, que não entra na de todas ([de]).
+         *
+         * @param lancamentos os da casa com data depois de [desdeForaDoFluxo].
+         */
+        fun daConta(conta: Conta, ancoras: List<Ancora>, lancamentos: List<Lancamento>, hoje: LocalDate): Conferencia = de(
+            ancoras.filter { it.conta == conta.id },
+            lancamentos.filter { it.conta == conta.id || it.contraConta == conta.id },
+            listOf(conta.copy(fluxoDeCaixa = true, arquivada = false)),
+            hoje,
+        ).let { sozinha -> sozinha.copy(contas = sozinha.contas.map { it.copy(conta = conta) }) }
+
+        /** Como [desde], para a conferência das [contas] que estão fora do fluxo de caixa, uma a uma ([daConta]). */
+        fun desdeForaDoFluxo(ancoras: List<Ancora>, contas: List<Conta>, hoje: LocalDate): LocalDate = desde(
+            ancoras.filter { it.conta != null },
+            contas.filter { !it.fluxoDeCaixa }.map { it.copy(fluxoDeCaixa = true) },
+            hoje,
+        )
+
+        /**
          * O dia depois do qual a conferência de [hoje] precisa dos lançamentos: o da âncora vigente
          * mais antiga, ou ontem, se for antes, para ler os realizados de hoje.
          */

@@ -54,6 +54,9 @@ export type Cadastros = Pick<Casa, Cadastro['parte']>;
  * - `contaDebitaCartao`: a conta debita um cartão ativo e não pode sair do fluxo de caixa.
  * - `finaisInvalidos`: um final sem 4 dígitos ou repetido, ou mais de [FINAIS_MAX] finais.
  * - `finalRepetido`: o final já é de outro cartão ativo do mesmo banco, e o aviso não saberia em qual cair.
+ * - `subcontaInvalida`: a subconta não é um investimento, ou a mãe dela não é uma conta corrente. É também o erro de quem
+ *   recebe o cashback sem ser subconta.
+ * - `cashbackRepetido`: outra subconta ativa da mesma mãe já recebe o cashback, e o aviso não saberia em qual cair.
  */
 export type ErroDoCadastro =
   | 'nomeVazio'
@@ -66,6 +69,8 @@ export type ErroDoCadastro =
   | 'finaisInvalidos'
   | 'finalRepetido'
   | 'maeInvalida'
+  | 'subcontaInvalida'
+  | 'cashbackRepetido'
   | 'tipoImutavel'
   | 'nivelImutavel';
 
@@ -119,12 +124,37 @@ export function debitaFatura({ tipo, fluxoDeCaixa }: Conta): boolean {
   return tipo === 'caixa' && fluxoDeCaixa;
 }
 
+/** As [contas] na ordem em que vêm, com cada subconta logo depois da mãe. A que não acha a mãe fica onde estava. */
+export function subcontasDepoisDaMae(contas: readonly Conta[]): Conta[] {
+  const ids = new Set(contas.map((c) => c.id));
+  const temMae = ({ mae }: Conta) => mae !== null && ids.has(mae);
+  return contas.filter((c) => !temMae(c)).flatMap((conta) => [conta, ...contas.filter((c) => c.mae === conta.id)]);
+}
+
+/** O nome de cada conta por id, como as telas o mostram. A subconta vem com a mãe: "Nubank › Reserva". */
+export function nomesDasContas(contas: readonly Conta[]): Map<string, string> {
+  const porId = new Map(contas.map((c) => [c.id, c.nome]));
+  const nomeDe = ({ nome, mae }: Conta) => {
+    const daMae = mae === null ? undefined : porId.get(mae);
+    return daMae === undefined ? nome : `${daMae} › ${nome}`;
+  };
+  return new Map(contas.map((c) => [c.id, nomeDe(c)]));
+}
+
 function erroDaConta(conta: Conta, base: Cadastros): ErroDoCadastro | null {
   const anterior = base.contas.find((c) => c.id === conta.id);
   if (!titularExiste(conta.titular, base)) return 'titularInvalido';
   if (anterior !== undefined && anterior.tipo !== conta.tipo) return 'tipoImutavel';
+  if ((conta.mae !== null || conta.recebeCashback) && !subcontaValida(conta, base)) return 'subcontaInvalida';
+  const recebe = (c: Conta) => c.recebeCashback && !c.arquivada && c.mae === conta.mae;
+  if (recebe(conta) && base.contas.some((outra) => outra.id !== conta.id && recebe(outra))) return 'cashbackRepetido';
   if (!conta.fluxoDeCaixa && base.cartoes.some((k) => !k.arquivada && k.contaDebito === conta.id)) return 'contaDebitaCartao';
   return null;
+}
+
+/** O tipo não muda, e assim a subconta nunca é mãe de outra. */
+function subcontaValida({ tipo, mae }: Conta, base: Cadastros): boolean {
+  return tipo === 'investimento' && base.contas.some((c) => c.id === mae && c.tipo === 'caixa');
 }
 
 function erroDoCartao(cartao: Cartao, base: Cadastros): ErroDoCadastro | null {

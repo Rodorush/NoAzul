@@ -208,22 +208,36 @@ class CaixaDeEntradaViewModelTest {
     }
 
     @Test
-    fun `descartar avisa com desfazer, que manda ler de novo`() = runTest(despachante) {
-        repositorio.lista.value = listOf(naoEntendida)
+    fun `descartar avisa com desfazer, que devolve a captura como estava`() = runTest(despachante) {
+        repositorio.lista.value = listOf(semCadastro)
         observar()
 
-        viewModel.descartar(naoEntendida)
-        assertEquals(listOf("casa1" to "c1"), repositorio.descartadas)
-        assertEquals(AvisoCaixaDeEntrada.Descartada(naoEntendida), viewModel.aviso.value)
+        viewModel.descartar(semCadastro)
+        assertEquals(listOf("casa1" to "c2"), repositorio.descartadas)
+        assertEquals(AvisoCaixaDeEntrada.Descartada(semCadastro), viewModel.aviso.value)
 
         // A captura descartada sai da caixa antes do desfazer.
         repositorio.lista.value = emptyList()
         viewModel.desfazer()
-        assertEquals(listOf("casa1" to "c1"), repositorio.lidasDeNovo)
+        assertEquals(listOf("casa1" to semCadastro), repositorio.devolvidas)
+        // Não passa pela Cloud Function, que poderia não a devolver à caixa.
+        assertTrue(repositorio.lidasDeNovo.isEmpty())
 
         // O desfazer vale uma vez só.
         viewModel.desfazer()
-        assertEquals(1, repositorio.lidasDeNovo.size)
+        assertEquals(1, repositorio.devolvidas.size)
+    }
+
+    @Test
+    fun `a recusa do desfazer vira aviso`() = runTest(despachante) {
+        repositorio.lista.value = listOf(naoEntendida)
+        observar()
+        viewModel.descartar(naoEntendida)
+        repositorio.recusar = true
+
+        viewModel.desfazer()
+
+        assertEquals(AvisoCaixaDeEntrada.FalhaAoSalvar, viewModel.aviso.value)
     }
 
     @Test
@@ -285,6 +299,7 @@ class CaixaDeEntradaViewModelTest {
         val lancados = mutableListOf<Triple<String, String, Lancamento>>()
         val comprasLancadas = mutableListOf<Triple<String, String, Compra>>()
         val descartadas = mutableListOf<Pair<String, String>>()
+        val devolvidas = mutableListOf<Pair<String, Pendente>>()
         val lidasDeNovo = mutableListOf<Pair<String, String>>()
         var falharLeitura = false
         var recusar = false
@@ -305,6 +320,10 @@ class CaixaDeEntradaViewModelTest {
 
         override fun descartar(hid: String, captura: Pendente, aoFalhar: () -> Unit) {
             if (recusar) aoFalhar() else descartadas += hid to captura.id
+        }
+
+        override fun devolver(hid: String, captura: Pendente, aoFalhar: () -> Unit) {
+            if (recusar) aoFalhar() else devolvidas += hid to captura
         }
 
         override fun lerDeNovo(hid: String, id: String, aoFalhar: () -> Unit) {

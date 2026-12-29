@@ -135,7 +135,7 @@
       }
     },
     {
-      "nome": "a conta arquivada ou fora do fluxo e o cartão arquivado saem, e o lugar fica",
+      "nome": "a conta e o cartão arquivados saem, e o lugar fica, e o lugar só da conta fora do fluxo não aparece",
       "lancamentos": [
         { "id": "l1", "descricao": "Padaria", "data": "2026-12-15", "valorCentavos": -1000, "status": "realizado", "conta": "velha" },
         { "id": "l2", "descricao": "Feira", "data": "2026-12-15", "valorCentavos": -1000, "status": "realizado", "conta": "reserva" }
@@ -144,7 +144,7 @@
       "esperado": {
         "lugares": {
           "padaria": [{ "nome": "Padaria", "natureza": "despesa" }],
-          "feira": [{ "nome": "Feira", "natureza": "despesa" }],
+          "feira": [],
           "livraria": [{ "nome": "Livraria" }]
         }
       }

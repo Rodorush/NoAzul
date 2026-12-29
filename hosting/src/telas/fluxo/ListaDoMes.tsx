@@ -1,7 +1,7 @@
 import type { FluxoDoMes } from '../../regras/fluxoDoMes.ts';
 import type { Lancamento } from '../../regras/modelos.ts';
 import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
-import { corDoSaldo, corDoValor, diaEMes, mesPorExtenso, reais } from '../formatos.ts';
+import { corDoSaldo, diaEMes, mesPorExtenso, reais } from '../formatos.ts';
 import type { SugestaoNaTela } from './sugestoes.ts';
 import type { LinhaNaTela } from './textos.ts';
 
@@ -136,11 +136,11 @@ function Linha({ linha, sugestao, baixa, gravando, aoAbrir, aoRealizar, aoAceita
       <td role="cell" className="larga media">
         {linha.conta}
       </td>
-      <td role="cell" className="larga curta">
+      <td role="cell" className="larga situacao">
         {linha.situacao}
       </td>
       <td role="cell" className="numero valor">
-        <span className={corDoValor(linha.valor)}>{reais(linha.valor)}</span>
+        <span className={linha.cor}>{reais(linha.valor)}</span>
       </td>
       <td role="cell" className="numero saldo">
         {linha.saldo !== null && <span className={corDoSaldo(linha.saldo)}>{reais(linha.saldo)}</span>}

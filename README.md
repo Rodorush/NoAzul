@@ -66,8 +66,8 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 | Caixa de entrada | Recorrências | Cadastros |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/caixa-de-entrada.png" width="240" alt="Caixa de entrada com dois avisos de banco, cada um com o motivo de não ter sido lançado e os botões Lançar e Descartar"> | <img src="docs/screenshots/recorrencias.png" width="240" alt="Lista de recorrências, com o dia do mês ou o dia útil, a conta, a categoria, o valor de cada uma e se ele está confirmado"> | <img src="docs/screenshots/cadastros.png" width="240" alt="Cadastro das contas, com duas contas correntes no fluxo de caixa e uma reserva de investimento fora dele"> |
-| O aviso do banco que não virou lançamento sozinho | O que gera o previsto do mês seguinte | As contas, com a marca do fluxo de caixa |
+| <img src="docs/screenshots/caixa-de-entrada.png" width="240" alt="Caixa de entrada com dois avisos de banco, cada um com o motivo de não ter sido lançado e os botões Lançar e Descartar"> | <img src="docs/screenshots/recorrencias.png" width="240" alt="Lista de recorrências, com o dia do mês ou o dia útil, a conta, a categoria, o valor de cada uma e se ele está confirmado"> | <img src="docs/screenshots/cadastros.png" width="240" alt="Cadastro das contas, com duas contas correntes no fluxo de caixa e, abaixo de cada uma, a subconta de investimento dela, com o saldo"> |
+| O aviso do banco que não virou lançamento sozinho | O que gera o previsto do mês seguinte | As contas, com a marca do fluxo de caixa e as subcontas |
 
 | Relatórios | Uma categoria |
 |:---:|:---:|
@@ -88,7 +88,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - Descarta o resumo de grupo, a notificação sem título nem texto e a repetição da mesma notificação, para a mesma compra não virar duas capturas. A repetição é a mesma notificação com o mesmo texto e a mesma hora: duas compras iguais no mesmo lugar viram duas capturas.
 
 ### Lançamento pelo push
-- A [Cloud Function](#cloud-function) lê cada captura nova. A compra no cartão de crédito vira compra na fatura do cartão, à vista, e o débito, o Pix, a TED e o cashback viram lançamento realizado na conta corrente do banco.
+- A [Cloud Function](#cloud-function) lê cada captura nova. A compra no cartão de crédito vira compra na fatura do cartão, à vista, e o débito, o Pix e a TED viram lançamento realizado na conta corrente do banco. O cashback entra na subconta marcada para ele ([Cadastros](#cadastros)) ou, sem nenhuma, na conta corrente.
 - O cartão é o do banco do aviso com o final dele entre os finais do cartão. Sem final no aviso, como no Mercado Pago, é o único cartão ativo do banco. A conta é a conta corrente ativa do banco, no fluxo de caixa ([Banco e finais](#cadastros)).
 - A propaganda, o lembrete e o aviso sem dinheiro movido, como o da compra recusada, não lançam nada. O mesmo aviso do mesmo app em até 10 s é a repetição dele e também não lança.
 - **Baixa no previsto:** o débito, o Pix e a TED com o valor de um previsto da mesma conta, até 10 dias antes ou depois, não viram outro lançamento. Eles pagam o previsto, que fica realizado no dia do aviso e mantém a descrição e a categoria.
@@ -108,11 +108,11 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - O aviso do push que não vira lançamento sozinho: o que nenhum parser reconhece (`naoEntendida`), o da Carteira do Google sem o aviso do banco, que também fica `naoEntendida`, e o reconhecido que não acha a conta, o cartão, a compra do estorno, a outra conta do Pix da casa ou a conta Dinheiro do saque (`semCadastro`). O que falhou na leitura por mais de 1 hora também fica `semCadastro`. O da Carteira e o do Pix da casa saem sozinhos quando o aviso do banco que faltava chega. Uma faixa no topo do fluxo de caixa diz quantos esperam e leva à caixa. Sem aviso à espera, a faixa não aparece.
 - Cada aviso mostra o app, o dia e a hora, o título e o texto como chegaram e, no `semCadastro`, o que faltou, como "nenhum cartão ativo deste banco tem o final do aviso". O mais novo vem primeiro.
 - **Lançar:** abre o formulário do lançamento com o dia do aviso, o título como descrição e o texto no topo, para ler o valor. Vale receita, despesa, transferência ou compra no cartão, como no lançamento à mão. O lançamento e a saída do aviso da caixa sobem juntos. O lançamento fica manual e se edita e se apaga como os outros.
-- **Descartar:** para o aviso que não move dinheiro ou que já está lançado, com Desfazer. O descartado se apaga em 30 dias.
+- **Descartar:** para o aviso que não move dinheiro ou que já está lançado. O Desfazer o devolve à caixa na hora, como estava. O descartado se apaga em 30 dias.
 - **Ler de novo:** no aviso sem a conta ou o cartão, depois de cadastrar o que faltava, no estorno sem a compra, depois de lançá-la no fluxo de caixa, e no que falhou na leitura. A Cloud Function lê o aviso de novo e o lança, com a marca "push", ou marca a compra como estornada.
 - **No navegador:** a mesma caixa, com a mesma faixa e as mesmas três ações, num painel ao lado ou, na tela estreita, na tela toda. Lançado um aviso, a tela volta à caixa, para o próximo.
   - Cada ação espera a resposta do servidor. Se ela falha, a tela diz por quê, e o aviso continua na caixa.
-  - Ler de novo e o Desfazer do descarte tiram o aviso da tela até a Cloud Function o ler. O do Desfazer volta em instantes, e o lido de novo, se ainda faltar algo. A página diz isso.
+  - Ler de novo tira o aviso da tela até a Cloud Function o ler. Ele volta se ainda faltar algo, e a página diz isso.
   - O aviso resolvido em outro aparelho com o formulário aberto não é lançado outra vez.
   - O que falta cadastrar se cadastra em [Cadastros](#cadastros), no menu do topo.
 
@@ -122,17 +122,20 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 ### Fluxo de caixa
 - O fluxo de caixa de um mês, como a aba da planilha: os lançamentos em ordem de data, com as setas para o mês anterior e o seguinte. O previsto fica em amarelo, como a célula prevista da planilha.
-- **Saldo linha a linha:** a primeira linha é o saldo anterior, o do fim do mês anterior, e cada lançamento mostra embaixo do valor o saldo depois dele. No mesmo dia, as entradas vêm antes das saídas.
-- **Cores:** o valor que entra fica em verde e o que sai, em vermelho, inclusive na transferência. O saldo positivo fica em azul e o negativo, em vermelho. São as mesmas no app e na página, e não seguem o papel de parede do Android.
+- **Saldo linha a linha:** a primeira linha é o saldo anterior, o do fim do mês anterior, e cada lançamento mostra embaixo do valor o saldo depois dele. No mesmo dia, as saídas vêm por último.
+- **Cores:** o valor que entra fica em verde e o que sai, em vermelho. O saldo positivo fica em azul e o negativo, em vermelho. São as mesmas no app e na página, e não seguem o papel de parede do Android.
 - **A coluna da planilha:** cada lançamento diz onde cairia na planilha. O previsto é "a receber" ou "a pagar", e o realizado, "recebido" ou "pago".
+- **Transferência entre contas do fluxo:** em "Todas", ela não entra nem sai, e a linha diz "entre contas", com o valor sem sinal e na cor do texto. Com uma das contas escolhida, ela é a saída de uma ou a entrada da outra. O aporte e o resgate, com uma conta fora do fluxo, têm sinal e cor também em "Todas", porque mudam o total.
 - **O valor do previsto:** cada previsto diz "pode mudar", como a conta de luz, ou "confirmado", como o aluguel. A escolha fica no lançamento e na recorrência, e passa dela para o previsto que ninguém editou. Sem escolha, o valor pode mudar. A fatura do cartão fica confirmada com o valor do banco.
 - **Por conta:** no topo, "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o saldo de hoje no banco. Tocar numa conta mostra só os lançamentos dela, com o saldo dela. O lançamento sem conta aparece só em "Todas". Com uma conta escolhida, o lançamento novo já vem nela.
+- **Faturas no topo:** depois das contas, um botão por fatura que ainda não foi paga e tem compra: a aberta de cada cartão e a que já fechou. A que fechou em zero e a de uma conta fora do fluxo não aparecem. Ele diz o dia em que ela sai da conta e o gasto até agora, sem a estimativa, e abre as compras dela, em qualquer mês que esteja na tela.
 - **Menor saldo:** acima do mês, uma linha diz o menor saldo do total das contas, de hoje até o fim do mês seguinte, com o valor e o dia. Se ele entra no vermelho num dia e piora depois, a linha diz os dois. Ela só diz que o saldo já está no vermelho quando o do banco é negativo: o previsto de hoje e o atrasado ainda não saíram dele. Tocar nela abre o total no mês do menor saldo.
   - É só do total, porque o dinheiro circula entre as contas: a que fica negativa num dia se cobre com o saldo de outra. Com uma conta escolhida, a linha é a mesma.
   - Vale o saldo do fim do dia, com o previsto atrasado e as faturas projetadas. O período não muda com o mês que está na tela.
   - Sem nenhuma conferência não há aviso, porque falta o saldo de onde partir.
 - Com o celular deitado, o topo da tela rola junto com a lista.
-- O realizado com data até a âncora aparece com o valor e não muda o saldo, porque já está no saldo conferido, como o realizado na planilha. Em "Todas", o mesmo vale para a transferência entre contas do fluxo e para o lançamento de conta fora do fluxo. A exceção é a transferência entre contas conferidas em dias diferentes: se só uma delas já a tem no saldo conferido, a linha muda o saldo pelo lado da outra, e o do fim do dia fica certo.
+- O realizado com data até a âncora aparece com o valor e não muda o saldo, porque já está no saldo conferido, como o realizado na planilha. Em "Todas", o mesmo vale para a transferência entre contas do fluxo. A exceção é a transferência entre contas conferidas em dias diferentes: se só uma delas já a tem no saldo conferido, a linha muda o saldo pelo lado da outra, e o do fim do dia fica certo.
+- **Conta fora do fluxo:** a receita e a despesa dela, como o cashback, não aparecem na lista, nos relatórios nem nas sugestões de lugar. Só o saldo dela as mostra, em [Cadastros](#cadastros).
 - Cada mês parte das conferências de até o fim dele, como a aba da planilha parte da conferência dela. O mês que acabou antes da primeira conferência fica sem saldo.
 - **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta do fluxo de caixa e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto. O realizado é o que já está no banco, então não tem data futura. O tipo "Cartão" lança uma compra, que vai para a fatura do cartão ([Faturas do cartão](#faturas-do-cartão)).
   - **Lugares já usados:** com 2 letras na descrição do lançamento novo, aparecem até 4 lugares do histórico, cada um com o tipo, a conta ou o cartão e a categoria. O mesmo lugar tem uma linha por forma de pagar. O toque preenche o que a linha mostra, De e Para na transferência inclusive, e nunca o valor. A conta e a categoria escolhidas à mão ficam quando a linha não mostra outras. Quem grava é o Salvar (`sugestao/LugaresConhecidos.kt` e, na página, `regras/lugaresConhecidos.ts`).
@@ -217,9 +220,11 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **As receitas, as despesas e a sobra** são as projetadas. Quando há algo que pode mudar, a tela mostra ao lado o real, sem ele.
 - **O que conta, uma vez só** (`relatorio/Relatorio.kt` e, na página, `regras/relatorio.ts`):
   - A receita e a despesa, no mês da data. O previsto soma junto, também o atrasado.
-  - A compra no cartão, no mês em que foi feita. A parcelada conta uma parcela por mês a partir dele, com o resto dos centavos na primeira, e a parcela que ainda vai chegar está no real, porque o valor dela é certo. A estornada não conta em mês nenhum.
-  - A fatura não conta, porque as compras dela já contam. Da que tem o valor do banco, entra só a diferença para as compras, na linha "Fatura sem compra lançada", no mês em que é paga. Quando o banco cobra menos que as compras, a diferença é negativa.
+  - A compra no cartão, na categoria dela, no mês em que a fatura é paga. A parcelada conta uma parcela em cada fatura, com o resto dos centavos na primeira. O crédito do estorno abate na fatura em que cai, e a compra riscada não conta. A compra entra no real quando a fatura tem o valor do banco.
+  - Da fatura com o valor do banco, a diferença para as compras, na linha "Fatura sem compra lançada". Quando o banco cobra menos que as compras, a diferença é negativa.
+  - Da fatura aberta e da que ainda não abriu, a estimativa do que falta comprar, na linha "Estimativa das faturas abertas". É a mesma do fluxo de caixa, e vai dando lugar às compras.
   - A transferência, com o aporte, o resgate e o saque, não conta: não é gasto nem ganho.
+  - Assim, a sobra do mês é igual às entradas menos as saídas do fluxo de caixa, sem as transferências.
 - **A média** é a dos meses que já acabaram, até 6. O primeiro mês da casa, que é o da primeira captura ou do primeiro lançamento da planilha, fica de fora, porque começou no meio.
 - **Tocar numa categoria** mostra quanto ela somou no mês e em cada um dos 6 anteriores, quanto do mês ainda pode mudar, as subcategorias e os lançamentos e compras de cada uma. Tocar num deles abre o formulário, e a categoria escolhida ali muda o relatório na hora. Tocar num total mostra o mês a mês dele.
 - A categoria sem nada no mês aparece com zero, se teve algo num dos 6 anteriores. A arquivada continua com o que já tem.
@@ -239,8 +244,11 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - Pessoas, contas, cartões e categorias da casa, numa aba cada, com criar, editar e arquivar. Nada se apaga: o item arquivado sai da lista e volta pela chave "Mostrar arquivados".
 - **Pessoa** é titular de contas e cartões. Ela existe antes de entrar no app, e o uid dela se liga pelo script ([Criar a casa do casal](#3-criar-a-casa-do-casal)). A lista mostra quantas contas e cartões ativos cada pessoa tem e se ela já entrou no app. O nome completo, opcional, é o que os bancos escrevem nos avisos, e é por ele que o Pix entre contas da casa vira transferência. Acento e maiúscula não importam.
 - **Conta** é conta corrente (caixa) ou investimento. O tipo não muda depois de criada.
+- **Subconta:** a conta de investimento pode ficar dentro de uma conta corrente, como a caixinha na conta do banco. Na lista ela vem logo abaixo da mãe, e nas outras telas leva o nome das duas: "Nubank › Caixa". O saldo e a marca do fluxo de caixa são dela, e o saldo da mãe não a soma. A subconta entra numa conta ou sai dela quando o casal quiser.
 - **Dinheiro:** o dinheiro em espécie é uma conta corrente sem banco, e é nela que o saque cai. Com mais de uma conta corrente sem banco, o saque cai na do titular da conta de onde ele saiu, se for uma só. Na conferência, o saldo dela é o que há na mão.
 - **Fluxo de caixa:** a chave da conta diz se o saldo dela entra no fluxo de caixa, qualquer que seja o tipo. A conta corrente nasce marcada, e o investimento, desmarcado; até ser tocada, a chave da conta nova acompanha o tipo escolhido. A marca muda quando o casal quiser, menos na conta que debita a fatura de um cartão ativo, que fica no fluxo. A lista mostra "no fluxo de caixa" nas contas marcadas.
+- **Saldo da conta fora do fluxo:** a lista mostra o saldo de hoje dela, se ela já foi conferida, e o formulário tem "Conferir saldo", que pede o saldo do banco como a conferência de uma conta do fluxo de caixa.
+- **Cashback:** a chave "Recebe o cashback" da subconta diz que é nela que entra o cashback avisado pelo banco da conta corrente dela. Só uma subconta ativa de cada conta corrente a tem. Com duas contas correntes do mesmo banco, cada uma com a sua, vale a da que está no fluxo de caixa. Sem nenhuma, o cashback entra na conta corrente.
 - **Cartão** tem titular, dia de fechamento e de vencimento, e a conta corrente do fluxo de caixa onde a fatura é debitada.
 - **Banco e finais:** a conta e o cartão dizem o banco, opcional, e o cartão diz os finais, os 4 últimos dígitos de cada cartão da mesma fatura, como o físico e o virtual. São eles que ligam o aviso do banco à conta e ao cartão. O mesmo final não se repete em dois cartões ativos do mesmo banco. O banco do cartão novo vem do da conta de débito até ser escolhido.
 - **Categoria** tem dois níveis: a subcategoria fica sob uma categoria de primeiro nível e pode trocar de categoria, mas nenhuma muda de nível depois de criada.
@@ -548,7 +556,7 @@ O backend mora em `functions/`, com runtime `nodejs22`. O ponto de entrada é `f
 
 ### interpretarCaptura
 
-Roda a cada escrita numa captura e só segue quando a captura fica com o status `nova`: a gravação do coletor, a do `reprocessar`, a do "Ler de novo" e a do Desfazer do descarte na caixa de entrada, e nenhuma das dela. Numa transação (`functions/src/processar.ts`):
+Roda a cada escrita numa captura e só segue quando a captura fica com o status `nova`: a gravação do coletor, a do `reprocessar` e a do "Ler de novo" na caixa de entrada, e nenhuma das dela. Numa transação (`functions/src/processar.ts`):
 
 1. Relê a captura e para se ela já não está `nova`.
 2. **Repetição** (`functions/src/vizinhas.ts`): procura a captura do mesmo pacote, com o mesmo título e o mesmo texto, de até 10 s antes. Achando, grava `duplicada`, com `duplicadaDe`. No empate do instante, vale a de menor id, e as duas chegam à mesma resposta. Os 10 s separam a Carteira do Google, que repete o aviso em até 1,2 s, de dois Pix iguais de verdade, feitos com 25 s entre eles.
@@ -595,7 +603,8 @@ São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do ca
 **A captura que o casal resolve.** A `naoEntendida` e a `semCadastro` esperam na [Caixa de entrada](#caixa-de-entrada), e o app e a página as mudam só assim:
 - a lançada à mão fica `lancada`, com o `lancamento` em `transactions/cap-{id}` ou `purchases/cap-{id}`, de `origem: 'manual'`, gravado junto. O id é o mesmo que a Function daria, e a leitura nova não lança outro;
 - a descartada fica `ignorada`, com o motivo `descartada` e o `expiraEm`;
-- a `semCadastro` lida de novo, e a descartada no Desfazer, voltam a `nova`, sem o motivo e sem o `expiraEm`.
+- a descartada, no Desfazer, volta ao status e ao motivo de antes, sem o `expiraEm`. A Function não a lê de novo: ela poderia marcá-la como duplicada, por exemplo, e o aviso não voltaria à caixa;
+- a `semCadastro` lida de novo volta a `nova`, sem o motivo.
 
 **TTL.** A captura `ignorada`, a descartada pelo casal inclusive, e a `duplicada` levam o `expiraEm`, 30 dias depois do aviso, e o Firestore a apaga pela política de TTL do `firestore.indexes.json`. As outras ficam.
 
@@ -628,9 +637,11 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `saldo`: de `inicio` a `fim`, no total ou numa `conta`. `muda` tem o primeiro dia e os dias em que o saldo muda.
   - `fluxo`: o mês, com as linhas em `[lançamento, valor, saldo, coluna]`.
   - `faturas`: os itens em `[compra, parcela, valor, situação, data]` e o lançamento em `[data, descrição, valor, status, natureza, origem, conta, cartão]`.
+  - `porPagar`: as faturas que o fluxo de caixa põe no topo, em `[fatura, dia em que sai da conta, valor]`.
   - `projecao`: as faturas no dia de hoje, com a média por dia e os dias que ela conta.
   - `menor`: o menor saldo do total, com o dia, e o aviso de quando ele fica no vermelho.
   - `conferencia`: o saldo esperado hoje no banco, com o dia da conferência, em `[conta, saldo, dia]` e no `total`.
+  - `foraDoFluxo`: o mesmo `[conta, saldo, dia]`, em cada conta fora do fluxo de caixa.
   - `aConferir`: a parte do total que não está em conta nenhuma, em `semConta`, e os `lancamentos` sem conta que a última conferência de todas não cobriu.
   - `conferir`: para os `saldos` digitados, as `diferencas`, a `diferencaTotal` e as âncoras que se gravam, em `[conta, data, valor]`. Com `conta`, só a dela.
   - `feriados`, `proximoUtil` e `enesimoUtil`, o dia em que cai cada N-ésimo dia útil do mês.
@@ -652,6 +663,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `tocar`: o que fica nos campos do formulário depois de tocar em cada um dos lugares de `toques`, um depois do outro.
   - `avisos`: cada aviso da caixa de entrada como chegou, com o `dia`, a `descricao`, o `lancamento` que ele vira e o `expiraEm` do descartado.
   - `finaisDigitados`: os finais que saem de cada texto digitado, ou nenhum quando ele não vale.
+  - `nomesDasContas`: o nome que cada conta leva nas telas, na ordem delas, com o da mãe na subconta.
   - `resumos`: quantas contas e cartões ativos cada pessoa tem, e se ela já entrou no app.
   - `statusPendentes`, `motivos`, `bancos` e `bancosDoCadastro`: as listas inteiras, iguais nos dois lados.
 
@@ -719,8 +731,8 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - **Login** pelo Firebase Authentication, com conta Google. O app não guarda senha.
 - **Regras do Firestore** em `firestore.rules`, testadas no emulador.
   - Só os membros leem a casa.
-  - O cliente cria captura no formato do coletor e em nome de quem grava, e ninguém apaga. A captura pendente, `naoEntendida` ou `semCadastro`, o membro resolve na caixa de entrada mudando só o status e os campos do resultado. A lançada à mão aponta para o lançamento ou a compra `cap-{id}` gravado no mesmo lote. A descartada leva o motivo `descartada` e o `expiraEm` de 30 dias depois do aviso. Só a `semCadastro` e a descartada voltam a `nova`. O texto do aviso não muda, e a lançada não volta.
-  - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que a marca do fluxo de caixa é booleana, que o cartão debita numa conta corrente do fluxo de caixa, o formato do banco e dos finais e que a subcategoria fica sob uma categoria de primeiro nível. O nome completo da pessoa é opcional, com até 100 caracteres. O uid dela só o admin grava.
+  - O cliente cria captura no formato do coletor e em nome de quem grava, e ninguém apaga. A captura pendente, `naoEntendida` ou `semCadastro`, o membro resolve na caixa de entrada mudando só o status e os campos do resultado. A lançada à mão aponta para o lançamento ou a compra `cap-{id}` gravado no mesmo lote. A descartada leva o motivo `descartada` e o `expiraEm` de 30 dias depois do aviso. A descartada volta a ser a pendente que era, e só a `semCadastro` volta a `nova`. O texto do aviso não muda, e a lançada não volta.
+  - Nos cadastros, o membro cria e altera no formato do app, e ninguém apaga. A regra confere que o titular é pessoa da casa, que a marca do fluxo de caixa é booleana, que o cartão debita numa conta corrente do fluxo de caixa, que a subconta é um investimento dentro de uma conta corrente, que só ela recebe o cashback, o formato do banco e dos finais e que a subcategoria fica sob uma categoria de primeiro nível. O nome completo da pessoa é opcional, com até 100 caracteres. O uid dela só o admin grava.
   - Nos lançamentos, o membro cria, altera e apaga o manual, de receita, despesa ou transferência. A transferência manual tem as duas contas, diferentes, e a conta do lado do fluxo de caixa. No importado, muda só a categoria, e só o import o grava e o remove. No que veio do push, muda só a categoria, e o membro o apaga e o recria só com o id `cap-{captura}` de uma captura da casa, que é o Desfazer. A transferência do push volta com as duas contas, diferentes. A regra confere o formato da data, o valor inteiro com o sinal da natureza, que a conta é do fluxo de caixa, que a categoria existe e que o vínculo com a recorrência aponta para uma recorrência da casa e não muda. O lançamento que já estava numa conta que saiu do fluxo continua se alterando, sem trocar de conta. O membro grava também a fatura do cartão, com o cartão da casa, a conta e o id `fatura-{cartão}-AAAA-MM`, e só a fatura tem o cartão.
   - Nas compras no cartão, o membro lê, cria, altera e apaga a que lançou à mão. A regra confere o cartão da casa, a data, a descrição, o valor inteiro e negativo, as parcelas de 1 a 48, com pelo menos um centavo cada, que a categoria existe e que o dia do estorno, opcional, não é de antes da compra. Na compra do push, o membro muda só a categoria e o estorno e a apaga, e a recria só com o id `cap-{captura}` de uma captura da casa, que é o Desfazer.
   - Nas recorrências, o membro lê, cria e altera, e ninguém apaga. A regra confere a descrição, o valor inteiro com o sinal da natureza, que só receita e despesa se repetem, o dia no intervalo da regra, o último mês gerado no formato AAAA-MM, que a conta é do fluxo de caixa e que a categoria existe.
@@ -765,9 +777,9 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O realizado que já estava no banco na hora da conferência, mas é lançado no app depois dela, conta duas vezes até a conferência seguinte. Zerar a diferença antes de gravar evita o caso.
 - O realizado sem conta que a conferência de todas já descontou, por ser do dia dela, deixa o total errado pelo valor dele se depois ganhar uma conta e ela for conferida sozinha. O saldo da conta fica certo, e a conferência seguinte de todas acerta o total. A conferência de uma conta não o lista, mas ele pode voltar à lista quando os sem conta daquele dia mudam depois da de todas, como um que ganha a conta ou outro que entra: o app compara só a soma deles.
 - A casa nasce por script admin. O app ainda não cria casa nem convida.
-- A compra que ainda vai ser feita não entra nas receitas e despesas dos relatórios, nem como estimativa, e por isso o mês corrente cresce até acabar.
+- O relatório mostra o gasto do cartão no mês em que a fatura é paga, e não no da compra: o que se gasta depois do fechamento aparece no mês seguinte.
+- Na casa sem histórico importado, a primeira fatura de cada cartão só tem as compras desde a instalação, e o mês em que ela é paga entra na média com só uma parte do gasto. O valor do banco na fatura corrige isso.
 - A fatura sem o valor do banco fica fora do saldo real, mesmo com compras já feitas. Com a fatura alta, o real fica melhor do que vai ser, até ela ser confirmada.
-- As receitas e despesas do relatório e o fluxo de caixa do mesmo mês não dão o mesmo total: um conta a compra no mês em que foi feita, e o outro, a fatura no mês em que vence.
 - A página web precisa de internet: sem cópia dos dados no navegador, ela não abre a casa nem grava sem rede. Se a conexão cai com ela aberta, os números ficam, com o aviso de que são de antes.
 - A allowlist é fixa no código: um banco novo pede um build novo.
 - O mesmo aviso do mesmo app em até 10 s lança uma vez só, mesmo que sejam duas compras iguais no mesmo lugar. O aviso reenviado depois disso lança de novo.
@@ -777,7 +789,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O par da Carteira do Google sai só do valor e da hora. Se o banco não avisa uma compra, a Carteira dela pode ficar como duplicada de outra compra de mesmo valor, ou de um aviso de mesmo valor que o parser não entendeu, de até 30 min antes, e a compra não aparece no app. A conferência do saldo mostra a diferença.
 - O parser conhece só os formatos de aviso que já chegaram. O de formato novo, como o da compra parcelada, fica `naoEntendida` e vai para a caixa de entrada, onde se lança à mão.
 - O aviso lança na conta corrente do banco no fluxo de caixa. Com duas do mesmo banco, como uma de cada pessoa, ele fica `semCadastro` e vai para a caixa de entrada, onde se lança à mão na conta certa.
-- O cashback do Mercado Pago entra na conta Mercado Pago no dia do aviso.
+- O cashback do Mercado Pago entra no saldo no dia do aviso. O que o app não viu, como o avisado com o celular desligado, se acerta no "Conferir saldo" da subconta dele.
 - No Android 13 ou mais novo, o app instalado fora da Play Store pode precisar de "Permitir configurações restritas", nas informações do app, antes de receber o acesso a notificações. Nessas versões, a tela inicial leva até lá.
 
 ---

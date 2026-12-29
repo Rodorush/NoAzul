@@ -1,6 +1,8 @@
 import { type Cadastro, type Cadastros, debitaFatura, NOME_DO_BANCO, resumoDaPessoa } from '../../regras/cadastros.ts';
+import type { ContaNaConferencia } from '../../regras/conferencia.ts';
 import type { Cartao, Categoria, Conta, Pessoa } from '../../regras/modelos.ts';
 import { DESCONHECIDO } from '../comum/opcoes.ts';
+import { reais } from '../formatos.ts';
 import type { Parte } from './formulario.ts';
 
 /* As listas dos cadastros como a tela as mostra, com as palavras do app (`strings.xml`). */
@@ -24,21 +26,34 @@ export const LISTA_VAZIA: Record<Parte, string> = {
   categorias: 'Nenhuma categoria cadastrada.',
 };
 
-/** @property sub a subcategoria, que vem recuada logo abaixo da categoria dela. */
+/** @property sub a subcategoria e a subconta, que vêm recuadas logo abaixo da mãe. */
 export type LinhaDoCadastro = { cadastro: Cadastro; detalhe: string; sub: boolean };
 
-/** As linhas da aba, em ordem de nome, sem as arquivadas a não ser que [comArquivados]. */
-export function linhasDe(parte: Parte, casa: Cadastros, comArquivados: boolean): LinhaDoCadastro[] {
+/**
+ * As linhas da aba, em ordem de nome, sem as arquivadas a não ser que [comArquivados].
+ *
+ * @param foraDoFluxo o saldo das contas fora do fluxo de caixa, pelo id: ele só aparece aqui.
+ */
+export function linhasDe(
+  parte: Parte,
+  casa: Cadastros,
+  comArquivados: boolean,
+  foraDoFluxo: ReadonlyMap<string, ContaNaConferencia> = new Map(),
+): LinhaDoCadastro[] {
   if (parte === 'categorias') return linhasDasCategorias(casa.categorias, comArquivados);
   const detalhe = ({ parte, valor }: Exclude<Cadastro, { parte: 'categorias' }>) => {
     if (parte === 'pessoas') return textoDaPessoa(valor, casa);
-    return parte === 'contas' ? textoDaConta(valor, casa) : textoDoCartao(valor, casa);
+    if (parte === 'cartoes') return textoDoCartao(valor, casa);
+    return textoDaConta(valor, casa, foraDoFluxo.get(valor.id)?.esperadoNoBanco ?? null);
   };
+  const aVista = (c: { arquivada: boolean }) => comArquivados || !c.arquivada;
+  // A conta arquivada continua à vista enquanto tiver subconta ativa.
+  const comSubconta = parte === 'contas' ? casa.contas.filter(aVista).map((c) => c.mae) : [];
   return casa[parte]
-    .filter((c) => comArquivados || !c.arquivada)
+    .filter((c) => aVista(c) || comSubconta.includes(c.id))
     .map((valor) => {
       const cadastro = { parte, valor } as Exclude<Cadastro, { parte: 'categorias' }>;
-      return linha(cadastro, detalhe(cadastro));
+      return linha(cadastro, detalhe(cadastro), cadastro.parte === 'contas' && cadastro.valor.mae !== null);
     });
 }
 
@@ -74,8 +89,16 @@ function textoDaPessoa(pessoa: Pessoa, casa: Cadastros): string {
   ]);
 }
 
-function textoDaConta({ tipo, titular, banco, fluxoDeCaixa }: Conta, { pessoas }: Cadastros): string {
-  return juntas([TEXTO_DO_TIPO[tipo], nomeEm(pessoas, titular), banco && NOME_DO_BANCO[banco], fluxoDeCaixa && 'no fluxo de caixa']);
+function textoDaConta(conta: Conta, { pessoas, contas }: Cadastros, saldo: number | null): string {
+  const { tipo, titular, banco, fluxoDeCaixa, mae } = conta;
+  return juntas([
+    mae !== null && `Subconta de ${nomeEm(contas, mae)}`,
+    TEXTO_DO_TIPO[tipo],
+    nomeEm(pessoas, titular),
+    banco && NOME_DO_BANCO[banco],
+    fluxoDeCaixa && 'no fluxo de caixa',
+    saldo !== null && `saldo de ${reais(saldo)}`,
+  ]);
 }
 
 function textoDoCartao(cartao: Cartao, { pessoas, contas }: Cadastros): string {

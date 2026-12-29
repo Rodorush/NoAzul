@@ -1,17 +1,22 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Gravacao } from '../../casa/gravacao.ts';
+import { useHoje } from '../../casa/useHoje.ts';
 import type { Cadastro } from '../../regras/cadastros.ts';
-import type { Casa } from '../../regras/modelos.ts';
+import { conferenciaDaConta } from '../../regras/conferencia.ts';
+import type { Dia } from '../../regras/dias.ts';
+import type { Casa, Conta } from '../../regras/modelos.ts';
 import { type Avisos, BarraDeAviso } from '../comum/BarraDeAviso.tsx';
+import { nomesDe } from '../comum/opcoes.ts';
 import { usePaineis } from '../comum/usePaineis.ts';
+import { PainelDaConferencia } from '../fluxo/PainelDaConferencia.tsx';
 import type { Parte } from './formulario.ts';
 import { Formulario } from './Formulario.tsx';
 import { ABAS, LISTA_VAZIA, linhasDe, oQueFalta } from './textos.ts';
 
 type Props = { casa: Casa; gravacao: Gravacao; avisos: Avisos };
 
-/** O formulário de um cadastro, como estava ao abrir, ou de um novo. */
-type Aberto = { parte: Parte; id: string; aoAbrir: Cadastro | null };
+/** O formulário de um cadastro, como estava ao abrir, ou de um novo, e a conferência da conta por cima do dela. */
+type Aberto = { tipo: 'formulario'; parte: Parte; id: string; aoAbrir: Cadastro | null } | { tipo: 'conferencia'; conta: Conta };
 
 /** Pessoas, contas, cartões e categorias da casa, uma aba para cada. Nada se apaga: o que sai de uso é arquivado. */
 export function Cadastros({ casa, gravacao, avisos }: Props) {
@@ -19,7 +24,14 @@ export function Cadastros({ casa, gravacao, avisos }: Props) {
   const [comArquivados, setComArquivados] = useState(false);
   const { pilha, abrir, fechar } = usePaineis<Aberto>();
 
-  const linhas = linhasDe(aba, casa, comArquivados);
+  const hoje = useHoje();
+  const nomes = useMemo(() => nomesDe(casa), [casa]);
+  const foraDoFluxo = useMemo(() => {
+    const contas = casa.contas.filter((c) => !c.fluxoDeCaixa);
+    return new Map(contas.map((c) => [c.id, conferenciaDaConta(casa, c, hoje).contas[0]]));
+  }, [casa, hoje]);
+
+  const linhas = linhasDe(aba, casa, comArquivados, foraDoFluxo);
   const falta = oQueFalta(aba, casa);
   const recado = falta ?? (linhas.length === 0 ? LISTA_VAZIA[aba] : null);
 
@@ -38,7 +50,7 @@ export function Cadastros({ casa, gravacao, avisos }: Props) {
             type="button"
             className="adicionar"
             aria-haspopup="dialog"
-            onClick={() => abrir({ parte: aba, id: gravacao.novoId(), aoAbrir: null })}
+            onClick={() => abrir({ tipo: 'formulario', parte: aba, id: gravacao.novoId(), aoAbrir: null })}
           >
             Adicionar
           </button>
@@ -58,7 +70,7 @@ export function Cadastros({ casa, gravacao, avisos }: Props) {
               <button
                 type="button"
                 aria-haspopup="dialog"
-                onClick={() => abrir({ parte: aba, id: cadastro.valor.id, aoAbrir: cadastro })}
+                onClick={() => abrir({ tipo: 'formulario', parte: aba, id: cadastro.valor.id, aoAbrir: cadastro })}
               >
                 <span className={cadastro.valor.arquivada ? 'fraco' : undefined}>{cadastro.valor.nome}</span>
                 <small>{detalhe}</small>
@@ -67,18 +79,37 @@ export function Cadastros({ casa, gravacao, avisos }: Props) {
           ))}
         </ul>
       )}
-      {pilha.map(({ parte, id, aoAbrir }, i) => (
-        <Formulario
-          key={id}
-          parte={parte}
-          id={id}
-          aoAbrir={aoAbrir}
-          casa={casa}
-          gravacao={gravacao}
-          avisar={avisos.avisar}
-          aoFechar={() => fechar(i)}
-        />
-      ))}
+      {pilha.map((painel, i) => {
+        const comuns = { gravacao, avisar: avisos.avisar, aoFechar: () => fechar(i) };
+        if (painel.tipo === 'conferencia') {
+          const { conta } = painel;
+          const conferirEm = (dia: Dia) => conferenciaDaConta(casa, conta, dia);
+          return (
+            <PainelDaConferencia
+              key="conferencia"
+              {...comuns}
+              conta={conta}
+              conferencia={conferirEm(hoje)}
+              nomes={nomes}
+              conferirEm={conferirEm}
+            />
+          );
+        }
+        const { parte, id, aoAbrir } = painel;
+        const saldo = parte === 'contas' ? foraDoFluxo.get(id) : undefined;
+        return (
+          <Formulario
+            key={id}
+            {...comuns}
+            parte={parte}
+            id={id}
+            aoAbrir={aoAbrir}
+            casa={casa}
+            saldo={saldo}
+            aoConferir={() => saldo && abrir({ tipo: 'conferencia', conta: saldo.conta })}
+          />
+        );
+      })}
       <BarraDeAviso avisos={avisos} />
     </section>
   );

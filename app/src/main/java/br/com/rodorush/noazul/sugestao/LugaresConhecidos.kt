@@ -3,6 +3,7 @@ package br.com.rodorush.noazul.sugestao
 import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.fatura.Compra
+import br.com.rodorush.noazul.fluxo.SaldoProjetado
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Transferencia
@@ -60,12 +61,12 @@ data class LugaresConhecidos(private val lugares: List<LugarConhecido> = emptyLi
 
         /**
          * Os lugares dos [lancamentos] e das [compras]. A fatura do cartão e o que nasceu de uma recorrência
-         * ficam de fora, porque o app já os cria sozinho.
+         * ficam de fora, porque o app já os cria sozinho. A receita e a despesa de uma conta fora do fluxo de caixa
+         * também: não se lança à mão nela.
          *
          * A forma sem conta nem cartão só aparece quando o lugar não tem outra com o mesmo tipo.
          *
-         * @param contas as contas da casa. A arquivada, e a que saiu do fluxo de caixa no que não é
-         * transferência, não se escolhe mais, e o lugar aparece sem ela.
+         * @param contas as contas da casa. A arquivada não se escolhe mais, e o lugar aparece sem ela.
          * @param cartoes os cartões da casa. O arquivado sai do lugar do mesmo jeito.
          * @param sugestao de onde vem a categoria de cada lugar.
          */
@@ -78,10 +79,12 @@ data class LugaresConhecidos(private val lugares: List<LugarConhecido> = emptyLi
         ): LugaresConhecidos {
             val ativas = contas.filter { !it.arquivada }.map { it.id }.toSet()
             val doFluxo = contas.filter { !it.arquivada && it.fluxoDeCaixa }.map { it.id }.toSet()
+            val caixa = SaldoProjetado.contasDoFluxo(contas)
             val cartoesAtivos = cartoes.filter { !it.arquivada }.map { it.id }.toSet()
 
             val dosLancamentos = lancamentos
                 .filter { it.natureza != Natureza.FATURA && it.recorrencia == null }
+                .filter { it.natureza == Natureza.TRANSFERENCIA || SaldoProjetado.mexeNoFluxo(it, caixa) }
                 .map { l ->
                     val lugar = if (l.natureza == Natureza.TRANSFERENCIA) {
                         val (de, para) = Transferencia.deEPara(l)

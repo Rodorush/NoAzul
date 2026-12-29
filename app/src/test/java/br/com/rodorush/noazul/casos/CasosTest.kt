@@ -9,6 +9,8 @@ import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.Pessoa
 import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
+import br.com.rodorush.noazul.cadastro.nomesDasContas
+import br.com.rodorush.noazul.cadastro.subcontasDepoisDaMae
 import br.com.rodorush.noazul.caixadeentrada.MotivoSemCadastro
 import br.com.rodorush.noazul.caixadeentrada.Pendente
 import br.com.rodorush.noazul.caixadeentrada.StatusPendente
@@ -17,6 +19,7 @@ import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.fatura.Faturas
 import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
+import br.com.rodorush.noazul.fatura.SituacaoDoItem
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.fatura.camposDaCompra
 import br.com.rodorush.noazul.fluxo.Ancora
@@ -97,13 +100,18 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             for (mes in campos(esperado as JSONObject)) put(mes, enesimos(mes, esperado.getJSONObject(mes)))
         }
         "faturas" -> JSONArray(Faturas.de(compras, cartoes, lancamentos).map(::fatura))
+        "porPagar" -> {
+            val dia = requireNotNull(hoje) { "falta o hoje" }
+            JSONArray(Faturas.porPagar(projetadas(dia), contas, dia).map { JSONArray(listOf(it.id, "${it.lancamento.data}", it.lancamento.valorCentavos)) })
+        }
         "projecao" -> JSONArray(projetadas(requireNotNull(hoje) { "falta o hoje" }).map(::projetada))
         "saldo" -> JSONArray(objetos(esperado as JSONArray).map(::saldo))
         "fluxo" -> JSONArray(objetos(esperado as JSONArray).map(::fluxo))
         "menor" -> menor(requireNotNull(hoje) { "falta o hoje" }) ?: JSONObject.NULL
         "conferencia" -> conferencia(conferenciaDeHoje())
         "aConferir" -> aConferir(conferenciaDeHoje())
-        "conferir" -> JSONArray(objetos(esperado as JSONArray).map { conferir(conferenciaDeHoje(), it) })
+        "conferir" -> JSONArray(objetos(esperado as JSONArray).map { conferir(conferenciaPara(it.textoOuNull("conta")), it) })
+        "foraDoFluxo" -> JSONArray(contas.filter { !it.fluxoDeCaixa }.flatMap { saldos(conferenciaPara(it.id)) })
         "valorDigitado" -> JSONObject().apply {
             for (texto in campos(esperado as JSONObject)) put(texto, Dinheiro.centavosDe(texto) ?: JSONObject.NULL)
         }
@@ -161,6 +169,9 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             for (texto in campos(esperado as JSONObject)) put(texto, ValidacaoCadastro.finais(texto)?.let { JSONArray(it) } ?: JSONObject.NULL)
         }
         "resumos" -> JSONObject().apply { for (id in campos(esperado as JSONObject)) put(id, resumo(id)) }
+        "nomesDasContas" -> nomesDasContas(contas).let { nomes ->
+            JSONArray(subcontasDepoisDaMae(contas).map { JSONArray(listOf(it.id, nomes.getValue(it.id))) })
+        }
         "bancosDoCadastro" -> JSONArray(Banco.entries.map { JSONArray(listOf(it.valor, it.nome)) })
         else -> error("o caso espera \"$parte\", que o teste não conhece")
     }
@@ -197,7 +208,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     }
 
     private fun conta(json: JSONObject): Conta {
-        soComOsCampos(json, setOf("id", "nome", "tipo", "titular", "banco", "fluxoDeCaixa", "arquivada"))
+        soComOsCampos(json, setOf("id", "nome", "tipo", "titular", "banco", "fluxoDeCaixa", "arquivada", "mae", "recebeCashback"))
         val tipo = requireNotNull(TipoConta.de(json.getString("tipo")))
         return Conta(
             id = json.getString("id"),
@@ -207,6 +218,8 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             arquivada = json.optBoolean("arquivada"),
             fluxoDeCaixa = json.optBoolean("fluxoDeCaixa", tipo == TipoConta.CAIXA),
             banco = json.banco(),
+            mae = json.textoOuNull("mae"),
+            recebeCashback = json.optBoolean("recebeCashback"),
         )
     }
 
@@ -357,8 +370,16 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
 
     private fun conferenciaDeHoje() = Conferencia.de(ancoras, comFaturas, contas, requireNotNull(hoje) { "falta o hoje" })
 
+    /** A conferência que tem a conta do [id]: a dela só, se está fora do fluxo de caixa, ou a de todas. */
+    private fun conferenciaPara(id: String?): Conferencia {
+        val fora = contas.firstOrNull { it.id == id && !it.fluxoDeCaixa } ?: return conferenciaDeHoje()
+        return Conferencia.daConta(fora, ancoras, comFaturas, requireNotNull(hoje) { "falta o hoje" })
+    }
+
+    private fun saldos(c: Conferencia) = c.contas.map { JSONArray(listOf(it.conta.id, it.esperadoNoBanco, it.conferidaEm?.toString())) }
+
     private fun conferencia(c: Conferencia) = JSONObject()
-        .put("contas", JSONArray(c.contas.map { JSONArray(listOf(it.conta.id, it.esperadoNoBanco, it.conferidaEm?.toString())) }))
+        .put("contas", JSONArray(saldos(c)))
         .put("total", c.total)
         .put("conferidaEm", c.conferidaEm?.toString())
         .put("emDiasDiferentes", c.emDiasDiferentes.takeIf { it })
@@ -452,7 +473,11 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     /** O que o caso confere do relatório: de cada bloco, só o que ele pede, com a `ordem` das linhas no lugar delas. */
     private fun relatorio(pergunta: JSONObject): JSONObject {
         val dia = requireNotNull(hoje) { "falta o hoje" }
-        val r = Relatorio.de(lancamentos, compras, cartoes, categorias, YearMonth.parse(pergunta.getString("mes")), dia)
+        val r = Relatorio.de(lancamentos, projetadas(dia), categorias, contas, YearMonth.parse(pergunta.getString("mes")), dia)
+        // Em todo caso, a sobra e a parte real dela têm de bater com o fluxo de caixa, mês a mês.
+        assertEquals("a sobra é a do fluxo de caixa", r.meses.map { sobraDoFluxo(it) }, r.sobra.porMes)
+        val incertos = projetadas(dia).associateBy { it.id }
+        assertEquals("a sobra real é a do fluxo", sobraDoFluxo(r.mes) { !podeMudar(it, incertos[it.id]) }, r.sobra.realCentavos)
         val obtido = copia(pergunta, "mes")
         for (parte in campos(pergunta) - "mes") {
             val tudo = when (parte) {
@@ -469,6 +494,12 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         }
         return obtido
     }
+
+    /** As entradas menos as saídas do fluxo de caixa do [mes], sem as transferências, só com o que [conta]. */
+    private fun sobraDoFluxo(mes: YearMonth, conta: (Lancamento) -> Boolean = { true }): Long =
+        FluxoDoMes.de(ancoras, comFaturas, contas, mes).linhas
+            .filter { it.lancamento.natureza != Natureza.TRANSFERENCIA && conta(it.lancamento) }
+            .sumOf { it.valor }
 
     private fun soma(s: Soma) = JSONObject()
         .put("valor", s.valorCentavos)
@@ -497,7 +528,11 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         return when (i) {
             is ItemDoRelatorio.DoLancamento -> item.put("id", i.lancamento.id)
             is ItemDoRelatorio.DaFatura -> item.put("id", i.fatura.id).put("compras", i.comprasCentavos)
-            is ItemDoRelatorio.DaCompra -> item.put("id", i.compra.id).apply { if (i.compra.parcelas > 1) put("parcela", i.parcela) }
+            is ItemDoRelatorio.DaEstimativa -> item.put("id", i.fatura.id)
+            is ItemDoRelatorio.DaCompra -> item.put("id", i.item.compra.id).apply {
+                val credito = i.item.situacao == SituacaoDoItem.CREDITO
+                if (credito) put("credito", true) else if (i.item.compra.parcelas > 1) put("parcela", i.item.parcela)
+            }
         }
     }
 

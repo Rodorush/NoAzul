@@ -59,6 +59,20 @@ export function contaDo(banco: string, contas: Conta[]): Conta | SemCadastro {
 }
 
 /**
+ * Onde cai o cashback do banco: na subconta ativa marcada para ele, dentro de uma conta corrente ativa do banco. Com
+ * uma marcada em cada corrente, vale a da que está no fluxo de caixa. A subconta pode estar fora dele. Sem nenhuma, o
+ * cashback cai na conta corrente.
+ */
+export function contaDoCashback(banco: string, contas: Conta[]): Conta | SemCadastro {
+  const maes = new Map(contas.filter((c) => !c.arquivada && c.tipo === 'caixa' && c.banco === banco).map((c) => [c.id, c]));
+  const marcadas = contas.filter((c) => !c.arquivada && c.recebeCashback && c.mae !== undefined && maes.has(c.mae));
+  const daMaeNoFluxo = marcadas.filter((c) => maes.get(c.mae!)?.fluxoDeCaixa);
+  const candidatas = daMaeNoFluxo.length > 0 ? daMaeNoFluxo : marcadas;
+  if (candidatas.length === 1) return candidatas[0];
+  return candidatas.length === 0 ? contaDo(banco, contas) : 'contaAmbigua';
+}
+
+/**
  * O documento que o [aviso] da captura [captura] vira, com os campos que a regra do Firestore aceita.
  * A compra no crédito vai para `purchases`, à vista, e o resto vai para `transactions`, realizado. O id
  * é `cap-{captura}`, para a mesma captura nunca gravar dois. O estorno não passa por aqui, porque marca a
@@ -91,9 +105,10 @@ export function lancar(
       },
     };
   }
-  const conta = contaDo(banco, contas);
+  const cashback = aviso.tipo === 'cashback';
+  const conta = cashback ? contaDoCashback(banco, contas) : contaDo(banco, contas);
   if (typeof conta === 'string') return { semCadastro: conta };
-  const entrada = aviso.tipo === 'entrada';
+  const entrada = cashback || aviso.tipo === 'entrada';
   const texto = aviso.tipo === 'debito' ? aviso.estabelecimento : aviso.descricao;
   return {
     colecao: 'transactions',

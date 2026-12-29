@@ -7,7 +7,7 @@ import type { Motivo, Pendente } from '../../regras/pendente.ts';
 import { podeMudar } from '../../regras/previsto.ts';
 import { deEPara } from '../../regras/transferencia.ts';
 import type { Nomes } from '../comum/opcoes.ts';
-import { diaEMes, diaMesEAno, reais } from '../formatos.ts';
+import { corDoValor, diaEMes, diaMesEAno, reais } from '../formatos.ts';
 
 /* Os textos do fluxo de caixa, com as palavras do app (`strings.xml`). */
 
@@ -16,6 +16,7 @@ const TEXTO_DA_COLUNA: Record<Coluna, string> = {
   recebido: 'recebido',
   aPagar: 'a pagar',
   pago: 'pago',
+  entreContas: 'entre contas',
 };
 
 /**
@@ -24,6 +25,7 @@ const TEXTO_DA_COLUNA: Record<Coluna, string> = {
  * @property marcas o que não tem coluna própria na tela larga: se o valor do previsto pode mudar, o fechamento da
  * fatura, a projeção e a origem.
  * @property detalhe tudo numa linha só, como no app, para a tela estreita.
+ * @property cor a classe da cor do valor. A transferência entre contas do fluxo fica na cor do texto em volta.
  * @property aRealizar se o ✓ aparece: o previsto lançado à mão. A fatura que os estornos zeraram não tem o que
  * pagar, e a projetada ainda é estimativa.
  */
@@ -37,6 +39,7 @@ export type LinhaNaTela = {
   conta: string | null;
   detalhe: string;
   valor: number;
+  cor: string | undefined;
   saldo: number | null;
   previsto: boolean;
   ehFatura: boolean;
@@ -71,6 +74,7 @@ export function linhaNaTela(linha: LinhaDoFluxo, faturas: ReadonlyMap<string, Fa
     conta,
     detalhe: [dia, situacao, ...marcas, categoria, conta].filter((parte) => parte !== null).join(' · '),
     valor: linha.valor,
+    cor: linha.coluna === 'entreContas' ? undefined : corDoValor(linha.valor),
     saldo: linha.saldo,
     previsto,
     ehFatura: fatura !== undefined,

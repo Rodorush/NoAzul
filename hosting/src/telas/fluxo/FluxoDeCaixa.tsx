@@ -3,7 +3,9 @@ import type { Gravacao, Item, Resultado } from '../../casa/gravacao.ts';
 import { useHoje } from '../../casa/useHoje.ts';
 import { baixas as baixasDe } from '../../regras/baixa.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
+import { conferenciaDe } from '../../regras/conferencia.ts';
 import { type Dia, hojeNoAparelho, mesDe } from '../../regras/dias.ts';
+import { porPagar } from '../../regras/faturas.ts';
 import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
 import { lugaresConhecidos } from '../../regras/lugaresConhecidos.ts';
 import type { Casa, Conta, Lancamento } from '../../regras/modelos.ts';
@@ -148,10 +150,11 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
     abrir({ tipo: 'formulario', id: idDoLancamento(aviso), abertoCom, aviso });
   };
 
-  const descartarAviso = ({ id }: Pendente) => {
-    const desfazer = () => gravacao.devolverAviso(id);
+  const descartarAviso = (aviso: Pendente) => {
+    const { id } = aviso;
+    const desfazer = () => gravacao.devolverAviso(aviso);
     pedir(id, 'descartar', DO_AVISO, () => gravacao.descartarAviso(id), () =>
-      avisos.informar('Aviso descartado.', { alvo: DO_AVISO, desfazer, desfeito: 'O aviso volta para a caixa em instantes.' }),
+      avisos.informar('Aviso descartado.', { alvo: DO_AVISO, desfazer, desfeito: 'O aviso voltou para a caixa.' }),
     );
   };
 
@@ -167,7 +170,15 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
 
   return (
     <section className="tela fluxo" aria-label="Fluxo de caixa">
-      <Contas conferencia={conferencia} escolhida={conta} aoEscolher={escolher} aoConferir={abrirConferencia} />
+      <Contas
+        conferencia={conferencia}
+        faturas={porPagar(faturas, casa.contas, hoje)}
+        nomes={nomes}
+        escolhida={conta}
+        aoEscolher={escolher}
+        aoAbrirFatura={(id) => abrir({ tipo: 'fatura', id })}
+        aoConferir={abrirConferencia}
+      />
       {pendentes.length > 0 && (
         <button type="button" className="aviso daCaixa" aria-haspopup="dialog" onClick={() => abrir({ tipo: 'caixa' })}>
           <span>{textoDosPendentes(pendentes.length)}</span>
@@ -232,7 +243,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
               {...comuns}
               conta={painel.conta}
               conferencia={conferencia}
-              movimento={movimento}
+              conferirEm={(dia) => conferenciaDe(movimento, dia)}
               aoAbrir={abrirLancamento}
             >
               <BarraDeAviso avisos={avisos} />
