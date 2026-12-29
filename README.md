@@ -61,8 +61,8 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 | Fluxo de caixa | Fatura do cartão | Conferência |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o aviso de que o saldo total entra no vermelho, cada conta com o saldo de hoje e o do fim do mês, os valores em verde ou vermelho e o saldo projetado em azul ou laranja, negativo no aluguel e na fatura e de volta ao positivo no salário, o confirmado em azul-claro, e a fatura fechada, que ainda pode mudar, em amarelo, com o cadeado ao lado do ✓"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, uma compra estornada, riscada, e uma com a categoria sugerida num botão"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com cada campo já no saldo que o app espera e a diferença da conta que mudou"> |
-| O saldo de hoje e o do fim do mês, o de depois de cada lançamento e o aviso de quando ele fica no vermelho | As compras que formam a fatura, com parcela, estorno e a categoria sugerida | O saldo de cada conta, já preenchido, e a diferença do que mudou |
+| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o aviso de que o saldo total entra no vermelho, cada conta com o saldo de hoje e o do fim do mês, os valores em verde ou vermelho e o saldo projetado em azul ou laranja, negativo no aluguel e na fatura e de volta ao positivo no salário, o confirmado em azul-claro, e a fatura fechada, que ainda pode mudar, em amarelo, com o cadeado ao lado do ✓"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, uma compra estornada, riscada, uma com o nome dado pelo casal e o do banco embaixo, e uma com a categoria sugerida num botão"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com cada campo já no saldo que o app espera e a diferença da conta que mudou"> |
+| O saldo de hoje e o do fim do mês, o de depois de cada lançamento e o aviso de quando ele fica no vermelho | As compras que formam a fatura, com parcela, estorno, o nome dado ao lugar e a categoria sugerida | O saldo de cada conta, já preenchido, e a diferença do que mudou |
 
 | Caixa de entrada | Recorrências | Cadastros |
 |:---:|:---:|:---:|
@@ -71,7 +71,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 | Relatórios | Uma categoria |
 |:---:|:---:|
-| <img src="docs/screenshots/relatorios.png" width="240" alt="Relatório de janeiro, com o quadro que vai do saldo inicial ao final, no realizado, no confirmado e no projetado, e as receitas, as despesas e o resultado"> | <img src="docs/screenshots/relatorio-da-categoria.png" width="240" alt="A categoria Moradia por dentro, com o que cada subcategoria soma em janeiro e os lançamentos dela"> |
+| <img src="docs/screenshots/relatorios.png" width="240" alt="Relatório de janeiro, com o quadro que vai do saldo inicial ao final, no realizado, no confirmado e no projetado, com o valor que se abre numa lista sublinhado, e as receitas do mês"> | <img src="docs/screenshots/relatorio-da-categoria.png" width="240" alt="A categoria Moradia por dentro, com o que cada subcategoria soma em janeiro e os lançamentos dela"> |
 | O saldo realizado, o confirmado e o projetado no fim do mês, e para onde o dinheiro vai | O que há em cada subcategoria, embaixo do mês a mês |
 
 ---
