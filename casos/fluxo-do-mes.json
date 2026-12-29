@@ -479,6 +479,53 @@
           }
         ]
       }
+    },
+    {
+      "nome": "depois da conferência do caixa todo, a primeira de uma conta traz o que ela já tinha, sem o que os lançamentos puseram nela",
+      "ancoras": [
+        { "data": "2026-11-30", "valorCentavos": 0 },
+        { "conta": "corrente", "data": "2026-11-30", "valorCentavos": 1000 },
+        { "conta": "corrente", "data": "2026-12-10", "valorCentavos": 690 },
+        { "conta": "carteira", "data": "2026-12-10", "valorCentavos": 500 }
+      ],
+      "lancamentos": [
+        { "id": "saque", "data": "2026-12-08", "valorCentavos": -300, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "carteira" },
+        { "id": "feira", "data": "2026-12-09", "valorCentavos": -20, "status": "realizado", "conta": "carteira" },
+        { "id": "previsto", "data": "2026-12-09", "valorCentavos": -7, "status": "previsto", "conta": "carteira" },
+        { "id": "depois", "data": "2026-12-11", "valorCentavos": -40, "status": "realizado", "conta": "carteira" }
+      ],
+      "esperado": {
+        "fluxo": [
+          {
+            "mes": "2026-12", "desde": "2026-11-30", "anterior": 1000,
+            "linhas": [
+              ["saque", 300, 1000, "entreContas"],
+              ["feira", -20, 980, "pago"],
+              ["previsto", -7, 973, "aPagar"],
+              ["2026-12-10", 220, 1193, "primeiraConferencia"],
+              ["2026-12-10", -10, 1183, "semLancamento"],
+              ["depois", -40, 1143, "pago"]
+            ],
+            "final": 1143
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a conta nova só com o que os lançamentos puseram nela não tem linha da conferência",
+      "ancoras": [
+        { "data": "2026-11-30", "valorCentavos": 0 },
+        { "conta": "corrente", "data": "2026-11-30", "valorCentavos": 1000 },
+        { "conta": "carteira", "data": "2026-12-10", "valorCentavos": 300 }
+      ],
+      "lancamentos": [
+        { "id": "saque", "data": "2026-12-08", "valorCentavos": -300, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "carteira" }
+      ],
+      "esperado": {
+        "fluxo": [
+          { "mes": "2026-12", "desde": "2026-11-30", "anterior": 1000, "linhas": [["saque", 300, 1000, "entreContas"]], "final": 1000 }
+        ]
+      }
     }
   ]
 }

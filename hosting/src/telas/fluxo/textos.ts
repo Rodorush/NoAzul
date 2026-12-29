@@ -50,7 +50,7 @@ export type LinhaNaTela = {
 /** O nome e a explicação da linha que a conferência põe no fluxo de caixa. */
 export const TEXTO_DA_CONFERENCIA: Record<LinhaDeConferencia['coluna'], { nome: string; detalhe: string }> = {
   semLancamento: { nome: 'Sem lançamento', detalhe: 'diferença entre a conferência e os lançamentos' },
-  primeiraConferencia: { nome: 'Primeira conferência', detalhe: 'saldo de conta que ainda não tinha uma' },
+  primeiraConferencia: { nome: 'Primeira conferência', detalhe: 'o que a conta já tinha antes dela' },
 };
 
 /** @param faturas as faturas dos cartões, pelo id. */

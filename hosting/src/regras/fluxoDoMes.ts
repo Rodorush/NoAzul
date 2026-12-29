@@ -23,7 +23,7 @@ export type LinhaDeLancamento = { lancamento: Lancamento; valor: number; saldo: 
  *
  * - `semLancamento`, a diferença entre o conferido e o que os lançamentos explicam. Lançar o que falta, com data de
  *   até a conferência, a diminui.
- * - `primeiraConferencia`, o saldo das contas que até ali não tinham nenhuma.
+ * - `primeiraConferencia`, o que as contas ainda sem conferência já tinham.
  */
 export type LinhaDeConferencia = {
   lancamento: null;
@@ -38,9 +38,9 @@ export type LinhaDoFluxo = LinhaDeLancamento | LinhaDeConferencia;
 /**
  * O fluxo de caixa de um mês, linha a linha, como a aba da planilha.
  *
- * O saldo parte do [saldoAnterior] e anda pelo que cada linha move, e a última de cada dia tem o saldo projetado do
- * dia. Só não mudam o saldo a transferência entre contas do fluxo, no total, e o realizado que não segue conferência
- * nenhuma, como o sem conta quando não há a do caixa todo.
+ * O saldo parte do [saldoAnterior] e anda pelo que cada linha move. Da primeira conferência em diante, a última de
+ * cada dia tem o saldo projetado do dia. Só não mudam o saldo a transferência entre contas do fluxo, no total, e o
+ * realizado que não segue conferência nenhuma, como o sem conta quando não há a do caixa todo.
  *
  * A conferência de um mês seguinte não muda o saldo de um mês que já acabou, e o mês que acabou antes da primeira
  * fica sem saldo.
@@ -109,8 +109,8 @@ export function fluxoDoMes(movimento: Movimento, mes: Mes, conta: string | null 
     }
     if (!aConferir.includes(dia)) continue;
     const antes = vigentesAte(maisDias(dia, -1));
-    const novas = conferidas.filter((a) => a.data === dia && a.conta !== null && !antes.has(a.conta) && !antes.has(null));
-    acertar(dia, somar(novas.map((a) => a.valorCentavos)), 'primeiraConferencia');
+    const novas = conferidas.filter((a) => a.data === dia && ehPrimeira(a, antes));
+    acertar(dia, somar(novas.map((a) => a.valorCentavos - jaMovido(movimento.lancamentos, a, antes, caixa))), 'primeiraConferencia');
     acertar(dia, saldoEm(dia) - saldo, 'semLancamento');
   }
   return { mes, conta, saldoAnterior, calculado, linhas, saldoFinal: saldo };
@@ -139,6 +139,32 @@ function jaConferido(l: Lancamento, vigentes: ReturnType<typeof ancorasVigentes>
     .filter((efeito) => conta === null || efeito.conta === conta)
     .filter((efeito) => l.status === 'previsto' || efeito.conta === null || vigentes.has(efeito.conta) || vigentes.has(null));
   return somar(pesam.map((efeito) => efeito.valor));
+}
+
+/**
+ * Se [ancora] é a primeira de uma conta, e não a passagem da conferência de campo único, que só tem a do caixa todo,
+ * para a de cada conta: o saldo das contas já estava naquela.
+ */
+function ehPrimeira({ conta }: Ancora, antes: ReturnType<typeof ancorasVigentes>): boolean {
+  const soDoCaixaTodo = antes.size === 1 && antes.has(null);
+  return conta !== null && !antes.has(conta) && !soDoCaixaTodo;
+}
+
+/**
+ * O que os realizados já moveram na conta de [ancora] até o dia dela, seguindo a do caixa todo: não é saldo que ela
+ * trouxe.
+ */
+function jaMovido(
+  lancamentos: readonly Lancamento[],
+  { conta, data }: Ancora,
+  antes: ReturnType<typeof ancorasVigentes>,
+  caixa: ReadonlySet<string>,
+): number {
+  const doCaixaTodo = antes.get(null);
+  if (doCaixaTodo === undefined) return 0;
+  const realizados = lancamentos.filter((l) => l.status === 'realizado' && l.data > doCaixaTodo.data && l.data <= data);
+  const nela = realizados.flatMap((l) => efeitosNoCaixa(l, caixa)).filter((efeito) => efeito.conta === conta);
+  return somar(nela.map((efeito) => efeito.valor));
 }
 
 /**

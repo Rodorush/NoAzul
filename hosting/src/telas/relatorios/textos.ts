@@ -1,5 +1,5 @@
 import { type Dia, mesDe } from '../../regras/dias.ts';
-import type { FechamentoDoMes } from '../../regras/fechamentoDoMes.ts';
+import type { Fechamento, FechamentoDoMes } from '../../regras/fechamentoDoMes.ts';
 import type { Categoria } from '../../regras/modelos.ts';
 import type { Grupo, ItemDoRelatorio, Relatorio, Soma } from '../../regras/relatorio.ts';
 import type { Nomes } from '../comum/opcoes.ts';
@@ -21,7 +21,10 @@ const SOBRE_O_CALCULADO =
   'Sem conferência antes deste mês, o saldo inicial é calculado pelos lançamentos. O que faltou lançar até a primeira conferência está dentro dele.';
 
 const SOBRE_O_SEM_LANCAMENTO =
-  'Sem lançamento é a diferença entre os saldos conferidos e os lançamentos. Ela fica fora da sobra e diminui quando se lança o que falta, com data de até o dia dela no fluxo de caixa.';
+  'Sem lançamento é a diferença entre os saldos conferidos e os lançamentos. Ela fica fora da sobra e diminui quando se lança o que falta, com data de até o dia dela no fluxo de caixa, ou se põe a conta no lançamento que está sem.';
+
+const SOBRE_O_FORA_DO_SALDO =
+  'Fora do saldo é o que se lançou sem conta, ou numa conta antes da primeira conferência dela. Depois de conferir todas as contas, o que se lança assim já entra no saldo.';
 
 /** Uma linha do quadro que vai do saldo inicial ao final, com o sinal do que ela faz no saldo. */
 export type LinhaDoFechamento = { nome: string; real: number; projetado: number };
@@ -32,6 +35,7 @@ export function linhasDoFechamento({ real, projetado }: FechamentoDoMes): LinhaD
     { nome: 'Transferências', real: real.transferenciasCentavos, projetado: projetado.transferenciasCentavos },
     { nome: 'Primeira conferência', real: real.primeiraConferenciaCentavos, projetado: projetado.primeiraConferenciaCentavos },
     { nome: 'Sem lançamento', real: real.semLancamentoCentavos, projetado: projetado.semLancamentoCentavos },
+    { nome: 'Fora do saldo', real: real.foraDoSaldoCentavos, projetado: projetado.foraDoSaldoCentavos },
   ];
   return [
     { nome: 'Saldo inicial', real: real.inicialCentavos, projetado: projetado.inicialCentavos },
@@ -42,10 +46,15 @@ export function linhasDoFechamento({ real, projetado }: FechamentoDoMes): LinhaD
   ];
 }
 
-/** O que explica o quadro: as duas colunas e, quando há, o saldo inicial calculado e o que falta lançar. */
+/** O que explica o quadro: as duas colunas e, quando há, o saldo inicial calculado, o que falta lançar e o que não conta. */
 export function notasDoFechamento({ real, projetado, calculado }: FechamentoDoMes): string[] {
-  const faltaLancar = real.semLancamentoCentavos !== 0 || projetado.semLancamentoCentavos !== 0;
-  return [SOBRE_O_SALDO, ...(calculado ? [SOBRE_O_CALCULADO] : []), ...(faltaLancar ? [SOBRE_O_SEM_LANCAMENTO] : [])];
+  const ha = (valor: (f: Fechamento) => number) => valor(real) !== 0 || valor(projetado) !== 0;
+  return [
+    SOBRE_O_SALDO,
+    ...(calculado ? [SOBRE_O_CALCULADO] : []),
+    ...(ha((f) => f.semLancamentoCentavos) ? [SOBRE_O_SEM_LANCAMENTO] : []),
+    ...(ha((f) => f.foraDoSaldoCentavos) ? [SOBRE_O_FORA_DO_SALDO] : []),
+  ];
 }
 
 export const SEM_NADA: Record<Lado, string> = {

@@ -12,9 +12,11 @@ import java.time.YearMonth
  * despesas e mais o resto dá o final.
  *
  * @property transferenciasCentavos o que o resgate pôs no fluxo de caixa menos o que o aporte tirou.
- * @property primeiraConferenciaCentavos o saldo das contas conferidas pela primeira vez no meio do mês.
+ * @property primeiraConferenciaCentavos o que as contas conferidas pela primeira vez no meio do mês já tinham.
  * @property semLancamentoCentavos o que as conferências do mês encontraram e nenhum lançamento explica, positivo se
  * entrou dinheiro. Não é receita nem despesa: diminui conforme se lança o que falta.
+ * @property foraDoSaldoCentavos o oposto do que se lançou sem mover o saldo, por não seguir conferência nenhuma: o
+ * realizado de conta ainda sem conferência e o sem conta, quando não há a do caixa todo.
  */
 data class Fechamento(
     val inicialCentavos: Long,
@@ -23,6 +25,7 @@ data class Fechamento(
     val transferenciasCentavos: Long,
     val primeiraConferenciaCentavos: Long,
     val semLancamentoCentavos: Long,
+    val foraDoSaldoCentavos: Long,
     val finalCentavos: Long,
 )
 
@@ -65,16 +68,17 @@ data class FechamentoDoMes(val real: Fechamento, val projetado: Fechamento, val 
             val receitas = soma(setOf(Natureza.RECEITA))
             val despesas = -soma(setOf(Natureza.DESPESA, Natureza.FATURA))
             val transferencias = soma(setOf(Natureza.TRANSFERENCIA))
-            val primeira = fluxo.linhas.filterIsInstance<LinhaDoFluxo.DaConferencia>().filter { it.primeira }.sumOf { it.valor }
+            val (primeiras, diferencas) = fluxo.linhas.filterIsInstance<LinhaDoFluxo.DaConferencia>().partition { it.primeira }
+            val primeira = primeiras.sumOf { it.valor }
+            val semLancamento = diferencas.sumOf { it.valor }
             return Fechamento(
                 inicialCentavos = inicial,
                 receitasCentavos = receitas,
                 despesasCentavos = despesas,
                 transferenciasCentavos = transferencias,
                 primeiraConferenciaCentavos = primeira,
-                // O resto, e não a soma das linhas dela: o realizado que não segue conferência nenhuma também fica sem
-                // explicação.
-                semLancamentoCentavos = final - inicial - receitas + despesas - transferencias - primeira,
+                semLancamentoCentavos = semLancamento,
+                foraDoSaldoCentavos = final - inicial - receitas + despesas - transferencias - primeira - semLancamento,
                 finalCentavos = final,
             )
         }

@@ -292,16 +292,18 @@ private fun ComoFecha(fechamento: FechamentoDoMes?) {
                     Triple(R.string.relatorios_transferencias, real.transferenciasCentavos, projetado.transferenciasCentavos),
                     Triple(R.string.fluxo_primeira_conferencia, real.primeiraConferenciaCentavos, projetado.primeiraConferenciaCentavos),
                     Triple(R.string.fluxo_sem_lancamento, real.semLancamentoCentavos, projetado.semLancamentoCentavos),
+                    Triple(R.string.relatorios_fora_do_saldo, real.foraDoSaldoCentavos, projetado.foraDoSaldoCentavos),
                 ).filter { (_, r, p) -> r != 0L || p != 0L }.forEach { (nome, r, p) -> LinhaDoFechamento(nome, r, p) }
                 HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                 LinhaDoFechamento(R.string.relatorios_saldo_final, real.finalCentavos, projetado.finalCentavos, ehSaldo = true, FontWeight.Bold)
             }
         }
-        val faltaLancar = real.semLancamentoCentavos != 0L || projetado.semLancamentoCentavos != 0L
+        val ha = { valor: (Fechamento) -> Long -> valor(real) != 0L || valor(projetado) != 0L }
         listOfNotNull(
             R.string.relatorios_sobre_o_saldo,
             R.string.relatorios_sobre_o_calculado.takeIf { calculado },
-            R.string.relatorios_sobre_o_sem_lancamento.takeIf { faltaLancar },
+            R.string.relatorios_sobre_o_sem_lancamento.takeIf { ha(Fechamento::semLancamentoCentavos) },
+            R.string.relatorios_sobre_o_fora_do_saldo.takeIf { ha(Fechamento::foraDoSaldoCentavos) },
         )
     }
     for (nota in notas) {
@@ -650,8 +652,8 @@ private fun RelatoriosScreenPreview() {
                 "casa",
                 Relatorio.de(lancamentos, emptyList(), categorias, emptyList(), YearMonth.from(dia), dia),
                 FechamentoDoMes(
-                    Fechamento(100_000, 500_000, 0, -50_000, 0, -200_000, 350_000),
-                    Fechamento(100_000, 500_000, 18_000, -50_000, 0, -200_000, 332_000),
+                    Fechamento(100_000, 500_000, 0, -50_000, 0, -200_000, 0, 350_000),
+                    Fechamento(100_000, 500_000, 18_000, -50_000, 0, -200_000, 0, 332_000),
                     calculado = false,
                 ),
                 Cadastros(categorias = categorias),

@@ -52,7 +52,7 @@ sealed interface LinhaDoFluxo {
     /**
      * O que a conferência do dia [data] mudou no saldo, depois dos lançamentos do dia.
      *
-     * @property primeira se é o saldo das contas que até ali não tinham conferência. Senão, é a diferença entre o
+     * @property primeira se é o que as contas ainda sem conferência já tinham. Senão, é a diferença entre o
      * conferido e o que os lançamentos explicam, e lançar o que falta, com data de até esse dia, a diminui.
      */
     data class DaConferencia(
@@ -67,9 +67,9 @@ sealed interface LinhaDoFluxo {
  * O fluxo de caixa de um mês, linha a linha, como a aba da planilha: no total das contas do fluxo
  * de caixa ou numa conta só.
  *
- * O saldo parte do [saldoAnterior] e anda pelo que cada linha move, e a última de cada dia tem o saldo projetado do
- * dia. Só não mudam o saldo a transferência entre contas do fluxo, no total, e o realizado que não segue conferência
- * nenhuma, como o sem conta quando não há a do caixa todo.
+ * O saldo parte do [saldoAnterior] e anda pelo que cada linha move. Da primeira conferência em diante, a última de
+ * cada dia tem o saldo projetado do dia. Só não mudam o saldo a transferência entre contas do fluxo, no total, e o
+ * realizado que não segue conferência nenhuma, como o sem conta quando não há a do caixa todo.
  *
  * A conferência de um mês seguinte não muda o saldo de um mês que já acabou, e o mês que acabou antes da primeira
  * fica sem saldo.
@@ -155,12 +155,32 @@ data class FluxoDoMes(
                 }
                 if (dia in aConferir) {
                     val antes = vigentesAte(dia.minusDays(1))
-                    val novas = conferidas.filter { it.data == dia && it.conta != null && it.conta !in antes && null !in antes }
-                    acertar(dia, novas.sumOf { it.valorCentavos }, true)
+                    val novas = conferidas.filter { it.data == dia && ehPrimeira(it, antes) }
+                    acertar(dia, novas.sumOf { it.valorCentavos - jaMovido(lancamentos, it, antes, caixa) }, true)
                     acertar(dia, saldoEm(dia) - saldo, false)
                 }
             }
             return FluxoDoMes(mes, conta, anterior, calculado, linhas)
+        }
+
+        /**
+         * Se [ancora] é a primeira de uma conta, e não a passagem da conferência de campo único, que só tem a do caixa
+         * todo, para a de cada conta: o saldo das contas já estava naquela.
+         */
+        private fun ehPrimeira(ancora: Ancora, antes: Map<String?, Ancora>): Boolean =
+            ancora.conta != null && ancora.conta !in antes && antes.keys != setOf(null)
+
+        /**
+         * O que os realizados já moveram na conta de [ancora] até o dia dela, seguindo a do caixa todo: não é saldo que
+         * ela trouxe.
+         */
+        private fun jaMovido(lancamentos: List<Lancamento>, ancora: Ancora, antes: Map<String?, Ancora>, caixa: Set<String>): Long {
+            val doCaixaTodo = antes[null] ?: return 0
+            return lancamentos
+                .filter { it.status == StatusLancamento.REALIZADO && it.data > doCaixaTodo.data && it.data <= ancora.data }
+                .flatMap { SaldoProjetado.efeitosNoCaixa(it, caixa) }
+                .filter { (conta, _) -> conta == ancora.conta }
+                .sumOf { (_, valor) -> valor }
         }
 
         /**

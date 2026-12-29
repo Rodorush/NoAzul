@@ -26,7 +26,7 @@ Retrato de 28/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
     - Lança, marca o previsto como realizado e apaga o manual, com desfazer. O ✓ do previsto com data futura realiza com a data de hoje.
     - O previsto e a recorrência dizem se o valor está confirmado ou pode mudar (`valorConfirmado`, que só existe quando é `true`).
     - A linha do push perto de um previsto parecido oferece a baixa nele, com Desfazer (`lancamento/Baixa.kt`).
-    - Cada mês parte das conferências de até o fim dele, e o mês que acabou antes da primeira fica sem saldo.
+    - Cada mês parte do saldo final do anterior, e o da primeira conferência, do que se calcula dela para trás. O mês que acabou antes dela fica sem saldo.
   - O motor do saldo projetado (`fluxo/SaldoProjetado.kt`), no total e por conta, e o fluxo do mês linha a linha (`fluxo/FluxoDoMes.kt`). O teste de aceitação confere o saldo final, a última linha do fluxo e o menor saldo, com a data, nas 14 abas da planilha real.
   - A marca "Fluxo de caixa" em cada conta, que decide o que entra no saldo projetado, na conferência e no campo de conta do lançamento, qualquer que seja o tipo.
   - As recorrências (`recorrencia/`), numa tela aberta pelo botão de repetir do fluxo de caixa. O previsto nasce até o fim do mês seguinte, num dia fixo ou no N-ésimo dia útil do calendário bancário. Salvar leva a mudança ao previsto futuro intocado e precisa de rede.

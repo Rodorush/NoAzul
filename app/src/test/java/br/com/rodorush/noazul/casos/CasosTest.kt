@@ -498,6 +498,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         .put("transferencias", f.transferenciasCentavos)
         .put("primeiraConferencia", f.primeiraConferenciaCentavos)
         .put("semLancamento", f.semLancamentoCentavos)
+        .put("foraDoSaldo", f.foraDoSaldoCentavos)
         .put("final", f.finalCentavos)
 
     /** O que o caso confere do relatório: de cada bloco, só o que ele pede, com a `ordem` das linhas no lugar delas. */

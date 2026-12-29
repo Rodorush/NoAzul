@@ -34,7 +34,8 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - Toda conta e todo cartão têm um titular, que é uma das pessoas da casa. A pessoa existe antes de ter conta no app, e o uid dela se liga quando ela entra.
 6. **Saldo projetado do dia D** = Σ âncoras das contas do fluxo de caixa + Σ realizados depois da âncora + Σ previstos até D.
    - A âncora é o saldo conferido no fim do dia dela: o realizado com data até esse dia já está nela.
-   - No fluxo do mês, o saldo anterior mais as linhas dá o saldo final. O que a conferência acha e nenhum lançamento explica é uma linha no dia dela, "Sem lançamento", que diminui quando se lança o que falta com data de até esse dia.
+   - No fluxo do mês, o saldo anterior mais as linhas dá o saldo final. O que a conferência acha e nenhum lançamento explica é uma linha no dia dela, "Sem lançamento", que diminui quando se lança o que falta com data de até esse dia. O que uma conta já tinha antes da primeira conferência dela é outra linha, "Primeira conferência".
+   - O realizado que não segue conferência nenhuma aparece no fluxo sem mover o saldo, e no quadro do relatório é a linha "Fora do saldo". É o de conta ainda sem conferência e o sem conta, quando falta a conferência de todas.
    - O mês parte do saldo final do anterior. O da primeira conferência parte do que se calcula dela para trás, e a tela diz isso: o que faltou lançar até ela fica dentro do saldo inicial.
    - O app avisa quando o total fica abaixo de zero de hoje até o fim do mês seguinte, com o valor e o dia. Conta a conta não há aviso: o dinheiro circula entre elas, e a que fica negativa se cobre com o saldo de outra.
 7. **Categorias têm dois níveis: categoria e subcategoria**, as duas cadastradas pelo usuário. Exemplo: Transporte → Uber, Combustível, Pedágios.

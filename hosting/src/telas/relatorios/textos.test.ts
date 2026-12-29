@@ -148,12 +148,13 @@ describe('o quadro do fechamento', () => {
     transferenciasCentavos: 0,
     primeiraConferenciaCentavos: 0,
     semLancamentoCentavos: 0,
+    foraDoSaldoCentavos: 0,
     finalCentavos: 1300,
     ...resto,
   });
 
   test('as linhas entre o saldo inicial e o final somam a diferença deles', () => {
-    const real = lado({ transferenciasCentavos: -100, primeiraConferenciaCentavos: 40, semLancamentoCentavos: -30, finalCentavos: 1210 });
+    const real = lado({ transferenciasCentavos: -100, primeiraConferenciaCentavos: 40, semLancamentoCentavos: -30, foraDoSaldoCentavos: 5, finalCentavos: 1215 });
     const linhas = linhasDoFechamento({ real, projetado: real, calculado: false });
     expect(linhas.map((l) => [l.nome, l.real])).toEqual([
       ['Saldo inicial', 1000],
@@ -162,7 +163,8 @@ describe('o quadro do fechamento', () => {
       ['Transferências', -100],
       ['Primeira conferência', 40],
       ['Sem lançamento', -30],
-      ['Saldo final', 1210],
+      ['Fora do saldo', 5],
+      ['Saldo final', 1215],
     ]);
   });
 
@@ -172,11 +174,13 @@ describe('o quadro do fechamento', () => {
     expect(nomes(lado({ transferenciasCentavos: -100, finalCentavos: 1200 }))).toContain('Transferências');
   });
 
-  test('as notas dizem quando o saldo inicial é calculado e quando falta lançar', () => {
+  test('as notas dizem quando o saldo inicial é calculado, quando falta lançar e quando há o que não conta', () => {
     const semFalta = { real: lado({}), projetado: lado({}) };
     expect(notasDoFechamento({ ...semFalta, calculado: false })).toHaveLength(1);
     expect(notasDoFechamento({ ...semFalta, calculado: true })[1]).toMatch(/^Sem conferência antes deste mês/);
     const falta = lado({ semLancamentoCentavos: 10, finalCentavos: 1310 });
     expect(notasDoFechamento({ real: falta, projetado: falta, calculado: false })[1]).toMatch(/^Sem lançamento é a diferença/);
+    const fora = lado({ foraDoSaldoCentavos: 10, finalCentavos: 1310 });
+    expect(notasDoFechamento({ real: lado({}), projetado: fora, calculado: false })[1]).toMatch(/^Fora do saldo é o que/);
   });
 });

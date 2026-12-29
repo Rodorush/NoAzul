@@ -9,9 +9,11 @@ import { podeMudar } from './previsto.ts';
  * despesas e mais o resto dá o final.
  *
  * @property transferenciasCentavos o que o resgate pôs no fluxo de caixa menos o que o aporte tirou.
- * @property primeiraConferenciaCentavos o saldo das contas conferidas pela primeira vez no meio do mês.
+ * @property primeiraConferenciaCentavos o que as contas conferidas pela primeira vez no meio do mês já tinham.
  * @property semLancamentoCentavos o que as conferências do mês encontraram e nenhum lançamento explica, positivo se
  * entrou dinheiro. Não é receita nem despesa: diminui conforme se lança o que falta.
+ * @property foraDoSaldoCentavos o oposto do que se lançou sem mover o saldo, por não seguir conferência nenhuma: o
+ * realizado de conta ainda sem conferência e o sem conta, quando não há a do caixa todo.
  */
 export type Fechamento = {
   inicialCentavos: number;
@@ -20,6 +22,7 @@ export type Fechamento = {
   transferenciasCentavos: number;
   primeiraConferenciaCentavos: number;
   semLancamentoCentavos: number;
+  foraDoSaldoCentavos: number;
   finalCentavos: number;
 };
 
@@ -49,15 +52,16 @@ function fechar({ saldoAnterior, saldoFinal, linhas }: FluxoDoMes): Fechamento |
   const despesasCentavos = 0 - soma((l) => l.lancamento?.natureza === 'despesa' || l.lancamento?.natureza === 'fatura');
   const transferenciasCentavos = soma((l) => l.lancamento?.natureza === 'transferencia' && l.coluna !== 'entreContas');
   const primeiraConferenciaCentavos = soma((l) => l.coluna === 'primeiraConferencia');
-  const explicado = receitasCentavos - despesasCentavos + transferenciasCentavos + primeiraConferenciaCentavos;
+  const semLancamentoCentavos = soma((l) => l.coluna === 'semLancamento');
+  const noSaldo = receitasCentavos - despesasCentavos + transferenciasCentavos + primeiraConferenciaCentavos + semLancamentoCentavos;
   return {
     inicialCentavos: saldoAnterior,
     receitasCentavos,
     despesasCentavos,
     transferenciasCentavos,
     primeiraConferenciaCentavos,
-    // O resto, e não a soma das linhas dela: o realizado que não segue conferência nenhuma também fica sem explicação.
-    semLancamentoCentavos: saldoFinal - saldoAnterior - explicado,
+    semLancamentoCentavos,
+    foraDoSaldoCentavos: saldoFinal - saldoAnterior - noSaldo,
     finalCentavos: saldoFinal,
   };
 }
