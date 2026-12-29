@@ -1,5 +1,5 @@
 {
-  "sobre": "Como o mês fecha, do saldo inicial ao final, só com o que é certo e com tudo. O que falta lançar é a diferença que a conferência encontra, e fica fora das receitas e das despesas.",
+  "sobre": "Como o mês fecha, do saldo inicial ao final, com o que já aconteceu, com o previsto confirmado junto e com tudo. O que falta lançar é a diferença que a conferência encontra, e fica fora das receitas e das despesas.",
   "casa": {
     "contas": [
       { "id": "corrente", "tipo": "caixa" },
@@ -32,17 +32,20 @@
         "fechamento": [
           {
             "mes": "2026-11", "calculado": true,
-            "real": { "inicial": 105000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 105000 },
+            "realizado": { "inicial": 105000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 105000 },
+            "confirmado": { "inicial": 105000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 105000 },
             "projetado": { "inicial": 105000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 105000 }
           },
           {
             "mes": "2026-12",
-            "real": { "inicial": 105000, "receitas": 500000, "despesas": 183500, "transferencias": -130000, "primeiraConferencia": 0, "semLancamento": 110500, "foraDoSaldo": 0, "final": 402000 },
+            "realizado": { "inicial": 105000, "receitas": 500000, "despesas": 143500, "transferencias": -130000, "primeiraConferencia": 0, "semLancamento": 110500, "foraDoSaldo": 0, "final": 442000 },
+            "confirmado": { "inicial": 105000, "receitas": 500000, "despesas": 183500, "transferencias": -130000, "primeiraConferencia": 0, "semLancamento": 110500, "foraDoSaldo": 0, "final": 402000 },
             "projetado": { "inicial": 105000, "receitas": 500000, "despesas": 201500, "transferencias": -130000, "primeiraConferencia": 0, "semLancamento": 110500, "foraDoSaldo": 0, "final": 384000 }
           },
           {
             "mes": "2027-01",
-            "real": { "inicial": 402000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 402000 },
+            "realizado": { "inicial": 442000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 442000 },
+            "confirmado": { "inicial": 402000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 402000 },
             "projetado": { "inicial": 384000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 384000 }
           }
         ]
@@ -64,7 +67,8 @@
           { "mes": "2026-11" },
           {
             "mes": "2026-12", "calculado": true,
-            "real": { "inicial": 130000, "receitas": 500000, "despesas": 62000, "transferencias": -150000, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 418000 },
+            "realizado": { "inicial": 130000, "receitas": 500000, "despesas": 62000, "transferencias": -150000, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 418000 },
+            "confirmado": { "inicial": 130000, "receitas": 500000, "despesas": 62000, "transferencias": -150000, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 418000 },
             "projetado": { "inicial": 130000, "receitas": 500000, "despesas": 62000, "transferencias": -150000, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 418000 }
           }
         ]
@@ -84,7 +88,8 @@
         "fechamento": [
           {
             "mes": "2026-12",
-            "real": { "inicial": 100000, "receitas": 0, "despesas": 4000, "transferencias": 0, "primeiraConferencia": 30000, "semLancamento": -1000, "foraDoSaldo": 0, "final": 125000 },
+            "realizado": { "inicial": 100000, "receitas": 0, "despesas": 4000, "transferencias": 0, "primeiraConferencia": 30000, "semLancamento": -1000, "foraDoSaldo": 0, "final": 125000 },
+            "confirmado": { "inicial": 100000, "receitas": 0, "despesas": 4000, "transferencias": 0, "primeiraConferencia": 30000, "semLancamento": -1000, "foraDoSaldo": 0, "final": 125000 },
             "projetado": { "inicial": 100000, "receitas": 0, "despesas": 4000, "transferencias": 0, "primeiraConferencia": 30000, "semLancamento": -1000, "foraDoSaldo": 0, "final": 125000 }
           }
         ]
@@ -103,12 +108,14 @@
         "fechamento": [
           {
             "mes": "2026-12",
-            "real": { "inicial": 100000, "receitas": 0, "despesas": 10000, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 10000, "final": 100000 },
+            "realizado": { "inicial": 100000, "receitas": 0, "despesas": 10000, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 10000, "final": 100000 },
+            "confirmado": { "inicial": 100000, "receitas": 0, "despesas": 10000, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 10000, "final": 100000 },
             "projetado": { "inicial": 100000, "receitas": 0, "despesas": 10000, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 10000, "final": 100000 }
           },
           {
             "mes": "2027-01",
-            "real": { "inicial": 100000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": -10000, "foraDoSaldo": 0, "final": 90000 },
+            "realizado": { "inicial": 100000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": -10000, "foraDoSaldo": 0, "final": 90000 },
+            "confirmado": { "inicial": 100000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": -10000, "foraDoSaldo": 0, "final": 90000 },
             "projetado": { "inicial": 100000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": -10000, "foraDoSaldo": 0, "final": 90000 }
           }
         ]
@@ -130,8 +137,37 @@
         "fechamento": [
           {
             "mes": "2026-12",
-            "real": { "inicial": 100000, "receitas": 0, "despesas": 6000, "transferencias": 0, "primeiraConferencia": 40000, "semLancamento": -5000, "foraDoSaldo": -28000, "final": 101000 },
+            "realizado": { "inicial": 100000, "receitas": 0, "despesas": 6000, "transferencias": 0, "primeiraConferencia": 40000, "semLancamento": -5000, "foraDoSaldo": -28000, "final": 101000 },
+            "confirmado": { "inicial": 100000, "receitas": 0, "despesas": 6000, "transferencias": 0, "primeiraConferencia": 40000, "semLancamento": -5000, "foraDoSaldo": -28000, "final": 101000 },
             "projetado": { "inicial": 100000, "receitas": 0, "despesas": 6000, "transferencias": 0, "primeiraConferencia": 40000, "semLancamento": -5000, "foraDoSaldo": -28000, "final": 101000 }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o previsto que passou do dia sem ser pago fica fora do realizado, mesmo com uma conferência depois dele",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-11-30", "valorCentavos": 100000 },
+        { "conta": "corrente", "data": "2026-12-15", "valorCentavos": 95000 }
+      ],
+      "lancamentos": [
+        { "id": "mercado", "data": "2026-12-05", "valorCentavos": -5000, "status": "realizado", "conta": "corrente" },
+        { "id": "aluguel", "data": "2026-12-10", "valorCentavos": -20000, "status": "previsto", "conta": "corrente", "valorConfirmado": true },
+        { "id": "luz", "data": "2026-12-12", "valorCentavos": -3000, "status": "previsto", "conta": "corrente" }
+      ],
+      "esperado": {
+        "fechamento": [
+          {
+            "mes": "2026-12",
+            "realizado": { "inicial": 100000, "receitas": 0, "despesas": 5000, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 95000 },
+            "confirmado": { "inicial": 100000, "receitas": 0, "despesas": 25000, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 75000 },
+            "projetado": { "inicial": 100000, "receitas": 0, "despesas": 28000, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 72000 }
+          },
+          {
+            "mes": "2027-01",
+            "realizado": { "inicial": 95000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 95000 },
+            "confirmado": { "inicial": 75000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 75000 },
+            "projetado": { "inicial": 72000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 72000 }
           }
         ]
       }

@@ -93,8 +93,8 @@ sealed interface ItemDoRelatorio {
  */
 data class Soma(val valorCentavos: Long, val podeMudarCentavos: Long, val porMes: List<Long>, val mediaCentavos: Long?) {
 
-    /** O que já aconteceu e o previsto de valor certo. */
-    val realCentavos: Long get() = valorCentavos - podeMudarCentavos
+    /** O que já aconteceu e o previsto de valor confirmado. */
+    val confirmadoCentavos: Long get() = valorCentavos - podeMudarCentavos
 }
 
 /** Os [itens] do mês à vista numa subcategoria ou, com a [categoria] `null`, direto na categoria do grupo. */

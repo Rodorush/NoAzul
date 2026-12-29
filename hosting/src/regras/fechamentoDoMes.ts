@@ -2,6 +2,7 @@ import type { CasaNoDia } from './casaNoDia.ts';
 import { somar } from './centavos.ts';
 import type { Mes } from './dias.ts';
 import { fluxoDoMes, type FluxoDoMes, type LinhaDoFluxo } from './fluxoDoMes.ts';
+import type { Lancamento } from './modelos.ts';
 import { podeMudar } from './previsto.ts';
 
 /**
@@ -27,22 +28,26 @@ export type Fechamento = {
 };
 
 /**
- * Como um mês fecha.
+ * Como um mês fecha. Cada um dos três soma tudo o que o anterior tem.
  *
- * @property real só com o que já aconteceu e o previsto de valor confirmado.
+ * @property realizado só com o que já aconteceu.
+ * @property confirmado também com o previsto de valor confirmado.
  * @property projetado também com o que ainda pode mudar, como a conta de luz e a fatura aberta.
  * @property calculado se o saldo inicial é calculado, por não haver conferência antes do mês.
  */
-export type FechamentoDoMes = { real: Fechamento; projetado: Fechamento; calculado: boolean };
+export type FechamentoDoMes = { realizado: Fechamento; confirmado: Fechamento; projetado: Fechamento; calculado: boolean };
 
 /** Como o [mes] fecha, ou `null` sem nenhuma conferência até o fim dele. */
 export function fechamentoDoMes({ faturas, movimento }: Pick<CasaNoDia, 'faturas' | 'movimento'>, mes: Mes): FechamentoDoMes | null {
   const porId = new Map(faturas.map((f) => [f.id, f]));
-  const certos = movimento.lancamentos.filter((l) => !podeMudar(l, porId.get(l.id)));
+  const soCom = (conta: (l: Lancamento) => boolean) =>
+    fechar(fluxoDoMes({ ...movimento, lancamentos: movimento.lancamentos.filter(conta) }, mes));
   const fluxo = fluxoDoMes(movimento, mes);
-  const real = fechar(fluxoDoMes({ ...movimento, lancamentos: certos }, mes));
+  const realizado = soCom((l) => l.status === 'realizado');
+  const confirmado = soCom((l) => !podeMudar(l, porId.get(l.id)));
   const projetado = fechar(fluxo);
-  return real === null || projetado === null ? null : { real, projetado, calculado: fluxo.calculado };
+  if (realizado === null || confirmado === null || projetado === null) return null;
+  return { realizado, confirmado, projetado, calculado: fluxo.calculado };
 }
 
 function fechar({ saldoAnterior, saldoFinal, linhas }: FluxoDoMes): Fechamento | null {

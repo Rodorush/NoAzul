@@ -23,7 +23,9 @@ export const PERGUNTA = {
 };
 
 const SOBRE_O_SALDO =
-  'O real tem o que já aconteceu e o previsto de valor confirmado. O projetado tem também o que ainda pode mudar, como a conta de luz e a fatura sem o valor do banco.';
+  'Cada coluna já inclui a anterior. O realizado é o que já aconteceu. O confirmado soma o previsto de valor confirmado, e o projetado, também o que ainda pode mudar, como a conta de luz e a fatura sem o valor do banco.';
+
+const SOBRE_O_INICIAL = 'O saldo inicial muda de uma coluna para outra porque há previsto de antes deste mês.';
 
 export const SEM_SALDO = 'Sem conferência até o fim deste mês, não há saldo.';
 
@@ -36,32 +38,43 @@ const SOBRE_O_SEM_LANCAMENTO =
 const SOBRE_O_FORA_DO_SALDO =
   'Fora do saldo é o que se lançou sem conta, ou numa conta antes da primeira conferência dela. Depois de conferir todas as contas, o que se lança assim já entra no saldo.';
 
-/** Uma linha do quadro que vai do saldo inicial ao final, com o sinal do que ela faz no saldo. */
-export type LinhaDoFechamento = { nome: string; real: number; projetado: number };
+/** As colunas do quadro, na ordem em que uma inclui a outra. */
+export const COLUNAS = ['Realizado', 'Confirmado', 'Projetado'];
+
+const lados = ({ realizado, confirmado, projetado }: FechamentoDoMes) => [realizado, confirmado, projetado];
+
+/** Uma linha do quadro que vai do saldo inicial ao final, com o valor de cada coluna e o sinal do que ela faz no saldo. */
+export type LinhaDoFechamento = { nome: string; valores: number[] };
 
 /** O caminho do saldo inicial ao final. O que pode não haver no mês, como a transferência, só entra quando há. */
-export function linhasDoFechamento({ real, projetado }: FechamentoDoMes): LinhaDoFechamento[] {
+export function linhasDoFechamento(fechamento: FechamentoDoMes): LinhaDoFechamento[] {
+  const linha = (nome: string, valor: (f: Fechamento) => number) => ({ nome, valores: lados(fechamento).map(valor) });
   const opcionais = [
-    { nome: 'Transferências', real: real.transferenciasCentavos, projetado: projetado.transferenciasCentavos },
-    { nome: 'Primeira conferência', real: real.primeiraConferenciaCentavos, projetado: projetado.primeiraConferenciaCentavos },
-    { nome: 'Sem lançamento', real: real.semLancamentoCentavos, projetado: projetado.semLancamentoCentavos },
-    { nome: 'Fora do saldo', real: real.foraDoSaldoCentavos, projetado: projetado.foraDoSaldoCentavos },
+    linha('Transferências', (f) => f.transferenciasCentavos),
+    linha('Primeira conferência', (f) => f.primeiraConferenciaCentavos),
+    linha('Sem lançamento', (f) => f.semLancamentoCentavos),
+    linha('Fora do saldo', (f) => f.foraDoSaldoCentavos),
   ];
   return [
-    { nome: 'Saldo inicial', real: real.inicialCentavos, projetado: projetado.inicialCentavos },
-    { nome: TITULO.receitas, real: real.receitasCentavos, projetado: projetado.receitasCentavos },
-    { nome: TITULO.despesas, real: 0 - real.despesasCentavos, projetado: 0 - projetado.despesasCentavos },
-    ...opcionais.filter((linha) => linha.real !== 0 || linha.projetado !== 0),
-    { nome: 'Saldo final', real: real.finalCentavos, projetado: projetado.finalCentavos },
+    linha('Saldo inicial', (f) => f.inicialCentavos),
+    linha(TITULO.receitas, (f) => f.receitasCentavos),
+    linha(TITULO.despesas, (f) => 0 - f.despesasCentavos),
+    ...opcionais.filter(({ valores }) => valores.some((valor) => valor !== 0)),
+    linha('Saldo final', (f) => f.finalCentavos),
   ];
 }
 
-/** O que explica o quadro: as duas colunas e, quando há, o saldo inicial calculado, o que falta lançar e o que não conta. */
-export function notasDoFechamento({ real, projetado, calculado }: FechamentoDoMes): string[] {
-  const ha = (valor: (f: Fechamento) => number) => valor(real) !== 0 || valor(projetado) !== 0;
+/**
+ * O que explica o quadro: as colunas e, quando há, o saldo inicial que muda de uma para outra ou é calculado, o que
+ * falta lançar e o que não conta.
+ */
+export function notasDoFechamento(fechamento: FechamentoDoMes): string[] {
+  const ha = (valor: (f: Fechamento) => number) => lados(fechamento).some((f) => valor(f) !== 0);
+  const iniciais = new Set(lados(fechamento).map((f) => f.inicialCentavos));
   return [
     SOBRE_O_SALDO,
-    ...(calculado ? [SOBRE_O_CALCULADO] : []),
+    ...(iniciais.size > 1 ? [SOBRE_O_INICIAL] : []),
+    ...(fechamento.calculado ? [SOBRE_O_CALCULADO] : []),
     ...(ha((f) => f.semLancamentoCentavos) ? [SOBRE_O_SEM_LANCAMENTO] : []),
     ...(ha((f) => f.foraDoSaldoCentavos) ? [SOBRE_O_FORA_DO_SALDO] : []),
   ];
@@ -107,7 +120,7 @@ export function textoDaMedia({ mes, mesesDaMedia }: Relatorio, hoje: Dia): strin
         ? `A média é de 1 mês: ${mesPorExtenso(ultimo)}.`
         : `A média é de ${mesesDaMedia.length} meses: de ${mesPorExtenso(primeiro)} a ${mesPorExtenso(ultimo)}.`;
   const comACompra = `${daMedia} A compra no cartão conta no mês em que a fatura dela é paga.`;
-  return mes < mesDe(hoje) ? comACompra : `${comACompra} O projetado e os valores por categoria somam também o que ainda pode mudar, com a estimativa das faturas abertas.`;
+  return mes < mesDe(hoje) ? comACompra : `${comACompra} O valor em destaque é o confirmado. O projetado e os valores por categoria somam também o que ainda pode mudar, com a estimativa das faturas abertas.`;
 }
 
 /** "média R$ 90,00", ou `null` quando nenhum mês conta nela. */
@@ -115,7 +128,7 @@ export function textoMedia(centavos: number | null): string | null {
   return centavos === null ? null : `média ${reais(centavos)}`;
 }
 
-/** "projetado R$ 90,00", com o que ainda pode mudar, ou `null` quando ele é o próprio valor real. */
+/** "projetado R$ 90,00", com o que ainda pode mudar, ou `null` quando ele é o próprio valor confirmado. */
 export function textoProjetado({ valorCentavos, podeMudarCentavos }: Soma): string | null {
   return podeMudarCentavos === 0 ? null : `projetado ${reais(valorCentavos)}`;
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -42,12 +43,14 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -290,35 +293,20 @@ private fun VisaoGeral(pronto: EstadoRelatorios.Pronto, hoje: LocalDate, rolagem
     }
 }
 
-/** O caminho do saldo inicial ao final das contas do fluxo de caixa, sem e com o que ainda pode mudar. */
+/** O caminho do saldo inicial ao final das contas do fluxo de caixa: o que aconteceu, com o confirmado e com tudo. */
 @Composable
 private fun ComoFecha(fechamento: FechamentoDoMes?) {
     Titulo(stringResource(R.string.relatorios_como_fecha), stringResource(R.string.relatorios_pergunta_do_fechamento))
     val notas = if (fechamento == null) {
         listOf(R.string.relatorios_sem_saldo)
     } else {
-        val (real, projetado, calculado) = fechamento
-        Card(Modifier.padding(horizontal = 16.dp)) {
-            Column(Modifier.padding(vertical = 8.dp)) {
-                LinhaDoFechamento("", stringResource(R.string.relatorios_real), stringResource(R.string.relatorios_projetado))
-                LinhaDoFechamento(R.string.relatorios_saldo_inicial, real.inicialCentavos, projetado.inicialCentavos, ehSaldo = true)
-                LinhaDoFechamento(R.string.relatorios_receitas, real.receitasCentavos, projetado.receitasCentavos)
-                LinhaDoFechamento(R.string.relatorios_despesas, -real.despesasCentavos, -projetado.despesasCentavos)
-                // O que pode não haver no mês só aparece quando há.
-                listOf(
-                    Triple(R.string.relatorios_transferencias, real.transferenciasCentavos, projetado.transferenciasCentavos),
-                    Triple(R.string.fluxo_primeira_conferencia, real.primeiraConferenciaCentavos, projetado.primeiraConferenciaCentavos),
-                    Triple(R.string.fluxo_sem_lancamento, real.semLancamentoCentavos, projetado.semLancamentoCentavos),
-                    Triple(R.string.relatorios_fora_do_saldo, real.foraDoSaldoCentavos, projetado.foraDoSaldoCentavos),
-                ).filter { (_, r, p) -> r != 0L || p != 0L }.forEach { (nome, r, p) -> LinhaDoFechamento(nome, r, p) }
-                HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                LinhaDoFechamento(R.string.relatorios_saldo_final, real.finalCentavos, projetado.finalCentavos, ehSaldo = true, FontWeight.Bold)
-            }
-        }
-        val ha = { valor: (Fechamento) -> Long -> valor(real) != 0L || valor(projetado) != 0L }
+        val lados = with(fechamento) { listOf(realizado, confirmado, projetado) }
+        Card(Modifier.padding(horizontal = 16.dp)) { QuadroDoFechamento(linhasDoFechamento(lados)) }
+        val ha = { valor: (Fechamento) -> Long -> lados.any { valor(it) != 0L } }
         listOfNotNull(
             R.string.relatorios_sobre_o_saldo,
-            R.string.relatorios_sobre_o_calculado.takeIf { calculado },
+            R.string.relatorios_sobre_o_inicial.takeIf { lados.distinctBy { it.inicialCentavos }.size > 1 },
+            R.string.relatorios_sobre_o_calculado.takeIf { fechamento.calculado },
             R.string.relatorios_sobre_o_sem_lancamento.takeIf { ha(Fechamento::semLancamentoCentavos) },
             R.string.relatorios_sobre_o_fora_do_saldo.takeIf { ha(Fechamento::foraDoSaldoCentavos) },
         )
@@ -333,41 +321,88 @@ private fun ComoFecha(fechamento: FechamentoDoMes?) {
     }
 }
 
-/** Uma linha do quadro, com o sinal do que ela faz no saldo. */
-@Composable
-private fun LinhaDoFechamento(@StringRes nome: Int, real: Long, projetado: Long, ehSaldo: Boolean = false, peso: FontWeight? = null) {
-    val cor: @Composable (Long) -> Color = { if (ehSaldo) corDoSaldo(it) else corDoValor(it) }
-    LinhaDoFechamento(stringResource(nome), Dinheiro.formatar(real), Dinheiro.formatar(projetado), cor(real), cor(projetado), peso)
+/** As colunas do quadro, na ordem em que uma inclui a outra. */
+private val COLUNAS = listOf(R.string.relatorios_realizado, R.string.relatorios_confirmado, R.string.relatorios_projetado)
+
+/** Uma linha do quadro, com o valor de cada uma das [COLUNAS] e o sinal do que ela faz no saldo. */
+private data class LinhaDoFechamento(@StringRes val nome: Int, val valores: List<Long>, val ehSaldo: Boolean = false)
+
+/** O que pode não haver no mês, como a transferência, só entra quando há. */
+private fun linhasDoFechamento(lados: List<Fechamento>): List<LinhaDoFechamento> {
+    val linha = { nome: Int, valor: (Fechamento) -> Long -> LinhaDoFechamento(nome, lados.map(valor)) }
+    val opcionais = listOf(
+        linha(R.string.relatorios_transferencias, Fechamento::transferenciasCentavos),
+        linha(R.string.fluxo_primeira_conferencia, Fechamento::primeiraConferenciaCentavos),
+        linha(R.string.fluxo_sem_lancamento, Fechamento::semLancamentoCentavos),
+        linha(R.string.relatorios_fora_do_saldo, Fechamento::foraDoSaldoCentavos),
+    ).filter { linha -> linha.valores.any { it != 0L } }
+    return listOf(
+        linha(R.string.relatorios_saldo_inicial, Fechamento::inicialCentavos).copy(ehSaldo = true),
+        linha(R.string.relatorios_receitas, Fechamento::receitasCentavos),
+        linha(R.string.relatorios_despesas) { -it.despesasCentavos },
+    ) + opcionais + linha(R.string.relatorios_saldo_final, Fechamento::finalCentavos).copy(ehSaldo = true)
 }
 
+/**
+ * O nome de cada linha em cima e os três valores embaixo. A letra diminui para eles caberem lado a lado e, se nem assim
+ * couberem, cada valor fica na sua linha, com o nome da coluna.
+ */
 @Composable
-private fun LinhaDoFechamento(
-    nome: String,
-    real: String,
-    projetado: String,
-    corDoReal: Color = Color.Unspecified,
-    corDoProjetado: Color = Color.Unspecified,
-    peso: FontWeight? = null,
-) {
-    val estilo = MaterialTheme.typography.bodyMedium
-    // O leitor de tela junta o nome e os dois valores.
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) {}
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(nome, Modifier.weight(1f), style = estilo, fontWeight = peso)
-        Text(real, Modifier.weight(1.1f), style = estilo, color = corDoReal, fontWeight = peso, textAlign = TextAlign.End)
-        Text(projetado, Modifier.weight(1.1f), style = estilo, color = corDoProjetado, fontWeight = peso, textAlign = TextAlign.End)
+private fun QuadroDoFechamento(linhas: List<LinhaDoFechamento>) {
+    val colunas = COLUNAS.map { stringResource(it) }
+    val normal = MaterialTheme.typography.bodyMedium
+    val menor = MaterialTheme.typography.bodySmall
+    val medidor = rememberTextMeasurer(cacheSize = 0)
+    BoxWithConstraints(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        val largura = with(LocalDensity.current) { (maxWidth - ENTRE_AS_COLUNAS * 2).roundToPx() } / COLUNAS.size
+        // O negrito do saldo final é o mais largo.
+        val estilo = remember(linhas, largura, medidor, normal, menor) {
+            val textos = colunas + linhas.flatMap { it.valores.map(Dinheiro::formatar) }.distinct()
+            listOf(normal, menor).firstOrNull { estilo ->
+                textos.all { medidor.measure(it, estilo.copy(fontWeight = FontWeight.Bold), softWrap = false).size.width <= largura }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (estilo != null) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ENTRE_AS_COLUNAS)) {
+                    for (coluna in colunas) Text(coluna, Modifier.weight(1f), style = estilo, textAlign = TextAlign.End)
+                }
+            }
+            linhas.forEachIndexed { i, linha ->
+                val ehFinal = i == linhas.lastIndex
+                val peso = FontWeight.Bold.takeIf { ehFinal }
+                if (ehFinal) HorizontalDivider()
+                // O leitor de tela junta o nome e os três valores.
+                Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                    Text(stringResource(linha.nome), style = normal, fontWeight = peso)
+                    val valor: @Composable (Long, Modifier) -> Unit = { centavos, modifier ->
+                        val cor = if (linha.ehSaldo) corDoSaldo(centavos) else corDoValor(centavos)
+                        Text(Dinheiro.formatar(centavos), modifier, cor, style = estilo ?: normal, fontWeight = peso, textAlign = TextAlign.End)
+                    }
+                    if (estilo != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(ENTRE_AS_COLUNAS)) {
+                            for (centavos in linha.valores) valor(centavos, Modifier.weight(1f))
+                        }
+                    } else {
+                        for ((coluna, centavos) in colunas.zip(linha.valores)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(ENTRE_AS_COLUNAS)) {
+                                Text(coluna, style = normal, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                valor(centavos, Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
-/** Um total do mês: o real em destaque e, quando algo ainda pode mudar, o projetado embaixo. */
+private val ENTRE_AS_COLUNAS = 8.dp
+
+/** Um total do mês: o confirmado em destaque e, quando algo ainda pode mudar, o projetado embaixo. */
 @Composable
 private fun LinhaDoTotal(qual: Total, soma: Soma, onAbrir: () -> Unit) {
-    val valor = soma.realCentavos
+    val valor = soma.confirmadoCentavos
     // A despesa vem somada sem o sinal, e é ele que dá a cor.
     val cor = when (qual) {
         Total.RECEITAS -> corDoValor(valor)
@@ -629,7 +664,7 @@ private fun detalheDoItem(item: ItemDoRelatorio, cadastros: Cadastros): String {
     ).joinToString(" · ")
 }
 
-/** "projetado R$ 90,00", com o que ainda pode mudar, ou `null` quando ele é o próprio valor real. */
+/** "projetado R$ 90,00", com o que ainda pode mudar, ou `null` quando ele é o próprio valor confirmado. */
 @Composable
 private fun textoProjetado(soma: Soma): String? =
     if (soma.podeMudarCentavos == 0L) null else stringResource(R.string.relatorios_valor_projetado, Dinheiro.formatar(soma.valorCentavos))
@@ -673,6 +708,7 @@ private fun RelatoriosScreenPreview() {
                 "casa",
                 Relatorio.de(lancamentos, emptyList(), categorias, emptyList(), YearMonth.from(dia), dia),
                 FechamentoDoMes(
+                    Fechamento(100_000, 500_000, 0, -50_000, 0, -200_000, 0, 350_000),
                     Fechamento(100_000, 500_000, 0, -50_000, 0, -200_000, 0, 350_000),
                     Fechamento(100_000, 500_000, 18_000, -50_000, 0, -200_000, 0, 332_000),
                     calculado = false,

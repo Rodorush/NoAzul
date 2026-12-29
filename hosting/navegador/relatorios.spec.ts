@@ -59,8 +59,9 @@ const menu = (page: Page, tela: string) => page.getByRole('navigation', { name: 
 const seta = (page: Page, nome: 'Mês anterior' | 'Próximo mês') => page.getByRole('button', { name: nome });
 const titulo = (page: Page, mes: string) => page.getByRole('heading', { level: 2, name: mesPorExtenso(mes) });
 const fechamento = (page: Page) => page.getByRole('table', { name: 'Como o mês fecha' }).getByRole('row');
-/** Uma linha do quadro do fechamento: o nome, o real e o projetado. */
-const fecha = (nome: string, real: number, projetado = real) => nome + reais(real) + reais(projetado);
+/** Uma linha do quadro do fechamento: o nome, o realizado, o confirmado e o projetado. */
+const fecha = (nome: string, realizado: number, confirmado = realizado, projetado = confirmado) =>
+  nome + [realizado, confirmado, projetado].map(reais).join('');
 const totais = (page: Page) => page.getByRole('group', { name: 'Totais' }).getByRole('button');
 const grupos = (page: Page, lado: 'Despesas' | 'Receitas') => page.getByRole('list', { name: `${lado} por categoria` }).getByRole('button');
 const grupo = (page: Page, nome: string) => page.getByRole('button', { name: new RegExp(`^${nome}\\s?-?R\\$`) });
@@ -99,20 +100,21 @@ test('o mês tem os totais e uma linha por categoria, da maior para a menor, com
   await expect(grupos(page, 'Receitas')).toHaveText([linha('Salário', 500000, 450000), linha('Sem categoria', 0, 0)]);
 });
 
-test('o mês fecha do saldo inicial ao final, e o previsto confirmado passa para o real', async ({ page }) => {
+test('o mês fecha do saldo inicial ao final, e o previsto confirmado passa para o confirmado', async ({ page }) => {
   await abrirRelatorios(page);
   // Conferido em 1.000, mais o salário, menos o reparo e o aporte: 5.100. O aluguel e a fatura, de 180, podem mudar.
   await expect(fechamento(page)).toHaveText([
-    'RealProjetado',
+    'RealizadoConfirmadoProjetado',
     fecha('Saldo inicial', 100000),
     fecha('Receitas', 500000),
-    fecha('Despesas', -20000, -188000),
+    fecha('Despesas', -20000, -20000, -188000),
     fecha('Transferências', -70000),
-    fecha('Saldo final', 510000, 342000),
+    fecha('Saldo final', 510000, 510000, 342000),
   ]);
   await expect(page.getByText('o saldo inicial é calculado pelos lançamentos')).toBeVisible();
   await gravar(`${CASA}/transactions/aluguel3`, { ...DOCUMENTOS['transactions/aluguel3'], valorConfirmado: true });
-  await expect(fechamento(page).last()).toHaveText(fecha('Saldo final', 360000, 342000));
+  await expect(fechamento(page).last()).toHaveText(fecha('Saldo final', 510000, 360000, 342000));
+  await expect(page.getByText('O saldo inicial muda de uma coluna para outra')).toHaveCount(0);
   // Falta só a fatura.
   await expect(totais(page).nth(1)).toHaveText(`DespesasQuanto gastamos neste mês?${reais(170000)}projetado ${reais(188000)}média ${reais(171250)}`);
   await seta(page, 'Mês anterior').click();
@@ -120,8 +122,33 @@ test('o mês fecha do saldo inicial ao final, e o previsto confirmado passa para
   await expect(fechamento(page)).toHaveCount(0);
   // O mês seguinte parte do saldo final deste.
   for (let i = 0; i < 2; i++) await seta(page, 'Próximo mês').click();
-  await expect(fechamento(page).nth(1)).toHaveText(fecha('Saldo inicial', 360000, 342000));
+  await expect(fechamento(page).nth(1)).toHaveText(fecha('Saldo inicial', 510000, 360000, 342000));
+  await expect(page.getByText('O saldo inicial muda de uma coluna para outra')).toBeVisible();
   await expect(page.getByText('o saldo inicial é calculado pelos lançamentos')).toHaveCount(0);
+});
+
+test('as três colunas do fechamento cabem em qualquer largura, e uma embaixo da outra cada valor diz a coluna dele', async ({ page }, info) => {
+  await gravar(`${CASA}/anchors/conta-corrente-2027-03-01`, { conta: 'corrente', data: '2027-03-01', valorCentavos: -9988877 });
+  await abrirRelatorios(page);
+  const quadro = page.locator('.quadro', { has: page.getByRole('table', { name: 'Como o mês fecha' }) });
+  const semRolar = () => quadro.evaluate((q) => q.scrollWidth <= q.clientWidth);
+  const valores = fechamento(page).last().getByRole('cell');
+  // Volta à forma larga quando a janela cresce de novo.
+  for (const [largura, forma] of [[1050, 'aoLado'], [500, 'emCima'], [320, 'empilhado'], [500, 'emCima'], [1050, 'aoLado']] as const) {
+    await page.setViewportSize({ width: largura, height: 740 });
+    await expect(quadro).toHaveAttribute('data-forma', forma);
+    await quadro.screenshot({ path: info.outputPath(`fechamento-${largura}.png`) });
+    expect(await semRolar(), `sem rolar em ${largura} px`).toBe(true);
+    const alturas = await valores.evaluateAll((tds) => tds.map((td) => Math.round(td.getBoundingClientRect().top)));
+    expect(new Set(alturas).size).toBe(forma === 'empilhado' ? 3 : 1);
+    const rotulos = await valores.evaluateAll((tds) => tds.map((td) => getComputedStyle(td, '::before').content));
+    expect(rotulos).toEqual(forma === 'empilhado' ? ['"Realizado"', '"Confirmado"', '"Projetado"'] : ['none', 'none', 'none']);
+  }
+  // O valor que muda também muda a forma, com a janela do mesmo tamanho.
+  await page.setViewportSize({ width: 500, height: 740 });
+  await expect(quadro).toHaveAttribute('data-forma', 'emCima');
+  await gravar(`${CASA}/anchors/conta-corrente-2027-03-01`, { conta: 'corrente', data: '2027-03-01', valorCentavos: -998887766554 });
+  await expect(quadro).toHaveAttribute('data-forma', 'empilhado');
 });
 
 test('o que a conferência acha e ninguém lançou tem a linha dele, fora do resultado, até ser lançado', async ({ page }, info) => {
@@ -130,7 +157,7 @@ test('o que a conferência acha e ninguém lançou tem a linha dele, fora do res
   await abrirRelatorios(page);
   const daDiferenca = fechamento(page).filter({ hasText: 'Sem lançamento' });
   await expect(daDiferenca).toHaveText(fecha('Sem lançamento', -30000));
-  await expect(fechamento(page).last()).toHaveText(fecha('Saldo final', 480000, 312000));
+  await expect(fechamento(page).last()).toHaveText(fecha('Saldo final', 480000, 480000, 312000));
   await expect(totais(page).nth(2)).toContainText(reais(312000));
   await expect(page.getByText('Ela fica fora do resultado e diminui quando se lança o que falta')).toBeVisible();
 
@@ -149,7 +176,7 @@ test('o que a conferência acha e ninguém lançou tem a linha dele, fora do res
   await gravar(`${CASA}/transactions/faltava`, lancamento('2027-03-07', 'Faltava', -30000));
   await expect(noFluxo).toHaveCount(0);
   await menu(page, 'Relatórios').click();
-  await expect(fechamento(page).last()).toHaveText(fecha('Saldo final', 480000, 312000));
+  await expect(fechamento(page).last()).toHaveText(fecha('Saldo final', 480000, 480000, 312000));
   await expect(daDiferenca).toHaveCount(0);
   await expect(totais(page).nth(2)).toContainText(reais(282000));
 });

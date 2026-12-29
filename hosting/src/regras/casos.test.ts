@@ -19,7 +19,7 @@ import { enesimoUtil, feriados, proximoUtil } from './diasUteis.ts';
 import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSinal } from './dinheiro.ts';
 import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
 import { aberta, type Fatura, faturasDe, porPagar } from './faturas.ts';
-import { type Fechamento, fechamentoDoMes } from './fechamentoDoMes.ts';
+import { type Fechamento, type FechamentoDoMes, fechamentoDoMes } from './fechamentoDoMes.ts';
 import { desde, fluxoDoMes } from './fluxoDoMes.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
 import { avisoNoVermelho, type MenorSaldo } from './menorSaldo.ts';
@@ -28,7 +28,7 @@ import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVO
 import { confirmado, podeConfirmar, podeMudar } from './previsto.ts';
 import { realizado } from './realizar.ts';
 import { aGerar, aoSalvar, dataEm, ocorrencia, validarRecorrencia } from './recorrencias.ts';
-import { type Bloco, type ItemDoRelatorio, realDe, relatorioDoMes, type Soma } from './relatorio.ts';
+import { type Bloco, confirmadoDe, type ItemDoRelatorio, relatorioDoMes, type Soma } from './relatorio.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
 import { lugarDe, nomeDoLugar, sugerida, sugestaoDe } from './sugestaoDeCategoria.ts';
 import { deEPara, transferencia } from './transferencia.ts';
@@ -226,7 +226,7 @@ function resultado(caso: Json, esperado: Json): Json {
     fechamento: (perguntas: { mes: Mes }[]) =>
       perguntas.map(({ mes }) => {
         const f = fechamentoDoMes({ faturas: noDia?.faturas ?? semProjecao, movimento }, mes);
-        return { mes, ...(f !== null && { ...(f.calculado && { calculado: true }), real: fechamento(f.real), projetado: fechamento(f.projetado) }) };
+        return { mes, ...(f !== null && { ...(f.calculado && { calculado: true }), ...lados(f) }) };
       }),
     relatorio: (perguntas: PerguntaDeRelatorio[]) => perguntas.map((p) => relatorio(casa, comHoje(), comHoje().hoje, p)),
     documento: (perguntas: { lancamento?: Json; compra?: Json }[]) =>
@@ -298,24 +298,33 @@ function resultado(caso: Json, esperado: Json): Json {
 /** O que o caso confere do relatório: de cada bloco, só o que ele pede, com a `ordem` das linhas no lugar delas. */
 type PerguntaDeRelatorio = { mes: Mes; mesesDaMedia?: Mes[]; receitas?: Json; despesas?: Json; resultado?: Json };
 
+const lados = ({ realizado, confirmado, projetado }: FechamentoDoMes) => ({
+  realizado: fechamento(realizado),
+  confirmado: fechamento(confirmado),
+  projetado: fechamento(projetado),
+});
+
 const fechamento = (f: Fechamento) => Object.fromEntries(Object.entries(f).map(([campo, valor]) => [campo.replace('Centavos', ''), valor]));
 
-/** Em todo caso, o resultado e a parte real dele têm de bater com o fluxo de caixa, mês a mês, e os totais, com o fechamento. */
+/** Em todo caso, o resultado e a parte confirmada dele têm de bater com o fluxo de caixa, mês a mês, e os totais, com o fechamento. */
 function relatorio(casa: Casa, noDia: CasaNoDia, hoje: Dia, pergunta: PerguntaDeRelatorio) {
   const r = relatorioDoMes(casa, noDia.faturas, pergunta.mes, hoje);
   expect(r.resultado.porMes, 'o resultado é o do fluxo de caixa').toEqual(r.meses.map((mes) => resultadoDoFluxo(noDia, mes).projetada));
-  expect(realDe(r.resultado), 'o resultado real é o do fluxo').toBe(resultadoDoFluxo(noDia, r.mes).real);
+  const doFluxo = resultadoDoFluxo(noDia, r.mes);
+  expect(confirmadoDe(r.resultado), 'o resultado confirmado é o do fluxo').toBe(doFluxo.confirmada);
   const { receitas, despesas } = r;
   const f = fechamentoDoMes(noDia, r.mes);
   expect(f, 'a casa tem uma conferência do caixa todo antes de tudo').not.toBeNull();
   const totais = (lado?: Fechamento) => [lado?.receitasCentavos, lado?.despesasCentavos, lado?.semLancamentoCentavos, lado?.foraDoSaldoCentavos];
   expect(totais(f?.projetado), 'o fechamento tem os totais').toEqual([receitas.valorCentavos, despesas.valorCentavos, 0, 0]);
-  expect(totais(f?.real), 'o fechamento real tem os totais reais').toEqual([
-    realDe(receitas),
-    realDe(despesas),
+  expect(totais(f?.confirmado), 'o fechamento confirmado tem os totais confirmados').toEqual([
+    confirmadoDe(receitas),
+    confirmadoDe(despesas),
     0,
     0,
   ]);
+  const [ganho, gasto] = totais(f?.realizado);
+  expect(ganho! - gasto!, 'o fechamento realizado tem o realizado do fluxo').toBe(doFluxo.realizada);
   const tudo = { ...r, receitas: bloco(r.receitas), despesas: bloco(r.despesas), resultado: soma(r.resultado) };
   return Object.fromEntries(
     Object.entries(pergunta).map(([parte, pedido]) => {
@@ -326,11 +335,13 @@ function relatorio(casa: Casa, noDia: CasaNoDia, hoje: Dia, pergunta: PerguntaDe
   );
 }
 
-/** As entradas menos as saídas do fluxo de caixa do [mes], sem as transferências: com tudo, e só com o que já é certo. */
+/** As entradas menos as saídas do fluxo de caixa do [mes], sem as transferências: com tudo, só com o confirmado e só com o que aconteceu. */
 function resultadoDoFluxo({ faturas, movimento }: CasaNoDia, mes: Mes) {
   const linhas = fluxoDoMes(movimento, mes).linhas.filter((l) => l.lancamento !== null && l.lancamento.natureza !== 'transferencia');
   const certas = linhas.filter(({ lancamento: l }) => l !== null && !podeMudar(l, faturas.find((f) => f.id === l.id)));
-  return { projetada: somar(linhas.map((l) => l.valor)), real: somar(certas.map((l) => l.valor)) };
+  const feitas = linhas.filter(({ lancamento: l }) => l?.status === 'realizado');
+  const [projetada, confirmada, realizada] = [linhas, certas, feitas].map((parte) => somar(parte.map((l) => l.valor)));
+  return { projetada, confirmada, realizada };
 }
 
 const soma = (s: Soma) => ({ valor: s.valorCentavos, podeMudar: s.podeMudarCentavos, porMes: s.porMes, media: s.mediaCentavos });

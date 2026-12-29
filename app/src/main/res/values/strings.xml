@@ -404,22 +404,24 @@
     <string name="relatorios_sobre_o_calculado">Sem conferência antes deste mês, o saldo inicial é calculado pelos lançamentos. O que faltou lançar até a primeira conferência está dentro dele.</string>
     <string name="relatorios_sobre_o_sem_lancamento">Sem lançamento é a diferença entre os saldos conferidos e os lançamentos. Ela fica fora do resultado e diminui quando se lança o que falta, com data de até o dia dela no fluxo de caixa, ou se põe a conta no lançamento que está sem.</string>
     <string name="relatorios_sobre_o_fora_do_saldo">Fora do saldo é o que se lançou sem conta, ou numa conta antes da primeira conferência dela. Depois de conferir todas as contas, o que se lança assim já entra no saldo.</string>
-    <string name="relatorios_real">Real</string>
+    <string name="relatorios_realizado">Realizado</string>
+    <string name="relatorios_confirmado">Confirmado</string>
     <string name="relatorios_projetado">Projetado</string>
-    <string name="relatorios_sobre_o_saldo">O real tem o que já aconteceu e o previsto de valor confirmado. O projetado tem também o que ainda pode mudar, como a conta de luz e a fatura sem o valor do banco.</string>
+    <string name="relatorios_sobre_o_saldo">Cada coluna já inclui a anterior. O realizado é o que já aconteceu. O confirmado soma o previsto de valor confirmado, e o projetado, também o que ainda pode mudar, como a conta de luz e a fatura sem o valor do banco.</string>
+    <string name="relatorios_sobre_o_inicial">O saldo inicial muda de uma coluna para outra porque há previsto de antes deste mês.</string>
     <string name="relatorios_sem_saldo">Sem conferência até o fim deste mês, não há saldo.</string>
     <string name="relatorios_no_mes">No mês</string>
     <string name="relatorios_receitas">Receitas</string>
     <string name="relatorios_despesas">Despesas</string>
     <string name="relatorios_resultado">Resultado</string>
-    <!-- Embaixo do valor real, só quando os dois são diferentes. -->
+    <!-- Embaixo do valor confirmado, só quando os dois são diferentes. -->
     <string name="relatorios_valor_projetado">projetado %1$s</string>
     <string name="relatorios_media">média %1$s</string>
     <string name="relatorios_sem_media">Sem média ainda: ela precisa de um mês inteiro antes deste, e o primeiro mês da casa não conta.</string>
     <string name="relatorios_media_de_um_mes">A média é de 1 mês: %1$s.</string>
     <!-- Com 2 a 12 meses, do primeiro ao último. -->
     <string name="relatorios_media_de_meses">A média é de %1$d meses: de %2$s a %3$s.</string>
-    <string name="relatorios_previsto_na_soma">O projetado e os valores por categoria somam também o que ainda pode mudar, com a estimativa das faturas abertas.</string>
+    <string name="relatorios_previsto_na_soma">O valor em destaque é o confirmado. O projetado e os valores por categoria somam também o que ainda pode mudar, com a estimativa das faturas abertas.</string>
     <string name="relatorios_mes_da_compra">A compra no cartão conta no mês em que a fatura dela é paga.</string>
     <string name="relatorios_despesas_por_categoria">Despesas por categoria</string>
     <string name="relatorios_receitas_por_categoria">Receitas por categoria</string>

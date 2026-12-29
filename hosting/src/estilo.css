@@ -371,7 +371,7 @@ small {
   background: var(--cartao);
 }
 
-/* Do saldo inicial ao final, com os números numa coluna para o real e outra para o projetado. */
+/* Do saldo inicial ao final, com uma coluna para cada saldo. O data-forma é o que coube (useFormaQueCabe.ts). */
 .fechamento :is(th, td) {
   padding: 8px 12px;
 }
@@ -398,30 +398,53 @@ small {
   white-space: nowrap;
 }
 
-/* No celular, o nome em cima e os dois valores embaixo: lado a lado, os três não caberiam. */
-@media (width < 600px) {
-  .fechamento,
-  .fechamento :is(thead, tbody) {
-    display: block;
-    font-size: 0.875rem;
-  }
+[data-forma='emCima'] .fechamento,
+[data-forma='empilhado'] .fechamento {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(max-content, 1fr));
+  font-size: 0.875rem;
 
-  .fechamento tr {
+  & :is(thead, tbody, tr) {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
   }
 
-  .fechamento td:empty {
+  & :is(tr, th, td) {
+    padding-inline: 4px;
+  }
+
+  & td:empty {
     display: none;
   }
 
-  .fechamento tbody th {
+  & tbody th {
     grid-column: 1 / -1;
     padding-bottom: 0;
   }
 
-  .fechamento tbody td {
+  & tbody td {
     padding-top: 0;
+  }
+}
+
+/* Cada valor na sua linha, com o nome da coluna. */
+[data-forma='empilhado'] .fechamento {
+  grid-template-columns: minmax(0, 1fr);
+
+  & thead {
+    display: none;
+  }
+
+  & tbody td {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  & tbody td::before {
+    content: attr(data-coluna);
+    color: var(--texto-fraco);
+    font-weight: 400;
   }
 }
 

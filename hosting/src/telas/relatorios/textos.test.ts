@@ -4,7 +4,7 @@ import { type ItemDaFatura, montarFatura } from '../../regras/faturas.ts';
 import type { Cartao, Categoria, Compra, Lancamento } from '../../regras/modelos.ts';
 import type { ItemDoRelatorio, Relatorio } from '../../regras/relatorio.ts';
 import type { Nomes } from '../comum/opcoes.ts';
-import { itemNaTela, linhasDoFechamento, nomeDaParte, nomeDoGrupo, notasDoFechamento, textoDaMedia, textoMedia, textoProjetado } from './textos.ts';
+import { COLUNAS, itemNaTela, linhasDoFechamento, nomeDaParte, nomeDoGrupo, notasDoFechamento, textoDaMedia, textoMedia, textoProjetado } from './textos.ts';
 
 const HOJE = '2027-03-10';
 
@@ -123,7 +123,7 @@ test('o nome da linha e o da subcategoria', () => {
 test('de que meses é a média, em que mês conta a compra, e o que há do previsto no mês que não acabou', () => {
   const texto = (mes: string, mesesDaMedia: string[]) => textoDaMedia({ mes, mesesDaMedia } as Relatorio, HOJE);
   const daCompra = ' A compra no cartão conta no mês em que a fatura dela é paga.';
-  const ressalva = `${daCompra} O projetado e os valores por categoria somam também o que ainda pode mudar, com a estimativa das faturas abertas.`;
+  const ressalva = `${daCompra} O valor em destaque é o confirmado. O projetado e os valores por categoria somam também o que ainda pode mudar, com a estimativa das faturas abertas.`;
   expect(texto('2027-02', ['2027-01'])).toBe(`A média é de 1 mês: janeiro de 2027.${daCompra}`);
   expect(texto('2027-03', ['2027-02', '2027-01', '2026-12'])).toBe(
     `A média é de 3 meses: de dezembro de 2026 a fevereiro de 2027.${ressalva}`,
@@ -133,7 +133,7 @@ test('de que meses é a média, em que mês conta a compra, e o que há do previ
   );
 });
 
-test('a média só aparece quando há, e o projetado, quando não é o real', () => {
+test('a média só aparece quando há, e o projetado, quando não é o confirmado', () => {
   expect([textoMedia(null), textoMedia(0), textoMedia(9000)].map(comum)).toEqual([null, 'média R$ 0,00', 'média R$ 90,00']);
   const projetado = (valorCentavos: number, podeMudarCentavos: number) =>
     comum(textoProjetado({ valorCentavos, podeMudarCentavos, porMes: [valorCentavos], mediaCentavos: null }));
@@ -153,10 +153,19 @@ describe('o quadro do fechamento', () => {
     ...resto,
   });
 
+  const iguais = { realizado: lado({}), confirmado: lado({}), projetado: lado({}), calculado: false };
+
+  test('cada linha tem o valor das três colunas, na ordem delas', () => {
+    const com = (receitasCentavos: number) => lado({ receitasCentavos, finalCentavos: 800 + receitasCentavos });
+    const linhas = linhasDoFechamento({ realizado: com(500), confirmado: com(700), projetado: com(900), calculado: false });
+    expect(COLUNAS).toEqual(['Realizado', 'Confirmado', 'Projetado']);
+    expect(linhas.map((l) => l.valores)).toEqual([[1000, 1000, 1000], [500, 700, 900], [-200, -200, -200], [1300, 1500, 1700]]);
+  });
+
   test('as linhas entre o saldo inicial e o final somam a diferença deles', () => {
-    const real = lado({ transferenciasCentavos: -100, primeiraConferenciaCentavos: 40, semLancamentoCentavos: -30, foraDoSaldoCentavos: 5, finalCentavos: 1215 });
-    const linhas = linhasDoFechamento({ real, projetado: real, calculado: false });
-    expect(linhas.map((l) => [l.nome, l.real])).toEqual([
+    const cheio = lado({ transferenciasCentavos: -100, primeiraConferenciaCentavos: 40, semLancamentoCentavos: -30, foraDoSaldoCentavos: 5, finalCentavos: 1215 });
+    const linhas = linhasDoFechamento({ ...iguais, confirmado: cheio });
+    expect(linhas.map((l) => [l.nome, l.valores[1]])).toEqual([
       ['Saldo inicial', 1000],
       ['Receitas', 500],
       ['Despesas', -200],
@@ -169,18 +178,19 @@ describe('o quadro do fechamento', () => {
   });
 
   test('o que não há no mês fica de fora, e o que há só no projetado aparece', () => {
-    const nomes = (projetado: Fechamento) => linhasDoFechamento({ real: lado({}), projetado, calculado: false }).map((l) => l.nome);
+    const nomes = (projetado: Fechamento) => linhasDoFechamento({ ...iguais, projetado }).map((l) => l.nome);
     expect(nomes(lado({}))).toEqual(['Saldo inicial', 'Receitas', 'Despesas', 'Saldo final']);
     expect(nomes(lado({ transferenciasCentavos: -100, finalCentavos: 1200 }))).toContain('Transferências');
   });
 
-  test('as notas dizem quando o saldo inicial é calculado, quando falta lançar e quando há o que não conta', () => {
-    const semFalta = { real: lado({}), projetado: lado({}) };
-    expect(notasDoFechamento({ ...semFalta, calculado: false })).toHaveLength(1);
-    expect(notasDoFechamento({ ...semFalta, calculado: true })[1]).toMatch(/^Sem conferência antes deste mês/);
+  test('as notas dizem quando o saldo inicial muda de coluna ou é calculado, quando falta lançar e quando há o que não conta', () => {
+    expect(notasDoFechamento(iguais)).toHaveLength(1);
+    const outroInicial = lado({ inicialCentavos: 900, finalCentavos: 1200 });
+    expect(notasDoFechamento({ ...iguais, projetado: outroInicial })[1]).toMatch(/^O saldo inicial muda de uma coluna/);
+    expect(notasDoFechamento({ ...iguais, calculado: true })[1]).toMatch(/^Sem conferência antes deste mês/);
     const falta = lado({ semLancamentoCentavos: 10, finalCentavos: 1310 });
-    expect(notasDoFechamento({ real: falta, projetado: falta, calculado: false })[1]).toMatch(/^Sem lançamento é a diferença/);
+    expect(notasDoFechamento({ realizado: falta, confirmado: falta, projetado: falta, calculado: false })[1]).toMatch(/^Sem lançamento é a diferença/);
     const fora = lado({ foraDoSaldoCentavos: 10, finalCentavos: 1310 });
-    expect(notasDoFechamento({ real: lado({}), projetado: fora, calculado: false })[1]).toMatch(/^Fora do saldo é o que/);
+    expect(notasDoFechamento({ ...iguais, projetado: fora })[1]).toMatch(/^Fora do saldo é o que/);
   });
 });

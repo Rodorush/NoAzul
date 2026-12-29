@@ -4,7 +4,7 @@ import { useHoje } from '../../casa/useHoje.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
 import { type FechamentoDoMes, fechamentoDoMes } from '../../regras/fechamentoDoMes.ts';
 import type { Casa, Categoria } from '../../regras/modelos.ts';
-import { type Bloco, realDe, relatorioDoMes, type Soma } from '../../regras/relatorio.ts';
+import { type Bloco, confirmadoDe, relatorioDoMes, type Soma } from '../../regras/relatorio.ts';
 import { sugestaoDe } from '../../regras/sugestaoDeCategoria.ts';
 import { Formulario as FormularioDoCadastro } from '../cadastros/Formulario.tsx';
 import { type Avisos, BarraDeAviso } from '../comum/BarraDeAviso.tsx';
@@ -19,6 +19,7 @@ import { Medida } from './Medida.tsx';
 import { MesAMes } from './MesAMes.tsx';
 import { PainelDoGrupo } from './PainelDoGrupo.tsx';
 import {
+  COLUNAS,
   type Lado,
   linhasDoFechamento,
   nomeDoGrupo,
@@ -31,6 +32,7 @@ import {
   textoProjetado,
   TITULO,
 } from './textos.ts';
+import { useFormaQueCabe } from './useFormaQueCabe.ts';
 
 type Props = { casa: Casa; gravacao: Gravacao; avisos: Avisos; vista: Vista };
 
@@ -152,9 +154,10 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
   );
 }
 
-/** O caminho do saldo inicial ao final das contas do fluxo de caixa, sem e com o que ainda pode mudar. */
+/** O caminho do saldo inicial ao final das contas do fluxo de caixa: o que aconteceu, com o confirmado e com tudo. */
 function ComoFecha({ fechamento }: { fechamento: FechamentoDoMes | null }) {
   const id = useId();
+  const quadro = useFormaQueCabe();
   return (
     <>
       <hgroup>
@@ -165,28 +168,32 @@ function ComoFecha({ fechamento }: { fechamento: FechamentoDoMes | null }) {
         <p className="fraco">{SEM_SALDO}</p>
       ) : (
         <>
-          <div className="quadro">
+          <div ref={quadro} className="quadro">
             {/* Os papéis vão escritos porque o navegador tira os da tabela quando o estilo muda a forma dela. */}
             <table role="table" aria-labelledby={id} className="fechamento">
               <thead role="rowgroup">
                 <tr role="row">
                   <td role="cell" />
-                  <th role="columnheader" scope="col">
-                    Real
-                  </th>
-                  <th role="columnheader" scope="col">
-                    Projetado
-                  </th>
+                  {COLUNAS.map((coluna) => (
+                    <th key={coluna} role="columnheader" scope="col">
+                      {coluna}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody role="rowgroup">
-                {linhasDoFechamento(fechamento).map(({ nome, real, projetado }) => (
+                {linhasDoFechamento(fechamento).map(({ nome, valores }) => (
                   <tr key={nome} role="row">
                     <th role="rowheader" scope="row">
                       {nome}
                     </th>
-                    {[real, projetado].map((centavos, i) => (
-                      <td key={i} role="cell" className={nome.startsWith('Saldo') ? corDoSaldo(centavos) : corDoValor(centavos)}>
+                    {valores.map((centavos, i) => (
+                      <td
+                        key={COLUNAS[i]}
+                        role="cell"
+                        data-coluna={COLUNAS[i]}
+                        className={nome.startsWith('Saldo') ? corDoSaldo(centavos) : corDoValor(centavos)}
+                      >
                         {reais(centavos)}
                       </td>
                     ))}
@@ -213,15 +220,15 @@ const COR: Record<keyof typeof TITULO, (centavos: number) => string | undefined>
   resultado: corDoSaldo,
 };
 
-/** Um total do mês: o real em destaque e, quando algo ainda pode mudar, o projetado embaixo. */
+/** Um total do mês: o confirmado em destaque e, quando algo ainda pode mudar, o projetado embaixo. */
 function Total({ qual, soma, aoAbrir }: { qual: keyof typeof TITULO; soma: Soma; aoAbrir: () => void }) {
-  const real = realDe(soma);
+  const confirmado = confirmadoDe(soma);
   const detalhes = [textoProjetado(soma), textoMedia(soma.mediaCentavos)].filter((texto) => texto !== null);
   return (
     <button type="button" className="total" aria-haspopup="dialog" onClick={aoAbrir}>
       <span>{TITULO[qual]}</span>
       <small className="pergunta">{PERGUNTA[qual]}</small>
-      <strong className={COR[qual](real)}>{reais(real)}</strong>
+      <strong className={COR[qual](confirmado)}>{reais(confirmado)}</strong>
       {detalhes.map((texto) => (
         <small key={texto}>{texto}</small>
       ))}
