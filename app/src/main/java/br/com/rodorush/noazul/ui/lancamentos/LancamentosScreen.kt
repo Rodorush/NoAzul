@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -108,6 +109,9 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /** Abaixo desta altura, a de um celular deitado, o topo do fluxo de caixa rola com a lista. */
 private const val ALTURA_DO_TOPO_FIXO_DP = 480
+
+/** A do cadeado e a do ✓: menos que o padrão de 48 dp, para sobrar linha para a descrição. A altura fica em 48 dp. */
+private val LARGURA_DO_BOTAO = 40.dp
 
 /** A tela de lançamentos ligada ao [LancamentosViewModel]. */
 @Composable
@@ -781,6 +785,7 @@ private fun ListaLancamentos(
                                     toque.mudou()
                                     onConfirmar(l)
                                 },
+                                modifier = Modifier.width(LARGURA_DO_BOTAO),
                                 enabled = livre,
                             ) {
                                 Icon(painterResource(R.drawable.ic_confirmar), stringResource(R.string.lancamentos_confirmar))
@@ -792,6 +797,7 @@ private fun ListaLancamentos(
                                     toque.mudou()
                                     onRealizar(l)
                                 },
+                                modifier = Modifier.width(LARGURA_DO_BOTAO),
                                 enabled = livre,
                             ) {
                                 Icon(painterResource(R.drawable.ic_realizar), stringResource(R.string.lancamentos_realizar))

@@ -96,12 +96,11 @@ private class LancamentosDeDemonstracao(casa: CasaDeDemonstracao) : LancamentoRe
     override fun comCategoria(hid: String) = filtrados { it.categoria != null }
 
     override fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit) {
-        val gravado = if (lancamento.id.isEmpty()) lancamento.copy(id = "novo-${++novos}") else lancamento
-        lancamentos.update { lista -> lista.filter { it.id != gravado.id } + gravado }
+        gravar(if (lancamento.id.isEmpty()) lancamento.copy(id = "novo-${++novos}") else lancamento)
     }
 
     override fun confirmar(hid: String, previsto: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit) {
-        trocar(listOf(previsto.id), listOf(confirmado(previsto)))
+        gravar(confirmado(previsto))
         aoTerminar(null)
     }
 
@@ -115,6 +114,11 @@ private class LancamentosDeDemonstracao(casa: CasaDeDemonstracao) : LancamentoRe
 
     override fun desfazerBaixa(hid: String, previsto: Lancamento, doBanco: Lancamento, aoFalhar: () -> Unit) =
         trocar(listOf(previsto.id), listOf(previsto, doBanco))
+
+    /** Como no Firestore, o que já existe não sai do lugar entre os do mesmo dia. */
+    private fun gravar(lancamento: Lancamento) = lancamentos.update { lista ->
+        if (lista.none { it.id == lancamento.id }) lista + lancamento else lista.map { if (it.id == lancamento.id) lancamento else it }
+    }
 
     private fun trocar(saem: List<String>, entram: List<Lancamento>) =
         lancamentos.update { lista -> lista.filter { it.id !in saem } + entram }
