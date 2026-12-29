@@ -506,6 +506,7 @@ firebase deploy --only hosting
 ./gradlew installDebug
 ```
 
+- **Se as regras do Firestore mudaram**, elas vão antes da página e do app: `firebase deploy --only firestore:rules`. Sem isso, o servidor recusa o campo novo.
 - **O número sai do `git describe`** no build da página (`hosting/vite.config.ts`) e no do app (`app/build.gradle.kts`), e não se escreve em nenhum outro lugar.
 - **O build fora de uma tag** mostra a última tag, quantos commits vieram depois e o commit, como `0.2.0-3-g1f22013`, ou só o commit, se não há tag. O `-dirty` no fim diz que havia mudança sem commit.
 - **A publicação da página** põe no ar também o `versao.json`, que a aba aberta compara com a versão dela.
