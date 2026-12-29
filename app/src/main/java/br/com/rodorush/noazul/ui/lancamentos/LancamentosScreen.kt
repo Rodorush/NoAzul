@@ -93,7 +93,7 @@ import br.com.rodorush.noazul.ui.comum.FORMATO_DIA
 import br.com.rodorush.noazul.ui.comum.FaixaSugestoes
 import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
 import br.com.rodorush.noazul.ui.comum.Mensagem
-import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_ACEITAR_TODAS
+import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_A_FAIXA
 import br.com.rodorush.noazul.ui.comum.SeletorMes
 import br.com.rodorush.noazul.ui.comum.comSinal
 import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
@@ -170,7 +170,7 @@ fun LancamentosRota(
  * cartão, que soma as compras do ciclo. Tocar na fatura mostra as compras e deixa pôr o valor do banco.
  *
  * A linha sem categoria, de um lugar que já teve uma, mostra a que o app sugere, num botão que a aceita.
- * Com duas ou mais, o topo da lista aceita todas de uma vez. A linha do aviso do banco perto de um previsto parecido
+ * Com duas ou mais, o topo da lista abre a janela que as mostra e aceita as marcadas. A linha do aviso do banco perto de um previsto parecido
  * mostra o botão que dá baixa nele.
  *
  * Os nomes seguem "Lancamentos" porque a tela nasceu como a lista de lançamentos do mês.
@@ -696,7 +696,6 @@ private fun ListaLancamentos(
     onAceitarSugestoes: (List<Lancamento>) -> Unit,
 ) {
     val fluxo = pronto.fluxo
-    val comSugestao = fluxo.lancamentos.map { it.lancamento }.filter { pronto.sugestao.para(it) != null }
     val faturas = pronto.faturas.associateBy { it.id }
     val planilha = stringResource(R.string.lancamentos_planilha)
     val recorrente = stringResource(R.string.lancamentos_recorrente)
@@ -707,6 +706,12 @@ private fun ListaLancamentos(
     val desconhecido = stringResource(R.string.lancamentos_desconhecido)
     val dePara = stringResource(R.string.lancamentos_de_para)
     val nomes = nomesDasCategorias(pronto.cadastros.categorias)
+    val sugestoes = fluxo.lancamentos.mapNotNull { linha ->
+        val l = linha.lancamento
+        val categoria = pronto.sugestao.para(l) ?: return@mapNotNull null
+        nomes[categoria]?.let { SugestaoNaLista(l.id, l.data, l.descricao, linha.valor, categoria, it) }
+    }
+    var vendoSugestoes by rememberSaveable { mutableStateOf(false) }
     val contas = nomesDasContas(pronto.cadastros.contas)
     val nomeDaConta = { id: String? -> if (id == null) semConta else contas[id] ?: desconhecido }
     val toque = LocalToqueDuplo.current
@@ -715,10 +720,8 @@ private fun ListaLancamentos(
     // A margem de baixo deixa o último item livre do botão de adicionar.
     LazyColumn(Modifier.fillMaxSize(), rolagem, contentPadding = PaddingValues(bottom = 88.dp)) {
         topo?.let { item { Column { it() } } }
-        if (comSugestao.size >= SUGESTOES_PARA_ACEITAR_TODAS) {
-            item {
-                FaixaSugestoes(comSugestao.size, Modifier.padding(start = 16.dp, end = 8.dp)) { onAceitarSugestoes(comSugestao) }
-            }
+        if (sugestoes.size >= SUGESTOES_PARA_A_FAIXA) {
+            item { FaixaSugestoes(sugestoes.size, PaddingValues(horizontal = 16.dp)) { vendoSugestoes = true } }
         }
         item { SaldoAnterior(fluxo) }
         if (fluxo.linhas.isEmpty()) {
@@ -813,6 +816,13 @@ private fun ListaLancamentos(
                 modifier = Modifier.clickable(enabled = livre) { if (fatura != null) onFatura(l.id) else onEditar(l.id) },
             )
         }
+    }
+    if (vendoSugestoes) {
+        DialogoSugestoes(
+            sugestoes,
+            onAceitar = { ids -> onAceitarSugestoes(fluxo.lancamentos.map { it.lancamento }.filter { it.id in ids }) },
+            onFechar = { vendoSugestoes = false },
+        )
     }
 }
 

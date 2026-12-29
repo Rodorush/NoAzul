@@ -14,7 +14,7 @@ import type { Nomes } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
 import { reais } from '../formatos.ts';
-import { type SugestaoNaTela, sugestoesPara } from './sugestoes.ts';
+import { type SugestaoNaTela, sugestoesDaFatura } from './sugestoes.ts';
 import { FaixaDeSugestoes } from './Sugestoes.tsx';
 import { SO_A_DATA_DA_FATURA, textoDaProjecao, textoDasDatas, textoDoItem, textoDoValor } from './textos.ts';
 
@@ -31,6 +31,8 @@ type Props = {
   aoAbrirCompra: (compra: Compra) => void;
   /** Grava em cada compra a categoria sugerida para ela. O painel continua aberto. */
   aoAceitar: (sugestoes: SugestaoNaTela[]) => void;
+  /** Abre por cima a lista das categorias sugeridas para as compras dela. */
+  aoVerSugestoes: () => void;
   /** A fatura voltou às compras, e o valor do banco que ela tinha foi apagado. */
   aoVoltar: (gravada: Item) => void;
   aoFechar: () => void;
@@ -46,7 +48,7 @@ type Props = {
  */
 export function PainelDaFatura(props: Props) {
   const { fatura, casa, nomes, sugestao, gravando, hoje, gravacao, avisar } = props;
-  const { aoAbrirCompra, aoAceitar, aoVoltar, aoFechar, children } = props;
+  const { aoAbrirCompra, aoAceitar, aoVerSugestoes, aoVoltar, aoFechar, children } = props;
   const { lancamento: atual, gravada } = fatura;
   // O que o casal mudou, ou null para seguir a fatura.
   const [valorEditado, setValor] = useState<string | null>(null);
@@ -64,9 +66,7 @@ export function PainelDaFatura(props: Props) {
   const projecao = textoDaProjecao(fatura);
   // O valor trocado já grava a fatura, e a gravada já tem o do banco.
   const confirma = gravada === null && status === 'previsto' && vale && 0 - centavos === atual.valorCentavos;
-  // O crédito é de uma compra que está noutra fatura, e a sugestão aparece lá.
-  const doCiclo = fatura.itens.filter((i) => i.situacao !== 'credito').map((i): Item => ({ parte: 'compras', valor: i.compra }));
-  const sugestoes = sugestoesPara(doCiclo, sugestao, nomes);
+  const sugestoes = sugestoesDaFatura(fatura, sugestao, nomes);
 
   const salvar = () => {
     if (!vale) return;
@@ -121,7 +121,7 @@ export function PainelDaFatura(props: Props) {
       </fieldset>
       <h3>Compras</h3>
       {fatura.itens.length === 0 && <p>Nenhuma compra lançada nesta fatura.</p>}
-      <FaixaDeSugestoes sugestoes={sugestoes} gravando={gravando} disabled={enviando !== null} aoAceitar={aoAceitar} />
+      <FaixaDeSugestoes sugestoes={sugestoes} gravando={gravando} disabled={enviando !== null} aoVer={aoVerSugestoes} />
       <ul className="compras">
         {fatura.itens.map((item) => {
           const daCompra = item.situacao === 'credito' ? undefined : sugestoes.get(item.compra.id);

@@ -28,8 +28,8 @@ import { ListaDoMes } from './ListaDoMes.tsx';
 import { PainelDaCaixa } from './PainelDaCaixa.tsx';
 import { PainelDaConferencia } from './PainelDaConferencia.tsx';
 import { PainelDaFatura } from './PainelDaFatura.tsx';
-import { type SugestaoNaTela, sugestoesPara } from './sugestoes.ts';
-import { FaixaDeSugestoes } from './Sugestoes.tsx';
+import { type SugestaoNaTela, sugestoesDaFatura, sugestoesDoMes } from './sugestoes.ts';
+import { FaixaDeSugestoes, PainelDasSugestoes } from './Sugestoes.tsx';
 import { type LinhaNaTela, linhaNaTela, textoDosPendentes } from './textos.ts';
 import type { Vista } from './useVista.ts';
 
@@ -38,12 +38,13 @@ const DA_BAIXA: Alvo = { parte: 'baixa' };
 const DO_PREVISTO: Alvo = { parte: 'previsto' };
 
 /**
- * A fatura do id, a caixa de entrada, a conferência de uma conta ou de todas, ou o formulário de um lançamento ou
- * de uma compra, novo ou como estava ao abrir. O `aviso` é o do banco que o novo resolve. Por cima do formulário, o
- * cadastro da categoria nova, que ele recebe pelo `aoSalva`.
+ * A fatura do id, as categorias sugeridas da fatura ou do mês, a caixa de entrada, a conferência de uma conta ou de
+ * todas, ou o formulário de um lançamento ou de uma compra, novo ou como estava ao abrir. O `aviso` é o do banco que
+ * o novo resolve. Por cima do formulário, o cadastro da categoria nova, que ele recebe pelo `aoSalva`.
  */
 type PainelAberto =
   | { tipo: 'fatura'; id: string }
+  | { tipo: 'sugestoes'; fatura: string | null }
   | { tipo: 'caixa' }
   | { tipo: 'conferencia'; conta: Conta | null }
   | { tipo: 'formulario'; id: string; abertoCom: Item | Campos; aviso?: Pendente }
@@ -70,10 +71,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
   }, [fluxo, faturas, nomes, hoje]);
   const sugestao = useMemo(() => sugestaoDe(casa), [casa]);
   const lugares = useMemo(() => lugaresConhecidos(casa, hoje, sugestao), [casa, hoje, sugestao]);
-  const sugestoes = useMemo(() => {
-    const itens = fluxo.linhas.flatMap(({ lancamento }): Item[] => (lancamento === null ? [] : [{ parte: 'lancamentos', valor: lancamento }]));
-    return sugestoesPara(itens, sugestao, nomes);
-  }, [fluxo, sugestao, nomes]);
+  const sugestoes = useMemo(() => sugestoesDoMes(fluxo, sugestao, nomes), [fluxo, sugestao, nomes]);
 
   const baixas = useMemo(() => baixasDe(casa.lancamentos), [casa]);
 
@@ -209,7 +207,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
           Adicionar
         </button>
       </SeletorDeMes>
-      <FaixaDeSugestoes sugestoes={sugestoes} gravando={gravando} aoAceitar={aceitar} />
+      <FaixaDeSugestoes sugestoes={sugestoes} gravando={gravando} aoVer={() => abrir({ tipo: 'sugestoes', fatura: null })} />
       <ListaDoMes
         fluxo={fluxo}
         linhas={linhas}
@@ -282,6 +280,20 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
             </PainelDaConferencia>
           );
         }
+        if (painel.tipo === 'sugestoes') {
+          const daFatura = faturas.find((f) => f.id === painel.fatura);
+          return (
+            <PainelDasSugestoes
+              key="sugestoes"
+              sugestoes={daFatura ? sugestoesDaFatura(daFatura, sugestao, nomes) : sugestoes}
+              gravando={gravando}
+              aoAceitar={aceitar}
+              aoFechar={comuns.aoFechar}
+            >
+              <BarraDeAviso avisos={avisos} />
+            </PainelDasSugestoes>
+          );
+        }
         const fatura = faturas.find((f) => f.id === painel.id);
         return (
           fatura && (
@@ -292,6 +304,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
               sugestao={sugestao}
               gravando={gravando}
               aoAceitar={aceitar}
+              aoVerSugestoes={() => abrir({ tipo: 'sugestoes', fatura: fatura.id })}
               aoAbrirCompra={(valor) => abrir({ tipo: 'formulario', id: valor.id, abertoCom: { parte: 'compras', valor } })}
               aoVoltar={(gravada) => avisos.apagou(gravada, 'A fatura voltou à soma das compras.')}
             >

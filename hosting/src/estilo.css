@@ -607,18 +607,15 @@ small {
   margin-left: auto;
 }
 
-/* Quantas categorias sugeridas há, com o botão que aceita todas. */
-.faixa {
+/* Quantas categorias sugeridas há. O clique abre a lista delas. */
+.tela .faixa {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   width: 100%;
+  min-height: 48px;
   color: var(--azul);
-}
-
-.faixa button {
-  flex-shrink: 0;
 }
 
 .sugestao {
@@ -960,6 +957,32 @@ tbody tr {
 }
 
 .compras small {
+  display: block;
+}
+
+/* Uma caixa de marcar por linha, que o clique em qualquer ponto dela muda. */
+.aMarcar {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aMarcar li {
+  border-top: 1px solid var(--borda);
+}
+
+.aMarcar label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.aMarcar small {
   display: block;
 }
 

@@ -163,7 +163,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Apagar:** o lançamento feito à mão ou vindo do push se apaga, e o aviso oferece Desfazer.
 - **Previsto da recorrência:** nasce das [Recorrências](#recorrências), com a marca "recorrente", e se realiza, se edita e se apaga como o lançado à mão. O botão de repetir, na barra, leva às recorrências.
 - **Lançamento do push:** vem do aviso do banco ([Lançamento pelo push](#lançamento-pelo-push)), realizado, com a marca "push". Aqui muda só a categoria: valor, data e descrição são os do aviso. Ele se apaga, com Desfazer.
-- **Categoria sugerida:** o lançamento sem categoria, de um lugar que já teve uma, mostra a que o app sugere num botão, como "Transporte › Uber?". Um toque a grava, e sem ele nada muda. Com duas ou mais à vista, o topo da lista oferece "Aceitar todas". No formulário, o botão só preenche o campo, e o Salvar grava.
+- **Categoria sugerida:** o lançamento sem categoria, de um lugar que já teve uma, mostra a que o app sugere num botão, como "Transporte › Uber?". Um toque a grava, e sem ele nada muda. Com duas ou mais à vista, o topo da lista diz quantas são, e o toque abre a janela com o dia, a descrição, o valor e a categoria de cada uma. Elas abrem marcadas, e só as marcadas são aceitas. No formulário, o botão só preenche o campo, e o Salvar grava.
   - O lugar é a descrição, sem diferença de acento nem de maiúscula, e sem o que os bancos põem em volta do nome: o `DL*` ou `MP*` no começo, o `* PENDING` ou o código da cobrança no fim e a palavra repetida (`sugestao/SugestaoDeCategoria.kt` e, na página, `regras/sugestaoDeCategoria.ts`).
   - Valem os 5 usos mais recentes do lugar que têm categoria, somando os lançamentos e as compras no cartão. Se todos estão na mesma subcategoria, ela é a sugerida. Se estão em subcategorias diferentes da mesma categoria, só a categoria. Se estão em categorias diferentes, nada.
   - O que entra e o que sai aprendem separados. A categoria arquivada não é sugerida.
@@ -180,7 +180,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - Salvar espera a resposta do servidor, e o formulário só fecha com ela. Sem internet, nada é gravado, nem depois que ela volta: a tela diz isso, e o que foi digitado continua lá. Se a resposta não chega em 10 s, a tela diz que não dá para saber se salvou, e salvar de novo não duplica.
   - O que foi apagado em outro aparelho com o formulário aberto não volta ao salvar. Editado nos dois ao mesmo tempo, vale o último que salvar. O estorno que o aviso do banco marca com a compra aberta aparece no formulário e fica, se você não mexeu nele.
   - A categoria sugerida e os lugares já usados são os mesmos do app. Na lista de lugares, as setas escolhem, o Enter preenche, e o Esc fecha só a lista. Depois de uma gravação sem resposta, o formulário não oferece lugares.
-  - Aceitar uma sugestão grava só a categoria e não troca a que alguém acabou de pôr em outro aparelho. No "Aceitar todas", a que falha não segura as outras, e a tela diz quantas ficaram sem confirmação.
+  - Aceitar uma sugestão grava só a categoria e não troca a que alguém acabou de pôr em outro aparelho. Na janela das sugestões, a que falha não segura as outras, e a tela diz quantas ficaram sem confirmação.
   - Nada aparece antes de o servidor responder por toda a casa, para não mostrar um saldo pela metade.
   - Com a página aberta de um dia para o outro, o "hoje" vira sozinho.
 

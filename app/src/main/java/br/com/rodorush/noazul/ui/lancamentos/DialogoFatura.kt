@@ -56,7 +56,7 @@ import br.com.rodorush.noazul.ui.comum.CampoData
 import br.com.rodorush.noazul.ui.comum.FaixaSugestoes
 import br.com.rodorush.noazul.ui.comum.Opcoes
 import br.com.rodorush.noazul.ui.comum.Rotulo
-import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_ACEITAR_TODAS
+import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_A_FAIXA
 import br.com.rodorush.noazul.ui.comum.Seletor
 import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
@@ -75,7 +75,7 @@ private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forL
  * deve somar no fechamento. "Voltar às compras" apaga o valor gravado. A compra estornada
  * aparece riscada, e o crédito do estorno de uma fatura já fechada, numa linha própria. Tocar numa compra
  * ou no crédito dela a abre por cima. A compra sem categoria mostra a que o app sugere, num botão que a
- * aceita.
+ * aceita, e com duas ou mais uma faixa abre a janela que as mostra juntas.
  *
  * Marcar como realizada a fatura que ainda vai vencer passa a data para hoje, enquanto o casal não escolhe
  * outra.
@@ -119,6 +119,14 @@ internal fun DialogoFatura(
     val confirma = fatura.gravada == null && status == StatusLancamento.PREVISTO && centavos != null && centavos > 0 &&
         -centavos == atual.valorCentavos
     val nomeDaConta = nomesDasContas(cadastros.contas)[atual.conta] ?: stringResource(R.string.lancamentos_desconhecido)
+    val nomes = nomesDasCategorias(cadastros.categorias)
+    // O crédito é de uma compra que está noutra fatura, e a sugestão aparece lá.
+    val sugestoes = fatura.itens.filter { it.situacao != SituacaoDoItem.CREDITO }.mapNotNull { item ->
+        val categoria = sugestao.para(item.compra) ?: return@mapNotNull null
+        val nome = nomes[categoria] ?: return@mapNotNull null
+        SugestaoNaLista(item.compra.id, item.data, nomeDoItemDaFatura(item), item.valorCentavos, categoria, nome)
+    }
+    var vendoSugestoes by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onFechar,
@@ -189,11 +197,7 @@ internal fun DialogoFatura(
                 if (fatura.itens.isEmpty()) {
                     Text(stringResource(R.string.faturas_sem_compras), style = MaterialTheme.typography.bodyMedium)
                 }
-                val comSugestao = fatura.itens.filter { it.situacao != SituacaoDoItem.CREDITO && sugestao.para(it.compra) != null }.map { it.compra }
-                if (comSugestao.size >= SUGESTOES_PARA_ACEITAR_TODAS) {
-                    FaixaSugestoes(comSugestao.size) { onAceitarSugestoes(comSugestao) }
-                }
-                val nomes = nomesDasCategorias(cadastros.categorias)
+                if (sugestoes.size >= SUGESTOES_PARA_A_FAIXA) FaixaSugestoes(sugestoes.size) { vendoSugestoes = true }
                 val doPush = stringResource(R.string.lancamentos_do_push)
                 fatura.itens.forEach { item ->
                     val compra = item.compra
@@ -248,6 +252,13 @@ internal fun DialogoFatura(
             }
         },
     )
+    if (vendoSugestoes) {
+        DialogoSugestoes(
+            sugestoes,
+            onAceitar = { ids -> onAceitarSugestoes(fatura.itens.map { it.compra }.distinct().filter { it.id in ids }) },
+            onFechar = { vendoSugestoes = false },
+        )
+    }
 }
 
 /**

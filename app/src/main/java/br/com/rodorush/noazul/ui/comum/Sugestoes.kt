@@ -4,17 +4,18 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,7 +45,7 @@ import java.util.Locale
 internal val FORMATO_DIA: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM", Locale.forLanguageTag("pt-BR"))
 
 /** A partir de quantas sugestões à vista aparece a [FaixaSugestoes]: com uma só, basta o botão dela. */
-internal const val SUGESTOES_PARA_ACEITAR_TODAS = 2
+internal const val SUGESTOES_PARA_A_FAIXA = 2
 
 /** A categoria sugerida, "Transporte › Uber?", num botão que a aceita. */
 @Composable
@@ -76,21 +78,29 @@ private fun Chip(texto: String, modifier: Modifier = Modifier, enabled: Boolean 
     )
 }
 
-/** Quantas categorias sugeridas estão à vista, com o botão que aceita todas de uma vez. */
+/**
+ * Quantas categorias sugeridas estão à vista. O toque abre a lista delas, para ver cada uma antes de aceitar.
+ *
+ * @param margem a de dentro da área que se toca.
+ */
 @Composable
-internal fun FaixaSugestoes(quantas: Int, modifier: Modifier = Modifier, onAceitarTodas: () -> Unit) {
-    val toque = LocalToqueDuplo.current
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+internal fun FaixaSugestoes(quantas: Int, margem: PaddingValues = PaddingValues(), onVer: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onVer)
+            .heightIn(min = 48.dp)
+            .padding(margem),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             pluralStringResource(R.plurals.sugestao_faixa, quantas, quantas),
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary,
         )
-        TextButton(onClick = {
-            toque.mudou()
-            onAceitarTodas()
-        }) { Text(stringResource(R.string.sugestao_aceitar_todas)) }
+        // Só o sinal de que a linha se toca.
+        Icon(painterResource(R.drawable.ic_proximo), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
     }
 }
 
