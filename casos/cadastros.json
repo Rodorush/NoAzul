@@ -22,7 +22,9 @@
       { "id": "transporte" },
       { "id": "uber", "mae": "transporte" },
       { "id": "lazer" },
-      { "id": "antigas", "arquivada": true }
+      { "id": "antigas", "arquivada": true },
+      { "id": "casa" },
+      { "id": "aluguel", "mae": "casa", "arquivada": true }
     ]
   },
   "casos": [
@@ -222,7 +224,7 @@
       }
     },
     {
-      "nome": "a subcategoria fica sob uma categoria de primeiro nível, troca de categoria e não troca de nível",
+      "nome": "a categoria e a subcategoria trocam de nível, menos a que tem subcategorias, mesmo arquivadas",
       "categoria": { "id": "nova", "nome": "Nova" },
       "esperado": {
         "validarCategoria": [
@@ -233,8 +235,14 @@
           { "com": { "mae": "uber" }, "erro": "maeInvalida" },
           { "com": { "mae": "nao-existe" }, "erro": "maeInvalida" },
           { "com": { "id": "uber", "mae": "lazer" } },
-          { "com": { "id": "uber" }, "erro": "nivelImutavel" },
-          { "com": { "id": "lazer", "mae": "transporte" }, "erro": "nivelImutavel" }
+          { "com": { "id": "uber" } },
+          { "com": { "id": "aluguel", "mae": "transporte", "arquivada": true } },
+          { "com": { "id": "lazer", "mae": "transporte" } },
+          { "com": { "id": "lazer", "mae": "uber" }, "erro": "maeInvalida" },
+          { "com": { "id": "lazer", "mae": "lazer" }, "erro": "maeInvalida" },
+          { "com": { "id": "transporte" } },
+          { "com": { "id": "transporte", "mae": "lazer" }, "erro": "temSubcategoria" },
+          { "com": { "id": "casa", "mae": "lazer" }, "erro": "temSubcategoria" }
         ]
       }
     },

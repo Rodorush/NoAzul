@@ -752,10 +752,18 @@ describe('categorias', () => {
     await assertFails(gravar('ana', `${CASA}/categories/orfa`, { nome: 'Órfã', mae: 'nao-existe', arquivada: false }));
   });
 
-  test('a subcategoria muda de mãe, mas o nível não muda', async () => {
+  test('a categoria muda de mãe e de nível, nos dois sentidos', async () => {
     await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/categories/uber`), { mae: 'lazer' }));
-    await assertFails(updateDoc(doc(db('ana'), `${CASA}/categories/lazer`), { mae: 'transporte' }));
-    await assertFails(gravar('ana', `${CASA}/categories/uber`, { nome: 'Uber', arquivada: false }));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/categories/uber`), { mae: deleteField() }));
+    await assertSucceeds(updateDoc(doc(db('bia'), `${CASA}/categories/lazer`), { mae: 'transporte' }));
+    // A que virou subcategoria não é mais mãe de ninguém.
+    await assertFails(updateDoc(doc(db('ana'), `${CASA}/categories/uber`), { mae: 'lazer' }));
+  });
+
+  test('nenhuma categoria fica dentro dela mesma', async () => {
+    await assertFails(updateDoc(doc(db('ana'), `${CASA}/categories/lazer`), { mae: 'lazer' }));
+    await assertFails(gravar('ana', `${CASA}/categories/lazer`, { nome: 'Lazer', mae: 'lazer', arquivada: false }));
+    await assertFails(gravar('ana', `${CASA}/categories/nova`, { nome: 'Nova', mae: 'nova', arquivada: false }));
   });
 
   test('a categoria com campo a mais ou nome inválido é negada', async () => {

@@ -44,6 +44,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - O cheque especial é crédito, e não dinheiro da casa: ele não entra no saldo, na projeção nem no patrimônio, e o aviso continua a partir do zero.
 7. **Categorias têm dois níveis: categoria e subcategoria**, as duas cadastradas pelo usuário. Exemplo: Transporte → Uber, Combustível, Pedágios.
    - O lançamento aponta para uma subcategoria ou só para a categoria.
+   - A categoria muda de nível quando o casal quiser, e o que aponta para ela vai junto. A que tem subcategorias, mesmo arquivadas, não entra em outra: quem recusa é o app e a página, porque a regra do Firestore não consulta as filhas.
    - Relatórios, médias e orçamento por categoria somam as subcategorias dela.
    - A sugestão automática propõe o nível mais fundo que o histórico sustenta.
 8. **O relatório do mês soma as receitas e as despesas por categoria, com o previsto junto**, e cada coisa conta uma vez. O quadro que vai do saldo inicial ao final tem três colunas, o realizado, o confirmado e o projetado, e cada uma fecha sozinha.

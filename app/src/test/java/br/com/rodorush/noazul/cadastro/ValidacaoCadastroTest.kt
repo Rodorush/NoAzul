@@ -166,13 +166,15 @@ class ValidacaoCadastroTest {
     }
 
     @Test
-    fun `a subcategoria muda de mae, mas o nivel nao muda`() {
+    fun `a categoria muda de nivel nos dois sentidos, menos a que tem subcategorias`() {
         assertNull(ValidacaoCadastro.validar(Categoria("uber", "Uber", mae = "lazer"), base))
-        assertEquals(ErroCadastro.NIVEL_IMUTAVEL, ValidacaoCadastro.validar(Categoria("uber", "Uber"), base))
+        assertNull(ValidacaoCadastro.validar(Categoria("uber", "Uber"), base))
+        assertNull(ValidacaoCadastro.validar(Categoria("lazer", "Lazer", mae = "transporte"), base))
         assertEquals(
-            ErroCadastro.NIVEL_IMUTAVEL,
-            ValidacaoCadastro.validar(Categoria("lazer", "Lazer", mae = "transporte"), base),
+            ErroCadastro.TEM_SUBCATEGORIA,
+            ValidacaoCadastro.validar(Categoria("transporte", "Transporte", mae = "lazer"), base),
         )
+        assertEquals(ErroCadastro.MAE_INVALIDA, ValidacaoCadastro.validar(Categoria("lazer", "Lazer", mae = "lazer"), base))
     }
 
     @Test

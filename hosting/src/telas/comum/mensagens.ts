@@ -55,7 +55,7 @@ const DO_CADASTRO: Record<ErroDoCadastro, string> = {
   chequeEspecialInvalido: 'O cheque especial é maior que zero e só da conta corrente.',
   limiteInvalido: 'O limite do cartão é maior que zero.',
   tipoImutavel: 'O tipo da conta não muda depois de criada.',
-  nivelImutavel: 'A categoria não muda de nível depois de criada.',
+  temSubcategoria: 'Esta categoria tem subcategorias, mesmo que arquivadas. Mova-as antes de pôr esta dentro de outra.',
 };
 
 export function textoDoErro(erro: ErroDoLancamento, natureza?: string): string {

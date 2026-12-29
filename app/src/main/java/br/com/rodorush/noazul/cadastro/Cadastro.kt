@@ -116,7 +116,7 @@ data class Cartao(
 ) : Cadastro
 
 /**
- * Categoria de lançamento, em dois níveis. O nível não muda depois de criado.
+ * Categoria de lançamento, em dois níveis.
  *
  * @property mae id da categoria de primeiro nível, numa subcategoria. `null` numa categoria de
  * primeiro nível.

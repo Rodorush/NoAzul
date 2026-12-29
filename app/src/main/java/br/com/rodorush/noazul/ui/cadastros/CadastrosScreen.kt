@@ -764,16 +764,9 @@ internal fun DialogoCategoria(
         onFechar = onFechar,
     ) {
         CampoNome(nome) { nome = it }
-        val rotulo = stringResource(R.string.cadastros_mae)
-        val opcoes = maes.map { it.id to it.nome }
-        when {
-            // O nível não muda depois de criado: a categoria nova escolhe, a existente só troca de mãe.
-            original == null -> Seletor(rotulo, listOf("" to stringResource(R.string.cadastros_mae_nenhuma)) + opcoes, mae) {
-                mae = it
-            }
-            original.mae == null -> Rotulo(stringResource(R.string.cadastros_nivel_fixo))
-            else -> Seletor(rotulo, opcoes, mae) { mae = it }
-        }
+        // A categoria muda de nível quando o casal quiser: o que aponta para ela vai junto.
+        val nenhuma = "" to stringResource(R.string.cadastros_mae_nenhuma)
+        Seletor(stringResource(R.string.cadastros_mae), listOf(nenhuma) + maes.map { it.id to it.nome }, mae) { mae = it }
     }
 }
 
@@ -884,7 +877,7 @@ private fun mensagem(erro: ErroCadastro): String = when (erro) {
     ErroCadastro.CHEQUE_ESPECIAL_INVALIDO -> stringResource(R.string.cadastros_erro_cheque_especial)
     ErroCadastro.LIMITE_INVALIDO -> stringResource(R.string.cadastros_erro_limite_do_cartao)
     ErroCadastro.TIPO_IMUTAVEL -> stringResource(R.string.cadastros_erro_tipo)
-    ErroCadastro.NIVEL_IMUTAVEL -> stringResource(R.string.cadastros_erro_nivel)
+    ErroCadastro.TEM_SUBCATEGORIA -> stringResource(R.string.cadastros_erro_tem_subcategoria)
     ErroCadastro.INDISPONIVEL -> stringResource(R.string.cadastros_erro_indisponivel)
 }
 

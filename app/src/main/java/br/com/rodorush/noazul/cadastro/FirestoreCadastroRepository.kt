@@ -95,11 +95,11 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
                 "finais" to (cadastro.finais.takeIf { it.isNotEmpty() }?.joinToString(",") ?: FieldValue.delete()),
                 "limiteCentavos" to (cadastro.limiteCentavos ?: FieldValue.delete()),
             )
-            is Categoria -> CATEGORIAS to buildMap {
-                put("nome", cadastro.nome)
-                cadastro.mae?.let { put("mae", it) }
-                put("arquivada", cadastro.arquivada)
-            }
+            is Categoria -> CATEGORIAS to mapOf(
+                "nome" to cadastro.nome,
+                "mae" to (cadastro.mae ?: FieldValue.delete()),
+                "arquivada" to cadastro.arquivada,
+            )
         }
         val documentos = colecao(hid, colecao)
         val ref = if (cadastro.id.isEmpty()) documentos.document() else documentos.document(cadastro.id)
