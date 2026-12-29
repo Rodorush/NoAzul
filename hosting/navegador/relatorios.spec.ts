@@ -141,6 +141,8 @@ test('as três colunas do fechamento cabem em qualquer largura, e uma embaixo da
     expect(await semRolar(), `sem rolar em ${largura} px`).toBe(true);
     const alturas = await valores.evaluateAll((tds) => tds.map((td) => Math.round(td.getBoundingClientRect().top)));
     expect(new Set(alturas).size).toBe(forma === 'empilhado' ? 3 : 1);
+    // A célula vazia do canto mantém cada título sobre a coluna dele no leitor de tela.
+    if (forma !== 'empilhado') await expect(fechamento(page).first().getByRole('cell')).toHaveCount(1);
     const rotulos = await valores.evaluateAll((tds) => tds.map((td) => getComputedStyle(td, '::before').content));
     expect(rotulos).toEqual(forma === 'empilhado' ? ['"Realizado"', '"Confirmado"', '"Projetado"'] : ['none', 'none', 'none']);
   }

@@ -414,8 +414,9 @@ small {
     padding-inline: 4px;
   }
 
+  /* Fora da grade, mas não do leitor de tela, que conta as células para achar o título da coluna. */
   & td:empty {
-    display: none;
+    position: absolute;
   }
 
   & tbody th {
