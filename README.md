@@ -71,8 +71,8 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 | Relatórios | Uma categoria |
 |:---:|:---:|
-| <img src="docs/screenshots/relatorios.png" width="240" alt="Relatório de janeiro, com o quadro que vai do saldo inicial ao final, no real e no projetado, e as receitas, as despesas e o resultado"> | <img src="docs/screenshots/relatorio-da-categoria.png" width="240" alt="A categoria Moradia mês a mês, com quanto ainda pode mudar e os lançamentos de cada subcategoria"> |
-| O saldo real e o projetado no fim do mês, e para onde o dinheiro vai | O mês a mês e o que há em cada subcategoria |
+| <img src="docs/screenshots/relatorios.png" width="240" alt="Relatório de janeiro, com o quadro que vai do saldo inicial ao final, no real e no projetado, e as receitas, as despesas e o resultado"> | <img src="docs/screenshots/relatorio-da-categoria.png" width="240" alt="A categoria Moradia por dentro, com o que cada subcategoria soma em janeiro e os lançamentos dela"> |
+| O saldo real e o projetado no fim do mês, e para onde o dinheiro vai | O que há em cada subcategoria, embaixo do mês a mês |
 
 ---
 
