@@ -306,12 +306,14 @@ private fun linhas(aba: AbaCadastros, pronto: EstadoCadastros.Pronto, mostrarArq
         AbaCadastros.CARTOES -> {
             val detalhe = stringResource(R.string.cadastros_cartao_detalhe)
             val finais = stringResource(R.string.cadastros_cartao_finais)
+            val limite = stringResource(R.string.cadastros_cartao_limite)
             c.cartoes.filter(visivel).map { k ->
                 val conta = c.contas.firstOrNull { it.id == k.contaDebito }?.nome ?: desconhecido
                 val partes = listOfNotNull(
                     k.banco?.nome,
                     detalhe.format(nomePessoa(k.titular), k.diaFechamento, k.diaVencimento, conta),
                     k.finais.takeIf { it.isNotEmpty() }?.let { finais.format(it.joinToString(", ")) },
+                    k.limiteCentavos?.let { limite.format(Dinheiro.formatar(it)) },
                 )
                 Linha(k.id, k.nome, partes.joinToString(" · "), k.arquivada)
             }
@@ -648,12 +650,14 @@ private fun DialogoCartao(
     val banco = bancoEscolhido ?: cadastros.contas.firstOrNull { it.id == contaDebito }?.banco?.valor.orEmpty()
     var finais by rememberSaveable { mutableStateOf(original?.finais?.joinToString(", ").orEmpty()) }
     val listaDeFinais = ValidacaoCadastro.finais(finais)
+    // Vazio sem limite.
+    var limite by rememberSaveable { mutableStateOf(original?.limiteCentavos?.let(Dinheiro::paraEditar).orEmpty()) }
     var erro by remember { mutableStateOf<ErroCadastro?>(null) }
     DialogoCadastro(
         titulo = original?.nome ?: stringResource(R.string.cadastros_novo_cartao),
         original = original,
         podeSalvar = ValidacaoCadastro.nome(nome.trim()) == null && titular != null && contaDebito != null &&
-            diaValido(fechamento) && diaValido(vencimento) && listaDeFinais != null,
+            diaValido(fechamento) && diaValido(vencimento) && listaDeFinais != null && limiteValido(limite),
         erro = erro,
         onSalvar = {
             val cartao = Cartao(
@@ -666,6 +670,7 @@ private fun DialogoCartao(
                 arquivada = original?.arquivada ?: false,
                 banco = Banco.de(banco),
                 finais = listaDeFinais.orEmpty(),
+                limiteCentavos = Dinheiro.centavosDe(limite),
             )
             erro = gravar(cartao, onSalvar, onFechar)
         },
@@ -691,6 +696,7 @@ private fun DialogoCartao(
         }
         SeletorBanco(banco) { bancoEscolhido = it }
         CampoFinais(finais, invalido = listaDeFinais == null) { finais = it }
+        CampoLimite(stringResource(R.string.cadastros_limite), stringResource(R.string.cadastros_limite_dica), limite) { limite = it }
     }
 }
 
@@ -876,6 +882,7 @@ private fun mensagem(erro: ErroCadastro): String = when (erro) {
     ErroCadastro.SUBCONTA_INVALIDA -> stringResource(R.string.cadastros_erro_subconta)
     ErroCadastro.CASHBACK_REPETIDO -> stringResource(R.string.cadastros_erro_cashback)
     ErroCadastro.CHEQUE_ESPECIAL_INVALIDO -> stringResource(R.string.cadastros_erro_cheque_especial)
+    ErroCadastro.LIMITE_INVALIDO -> stringResource(R.string.cadastros_erro_limite_do_cartao)
     ErroCadastro.TIPO_IMUTAVEL -> stringResource(R.string.cadastros_erro_tipo)
     ErroCadastro.NIVEL_IMUTAVEL -> stringResource(R.string.cadastros_erro_nivel)
     ErroCadastro.INDISPONIVEL -> stringResource(R.string.cadastros_erro_indisponivel)

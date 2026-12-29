@@ -45,15 +45,21 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
             Pessoa(BRUNO, "Bruno", nomeCompleto = "Bruno Exemplo da Silva"),
         ),
         contas = listOf(
-            Conta(ITAU, "Itaú", TipoConta.CAIXA, ANA, banco = Banco.ITAU, chequeEspecialCentavos = 200000),
+            Conta(ITAU, "Itaú", TipoConta.CAIXA, ANA, banco = Banco.ITAU, chequeEspecialCentavos = 2_000_00),
             Conta(PICPAY, "PicPay", TipoConta.CAIXA, BRUNO, banco = Banco.PICPAY),
             Conta(RESERVA, "Reserva de emergência", TipoConta.INVESTIMENTO, ANA, banco = Banco.ITAU, mae = ITAU),
             Conta(CASHBACK, "Cashback", TipoConta.INVESTIMENTO, BRUNO, banco = Banco.PICPAY, mae = PICPAY, recebeCashback = true),
         ),
         cartoes = listOf(
-            Cartao(CARTAO, "Itaú", ANA, ITAU, diaFechamento = 28, diaVencimento = 5, banco = Banco.ITAU, finais = listOf("1234", "5678")),
+            Cartao(
+                CARTAO, "Itaú", ANA, ITAU,
+                diaFechamento = 28, diaVencimento = 5, banco = Banco.ITAU, finais = listOf("1234", "5678"), limiteCentavos = 8_000_00,
+            ),
             // Fecha longe do outro: em qualquer dia, a fatura de um dos dois tem projeção.
-            Cartao(CARTAO_PICPAY, "PicPay", BRUNO, PICPAY, diaFechamento = 15, diaVencimento = 22, banco = Banco.PICPAY, finais = listOf("9012")),
+            Cartao(
+                CARTAO_PICPAY, "PicPay", BRUNO, PICPAY,
+                diaFechamento = 15, diaVencimento = 22, banco = Banco.PICPAY, finais = listOf("9012"), limiteCentavos = 3_000_00,
+            ),
         ),
         categorias = listOf(
             Categoria("moradia", "Moradia"),

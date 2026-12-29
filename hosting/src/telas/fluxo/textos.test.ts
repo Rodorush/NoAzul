@@ -17,6 +17,7 @@ import {
   textoDasSugestoes,
   textoDoChequeEspecial,
   textoDoItem,
+  textoDoLimite,
   textoDoMenorSaldo,
   textoDoMotivo,
   textoDosPendentes,
@@ -81,6 +82,7 @@ const azul: Cartao = {
   titular: 'p1',
   banco: null,
   finais: [],
+  limiteCentavos: null,
   contaDebito: 'c1',
   diaFechamento: 20,
   diaVencimento: 28,
@@ -227,6 +229,12 @@ describe('a fatura', () => {
       detalhe: '08/12/2026',
     });
   });
+});
+
+test('o limite do cartão, com o disponível negativo quando o usado passa dele', () => {
+  const uso = { limiteCentavos: 500000, usadoCentavos: 350000, disponivelCentavos: 150000 };
+  expect(comum(textoDoLimite(uso))).toBe('Limite de R$ 5.000,00 · usado R$ 3.500,00 · disponível R$ 1.500,00');
+  expect(comum(textoDoLimite({ ...uso, usadoCentavos: 510000, disponivelCentavos: -10000 }))).toContain('disponível -R$ 100,00');
 });
 
 test('a contagem das sugestões tem singular', () => {

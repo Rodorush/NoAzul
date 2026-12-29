@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { passoAtual, voltar } from './historico.ts';
 
-/** @property fechar fecha o painel do índice e os que estão por cima dele. */
-export type Paineis<T> = { pilha: readonly T[]; abrir: (painel: T) => void; fechar: (indice: number) => void };
+/**
+ * @property trocar põe outro painel no lugar do que está no índice, sem passo novo: o Voltar fecha o novo, em vez de
+ * passar pelos trocados.
+ * @property fechar fecha o painel do índice e os que estão por cima dele.
+ */
+export type Paineis<T> = {
+  pilha: readonly T[];
+  abrir: (painel: T) => void;
+  trocar: (indice: number, painel: T) => void;
+  fechar: (indice: number) => void;
+};
 
 /** Quantos painéis a página tinha abertos no passo do histórico em que o navegador está. */
 const abertosNoPasso = (): number => passoAtual().paineis ?? 0;
@@ -41,6 +50,13 @@ export function usePaineis<T>(): Paineis<T> {
     setPilha(abertos.current);
   }, []);
 
+  const trocar = useCallback((indice: number, painel: T) => {
+    // O que já está fechando não volta.
+    if (indice >= alvo.current) return;
+    abertos.current = abertos.current.with(indice, painel);
+    setPilha(abertos.current);
+  }, []);
+
   const fechar = useCallback(
     (indice: number) => {
       if (indice >= alvo.current) return;
@@ -50,5 +66,5 @@ export function usePaineis<T>(): Paineis<T> {
     [irAoAlvo],
   );
 
-  return { pilha, abrir, fechar };
+  return { pilha, abrir, trocar, fechar };
 }

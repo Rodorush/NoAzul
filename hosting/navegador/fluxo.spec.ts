@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { mesCurto, mesPorExtenso, reais } from '../src/telas/formatos.ts';
-import { apagar, criarContaGoogle, gravar } from './emuladores.ts';
+import { apagar, criarContaGoogle, gravar, lerColecao } from './emuladores.ts';
 import { cabe, entrar, test } from './pagina.ts';
 
 /*
@@ -196,6 +196,54 @@ test('a fatura mostra as compras dela e se fecha pelo botão, pelo Esc, pelo fun
   expect(page.url()).toBe('http://127.0.0.1:5000/');
 });
 
+test('as setas da fatura levam às vizinhas do cartão no mesmo painel, e ela diz quanto resta do limite', async ({ page }) => {
+  const { id: _, ...azul } = casa.cartoes.find((c) => c.id === 'azul')!;
+  await gravar(`${CASA}/cards/azul`, { ...azul, titular: 'p1', arquivada: false, limiteCentavos: 100000 });
+  await entrar(page, 'Ana');
+  const [anterior, proxima] = ['Fatura anterior', 'Próxima fatura'].map((name) => painel(page).getByRole('button', { name }));
+  const naTela = async (mes: string, compras: string[]) => {
+    await expect(painel(page).getByRole('heading', { name: mes })).toBeVisible();
+    await expect(painel(page).getByRole('listitem').getByRole('button')).toHaveText(compras);
+    // A de dezembro e as duas parcelas da frente, sem a estimativa. É a mesma conta em toda fatura do cartão.
+    await expect(painel(page)).toContainText(`Limite de ${reais(100000)} · usado ${reais(29000)} · disponível ${reais(71000)}`);
+  };
+  const doTopo = aPagar(page).filter({ hasText: 'Azul' });
+  await doTopo.click();
+  await naTela('dezembro de 2026', ['Loja a1', 'Loja a3 1/3', 'Loja a2']);
+  await expect(anterior).toBeDisabled();
+  await proxima.click();
+  await naTela('janeiro de 2027', ['Loja a3 2/3']);
+  await expect(painel(page)).toContainText('vence em 28/01/2027');
+  await expect(proxima).toBeFocused();
+  await page.keyboard.press('Enter');
+  await naTela('fevereiro de 2027', ['Loja a3 3/3']);
+  await expect(proxima).toBeDisabled();
+
+  // Com uma mudança por salvar, a seta trava. Desfeita, ela volta.
+  const valor = painel(page).getByLabel('Valor', { exact: true });
+  await valor.fill('31');
+  await expect(anterior).toBeDisabled();
+  await expect(painel(page)).toContainText('Salve ou cancele a mudança para ir a outra fatura.');
+  await valor.fill('30,00');
+  await anterior.click();
+  await naTela('janeiro de 2027', ['Loja a3 2/3']);
+
+  // A que se salva é a que está à vista, e um Voltar só fecha o painel.
+  await valor.fill('45,00');
+  await painel(page).getByRole('button', { name: 'Salvar' }).click();
+  await expect(painel(page)).toBeHidden();
+  const gravadas = Object.values(await lerColecao(`${CASA}/transactions`)).filter((l) => l.natureza === 'fatura');
+  expect(gravadas).toMatchObject([{ data: '2027-01-28', valorCentavos: -4500, cartao: 'azul', status: 'previsto' }]);
+  await doTopo.click();
+  await expect(painel(page)).toContainText(`usado ${reais(30500)}`);
+  await proxima.click();
+  await expect(painel(page).getByRole('heading', { name: 'janeiro de 2027' })).toBeVisible();
+  await page.goBack();
+  await expect(painel(page)).toBeHidden();
+  await expect(doTopo).toBeFocused();
+  await expect(linhas(page).first()).toBeVisible();
+});
+
 test('o topo tem um botão por fatura a pagar, com o gasto até agora e o projetado, que a abre em qualquer mês', async ({ page }) => {
   await entrar(page, 'Ana');
   await expect(aPagar(page)).toHaveText([
@@ -322,6 +370,8 @@ for (const largura of [1280, 1050, 1049, 360]) {
       await gravar(`${CASA}/purchases/comprida`, {
         cartao: 'azul', data: '2026-12-09', descricao: comprido, valorCentavos: -1234567, parcelas: 1, origem: 'captura', estornadaEm: '2026-12-10',
       });
+      const { id: _, ...azul } = casa.cartoes.find((c) => c.id === 'azul')!;
+      await gravar(`${CASA}/cards/azul`, { ...azul, titular: 'p1', arquivada: false, limiteCentavos: 1234567890 });
       await gravar(`${CASA}/accounts/outra`, { nome: 'Conta com um nome bem comprido, SemEspaçoNenhumNestaParteDele', tipo: 'caixa', titular: 'p1', arquivada: false, fluxoDeCaixa: true });
       const foto = (nome: string, fullPage: boolean) => page.screenshot({ path: info.outputPath(`${nome}-${largura}-${tema}.png`), fullPage });
       await page.setViewportSize({ width: largura, height: 740 });
@@ -342,6 +392,7 @@ for (const largura of [1280, 1050, 1049, 360]) {
       await page.getByRole('button', { name: 'Fatura Azul', exact: true }).click();
       await expect(painel(page).locator('s').first()).toHaveText(comprido);
       expect(await painel(page).evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
+      await expect(painel(page)).toContainText('disponível');
       await foto('fatura', false);
     });
   }

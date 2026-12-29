@@ -61,6 +61,7 @@ export function cartaoDe(id: string, d: Campos): Cartao | null {
     diaFechamento,
     diaVencimento,
     arquivada: d.arquivada === true,
+    limiteCentavos: inteiro(d.limiteCentavos),
   };
 }
 

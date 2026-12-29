@@ -32,6 +32,9 @@ enum class ErroCadastro {
 
     /** O cheque especial não é maior que zero, ou a conta não é corrente. */
     CHEQUE_ESPECIAL_INVALIDO,
+
+    /** O limite do cartão não é maior que zero. */
+    LIMITE_INVALIDO,
     TIPO_IMUTAVEL,
     NIVEL_IMUTAVEL,
 
@@ -119,6 +122,7 @@ object ValidacaoCadastro {
         !cartao.arquivada && cartao.finais.isNotEmpty() && base.cartoes.any { outro ->
             outro.id != cartao.id && !outro.arquivada && outro.banco == cartao.banco && outro.finais.any { it in cartao.finais }
         } -> ErroCadastro.FINAL_REPETIDO
+        cartao.limiteCentavos != null && cartao.limiteCentavos <= 0 -> ErroCadastro.LIMITE_INVALIDO
         else -> null
     }
 

@@ -109,6 +109,22 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             val dia = requireNotNull(hoje) { "falta o hoje" }
             JSONArray(Faturas.porPagar(projetadas(dia), contas, dia).map { JSONArray(listOf(it.id, "${it.lancamento.data}", it.lancamento.valorCentavos)) })
         }
+        "vizinhas" -> {
+            val faturas = hoje?.let(::projetadas) ?: Faturas.de(compras, cartoes, lancamentos)
+            JSONArray(
+                faturas.map { f -> Faturas.vizinhas(faturas, f).let { JSONArray(listOf(f.id, it.anterior?.id, it.seguinte?.id)) } },
+            )
+        }
+        "limite" -> {
+            val faturas = hoje?.let(::projetadas) ?: Faturas.de(compras, cartoes, lancamentos)
+            JSONArray(
+                cartoes.mapNotNull { c ->
+                    Faturas.usoDoLimite(c, faturas)?.let {
+                        JSONArray(listOf(c.id, it.limiteCentavos, it.usadoCentavos, it.disponivelCentavos))
+                    }
+                },
+            )
+        }
         "projecao" -> JSONArray(projetadas(requireNotNull(hoje) { "falta o hoje" }).map(::projetada))
         "saldo" -> JSONArray(objetos(esperado as JSONArray).map(::saldo))
         "fluxo" -> JSONArray(objetos(esperado as JSONArray).map(::fluxo))
@@ -234,7 +250,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     private fun cartao(json: JSONObject): Cartao {
         soComOsCampos(
             json,
-            setOf("id", "nome", "titular", "contaDebito", "diaFechamento", "diaVencimento", "banco", "finais", "arquivada"),
+            setOf("id", "nome", "titular", "contaDebito", "diaFechamento", "diaVencimento", "banco", "finais", "arquivada", "limiteCentavos"),
         )
         val finais = json.optJSONArray("finais") ?: JSONArray()
         return Cartao(
@@ -247,6 +263,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             arquivada = json.optBoolean("arquivada"),
             banco = json.banco(),
             finais = (0 until finais.length()).map(finais::getString),
+            limiteCentavos = json.centavosOuNull("limiteCentavos"),
         )
     }
 

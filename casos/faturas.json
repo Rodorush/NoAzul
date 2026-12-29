@@ -1,5 +1,5 @@
 {
-  "sobre": "As faturas que nascem das compras. Cada item é [compra, parcela, valor, situação, data]. O lançamento é [data, descrição, valor, status, natureza, origem, conta, cartão]. Em porPagar, as que o fluxo de caixa põe no topo, em [fatura, dia em que sai da conta, valor].",
+  "sobre": "As faturas que nascem das compras. Cada item é [compra, parcela, valor, situação, data]. O lançamento é [data, descrição, valor, status, natureza, origem, conta, cartão]. Em porPagar, as que o fluxo de caixa põe no topo, em [fatura, dia em que sai da conta, valor]. Em vizinhas, [fatura, anterior, seguinte], do mesmo cartão. Em limite, [cartão, limite, usado, disponível].",
   "casa": {
     "contas": [{ "id": "corrente", "tipo": "caixa" }],
     "cartoes": [
@@ -500,6 +500,82 @@
         { "id": "de fora", "cartao": "cinza", "data": "2027-04-01", "valorCentavos": -300 }
       ],
       "esperado": { "porPagar": [["fatura-azul-2027-04", "2027-04-28", -250]] }
+    },
+    {
+      "nome": "as vizinhas são as do mesmo cartão, e o mês sem fatura se pula",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-12-10", "valorCentavos": -1000 },
+        { "id": "b", "cartao": "verde", "data": "2026-12-10", "valorCentavos": -2000 },
+        { "id": "c", "cartao": "azul", "data": "2027-02-10", "valorCentavos": -3000 }
+      ],
+      "esperado": {
+        "vizinhas": [
+          ["fatura-azul-2026-12", null, "fatura-azul-2027-02"],
+          ["fatura-verde-2027-01", null, null],
+          ["fatura-azul-2027-02", "fatura-azul-2026-12", null]
+        ],
+        "limite": []
+      }
+    },
+    {
+      "nome": "a gravada sem compra e a projetada também são vizinhas, e a estimativa e a paga não usam o limite",
+      "hoje": "2026-12-10",
+      "cartoes": [
+        { "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28, "limiteCentavos": 100000 },
+        { "id": "verde", "nome": "Verde", "contaDebito": "corrente", "diaFechamento": 28, "diaVencimento": 5 }
+      ],
+      "lancamentos": [
+        { "id": "fatura-azul-2026-11", "data": "2026-11-30", "valorCentavos": -9000, "status": "realizado", "natureza": "fatura", "cartao": "azul", "conta": "corrente" }
+      ],
+      "compras": [{ "id": "a", "cartao": "azul", "data": "2026-11-21", "valorCentavos": -20000 }],
+      "esperado": {
+        "vizinhas": [
+          ["fatura-azul-2026-11", null, "fatura-azul-2026-12"],
+          ["fatura-azul-2026-12", "fatura-azul-2026-11", "fatura-azul-2027-01"],
+          ["fatura-azul-2027-01", "fatura-azul-2026-12", null]
+        ],
+        "limite": [["azul", 100000, 20000, 80000]]
+      }
+    },
+    {
+      "nome": "o limite usado soma a atrasada, a do valor do banco e as parcelas dos meses seguintes, e pode passar do limite",
+      "hoje": "2027-03-25",
+      "cartoes": [
+        { "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28, "limiteCentavos": 5000 },
+        { "id": "verde", "nome": "Verde", "contaDebito": "corrente", "diaFechamento": 28, "diaVencimento": 5, "limiteCentavos": 2500 },
+        { "id": "novo", "nome": "Novo", "contaDebito": "corrente", "diaFechamento": 28, "diaVencimento": 5, "limiteCentavos": 700 }
+      ],
+      "lancamentos": [
+        { "id": "fatura-azul-2027-03", "data": "2027-03-29", "valorCentavos": -1100, "status": "previsto", "natureza": "fatura", "cartao": "azul", "conta": "corrente" },
+        { "id": "fatura-verde-2027-03", "data": "2027-03-05", "valorCentavos": -700, "status": "realizado", "natureza": "fatura", "cartao": "verde", "conta": "corrente" }
+      ],
+      "compras": [
+        { "id": "atrasada", "cartao": "azul", "data": "2027-02-10", "valorCentavos": -400 },
+        { "id": "paga", "cartao": "verde", "data": "2027-02-10", "valorCentavos": -700 },
+        { "id": "verde", "cartao": "verde", "data": "2027-03-05", "valorCentavos": -3000 },
+        { "id": "com o valor do banco", "cartao": "azul", "data": "2027-03-10", "valorCentavos": -1000 },
+        { "id": "em 3x", "cartao": "azul", "data": "2027-03-22", "valorCentavos": -2000, "parcelas": 3 }
+      ],
+      "esperado": {
+        "limite": [["azul", 5000, 3500, 1500], ["verde", 2500, 3000, -500], ["novo", 700, 0, 700]]
+      }
+    },
+    {
+      "nome": "a compra riscada devolve o limite, e o crédito do estorno abate até zerar a fatura dele",
+      "cartoes": [
+        { "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28, "limiteCentavos": 5000 },
+        { "id": "verde", "nome": "Verde", "contaDebito": "corrente", "diaFechamento": 28, "diaVencimento": 5, "limiteCentavos": 5000 }
+      ],
+      "compras": [
+        { "id": "riscada", "cartao": "azul", "data": "2026-12-10", "valorCentavos": -1000, "estornadaEm": "2026-12-15" },
+        { "id": "cobrada", "cartao": "azul", "data": "2026-12-12", "valorCentavos": -600, "estornadaEm": "2026-12-22" },
+        { "id": "seguinte", "cartao": "azul", "data": "2026-12-21", "valorCentavos": -1000 },
+        { "id": "maior", "cartao": "verde", "data": "2026-12-10", "valorCentavos": -900, "estornadaEm": "2026-12-29" },
+        { "id": "menor", "cartao": "verde", "data": "2026-12-30", "valorCentavos": -200 }
+      ],
+      "esperado": {
+        "limite": [["azul", 5000, 1000, 4000], ["verde", 5000, 900, 4100]]
+      }
     }
   ]
 }

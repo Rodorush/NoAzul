@@ -100,6 +100,7 @@ data class Conta(
  * @property banco o emissor do cartão, ou `null` quando não foi dito.
  * @property finais os 4 últimos dígitos de cada cartão da mesma fatura, como o físico e o virtual. O
  * aviso do push que traz o final cai no cartão do mesmo banco que tem esse final.
+ * @property limiteCentavos o limite de crédito dado pelo banco, maior que zero, ou `null` quando não foi dito.
  */
 data class Cartao(
     override val id: String,
@@ -111,6 +112,7 @@ data class Cartao(
     override val arquivada: Boolean = false,
     val banco: Banco? = null,
     val finais: List<String> = emptyList(),
+    val limiteCentavos: Long? = null,
 ) : Cadastro
 
 /**

@@ -178,7 +178,7 @@ describe('as opções', () => {
   });
 
   test('o cartão é ativo, ou o que a compra já tem', () => {
-    const doBanco = { titular: 'p1', banco: null, finais: [], contaDebito: 'banco', diaFechamento: 20, diaVencimento: 28 };
+    const doBanco = { titular: 'p1', banco: null, finais: [], limiteCentavos: null, contaDebito: 'banco', diaFechamento: 20, diaVencimento: 28 };
     const cartao = (id: string, arquivada: boolean) => ({ id, nome: id, ...doBanco, arquivada });
     const cartoes = [cartao('azul', false), cartao('velho', true)];
     expect(nomes(opcoesDeCartao(cartoes, null))).toEqual(['azul']);

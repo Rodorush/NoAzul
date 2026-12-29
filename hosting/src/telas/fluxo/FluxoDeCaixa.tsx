@@ -5,7 +5,7 @@ import { baixas as baixasDe } from '../../regras/baixa.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
 import { conferenciaDe } from '../../regras/conferencia.ts';
 import { type Dia, hojeNoAparelho, mesDe } from '../../regras/dias.ts';
-import { porPagar } from '../../regras/faturas.ts';
+import { porPagar, usoDoLimite, vizinhas } from '../../regras/faturas.ts';
 import { fluxoDoMes, saldoNoFim } from '../../regras/fluxoDoMes.ts';
 import { lugaresConhecidos } from '../../regras/lugaresConhecidos.ts';
 import type { Casa, Categoria, Conta, Lancamento } from '../../regras/modelos.ts';
@@ -56,7 +56,7 @@ type Props = { casa: Casa; pendentes: readonly Pendente[]; gravacao: Gravacao; a
 export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props) {
   const hoje = useHoje();
   const { mes, mudarMes, escolhida, escolher } = vista;
-  const { pilha, abrir, fechar } = usePaineis<PainelAberto>();
+  const { pilha, abrir, trocar, fechar } = usePaineis<PainelAberto>();
   // O que tem um pedido a caminho do servidor, fora dos formulários: o ✓, o valor confirmado, a baixa, a categoria aceita e os botões da caixa de entrada.
   const [gravando, setGravando] = useState<ReadonlySet<string>>(new Set());
 
@@ -303,9 +303,13 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
         return (
           fatura && (
             <PainelDaFatura
-              key={fatura.id}
+              // A mesma para todas: a seta troca a fatura no painel aberto, sem o fechar.
+              key="fatura"
               {...comuns}
               fatura={fatura}
+              vizinhas={vizinhas(faturas, fatura)}
+              uso={usoDoLimite(fatura.cartao, faturas)}
+              aoTrocar={({ id }) => trocar(i, { tipo: 'fatura', id })}
               sugestao={sugestao}
               gravando={gravando}
               aoAceitar={aceitar}

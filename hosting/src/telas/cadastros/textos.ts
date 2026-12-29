@@ -103,13 +103,14 @@ function textoDaConta(conta: Conta, { pessoas, contas }: Cadastros, saldo: numbe
 }
 
 function textoDoCartao(cartao: Cartao, { pessoas, contas }: Cadastros): string {
-  const { banco, finais } = cartao;
+  const { banco, finais, limiteCentavos } = cartao;
   return juntas([
     banco && NOME_DO_BANCO[banco],
     nomeEm(pessoas, cartao.titular),
     `fecha dia ${cartao.diaFechamento}, vence dia ${cartao.diaVencimento}`,
     `débito em ${nomeEm(contas, cartao.contaDebito)}`,
     finais.length > 0 && `finais ${finais.join(', ')}`,
+    limiteCentavos !== null && `limite de ${reais(limiteCentavos)}`,
   ]);
 }
 

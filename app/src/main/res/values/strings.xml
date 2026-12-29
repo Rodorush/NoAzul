@@ -71,6 +71,7 @@
     <string name="cadastros_conta_cheque_especial">cheque especial de %1$s</string>
     <string name="cadastros_cartao_detalhe">%1$s · fecha dia %2$d, vence dia %3$d · débito em %4$s</string>
     <string name="cadastros_cartao_finais">finais %1$s</string>
+    <string name="cadastros_cartao_limite">limite de %1$s</string>
     <string name="cadastros_categoria_primeiro_nivel">Categoria</string>
     <string name="cadastros_categoria_sub">Subcategoria de %1$s</string>
     <string name="cadastros_desconhecido">(não encontrado)</string>
@@ -93,6 +94,8 @@
     <string name="cadastros_cashback_dica">O cashback que o banco avisa entra nesta subconta, e não na conta corrente.</string>
     <string name="cadastros_cheque_especial">Cheque especial (opcional)</string>
     <string name="cadastros_cheque_especial_dica">Até quanto o banco cobre a conta negativa. É crédito, e não entra no saldo.</string>
+    <string name="cadastros_limite">Limite do cartão (opcional)</string>
+    <string name="cadastros_limite_dica">O limite total que o banco dá. A fatura diz quanto dele já foi usado e quanto resta.</string>
     <string name="cadastros_saldo">Saldo pelo app: %1$s</string>
     <string name="cadastros_conferir_saldo">Conferir saldo</string>
     <string name="cadastros_fluxo_de_caixa">Fluxo de caixa</string>
@@ -130,6 +133,7 @@
     <string name="cadastros_erro_subconta">A subconta é um investimento dentro de uma conta corrente.</string>
     <string name="cadastros_erro_cashback">Outra subconta desta conta já recebe o cashback.</string>
     <string name="cadastros_erro_cheque_especial">O cheque especial é maior que zero e só da conta corrente.</string>
+    <string name="cadastros_erro_limite_do_cartao">O limite do cartão é maior que zero.</string>
     <string name="cadastros_erro_limite">Um valor maior que zero, como 1.234,56. Vazio é sem limite.</string>
     <string name="cadastros_erro_tipo">O tipo da conta não muda depois de criada.</string>
     <string name="cadastros_erro_nivel">A categoria não muda de nível depois de criada.</string>
@@ -253,6 +257,10 @@
     <string name="fluxo_fatura_projetada">projetada, com %1$s em compras</string>
     <string name="fluxo_fatura_projetada_sem_compras">projetada, ainda sem compras</string>
 
+    <string name="faturas_anterior">Fatura anterior</string>
+    <string name="faturas_proxima">Próxima fatura</string>
+    <string name="faturas_por_salvar">Salve ou cancele a mudança para ir a outra fatura.</string>
+    <string name="faturas_limite">Limite de %1$s · usado %2$s · disponível %3$s</string>
     <string name="faturas_datas">%1$s · vence em %2$s · debitada em %3$s</string>
     <string name="faturas_valor_dica">A soma das compras. Troque pelo valor do banco quando ele for diferente.</string>
     <plurals name="faturas_projetada">

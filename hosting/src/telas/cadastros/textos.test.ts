@@ -22,6 +22,7 @@ const cartao = (id: string, resto: Partial<Cartao> = {}): Cartao => ({
   titular: 'ana',
   banco: null,
   finais: [],
+  limiteCentavos: null,
   contaDebito: 'c1',
   diaFechamento: 3,
   diaVencimento: 10,

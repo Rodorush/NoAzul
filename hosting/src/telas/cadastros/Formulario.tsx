@@ -262,6 +262,12 @@ function CamposDoCartao({ campos, casa, aoAbrir, naCasa, mudar }: PropsDaParte &
         }
         aoMudar={(finais) => mudar({ finais })}
       />
+      <CampoDoLimite
+        rotulo="Limite do cartão (opcional)"
+        valor={campos.limite}
+        dica="O limite total que o banco dá. A fatura diz quanto dele já foi usado e quanto resta."
+        aoMudar={(limite) => mudar({ limite })}
+      />
     </>
   );
 }

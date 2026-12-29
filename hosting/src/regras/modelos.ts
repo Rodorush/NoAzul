@@ -43,6 +43,7 @@ export type Conta = {
  * @property titular id da pessoa dona dele.
  * @property banco o emissor, ou `null` quando não foi dito.
  * @property finais os 4 últimos dígitos de cada cartão da mesma fatura, como o físico e o virtual.
+ * @property limiteCentavos o limite de crédito dado pelo banco, maior que zero, ou `null` quando não foi dito.
  */
 export type Cartao = {
   id: string;
@@ -54,6 +55,7 @@ export type Cartao = {
   diaFechamento: number;
   diaVencimento: number;
   arquivada: boolean;
+  limiteCentavos: number | null;
 };
 
 /** De onde o lançamento ou a compra veio: do casal, da planilha de referência ou do aviso do banco. */

@@ -177,6 +177,20 @@
       }
     },
     {
+      "nome": "o limite do cartão é opcional e maior que zero",
+      "cartao": { "id": "novo", "nome": "Novo", "titular": "ana", "contaDebito": "corrente", "diaFechamento": 3, "diaVencimento": 10, "limiteCentavos": 500000 },
+      "esperado": {
+        "validarCartao": [
+          { "com": {} },
+          { "com": { "limiteCentavos": null } },
+          { "com": { "limiteCentavos": 1 } },
+          { "com": { "limiteCentavos": 0 }, "erro": "limiteInvalido" },
+          { "com": { "limiteCentavos": -1 }, "erro": "limiteInvalido" },
+          { "com": { "limiteCentavos": 0, "diaVencimento": 0 }, "erro": "diaInvalido" }
+        ]
+      }
+    },
+    {
       "nome": "o cartão tem até 10 finais de 4 dígitos, e o final não se repete em dois cartões ativos do mesmo banco",
       "cartao": { "id": "novo", "nome": "Novo", "titular": "ana", "contaDebito": "corrente", "diaFechamento": 3, "diaVencimento": 10, "banco": "nubank" },
       "esperado": {

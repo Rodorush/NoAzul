@@ -619,6 +619,16 @@ small {
   text-align: center;
 }
 
+/* No painel da fatura, as setas ficam nas pontas, no mesmo lugar em todo mês. */
+.mes.daFatura {
+  justify-content: space-between;
+}
+
+.mes.daFatura h3 {
+  margin: 0;
+  text-align: center;
+}
+
 .tela .seta {
   width: 48px;
   height: 48px;

@@ -720,6 +720,16 @@ describe('cartões', () => {
     await assertFails(gravar('ana', `${CASA}/cards/k8`, cartao({ final: '0001' })));
   });
 
+  test('o limite do cartão é um inteiro maior que zero, e se põe e se tira depois', async () => {
+    await assertSucceeds(gravar('ana', `${CASA}/cards/k1`, cartao({ limiteCentavos: 500000 })));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/cards/cartao1`), { limiteCentavos: 1 }));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${CASA}/cards/cartao1`), { limiteCentavos: deleteField() }));
+    for (const limiteCentavos of [0, -1, 1500.5, '500000', true, null]) {
+      await assertFails(gravar('ana', `${CASA}/cards/k2`, cartao({ limiteCentavos })));
+    }
+    await assertFails(updateDoc(doc(db('caio'), `${CASA}/cards/cartao1`), { limiteCentavos: 1 }));
+  });
+
   test('o titular do cartão tem de ser pessoa da casa', async () => {
     await assertFails(gravar('ana', `${CASA}/cards/k1`, cartao({ titular: 'p-caio' })));
   });

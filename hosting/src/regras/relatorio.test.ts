@@ -66,6 +66,7 @@ const azul: Cartao = {
   titular: 'p1',
   banco: null,
   finais: [],
+  limiteCentavos: null,
   contaDebito: 'corrente',
   diaFechamento: 20,
   diaVencimento: 28,

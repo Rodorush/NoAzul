@@ -94,6 +94,19 @@ data class Fatura(
     fun aberta(hoje: LocalDate): Boolean = hoje.isBefore(fechamento)
 }
 
+/** A fatura que vence antes e a que vence depois de uma, no mesmo cartão, ou `null` na ponta. */
+data class FaturasVizinhas(val anterior: Fatura?, val seguinte: Fatura?)
+
+/**
+ * O limite de um cartão e quanto dele as faturas por pagar já usam.
+ *
+ * @property usadoCentavos positivo, ou zero sem nada por pagar.
+ */
+data class UsoDoLimite(val limiteCentavos: Long, val usadoCentavos: Long) {
+    /** Quanto ainda se pode gastar no cartão, negativo quando o usado passa do limite. */
+    val disponivelCentavos: Long get() = limiteCentavos - usadoCentavos
+}
+
 /**
  * As faturas dos cartões, que nascem das compras. A compra cai na fatura que fecha depois dela, e a do
  * dia do fechamento já vai para a seguinte. A fatura vence no dia do cartão, ou no dia útil seguinte, e
@@ -192,6 +205,26 @@ object Faturas {
             it.lancamento.status == StatusLancamento.PREVISTO && temCompra &&
                 it.mes <= mesDaCompra(it.cartao, hoje) && SaldoProjetado.mexeNoFluxo(it.lancamento, caixa)
         }
+    }
+
+    /** As vizinhas da [fatura] entre as [faturas] do cartão dela. O mês sem fatura se pula. */
+    fun vizinhas(faturas: List<Fatura>, fatura: Fatura): FaturasVizinhas {
+        val doCartao = faturas.filter { it.cartao.id == fatura.cartao.id }
+        return FaturasVizinhas(
+            anterior = doCartao.filter { it.mes < fatura.mes }.maxByOrNull { it.mes },
+            seguinte = doCartao.filter { it.mes > fatura.mes }.minByOrNull { it.mes },
+        )
+    }
+
+    /**
+     * Quanto do limite do [cartao] já está usado, ou `null` se ele não tem limite. Conta o valor de toda fatura dele
+     * que ainda não foi paga, com as parcelas dos meses seguintes. A estimativa da projeção fica de fora, porque
+     * ainda não foi gasta.
+     */
+    fun usoDoLimite(cartao: Cartao, faturas: List<Fatura>): UsoDoLimite? {
+        val limite = cartao.limiteCentavos ?: return null
+        val porPagar = faturas.filter { it.cartao.id == cartao.id && it.lancamento.status == StatusLancamento.PREVISTO }
+        return UsoDoLimite(limite, -porPagar.sumOf { it.lancamento.valorCentavos })
     }
 
     /** A fatura do [cartao] que vence no [mes], com os [itens] em ordem de data. */

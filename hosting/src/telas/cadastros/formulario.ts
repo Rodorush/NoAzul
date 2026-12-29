@@ -26,6 +26,7 @@ export type Parte = Cadastro['parte'];
  * @property contaMae a conta corrente de cima, na subconta.
  * @property recebeCashback a marca da subconta. Sem a [contaMae], ela não vale.
  * @property chequeEspecial o valor digitado, só da conta corrente.
+ * @property limite o do cartão, como foi digitado.
  */
 export type Campos = {
   nome: string;
@@ -42,6 +43,7 @@ export type Campos = {
   contaMae: string;
   recebeCashback: boolean;
   chequeEspecial: string;
+  limite: string;
 };
 
 const VAZIOS: Campos = {
@@ -59,6 +61,7 @@ const VAZIOS: Campos = {
   contaMae: '',
   recebeCashback: false,
   chequeEspecial: '',
+  limite: '',
 };
 
 /** Os campos de um cadastro novo. O titular e a conta de débito já vêm escolhidos quando só há um. */
@@ -93,6 +96,7 @@ export function camposDe({ parte, valor: v }: Cadastro): Campos {
         diaVencimento: String(v.diaVencimento),
         banco: v.banco ?? '',
         finais: v.finais.join(', '),
+        limite: limiteParaEditar(v.limiteCentavos),
       };
     case 'categorias':
       return { ...VAZIOS, nome: v.nome, mae: v.mae ?? '' };
@@ -114,7 +118,7 @@ export function bancoDos({ banco, contaDebito }: Campos, { contas }: Cadastros):
   return banco ?? contas.find((c) => c.id === contaDebito)?.banco ?? '';
 }
 
-/** O limite gravado como ele fica no campo, vazio sem nenhum. */
+/** O limite do cartão ou o cheque especial como ele fica no campo, vazio sem nenhum. */
 function limiteParaEditar(centavos: number | null): string {
   return centavos === null ? '' : paraEditar(centavos);
 }
@@ -149,7 +153,8 @@ export function podeSalvar(parte: Parte, campos: Campos): boolean {
         campos.contaDebito !== '' &&
         diaDigitado(campos.diaFechamento) !== null &&
         diaDigitado(campos.diaVencimento) !== null &&
-        finaisDigitados(campos.finais) !== null
+        finaisDigitados(campos.finais) !== null &&
+        limiteValido(campos.limite)
       );
     case 'categorias':
       return true;
@@ -184,7 +189,8 @@ export function cadastroDe(parte: Parte, campos: Campos, id: string, gravado: Ca
         diaFechamento: diaDigitado(campos.diaFechamento) ?? 0,
         diaVencimento: diaDigitado(campos.diaVencimento) ?? 0,
       };
-      return { parte, valor: { ...comuns, titular, contaDebito, ...dias, banco, finais: finaisDigitados(campos.finais) ?? [] } };
+      const finais = finaisDigitados(campos.finais) ?? [];
+      return { parte, valor: { ...comuns, titular, contaDebito, ...dias, banco, finais, limiteCentavos: limiteDigitado(campos.limite) } };
     }
     case 'categorias':
       return { parte, valor: { ...comuns, mae: campos.mae || null } };

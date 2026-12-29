@@ -56,6 +56,7 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
             arquivada = d.arquivada(),
             banco = Banco.de(d.getString("banco")),
             finais = d.getString("finais")?.split(',')?.filter(String::isNotEmpty).orEmpty(),
+            limiteCentavos = d.getLong("limiteCentavos"),
         )
     }
 
@@ -66,8 +67,7 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
     override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit): String {
         val (colecao, dados) = when (cadastro) {
             // Sem o uid: só o admin o grava, e o merge mantém o que já está lá.
-            // O nome completo, o banco, a mãe, o cashback e o cheque especial da conta e os finais vazios saem do documento, e não
-            // ficam como texto vazio, que a regra recusa.
+            // O opcional vazio sai do documento, e não fica como texto vazio, que a regra recusa.
             is Pessoa -> PESSOAS to mapOf(
                 "nome" to cadastro.nome,
                 "arquivada" to cadastro.arquivada,
@@ -93,6 +93,7 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
                 "arquivada" to cadastro.arquivada,
                 "banco" to (cadastro.banco?.valor ?: FieldValue.delete()),
                 "finais" to (cadastro.finais.takeIf { it.isNotEmpty() }?.joinToString(",") ?: FieldValue.delete()),
+                "limiteCentavos" to (cadastro.limiteCentavos ?: FieldValue.delete()),
             )
             is Categoria -> CATEGORIAS to buildMap {
                 put("nome", cadastro.nome)

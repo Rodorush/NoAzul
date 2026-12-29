@@ -27,7 +27,7 @@ import { type Dia, fimDoMes, type Mes } from './dias.ts';
 import { enesimoUtil, feriados, proximoUtil } from './diasUteis.ts';
 import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSinal } from './dinheiro.ts';
 import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
-import { aberta, type Fatura, faturasDe, porPagar } from './faturas.ts';
+import { aberta, type Fatura, faturasDe, porPagar, usoDoLimite, vizinhas } from './faturas.ts';
 import { type Fechamento, type FechamentoDoMes, fechamentoDoMes } from './fechamentoDoMes.ts';
 import { desde, fluxoDoMes, type LinhaDoFluxo, saldoNoFim } from './fluxoDoMes.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
@@ -91,6 +91,7 @@ const cartaoDe = (c: Json) =>
     banco: null,
     finais: [],
     arquivada: false,
+    limiteCentavos: null,
   });
 
 const categoriaDe = (c: Json) => lido<Categoria>(c, ['id'], { nome: c.id, mae: null, arquivada: false });
@@ -187,6 +188,18 @@ function resultado(caso: Json, esperado: Json): Json {
     faturas: () => semProjecao.map(fatura),
     porPagar: () =>
       porPagar(comHoje().faturas, casa.contas, comHoje().hoje).map(({ id, lancamento: l }) => [id, l.data, l.valorCentavos]),
+    vizinhas: () => {
+      const faturas = noDia?.faturas ?? semProjecao;
+      return faturas.map((f) => {
+        const { anterior, seguinte } = vizinhas(faturas, f);
+        return [f.id, anterior?.id ?? null, seguinte?.id ?? null];
+      });
+    },
+    limite: () =>
+      casa.cartoes.flatMap((c) => {
+        const uso = usoDoLimite(c, noDia?.faturas ?? semProjecao);
+        return uso === null ? [] : [[c.id, uso.limiteCentavos, uso.usadoCentavos, uso.disponivelCentavos]];
+      }),
     projecao: () => comHoje().faturas.map((f) => projetada(f, comHoje().hoje)),
     saldo: (perguntas: PerguntaDeSaldo[]) => perguntas.map((p) => saldo(movimento, p)),
     fluxo: (perguntas: { mes: Mes; conta?: string }[]) => perguntas.map((p) => fluxo(movimento, p.mes, p.conta ?? null)),

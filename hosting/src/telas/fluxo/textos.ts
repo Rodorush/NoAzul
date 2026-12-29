@@ -1,6 +1,6 @@
 import { chequeEspecialDe, type Conferencia, disponivel } from '../../regras/conferencia.ts';
 import type { Dia } from '../../regras/dias.ts';
-import { aberta, type Fatura, type ItemDaFatura } from '../../regras/faturas.ts';
+import { aberta, type Fatura, type ItemDaFatura, type UsoDoLimite } from '../../regras/faturas.ts';
 import type { Coluna, LinhaDeConferencia, LinhaDeLancamento } from '../../regras/fluxoDoMes.ts';
 import { avisoNoVermelho, foraDoChequeEspecial, type MenorSaldo } from '../../regras/menorSaldo.ts';
 import type { Lancamento } from '../../regras/modelos.ts';
@@ -130,6 +130,11 @@ export function textoDasDatas(fatura: Fatura, nomes: Nomes, hoje: Dia): string {
     `vence em ${diaMesEAno(fatura.vencimento)}`,
     `debitada em ${nomes.conta(fatura.lancamento.conta)}`,
   ].join(' · ');
+}
+
+/** O limite do cartão, quanto dele está usado e quanto resta. */
+export function textoDoLimite({ limiteCentavos, usadoCentavos, disponivelCentavos }: UsoDoLimite): string {
+  return `Limite de ${reais(limiteCentavos)} · usado ${reais(usadoCentavos)} · disponível ${reais(disponivelCentavos)}`;
 }
 
 /** O que a fatura já tem de compras e de onde o valor dela vem. */

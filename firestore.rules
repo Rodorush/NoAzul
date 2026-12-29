@@ -81,7 +81,8 @@ service cloud.firestore {
       return !('banco' in d) || (d.banco is string && d.banco.matches('[a-z]{1,20}'));
     }
 
-    // O crédito que o banco dá, no cheque especial da conta. Sem ele, o campo não existe.
+    // O crédito que o banco dá, no cheque especial da conta e no limite do
+    // cartão. Sem ele, o campo não existe.
     function limiteValido(centavos) {
       return centavos is int && centavos > 0;
     }
@@ -116,10 +117,11 @@ service cloud.firestore {
     function cartaoValido(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['nome', 'titular', 'contaDebito', 'diaFechamento', 'diaVencimento', 'arquivada'])
-        && d.keys().hasOnly(['nome', 'titular', 'contaDebito', 'diaFechamento', 'diaVencimento', 'arquivada', 'banco', 'finais'])
+        && d.keys().hasOnly(['nome', 'titular', 'contaDebito', 'diaFechamento', 'diaVencimento', 'arquivada', 'banco', 'finais', 'limiteCentavos'])
         && cadastroValido(d)
         && bancoValido(d)
         && (!('finais' in d) || (d.finais is string && d.finais.matches('[0-9]{4}(,[0-9]{4}){0,9}')))
+        && (!('limiteCentavos' in d) || limiteValido(d.limiteCentavos))
         && pessoaDaCasa(hid, d.titular)
         && diaDoMes(d.diaFechamento)
         && diaDoMes(d.diaVencimento)

@@ -391,8 +391,11 @@ fun LancamentosScreen(
         pronto.faturas.firstOrNull { it.id == idFatura }?.let {
             DialogoFatura(
                 fatura = it,
+                vizinhas = Faturas.vizinhas(pronto.faturas, it),
+                uso = Faturas.usoDoLimite(it.cartao, pronto.faturas),
                 cadastros = pronto.cadastros,
                 hoje = hoje,
+                onTrocar = { outra -> faturaAberta = outra.id },
                 onSalvar = onSalvarFatura,
                 onVoltarAsCompras = onVoltarAsCompras,
                 onAbrirCompra = { compra -> compraAberta = compra },
@@ -527,7 +530,12 @@ private fun FaixaConferencia(conferencia: Conferencia, escolhida: String?, onCon
             .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        // A folga é para as três linhas da conta com cheque especial não encostarem nos cartões.
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(vertical = 8.dp),
+        ) {
             if (dia == null) {
                 Text(
                     stringResource(if (conta != null) R.string.conferencia_nenhuma_na_conta else R.string.conferencia_nenhuma),

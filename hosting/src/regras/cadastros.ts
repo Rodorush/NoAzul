@@ -58,6 +58,7 @@ export type Cadastros = Pick<Casa, Cadastro['parte']>;
  *   recebe o cashback sem ser subconta.
  * - `cashbackRepetido`: outra subconta ativa da mesma mãe já recebe o cashback, e o aviso não saberia em qual cair.
  * - `chequeEspecialInvalido`: o cheque especial não é maior que zero, ou a conta não é corrente.
+ * - `limiteInvalido`: o limite do cartão não é maior que zero.
  */
 export type ErroDoCadastro =
   | 'nomeVazio'
@@ -73,6 +74,7 @@ export type ErroDoCadastro =
   | 'subcontaInvalida'
   | 'cashbackRepetido'
   | 'chequeEspecialInvalido'
+  | 'limiteInvalido'
   | 'tipoImutavel'
   | 'nivelImutavel';
 
@@ -169,7 +171,8 @@ function erroDoCartao(cartao: Cartao, base: Cadastros): ErroDoCadastro | null {
   if (finais.length > FINAIS_MAX || !finais.every(ehFinal) || new Set(finais).size !== finais.length) return 'finaisInvalidos';
   const repete = (outro: Cartao) =>
     outro.id !== cartao.id && !outro.arquivada && outro.banco === cartao.banco && outro.finais.some((final) => finais.includes(final));
-  return !cartao.arquivada && base.cartoes.some(repete) ? 'finalRepetido' : null;
+  if (!cartao.arquivada && base.cartoes.some(repete)) return 'finalRepetido';
+  return cartao.limiteCentavos !== null && cartao.limiteCentavos <= 0 ? 'limiteInvalido' : null;
 }
 
 function erroDaCategoria(categoria: Categoria, base: Cadastros): ErroDoCadastro | null {

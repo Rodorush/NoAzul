@@ -120,13 +120,13 @@ test.describe('criar', () => {
     expect(poupanca.campos).toEqual({ nome: 'Poupança', tipo: 'caixa', titular: daniEm, banco: 'itau', fluxoDeCaixa: true, arquivada: false });
 
     await abrir(page, 'Cartões');
-    await preencher(page, { Nome: 'Verde', Titular: 'Ana', 'Débito da fatura': 'Poupança', 'Dia do fechamento': '3', 'Dia do vencimento': '10', 'Finais do cartão': '1111, 2222 1111' });
+    await preencher(page, { Nome: 'Verde', Titular: 'Ana', 'Débito da fatura': 'Poupança', 'Dia do fechamento': '3', 'Dia do vencimento': '10', 'Finais do cartão': '1111, 2222 1111', 'Limite do cartão (opcional)': '5.000,00' });
     // O banco é o da conta de débito até ser tocado.
     await expect(painel(page).getByLabel('Banco')).toHaveValue('itau');
     await clicarEFechar(page, 'Salvar');
-    await expect(item(page, 'Verde')).toContainText('Itaú · Ana · fecha dia 3, vence dia 10 · débito em Poupança · finais 1111, 2222');
+    await expect(item(page, 'Verde')).toContainText(`Itaú · Ana · fecha dia 3, vence dia 10 · débito em Poupança · finais 1111, 2222 · limite de ${reais(500000)}`);
     expect((await oNovo('cards')).campos).toEqual({
-      nome: 'Verde', titular: 'ana', contaDebito: poupanca.id, diaFechamento: 3, diaVencimento: 10, banco: 'itau', finais: '1111,2222', arquivada: false,
+      nome: 'Verde', titular: 'ana', contaDebito: poupanca.id, diaFechamento: 3, diaVencimento: 10, banco: 'itau', finais: '1111,2222', limiteCentavos: 500000, arquivada: false,
     });
 
     await abrir(page, 'Categorias');
@@ -465,6 +465,7 @@ test.describe('a recusa diz o motivo, e nada é enviado', () => {
       ['Dia do fechamento', '0', '20', 'O dia vai de 1 a 31.'],
       ['Dia do vencimento', '32', '28', 'O dia vai de 1 a 31.'],
       ['Finais do cartão', '0001, 56', '0001', 'Cada final tem 4 dígitos, separados por vírgula.'],
+      ['Limite do cartão (opcional)', '0', '', 'Um valor maior que zero, como 1.234,56. Vazio é sem limite.'],
     ]) {
       await preencher(page, { [campo]: valor });
       await expect(painel(page)).toContainText(motivo);

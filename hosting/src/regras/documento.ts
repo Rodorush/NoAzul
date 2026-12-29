@@ -39,8 +39,8 @@ export function camposDoCadastro({ parte, valor: v }: Cadastro): Record<string, 
       return { nome, tipo, titular, fluxoDeCaixa, banco, mae, recebeCashback: v.recebeCashback || null, chequeEspecialCentavos };
     }
     case 'cartoes': {
-      const { nome, titular, contaDebito, diaFechamento, diaVencimento, banco, finais } = v;
-      return { nome, titular, contaDebito, diaFechamento, diaVencimento, banco, finais: finais.join(',') || null };
+      const { nome, titular, contaDebito, diaFechamento, diaVencimento, banco, finais, limiteCentavos } = v;
+      return { nome, titular, contaDebito, diaFechamento, diaVencimento, banco, finais: finais.join(',') || null, limiteCentavos };
     }
     case 'categorias':
       return { nome: v.nome, mae: v.mae };
