@@ -408,14 +408,14 @@
     <string name="relatorios_receitas">Receitas</string>
     <string name="relatorios_despesas">Despesas</string>
     <string name="relatorios_resultado">Resultado</string>
-    <!-- Embaixo do valor projetado, só quando os dois são diferentes. -->
-    <string name="relatorios_valor_real">real %1$s</string>
+    <!-- Embaixo do valor real, só quando os dois são diferentes. -->
+    <string name="relatorios_valor_projetado">projetado %1$s</string>
     <string name="relatorios_media">média %1$s</string>
     <string name="relatorios_sem_media">Sem média ainda: ela precisa de um mês inteiro antes deste, e o primeiro mês da casa não conta.</string>
     <string name="relatorios_media_de_um_mes">A média é de 1 mês: %1$s.</string>
     <!-- Com 2 a 6 meses, do primeiro ao último. -->
     <string name="relatorios_media_de_meses">A média é de %1$d meses: de %2$s a %3$s.</string>
-    <string name="relatorios_previsto_na_soma">O previsto está na soma, com a estimativa das faturas abertas.</string>
+    <string name="relatorios_previsto_na_soma">O projetado e os valores por categoria somam também o que ainda pode mudar, com a estimativa das faturas abertas.</string>
     <string name="relatorios_mes_da_compra">A compra no cartão conta no mês em que a fatura dela é paga.</string>
     <string name="relatorios_despesas_por_categoria">Despesas por categoria</string>
     <string name="relatorios_receitas_por_categoria">Receitas por categoria</string>

@@ -4,7 +4,7 @@ import { type ItemDaFatura, montarFatura } from '../../regras/faturas.ts';
 import type { Cartao, Categoria, Compra, Lancamento } from '../../regras/modelos.ts';
 import type { ItemDoRelatorio, Relatorio } from '../../regras/relatorio.ts';
 import type { Nomes } from '../comum/opcoes.ts';
-import { itemNaTela, linhasDoFechamento, nomeDaParte, nomeDoGrupo, notasDoFechamento, textoDaMedia, textoMedia, textoReal } from './textos.ts';
+import { itemNaTela, linhasDoFechamento, nomeDaParte, nomeDoGrupo, notasDoFechamento, textoDaMedia, textoMedia, textoProjetado } from './textos.ts';
 
 const HOJE = '2027-03-10';
 
@@ -123,7 +123,7 @@ test('o nome da linha e o da subcategoria', () => {
 test('de que meses é a média, em que mês conta a compra, e o que há do previsto no mês que não acabou', () => {
   const texto = (mes: string, mesesDaMedia: string[]) => textoDaMedia({ mes, mesesDaMedia } as Relatorio, HOJE);
   const daCompra = ' A compra no cartão conta no mês em que a fatura dela é paga.';
-  const ressalva = `${daCompra} O previsto está na soma, com a estimativa das faturas abertas.`;
+  const ressalva = `${daCompra} O projetado e os valores por categoria somam também o que ainda pode mudar, com a estimativa das faturas abertas.`;
   expect(texto('2027-02', ['2027-01'])).toBe(`A média é de 1 mês: janeiro de 2027.${daCompra}`);
   expect(texto('2027-03', ['2027-02', '2027-01', '2026-12'])).toBe(
     `A média é de 3 meses: de dezembro de 2026 a fevereiro de 2027.${ressalva}`,
@@ -133,11 +133,11 @@ test('de que meses é a média, em que mês conta a compra, e o que há do previ
   );
 });
 
-test('a média só aparece quando há, e o real, quando não é o projetado', () => {
+test('a média só aparece quando há, e o projetado, quando não é o real', () => {
   expect([textoMedia(null), textoMedia(0), textoMedia(9000)].map(comum)).toEqual([null, 'média R$ 0,00', 'média R$ 90,00']);
-  const real = (valorCentavos: number, podeMudarCentavos: number) =>
-    comum(textoReal({ valorCentavos, podeMudarCentavos, porMes: [valorCentavos], mediaCentavos: null }));
-  expect([real(9000, 0), real(9000, 9000), real(9000, -1000)]).toEqual([null, 'real R$ 0,00', 'real R$ 100,00']);
+  const projetado = (valorCentavos: number, podeMudarCentavos: number) =>
+    comum(textoProjetado({ valorCentavos, podeMudarCentavos, porMes: [valorCentavos], mediaCentavos: null }));
+  expect([projetado(9000, 0), projetado(9000, 9000), projetado(0, -1000)]).toEqual([null, 'projetado R$ 90,00', 'projetado R$ 0,00']);
 });
 
 describe('o quadro do fechamento', () => {

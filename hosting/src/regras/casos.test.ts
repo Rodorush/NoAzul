@@ -28,7 +28,7 @@ import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVO
 import { podeMudar } from './previsto.ts';
 import { realizado } from './realizar.ts';
 import { aGerar, aoSalvar, dataEm, ocorrencia, validarRecorrencia } from './recorrencias.ts';
-import { type Bloco, type ItemDoRelatorio, relatorioDoMes, type Soma } from './relatorio.ts';
+import { type Bloco, type ItemDoRelatorio, realDe, relatorioDoMes, type Soma } from './relatorio.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
 import { lugarDe, nomeDoLugar, sugerida, sugestaoDe } from './sugestaoDeCategoria.ts';
 import { deEPara, transferencia } from './transferencia.ts';
@@ -298,15 +298,15 @@ const fechamento = (f: Fechamento) => Object.fromEntries(Object.entries(f).map((
 function relatorio(casa: Casa, noDia: CasaNoDia, hoje: Dia, pergunta: PerguntaDeRelatorio) {
   const r = relatorioDoMes(casa, noDia.faturas, pergunta.mes, hoje);
   expect(r.resultado.porMes, 'o resultado é o do fluxo de caixa').toEqual(r.meses.map((mes) => resultadoDoFluxo(noDia, mes).projetada));
-  expect(r.resultado.valorCentavos - r.resultado.podeMudarCentavos, 'o resultado real é o do fluxo').toBe(resultadoDoFluxo(noDia, r.mes).real);
+  expect(realDe(r.resultado), 'o resultado real é o do fluxo').toBe(resultadoDoFluxo(noDia, r.mes).real);
   const { receitas, despesas } = r;
   const f = fechamentoDoMes(noDia, r.mes);
   expect(f, 'a casa tem uma conferência do caixa todo antes de tudo').not.toBeNull();
   const totais = (lado?: Fechamento) => [lado?.receitasCentavos, lado?.despesasCentavos, lado?.semLancamentoCentavos, lado?.foraDoSaldoCentavos];
   expect(totais(f?.projetado), 'o fechamento tem os totais').toEqual([receitas.valorCentavos, despesas.valorCentavos, 0, 0]);
   expect(totais(f?.real), 'o fechamento real tem os totais reais').toEqual([
-    receitas.valorCentavos - receitas.podeMudarCentavos,
-    despesas.valorCentavos - despesas.podeMudarCentavos,
+    realDe(receitas),
+    realDe(despesas),
     0,
     0,
   ]);

@@ -107,7 +107,7 @@ export function textoDaMedia({ mes, mesesDaMedia }: Relatorio, hoje: Dia): strin
         ? `A média é de 1 mês: ${mesPorExtenso(ultimo)}.`
         : `A média é de ${mesesDaMedia.length} meses: de ${mesPorExtenso(primeiro)} a ${mesPorExtenso(ultimo)}.`;
   const comACompra = `${daMedia} A compra no cartão conta no mês em que a fatura dela é paga.`;
-  return mes < mesDe(hoje) ? comACompra : `${comACompra} O previsto está na soma, com a estimativa das faturas abertas.`;
+  return mes < mesDe(hoje) ? comACompra : `${comACompra} O projetado e os valores por categoria somam também o que ainda pode mudar, com a estimativa das faturas abertas.`;
 }
 
 /** "média R$ 90,00", ou `null` quando nenhum mês conta nela. */
@@ -115,9 +115,9 @@ export function textoMedia(centavos: number | null): string | null {
   return centavos === null ? null : `média ${reais(centavos)}`;
 }
 
-/** "real R$ 90,00", sem o que ainda pode mudar, ou `null` quando ele é o próprio valor projetado. */
-export function textoReal({ valorCentavos, podeMudarCentavos }: Soma): string | null {
-  return podeMudarCentavos === 0 ? null : `real ${reais(valorCentavos - podeMudarCentavos)}`;
+/** "projetado R$ 90,00", com o que ainda pode mudar, ou `null` quando ele é o próprio valor real. */
+export function textoProjetado({ valorCentavos, podeMudarCentavos }: Soma): string | null {
+  return podeMudarCentavos === 0 ? null : `projetado ${reais(valorCentavos)}`;
 }
 
 /**

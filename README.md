@@ -221,7 +221,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - O real parte da última conferência e soma o que aconteceu e o previsto de valor confirmado, com a fatura que tem o valor do banco.
   - O projetado soma também o que ainda pode mudar: o previsto sem a marca, a fatura sem o valor do banco e a estimativa dela. É o saldo final do fluxo de caixa.
   - O mês que acabou antes da primeira conferência não tem saldo, e a tela diz isso.
-- **As receitas, as despesas e o resultado** são os projetados. Quando há algo que pode mudar, a tela mostra ao lado o real, sem ele.
+- **As receitas, as despesas e o resultado** mostram o real em destaque. Quando há algo que pode mudar, o projetado vem embaixo. Os valores por categoria e o mês a mês são os projetados.
 - **O que conta, uma vez só** (`relatorio/Relatorio.kt` e, na página, `regras/relatorio.ts`):
   - A receita e a despesa, no mês da data. O previsto soma junto, também o atrasado.
   - A compra no cartão, na categoria dela, no mês em que a fatura é paga. A parcelada conta uma parcela em cada fatura, com o resto dos centavos na primeira. O crédito do estorno abate na fatura em que cai, e a compra riscada não conta. A compra entra no real quando a fatura tem o valor do banco.

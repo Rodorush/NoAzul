@@ -359,16 +359,17 @@ private fun LinhaDoFechamento(
     }
 }
 
+/** Um total do mês: o real em destaque e, quando algo ainda pode mudar, o projetado embaixo. */
 @Composable
 private fun LinhaDoTotal(qual: Total, soma: Soma, onAbrir: () -> Unit) {
-    val valor = soma.valorCentavos
+    val valor = soma.realCentavos
     // A despesa vem somada sem o sinal, e é ele que dá a cor.
     val cor = when (qual) {
         Total.RECEITAS -> corDoValor(valor)
         Total.DESPESAS -> corDoValor(-valor)
         Total.RESULTADO -> corDoSaldo(valor)
     }
-    val detalhe = listOfNotNull(textoReal(soma), textoMedia(soma.mediaCentavos))
+    val detalhe = listOfNotNull(textoProjetado(soma), textoMedia(soma.mediaCentavos))
     ListItem(
         headlineContent = { Text(stringResource(qual.nome)) },
         supportingContent = {
@@ -623,10 +624,10 @@ private fun detalheDoItem(item: ItemDoRelatorio, cadastros: Cadastros): String {
     ).joinToString(" · ")
 }
 
-/** "real R$ 90,00", sem o que ainda pode mudar, ou `null` quando ele é o próprio valor projetado. */
+/** "projetado R$ 90,00", com o que ainda pode mudar, ou `null` quando ele é o próprio valor real. */
 @Composable
-private fun textoReal(soma: Soma): String? =
-    if (soma.podeMudarCentavos == 0L) null else stringResource(R.string.relatorios_valor_real, Dinheiro.formatar(soma.realCentavos))
+private fun textoProjetado(soma: Soma): String? =
+    if (soma.podeMudarCentavos == 0L) null else stringResource(R.string.relatorios_valor_projetado, Dinheiro.formatar(soma.valorCentavos))
 
 /** "média R$ 90,00", ou `null` quando nenhum mês conta nela. */
 @Composable

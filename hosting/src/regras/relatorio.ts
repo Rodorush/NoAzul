@@ -37,6 +37,10 @@ export type ItemDoRelatorio = { mes: Mes; data: Dia; valorCentavos: number; prev
  */
 export type Soma = { valorCentavos: number; podeMudarCentavos: number; porMes: number[]; mediaCentavos: number | null };
 
+/** O que aconteceu mais o previsto de valor confirmado: a soma sem o que ainda pode mudar. */
+export const realDe = ({ valorCentavos, podeMudarCentavos }: Pick<Soma, 'valorCentavos' | 'podeMudarCentavos'>): number =>
+  valorCentavos - podeMudarCentavos;
+
 /** Os [itens] do mês à vista numa subcategoria ou, com a [categoria] `null`, direto na categoria do grupo. */
 export type Parte = Soma & { categoria: string | null; itens: ItemDoRelatorio[] };
 

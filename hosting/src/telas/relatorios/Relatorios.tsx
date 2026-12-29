@@ -4,7 +4,7 @@ import { useHoje } from '../../casa/useHoje.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
 import { type FechamentoDoMes, fechamentoDoMes } from '../../regras/fechamentoDoMes.ts';
 import type { Casa } from '../../regras/modelos.ts';
-import { type Bloco, relatorioDoMes, type Soma } from '../../regras/relatorio.ts';
+import { type Bloco, realDe, relatorioDoMes, type Soma } from '../../regras/relatorio.ts';
 import { sugestaoDe } from '../../regras/sugestaoDeCategoria.ts';
 import { type Avisos, BarraDeAviso } from '../comum/BarraDeAviso.tsx';
 import { nomesDe } from '../comum/opcoes.ts';
@@ -27,7 +27,7 @@ import {
   SEM_SALDO,
   textoDaMedia,
   textoMedia,
-  textoReal,
+  textoProjetado,
   TITULO,
 } from './textos.ts';
 
@@ -192,13 +192,15 @@ const COR: Record<keyof typeof TITULO, (centavos: number) => string | undefined>
   resultado: corDoSaldo,
 };
 
+/** Um total do mês: o real em destaque e, quando algo ainda pode mudar, o projetado embaixo. */
 function Total({ qual, soma, aoAbrir }: { qual: keyof typeof TITULO; soma: Soma; aoAbrir: () => void }) {
-  const detalhes = [textoReal(soma), textoMedia(soma.mediaCentavos)].filter((texto) => texto !== null);
+  const real = realDe(soma);
+  const detalhes = [textoProjetado(soma), textoMedia(soma.mediaCentavos)].filter((texto) => texto !== null);
   return (
     <button type="button" className="total" aria-haspopup="dialog" onClick={aoAbrir}>
       <span>{TITULO[qual]}</span>
       <small className="pergunta">{PERGUNTA[qual]}</small>
-      <strong className={COR[qual](soma.valorCentavos)}>{reais(soma.valorCentavos)}</strong>
+      <strong className={COR[qual](real)}>{reais(real)}</strong>
       {detalhes.map((texto) => (
         <small key={texto}>{texto}</small>
       ))}

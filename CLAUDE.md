@@ -43,7 +43,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - Relatórios, médias e orçamento por categoria somam as subcategorias dela.
    - A sugestão automática propõe o nível mais fundo que o histórico sustenta.
 8. **O relatório do mês soma as receitas e as despesas por categoria, com o previsto junto**, e cada coisa conta uma vez. Ele mostra o real e o projetado, no quadro que vai do saldo inicial ao final e nas receitas, despesas e resultado.
-   - Real é o que aconteceu mais o previsto de valor confirmado. Projetado é o real mais o que ainda pode mudar. A média e o mês a mês são do projetado.
+   - Real é o que aconteceu mais o previsto de valor confirmado. Projetado é o real mais o que ainda pode mudar. Nos totais, o destaque é o real, com o projetado embaixo. As categorias, a média e o mês a mês são do projetado.
    - O resultado do mês é igual às entradas menos as saídas do fluxo de caixa, sem as transferências. Todo caso de `casos/relatorio.json` confere isso nos dois lados.
    - A compra no cartão conta na categoria dela, no mês em que a fatura é paga, e a parcelada, uma parcela em cada fatura. O crédito do estorno abate na fatura em que cai, e a compra riscada não conta.
    - Da fatura com o valor do banco, entra também a diferença para as compras. Da que ainda recebe compras, entra a estimativa, numa linha própria, porque não tem categoria.
