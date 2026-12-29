@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import br.com.rodorush.noazul.BuildConfig
 import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.auth.Usuario
 import br.com.rodorush.noazul.ui.coletor.ColetorSecao
@@ -66,6 +67,12 @@ fun HomeScreen(
         coletor()
         Spacer(Modifier.height(32.dp))
         OutlinedButton(onClick = onSair) { Text(stringResource(R.string.home_sair)) }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            stringResource(R.string.home_versao, BuildConfig.VERSION_NAME),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

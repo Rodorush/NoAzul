@@ -159,7 +159,7 @@ describe('a linha do fluxo de caixa', () => {
     const compras = [compra('a', '2026-11-25', -10000), compra('b', '2026-12-05', -5000)];
     const [aberta] = linhas(casa({ compras }));
     // 150,00 em 16 dias, de 25/11 a 10/12: em 9 dias, até a véspera do fechamento, são 84,37 a mais.
-    expect(aberta).toMatchObject({ valor: -23437, ehFatura: true, previsto: true, conta: 'Corrente' });
+    expect(aberta).toMatchObject({ valor: -23437, ehFatura: true, fundo: 'podeMudar', conta: 'Corrente' });
     expect(comum(aberta.detalhe)).toBe('28/12 · a pagar · pode mudar · fecha em 20/12 · projetada, com R$ 150,00 em compras · Corrente');
 
     const { faturas, movimento } = casaNoDia(casa({ compras }), '2026-12-21');
@@ -319,6 +319,22 @@ test('o ✓ aparece no previsto lançado à mão que tem o que pagar', () => {
   expect(comOV(casa({ compras, cartoes }))).toEqual(['fatura-azul-2026-12']);
   expect(comOV(casa({ compras: [compra('a', '2026-11-10', -10000, { estornadaEm: '2026-11-11' })], cartoes }))).toEqual([]);
   expect(comOV(casa({ compras }))).toEqual([]);
+});
+
+test('o fundo separa o que pode mudar do confirmado, e o realizado não tem fundo', () => {
+  const previsto = { status: 'previsto' } as const;
+  const lancamentos = [
+    lancamento('pode mudar', -100, previsto),
+    lancamento('confirmado', -100, { ...previsto, valorConfirmado: true }),
+    lancamento('realizado', -100),
+    lancamento('fatura-azul-2026-12', -100, { ...previsto, natureza: 'fatura', cartao: 'azul' }),
+  ];
+  expect(Object.fromEntries(linhas(casa({ lancamentos, cartoes: [azul] })).map((l) => [l.id, l.fundo]))).toEqual({
+    'pode mudar': 'podeMudar',
+    confirmado: 'confirmado',
+    realizado: undefined,
+    'fatura-azul-2026-12': 'confirmado',
+  });
 });
 
 test('o botão de confirmar aparece no que tem o ✓ e ainda pode mudar', () => {

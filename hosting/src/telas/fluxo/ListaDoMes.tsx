@@ -138,7 +138,7 @@ function Linha({ linha, sugestao, baixa, gravando, aoAbrir, aoRealizar, aoConfir
   const daSugestao = (onde: string) =>
     sugestao && <BotaoDaSugestao nome={sugestao.nome} className={onde} disabled={gravando} aoAceitar={() => aoAceitar(sugestao)} />;
   return (
-    <tr role="row" className={linha.previsto ? 'previsto' : undefined} onClick={aoAbrir}>
+    <tr role="row" className={linha.fundo} onClick={aoAbrir}>
       <td role="cell" className="larga curta">
         {linha.dia}
       </td>

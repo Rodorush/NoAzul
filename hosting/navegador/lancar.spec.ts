@@ -333,8 +333,11 @@ test.describe('confirmar o valor', () => {
       return caixa && [caixa.x, Math.round(caixa.y), caixa.width, caixa.height];
     };
     const antes = await lugar();
+    const fundo = (texto: string) => linha(page, texto).evaluate((tr) => getComputedStyle(tr).backgroundColor);
+    const [incerto, pago] = [await fundo('Luz'), await fundo('Mercado')];
     await confirmar(page, 'Luz').click();
     await expect(linha(page, 'Luz')).toContainText('confirmado');
+    expect(new Set([incerto, pago, await fundo('Luz')]).size).toBe(3);
     await expect(confirmar(page, 'Luz')).toHaveCount(0);
     expect(await lugar()).toEqual(antes);
     await expect(paineis(page)).toHaveCount(0);

@@ -61,7 +61,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 | Fluxo de caixa | Fatura do cartão | Conferência |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o aviso de que o saldo total entra no vermelho, os valores em verde ou vermelho e o saldo em azul ou vermelho, negativo no aluguel e na fatura e de volta ao positivo no salário, e o cadeado ao lado do ✓ na fatura fechada, que ainda pode mudar"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, uma compra estornada, riscada, e uma com a categoria sugerida num botão"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com cada campo já no saldo que o app espera e a diferença da conta que mudou"> |
+| <img src="docs/screenshots/fluxo-de-caixa.png" width="240" alt="Fluxo de caixa de janeiro, com o aviso de que o saldo total entra no vermelho, os valores em verde ou vermelho e o saldo em azul ou vermelho, negativo no aluguel e na fatura e de volta ao positivo no salário, o confirmado em azul-claro, e a fatura fechada, que ainda pode mudar, em amarelo, com o cadeado ao lado do ✓"> | <img src="docs/screenshots/fatura.png" width="240" alt="Fatura do cartão com uma compra parcelada, a 2 de 10, uma compra estornada, riscada, e uma com a categoria sugerida num botão"> | <img src="docs/screenshots/conferencia.png" width="240" alt="Conferência dos saldos, com cada campo já no saldo que o app espera e a diferença da conta que mudou"> |
 | O saldo depois de cada lançamento e o aviso de quando ele fica no vermelho | As compras que formam a fatura, com parcela, estorno e a categoria sugerida | O saldo de cada conta, já preenchido, e a diferença do que mudou |
 
 | Caixa de entrada | Recorrências | Cadastros |
@@ -81,6 +81,10 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 ### Login
 - No app, login com Google pelo Credential Manager e pelo Firebase Authentication.
 - No navegador, a janela de login do Google. Quem é membro da casa vê o fluxo de caixa dela, e quem não é vê que a conta não está em nenhuma casa. O login fica salvo até o Sair.
+
+### Versão
+- O app mostra a versão na tela inicial, embaixo do Sair, e a página, embaixo do nome dela, em toda tela. Os dois publicados juntos mostram o mesmo número, que é o da tag do git ([Publicar uma versão](#7-publicar-uma-versão)).
+- A aba do navegador aberta antes de uma publicação continua na versão antiga. Quando se volta para ela, a página avisa que há uma versão nova e oferece Recarregar. Ela não recarrega sozinha, para não perder o que está sendo digitado.
 
 ### Coletor de notificações
 - Lê só as notificações dos apps de banco e da Carteira do Google listados em `captura/Allowlist.kt`. As dos outros apps são descartadas antes de o texto ser lido.
@@ -121,7 +125,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - Leva ao fluxo de caixa e aos cadastros.
 
 ### Fluxo de caixa
-- O fluxo de caixa de um mês, como a aba da planilha: os lançamentos em ordem de data, com as setas para o mês anterior e o seguinte. O previsto fica em amarelo, como a célula prevista da planilha.
+- O fluxo de caixa de um mês, como a aba da planilha: os lançamentos em ordem de data, com as setas para o mês anterior e o seguinte. O previsto que ainda pode mudar fica em amarelo, como a célula prevista da planilha, o confirmado, em azul-claro, e o realizado, sem cor.
 - **Saldo linha a linha:** a primeira linha é o saldo anterior, o do fim do mês anterior, e cada lançamento mostra embaixo do valor o saldo depois dele. No mesmo dia, as saídas vêm depois das entradas.
 - **Sem lançamento:** quando a conferência não bate com os lançamentos, a diferença é uma linha no dia dela, depois das outras. Ela diminui conforme se lança o que faltou, ou se põe a conta no lançamento que está sem, com data de até o dia dela: a conferência de hoje fica no dia de ontem, porque confere o saldo do fim dele. O que uma conta já tinha antes da primeira conferência dela, fora o que os lançamentos puseram nela, também tem uma linha, "Primeira conferência".
 - **Cores:** o valor que entra fica em verde e o que sai, em vermelho. O saldo positivo fica em azul e o negativo, em vermelho. São as mesmas no app e na página, e não seguem o papel de parede do Android.
@@ -483,6 +487,21 @@ firebase deploy --only hosting
 
 O predeploy roda os testes unitários e o build, e para sem publicar se um deles falha. `firebase hosting:disable` tira a página do ar.
 
+### 7. Publicar uma versão
+
+A versão é a tag `vX.Y.Z` na `main`. Novidade aumenta o `Y`, e só correção, o `Z`. A tag vem antes de compilar, com a árvore limpa:
+
+```bash
+git switch main && git pull --ff-only
+git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0
+firebase deploy --only hosting
+./gradlew installDebug
+```
+
+- **O número sai do `git describe`** no build da página (`hosting/vite.config.ts`) e no do app (`app/build.gradle.kts`), e não se escreve em nenhum outro lugar.
+- **O build fora de uma tag** mostra a última tag, quantos commits vieram depois e o commit, como `0.2.0-3-g1f22013`, ou só o commit, se não há tag. O `-dirty` no fim diz que havia mudança sem commit.
+- **A publicação da página** põe no ar também o `versao.json`, que a aba aberta compara com a versão dela.
+
 ---
 
 ## Estrutura do repositório
@@ -527,6 +546,7 @@ NoAzul/
 │   │   ├── casa/                 Leitura da casa ao vivo, uma escuta por coleção, a gravação e a geração do previsto
 │   │   ├── regras/               Saldo, faturas, menor saldo, saldo no banco, lançamento, recorrências, cadastros e relatório, com os mesmos resultados do app
 │   │   ├── telas/                Uma tela por situação, com `fluxo/`, `relatorios/`, `recorrencias/`, `cadastros/`, o formulário em `lancamento/` e o que elas usam em `comum/`
+│   │   ├── versao.ts             A versão do build e a que está no ar
 │   │   └── estilo.css            As cores do app, no claro e no escuro
 │   ├── navegador/                Testes com navegador, nos emuladores
 │   └── public/                   Ícone e robots.txt

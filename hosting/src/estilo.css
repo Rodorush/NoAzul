@@ -10,8 +10,9 @@
   --borda: light-dark(#c4c6cf, #43474e);
   --erro: light-dark(#ba1a1a, #ffb4ab);
   --verde: light-dark(#1b6e20, #81c784);
-  /* O amarelo da célula prevista da planilha. */
-  --previsto: light-dark(#fff0b3, #4d3f00);
+  /* O fundo do previsto: o amarelo da planilha no que ainda pode mudar, e o azul no confirmado. O realizado não tem. */
+  --pode-mudar: light-dark(#fff0b3, #4d3f00);
+  --confirmado: light-dark(#d9e8ff, #163661);
   font-family: system-ui, sans-serif;
   line-height: 1.5;
 }
@@ -85,6 +86,34 @@ button.discreto {
 
 .cabecalho h1 {
   color: var(--azul);
+  line-height: 1.2;
+}
+
+/* A versão entre duas tags é comprida, e quebra em vez de empurrar o menu. */
+:is(.cabecalho, .login) small {
+  display: block;
+  max-width: 12em;
+  color: var(--texto-fraco);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* Acompanha a rolagem: quem volta para a aba pode estar no meio da lista. */
+.versao-nova {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.versao-nova > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--borda);
+  background: var(--cartao);
 }
 
 .menu {
@@ -168,7 +197,7 @@ small {
   color: var(--erro);
 }
 
-/* O valor que entra, e o saldo positivo. Leem-se também sobre o amarelo do previsto. */
+/* O valor que entra, e o saldo positivo. Leem-se também sobre o fundo do previsto, com contraste de pelo menos 4,5. */
 .entra {
   color: var(--verde);
 }
@@ -620,8 +649,12 @@ tbody tr {
   border-top: 1px solid var(--borda);
 }
 
-.previsto {
-  background: var(--previsto);
+.podeMudar {
+  background: var(--pode-mudar);
+}
+
+.confirmado {
+  background: var(--confirmado);
 }
 
 .descricao {

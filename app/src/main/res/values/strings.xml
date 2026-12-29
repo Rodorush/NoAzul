@@ -9,6 +9,7 @@
     <string name="home_conectado_como">Conectado como %1$s</string>
     <string name="home_conectado">Conectado</string>
     <string name="home_sair">Sair</string>
+    <string name="home_versao">Versão %1$s</string>
     <string name="home_cadastros">Cadastros</string>
     <string name="home_lancamentos">Fluxo de caixa</string>
     <string name="home_relatorios">Relatórios</string>

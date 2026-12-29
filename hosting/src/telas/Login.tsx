@@ -1,4 +1,5 @@
 import type { FalhaDeLogin } from '../sessao/login.ts';
+import { VERSAO } from '../versao.ts';
 
 const TEXTO_DA_FALHA: Record<FalhaDeLogin, string> = {
   janelaBloqueada: 'O navegador bloqueou a janela do Google. Libere as janelas deste endereço e tente de novo.',
@@ -23,6 +24,7 @@ export function Login({ entrando, falha, aoEntrar }: Props) {
           {TEXTO_DA_FALHA[falha]}
         </p>
       )}
+      <small>versão {VERSAO}</small>
     </main>
   );
 }
