@@ -61,12 +61,12 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
   const nomes = useMemo(() => nomesDe(casa), [casa]);
   const linhas = useMemo(() => {
     const porId = new Map(faturas.map((f) => [f.id, f]));
-    return fluxo.linhas.map((linha) => linhaNaTela(linha, porId, nomes, hoje));
+    return fluxo.linhas.map((linha) => (linha.lancamento === null ? linha : linhaNaTela(linha, porId, nomes, hoje)));
   }, [fluxo, faturas, nomes, hoje]);
   const sugestao = useMemo(() => sugestaoDe(casa), [casa]);
   const lugares = useMemo(() => lugaresConhecidos(casa, hoje, sugestao), [casa, hoje, sugestao]);
   const sugestoes = useMemo(() => {
-    const itens = fluxo.linhas.map((linha): Item => ({ parte: 'lancamentos', valor: linha.lancamento }));
+    const itens = fluxo.linhas.flatMap(({ lancamento }): Item[] => (lancamento === null ? [] : [{ parte: 'lancamentos', valor: lancamento }]));
     return sugestoesPara(itens, sugestao, nomes);
   }, [fluxo, sugestao, nomes]);
 

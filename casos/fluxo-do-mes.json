@@ -1,5 +1,5 @@
 {
-  "sobre": "O fluxo de caixa do mês. Cada linha é [lançamento, valor, saldo depois dela, coluna].",
+  "sobre": "O fluxo de caixa do mês. Cada linha é [lançamento, valor, saldo depois dela, coluna]. A da conferência traz o dia no lugar do lançamento.",
   "casa": {
     "contas": [
       { "id": "corrente", "tipo": "caixa" },
@@ -28,7 +28,7 @@
       }
     },
     {
-      "nome": "o realizado até a âncora aparece com o valor e não muda o saldo",
+      "nome": "sem conferência antes do mês, o saldo anterior é calculado pelos lançamentos até a primeira",
       "ancoras": [{ "data": "2026-12-14", "valorCentavos": 500000 }],
       "lancamentos": [
         { "id": "a", "data": "2026-12-04", "valorCentavos": 300000, "status": "realizado" },
@@ -37,7 +37,7 @@
       "esperado": {
         "fluxo": [
           {
-            "mes": "2026-12", "desde": "2026-12-14", "anterior": 500000,
+            "mes": "2026-12", "desde": "2026-12-14", "anterior": 200000, "calculado": true,
             "linhas": [["a", 300000, 500000, "recebido"], ["b", -10000, 490000, "pago"]],
             "final": 490000
           }
@@ -69,12 +69,12 @@
         ],
         "fluxo": [
           {
-            "mes": "2026-12", "desde": "2026-12-14", "anterior": 500000,
+            "mes": "2026-12", "desde": "2026-12-14", "anterior": 517000, "calculado": true,
             "linhas": [
-              ["a", -150000, 500000, "pago"],
-              ["b", 300000, 500000, "recebido"],
-              ["c", -40000, 500000, "pago"],
-              ["d", -120000, 500000, "pago"],
+              ["a", -150000, 367000, "pago"],
+              ["b", 300000, 667000, "recebido"],
+              ["c", -40000, 627000, "pago"],
+              ["d", -120000, 507000, "pago"],
               ["e", -7000, 500000, "pago"],
               ["f", 250000, 750000, "aReceber"],
               ["i", 5000, 755000, "aReceber"],
@@ -98,7 +98,7 @@
       "esperado": {
         "fluxo": [
           {
-            "mes": "2026-12", "desde": "2026-12-01", "anterior": 100,
+            "mes": "2026-12", "desde": "2026-12-01", "anterior": 100, "calculado": true,
             "linhas": [["entrada", 500, 600, "aReceber"], ["primeira", -300, 300, "aPagar"], ["segunda", -100, 200, "aPagar"]],
             "final": 200
           }
@@ -212,13 +212,17 @@
       "lancamentos": [{ "id": "a", "data": "2026-12-05", "valorCentavos": -100, "status": "previsto", "conta": "carteira" }],
       "esperado": {
         "fluxo": [
-          { "mes": "2026-12", "desde": "2026-12-01", "anterior": 1000, "linhas": [["a", -100, 900, "aPagar"]], "final": 900 },
+          {
+            "mes": "2026-12", "desde": "2026-12-01", "anterior": 1000, "calculado": true,
+            "linhas": [["a", -100, 900, "aPagar"]],
+            "final": 900
+          },
           { "mes": "2026-12", "conta": "carteira", "desde": "2026-12-01", "linhas": [["a", -100, null, "aPagar"]] }
         ]
       }
     },
     {
-      "nome": "o mês parte das âncoras de até o fim dele, como a aba da planilha com a sua conferência",
+      "nome": "cada mês parte do saldo final do anterior, e a conferência de um mês seguinte não o muda",
       "ancoras": [{ "data": "2026-11-20", "valorCentavos": 1000 }, { "data": "2026-12-17", "valorCentavos": 5000 }],
       "lancamentos": [
         { "id": "a", "data": "2026-11-10", "valorCentavos": -300, "status": "realizado" },
@@ -229,16 +233,20 @@
         "fluxo": [
           { "mes": "2026-10", "linhas": [] },
           {
-            "mes": "2026-11", "desde": "2026-11-20", "anterior": 1000,
+            "mes": "2026-11", "desde": "2026-11-20", "anterior": 1300, "calculado": true,
             "linhas": [["a", -300, 1000, "pago"], ["b", -200, 800, "pago"]],
             "final": 800
           },
-          { "mes": "2026-12", "desde": "2026-12-17", "anterior": 5000, "linhas": [["c", -100, 5000, "pago"]], "final": 5000 }
+          {
+            "mes": "2026-12", "desde": "2026-11-20", "anterior": 800,
+            "linhas": [["c", -100, 700, "pago"], ["2026-12-17", 4300, 5000, "semLancamento"]],
+            "final": 5000
+          }
         ]
       }
     },
     {
-      "nome": "o desde é o dia da âncora mais antiga que o mês usa",
+      "nome": "o desde é o dia da âncora mais antiga que o saldo do fim do mês anterior usa",
       "ancoras": [
         { "conta": "corrente", "data": "2026-10-15", "valorCentavos": 1 },
         { "conta": "corrente", "data": "2027-01-01", "valorCentavos": 2 },
@@ -248,8 +256,16 @@
       "esperado": {
         "fluxo": [
           { "mes": "2026-09", "linhas": [] },
-          { "mes": "2026-12", "desde": "2026-10-15", "anterior": 4, "linhas": [], "final": 4 },
-          { "mes": "2027-01", "desde": "2026-12-20", "anterior": 5, "linhas": [], "final": 5 }
+          {
+            "mes": "2026-12", "desde": "2026-10-15", "anterior": 1,
+            "linhas": [["2026-12-20", 3, 4, "primeiraConferencia"]],
+            "final": 4
+          },
+          {
+            "mes": "2027-01", "desde": "2026-10-15", "anterior": 4,
+            "linhas": [["2027-01-01", 1, 5, "semLancamento"]],
+            "final": 5
+          }
         ]
       }
     },
@@ -259,7 +275,7 @@
       "lancamentos": [{ "id": "a", "data": "2027-01-01", "valorCentavos": -100, "status": "previsto" }],
       "esperado": {
         "fluxo": [
-          { "mes": "2026-12", "desde": "2026-12-01", "anterior": 1000, "linhas": [], "final": 1000 },
+          { "mes": "2026-12", "desde": "2026-12-01", "anterior": 1000, "calculado": true, "linhas": [], "final": 1000 },
           { "mes": "2027-01", "desde": "2026-12-01", "anterior": 1000, "linhas": [["a", -100, 900, "aPagar"]], "final": 900 }
         ]
       }
@@ -293,7 +309,174 @@
       ],
       "esperado": {
         "fluxo": [
-          { "mes": "2028-02", "desde": "2028-01-31", "anterior": 1300, "linhas": [["a", -200, 1100, "aPagar"]], "final": 1100 }
+          {
+            "mes": "2028-02", "desde": "2028-01-31", "anterior": 1000,
+            "linhas": [["a", -200, 800, "aPagar"], ["2028-02-29", 300, 1100, "primeiraConferencia"]],
+            "final": 1100
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a diferença que a conferência encontra vira uma linha no dia dela, depois dos lançamentos do dia",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-11-30", "valorCentavos": 1000 },
+        { "conta": "corrente", "data": "2026-12-10", "valorCentavos": 1500 },
+        { "conta": "corrente", "data": "2026-12-20", "valorCentavos": 1400 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-05", "valorCentavos": -200, "status": "realizado", "conta": "corrente" },
+        { "id": "doDia", "data": "2026-12-10", "valorCentavos": -50, "status": "realizado", "conta": "corrente" },
+        { "id": "atrasado", "data": "2026-12-08", "valorCentavos": -30, "status": "previsto", "conta": "corrente" },
+        { "id": "b", "data": "2026-12-12", "valorCentavos": -60, "status": "realizado", "conta": "corrente" },
+        { "id": "c", "data": "2026-12-26", "valorCentavos": -90, "status": "previsto", "conta": "corrente" }
+      ],
+      "esperado": {
+        "fluxo": [
+          {
+            "mes": "2026-12", "desde": "2026-11-30", "anterior": 1000,
+            "linhas": [
+              ["a", -200, 800, "pago"],
+              ["atrasado", -30, 770, "aPagar"],
+              ["doDia", -50, 720, "pago"],
+              ["2026-12-10", 750, 1470, "semLancamento"],
+              ["b", -60, 1410, "pago"],
+              ["2026-12-20", -40, 1370, "semLancamento"],
+              ["c", -90, 1280, "aPagar"]
+            ],
+            "final": 1280
+          },
+          {
+            "mes": "2026-12", "conta": "corrente", "desde": "2026-11-30", "anterior": 1000,
+            "linhas": [
+              ["a", -200, 800, "pago"],
+              ["atrasado", -30, 770, "aPagar"],
+              ["doDia", -50, 720, "pago"],
+              ["2026-12-10", 750, 1470, "semLancamento"],
+              ["b", -60, 1410, "pago"],
+              ["2026-12-20", -40, 1370, "semLancamento"],
+              ["c", -90, 1280, "aPagar"]
+            ],
+            "final": 1280
+          },
+          { "mes": "2027-01", "desde": "2026-12-20", "anterior": 1280, "linhas": [], "final": 1280 }
+        ]
+      }
+    },
+    {
+      "nome": "lançar o que falta, com data de até a conferência, diminui a diferença, e a que se explica toda some",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-11-30", "valorCentavos": 1000 },
+        { "conta": "corrente", "data": "2026-12-10", "valorCentavos": 1500 },
+        { "conta": "corrente", "data": "2026-12-20", "valorCentavos": 1400 }
+      ],
+      "lancamentos": [
+        { "id": "a", "data": "2026-12-05", "valorCentavos": -200, "status": "realizado", "conta": "corrente" },
+        { "id": "pix", "data": "2026-12-07", "valorCentavos": 600, "status": "realizado", "conta": "corrente" },
+        { "id": "b", "data": "2026-12-12", "valorCentavos": -100, "status": "realizado", "conta": "corrente" }
+      ],
+      "esperado": {
+        "fluxo": [
+          {
+            "mes": "2026-12", "desde": "2026-11-30", "anterior": 1000,
+            "linhas": [
+              ["a", -200, 800, "pago"],
+              ["pix", 600, 1400, "recebido"],
+              ["2026-12-10", 100, 1500, "semLancamento"],
+              ["b", -100, 1400, "pago"]
+            ],
+            "final": 1400
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o saldo da conta conferida pela primeira vez no meio do mês não é diferença, e vem antes dela",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-11-30", "valorCentavos": 1000 },
+        { "conta": "corrente", "data": "2026-12-10", "valorCentavos": 950 },
+        { "conta": "carteira", "data": "2026-12-10", "valorCentavos": 300 }
+      ],
+      "lancamentos": [
+        { "id": "naCarteira", "data": "2026-12-08", "valorCentavos": -20, "status": "realizado", "conta": "carteira" },
+        { "id": "depois", "data": "2026-12-11", "valorCentavos": -40, "status": "realizado", "conta": "carteira" }
+      ],
+      "esperado": {
+        "fluxo": [
+          {
+            "mes": "2026-12", "desde": "2026-11-30", "anterior": 1000,
+            "linhas": [
+              ["naCarteira", -20, 1000, "pago"],
+              ["2026-12-10", 300, 1300, "primeiraConferencia"],
+              ["2026-12-10", -50, 1250, "semLancamento"],
+              ["depois", -40, 1210, "pago"]
+            ],
+            "final": 1210
+          },
+          {
+            "mes": "2026-12", "conta": "carteira", "desde": "2026-11-30", "anterior": 320, "calculado": true,
+            "linhas": [["naCarteira", -20, 300, "pago"], ["depois", -40, 260, "pago"]],
+            "final": 260
+          }
+        ]
+      }
+    },
+    {
+      "nome": "da conferência do caixa todo para a de cada conta, a diferença é a do total",
+      "ancoras": [
+        { "data": "2026-11-30", "valorCentavos": 5000 },
+        { "data": "2026-12-17", "valorCentavos": 0 },
+        { "conta": "corrente", "data": "2026-12-17", "valorCentavos": 3000 },
+        { "conta": "carteira", "data": "2026-12-17", "valorCentavos": 1500 }
+      ],
+      "lancamentos": [
+        { "id": "semConta", "data": "2026-12-03", "valorCentavos": -100, "status": "realizado" },
+        { "id": "naCorrente", "data": "2026-12-04", "valorCentavos": -200, "status": "realizado", "conta": "corrente" },
+        { "id": "depois", "data": "2026-12-18", "valorCentavos": -30, "status": "realizado" }
+      ],
+      "esperado": {
+        "fluxo": [
+          {
+            "mes": "2026-12", "desde": "2026-11-30", "anterior": 5000,
+            "linhas": [
+              ["semConta", -100, 4900, "pago"],
+              ["naCorrente", -200, 4700, "pago"],
+              ["2026-12-17", -200, 4500, "semLancamento"],
+              ["depois", -30, 4470, "pago"]
+            ],
+            "final": 4470
+          },
+          {
+            "mes": "2026-12", "conta": "corrente", "desde": "2026-11-30", "anterior": 3200, "calculado": true,
+            "linhas": [["naCorrente", -200, 3000, "pago"]],
+            "final": 3000
+          }
+        ]
+      }
+    },
+    {
+      "nome": "sem a conferência do caixa todo, o realizado sem conta conta até a primeira conferência, e depois dela só aparece",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-10", "valorCentavos": 1000 }
+      ],
+      "lancamentos": [
+        { "id": "antes", "data": "2026-12-03", "valorCentavos": -100, "status": "realizado" },
+        { "id": "naCarteira", "data": "2026-12-04", "valorCentavos": -70, "status": "realizado", "conta": "carteira" },
+        { "id": "depois", "data": "2026-12-12", "valorCentavos": -30, "status": "realizado" },
+        { "id": "previsto", "data": "2026-12-15", "valorCentavos": -5, "status": "previsto" }
+      ],
+      "esperado": {
+        "fluxo": [
+          {
+            "mes": "2026-12", "desde": "2026-12-10", "anterior": 1100, "calculado": true,
+            "linhas": [
+              ["antes", -100, 1000, "pago"],
+              ["naCarteira", -70, 1000, "pago"],
+              ["depois", -30, 1000, "pago"],
+              ["previsto", -5, 995, "aPagar"]
+            ],
+            "final": 995
+          }
         ]
       }
     }

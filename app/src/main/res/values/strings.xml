@@ -210,6 +210,11 @@
     <string name="fluxo_fatura_a_pagar">%1$s %2$s · %3$s</string>
     <string name="fluxo_sem_conferencia">sem conferência</string>
     <string name="fluxo_saldo_anterior">Saldo anterior</string>
+    <string name="fluxo_saldo_calculado">calculado pelos lançamentos, sem conferência antes deste mês</string>
+    <string name="fluxo_sem_lancamento">Sem lançamento</string>
+    <string name="fluxo_sobre_o_sem_lancamento">diferença entre a conferência e os lançamentos</string>
+    <string name="fluxo_primeira_conferencia">Primeira conferência</string>
+    <string name="fluxo_sobre_a_primeira_conferencia">saldo de conta que ainda não tinha uma</string>
     <string name="fluxo_conta_sem_conferencia">Esta conta não tem saldo conferido até o fim deste mês.</string>
     <string name="fluxo_casa_sem_conferencia">Nenhum saldo conferido até o fim deste mês.</string>
     <!-- Se o valor do previsto é certo, depois de "a pagar" ou "a receber". -->
@@ -381,7 +386,12 @@
     <string name="caixa_de_entrada_aviso">Aviso do banco</string>
 
     <string name="relatorios_titulo">Relatórios</string>
-    <string name="relatorios_saldo">Saldo no fim do mês</string>
+    <string name="relatorios_como_fecha">Como o mês fecha</string>
+    <string name="relatorios_saldo_inicial">Saldo inicial</string>
+    <string name="relatorios_transferencias">Transferências</string>
+    <string name="relatorios_saldo_final">Saldo final</string>
+    <string name="relatorios_sobre_o_calculado">Sem conferência antes deste mês, o saldo inicial é calculado pelos lançamentos. O que faltou lançar até a primeira conferência está dentro dele.</string>
+    <string name="relatorios_sobre_o_sem_lancamento">Sem lançamento é a diferença entre os saldos conferidos e os lançamentos. Ela fica fora da sobra e diminui quando se lança o que falta, com data de até o dia dela no fluxo de caixa.</string>
     <string name="relatorios_real">Real</string>
     <string name="relatorios_projetado">Projetado</string>
     <string name="relatorios_sobre_o_saldo">O real tem o que já aconteceu e o previsto de valor confirmado. O projetado tem também o que ainda pode mudar, como a conta de luz e a fatura sem o valor do banco.</string>

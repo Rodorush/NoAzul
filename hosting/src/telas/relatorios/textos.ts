@@ -1,4 +1,5 @@
 import { type Dia, mesDe } from '../../regras/dias.ts';
+import type { FechamentoDoMes } from '../../regras/fechamentoDoMes.ts';
 import type { Categoria } from '../../regras/modelos.ts';
 import type { Grupo, ItemDoRelatorio, Relatorio, Soma } from '../../regras/relatorio.ts';
 import type { Nomes } from '../comum/opcoes.ts';
@@ -11,10 +12,41 @@ export type Lado = 'receitas' | 'despesas';
 
 export const TITULO: Record<Lado | 'sobra', string> = { receitas: 'Receitas', despesas: 'Despesas', sobra: 'Sobra' };
 
-export const SOBRE_O_SALDO =
+const SOBRE_O_SALDO =
   'O real tem o que já aconteceu e o previsto de valor confirmado. O projetado tem também o que ainda pode mudar, como a conta de luz e a fatura sem o valor do banco.';
 
 export const SEM_SALDO = 'Sem conferência até o fim deste mês, não há saldo.';
+
+const SOBRE_O_CALCULADO =
+  'Sem conferência antes deste mês, o saldo inicial é calculado pelos lançamentos. O que faltou lançar até a primeira conferência está dentro dele.';
+
+const SOBRE_O_SEM_LANCAMENTO =
+  'Sem lançamento é a diferença entre os saldos conferidos e os lançamentos. Ela fica fora da sobra e diminui quando se lança o que falta, com data de até o dia dela no fluxo de caixa.';
+
+/** Uma linha do quadro que vai do saldo inicial ao final, com o sinal do que ela faz no saldo. */
+export type LinhaDoFechamento = { nome: string; real: number; projetado: number };
+
+/** O caminho do saldo inicial ao final. O que pode não haver no mês, como a transferência, só entra quando há. */
+export function linhasDoFechamento({ real, projetado }: FechamentoDoMes): LinhaDoFechamento[] {
+  const opcionais = [
+    { nome: 'Transferências', real: real.transferenciasCentavos, projetado: projetado.transferenciasCentavos },
+    { nome: 'Primeira conferência', real: real.primeiraConferenciaCentavos, projetado: projetado.primeiraConferenciaCentavos },
+    { nome: 'Sem lançamento', real: real.semLancamentoCentavos, projetado: projetado.semLancamentoCentavos },
+  ];
+  return [
+    { nome: 'Saldo inicial', real: real.inicialCentavos, projetado: projetado.inicialCentavos },
+    { nome: TITULO.receitas, real: real.receitasCentavos, projetado: projetado.receitasCentavos },
+    { nome: TITULO.despesas, real: 0 - real.despesasCentavos, projetado: 0 - projetado.despesasCentavos },
+    ...opcionais.filter((linha) => linha.real !== 0 || linha.projetado !== 0),
+    { nome: 'Saldo final', real: real.finalCentavos, projetado: projetado.finalCentavos },
+  ];
+}
+
+/** O que explica o quadro: as duas colunas e, quando há, o saldo inicial calculado e o que falta lançar. */
+export function notasDoFechamento({ real, projetado, calculado }: FechamentoDoMes): string[] {
+  const faltaLancar = real.semLancamentoCentavos !== 0 || projetado.semLancamentoCentavos !== 0;
+  return [SOBRE_O_SALDO, ...(calculado ? [SOBRE_O_CALCULADO] : []), ...(faltaLancar ? [SOBRE_O_SEM_LANCAMENTO] : [])];
+}
 
 export const SEM_NADA: Record<Lado, string> = {
   receitas: 'Nenhuma receita neste mês nem nos 6 anteriores.',

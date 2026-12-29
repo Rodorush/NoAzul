@@ -613,12 +613,12 @@ class LancamentosViewModelTest {
         repositorio.lancamentos.value = listOf(mercado, naCorrente)
         observar()
         assertNull(pronto().fluxo.conta)
-        assertEquals(listOf("m2", "m1"), pronto().fluxo.linhas.map { it.lancamento.id })
+        assertEquals(listOf("m2", "m1"), pronto().fluxo.lancamentos.map { it.lancamento.id })
         assertEquals(1_300L, pronto().fluxo.saldoAnterior)
 
         viewModel.escolherConta("corrente")
         assertEquals("corrente", pronto().fluxo.conta)
-        assertEquals(listOf("m2" to 800L), pronto().fluxo.linhas.map { it.lancamento.id to it.saldo })
+        assertEquals(listOf("m2" to 800L), pronto().fluxo.lancamentos.map { it.lancamento.id to it.saldo })
         // A lista do formulário continua com o mês todo.
         assertEquals(listOf("m1", "m2"), pronto().lancamentos.map { it.id })
 
@@ -647,17 +647,20 @@ class LancamentosViewModelTest {
     }
 
     @Test
-    fun `o mes que acabou antes da ultima conferencia le desde a ancora dele`() = runTest(despachante) {
+    fun `o fluxo le desde a ancora que da o saldo do fim do mes anterior`() = runTest(despachante) {
         cadastros.contas.value = listOf(corrente)
         ancoras.lista.value = listOf(Ancora("corrente", LocalDate.of(2026, 10, 15), 1_000), Ancora("corrente", hoje.minusDays(1), 5_000))
         val outubro = mercado.copy(id = "o1", data = LocalDate.of(2026, 10, 20), status = StatusLancamento.REALIZADO, valorCentavos = -100, conta = "corrente")
         repositorio.lancamentos.value = listOf(outubro)
         observar()
-        assertEquals(5_000L, pronto().fluxo.saldoAnterior)
-
-        viewModel.mesAnterior()
+        // Dezembro parte do saldo de novembro, que sai da âncora de outubro.
         assertEquals(LocalDate.of(2026, 10, 15), repositorio.cortes.last().second)
         assertEquals(900L, pronto().fluxo.saldoAnterior)
+        assertEquals(5_000L, pronto().fluxo.saldoFinal)
+
+        viewModel.mesAnterior()
+        assertEquals(900L, pronto().fluxo.saldoAnterior)
+        assertEquals(900L, pronto().fluxo.saldoFinal)
     }
 
     private val aluguel = Recorrencia("aluguel", "Aluguel", -150_000, Natureza.DESPESA, RegraDoDia.DIA_FIXO, 25)
@@ -766,7 +769,7 @@ class LancamentosViewModelTest {
         comCompras(feira, farmacia, noFechamento)
         observar()
 
-        val linha = pronto().fluxo.linhas.single()
+        val linha = pronto().fluxo.lancamentos.single()
         assertEquals("fatura-nu-2026-12", linha.lancamento.id)
         assertEquals(LocalDate.of(2026, 12, 28), linha.lancamento.data)
         assertEquals(-12_000L, linha.valor)
@@ -777,10 +780,10 @@ class LancamentosViewModelTest {
         assertTrue(repositorio.salvos.isEmpty())
 
         viewModel.escolherConta("corrente")
-        assertEquals(listOf("fatura-nu-2026-12"), pronto().fluxo.linhas.map { it.lancamento.id })
+        assertEquals(listOf("fatura-nu-2026-12"), pronto().fluxo.lancamentos.map { it.lancamento.id })
 
         viewModel.proximoMes()
-        val janeiro = pronto().fluxo.linhas.single()
+        val janeiro = pronto().fluxo.lancamentos.single()
         assertEquals("fatura-nu-2027-01", janeiro.lancamento.id)
         assertEquals(-3_000L, janeiro.valor)
         assertEquals(35_000L, janeiro.saldo)
@@ -799,7 +802,7 @@ class LancamentosViewModelTest {
         repositorio.lancamentos.value = listOf(paga)
         compras.lista.value = listOf(feira, farmacia)
         assertEquals(paga, faturaDeDezembro().gravada)
-        assertEquals(listOf(paga), pronto().fluxo.linhas.map { it.lancamento })
+        assertEquals(listOf(paga), pronto().fluxo.lancamentos.map { it.lancamento })
         assertEquals(-12_000L, faturaDeDezembro().somaCentavos)
     }
 
@@ -813,7 +816,7 @@ class LancamentosViewModelTest {
         assertEquals(listOf("casa1" to doBanco), repositorio.salvos)
 
         repositorio.lancamentos.value = listOf(doBanco)
-        assertEquals(-12_500L, pronto().fluxo.linhas.single().valor)
+        assertEquals(-12_500L, pronto().fluxo.lancamentos.single().valor)
         viewModel.voltarAsCompras(faturaDeDezembro())
         assertEquals(listOf("casa1" to "fatura-nu-2026-12"), repositorio.apagados)
         assertEquals(AvisoLancamentos.VoltouAsCompras(doBanco), viewModel.aviso.value)
@@ -873,7 +876,7 @@ class LancamentosViewModelTest {
         comCompras(doCicloAberto)
         observar()
 
-        val linha = pronto().fluxo.linhas.single()
+        val linha = pronto().fluxo.lancamentos.single()
         assertEquals(-23_000L, linha.valor)
         assertEquals(27_000L, linha.saldo)
         assertEquals(27_000L, pronto().fluxo.saldoFinal)
@@ -882,11 +885,11 @@ class LancamentosViewModelTest {
         assertEquals(50_000L, pronto().conferencia.total)
 
         viewModel.escolherConta("corrente")
-        assertEquals(27_000L, pronto().fluxo.linhas.single().saldo)
+        assertEquals(27_000L, pronto().fluxo.lancamentos.single().saldo)
 
         // A compra de hoje entra inteira, e a média anda com ela: R$ 14,00 por dia.
         compras.lista.value = listOf(doCicloAberto, Compra("c9", "nu", hoje, "Padaria", -8_000))
-        assertEquals(-28_000L - 3 * 1_400, pronto().fluxo.linhas.single().valor)
+        assertEquals(-28_000L - 3 * 1_400, pronto().fluxo.lancamentos.single().valor)
         assertTrue(repositorio.salvos.isEmpty())
     }
 
@@ -894,7 +897,7 @@ class LancamentosViewModelTest {
     fun `a projecao nunca e gravada, nem pelo check nem sem mudanca`() = runTest(despachante) {
         comCompras(doCicloAberto)
         observar()
-        val projetada = pronto().fluxo.linhas.single().lancamento
+        val projetada = pronto().fluxo.lancamentos.single().lancamento
         val derivada = faturaDeDezembro().derivada
 
         assertNull(viewModel.salvar(derivada))
@@ -913,11 +916,11 @@ class LancamentosViewModelTest {
         assertNull(viewModel.salvar(doBanco))
         repositorio.lancamentos.value = listOf(doBanco)
         assertNull(faturaDeDezembro().projecao)
-        assertEquals(-21_500L, pronto().fluxo.linhas.single().valor)
+        assertEquals(-21_500L, pronto().fluxo.lancamentos.single().valor)
 
         viewModel.voltarAsCompras(faturaDeDezembro())
         repositorio.lancamentos.value = emptyList()
-        assertEquals(-23_000L, pronto().fluxo.linhas.single().valor)
+        assertEquals(-23_000L, pronto().fluxo.lancamentos.single().valor)
     }
 
     @Test
@@ -988,7 +991,7 @@ class LancamentosViewModelTest {
         assertEquals(listOf("cap-x2"), compras.comOEstornoDoServidor)
 
         compras.lista.value = listOf(estornada, farmacia)
-        val linha = pronto().fluxo.linhas.single()
+        val linha = pronto().fluxo.lancamentos.single()
         assertEquals(-2_000L, linha.valor)
         assertEquals(48_000L, linha.saldo)
     }

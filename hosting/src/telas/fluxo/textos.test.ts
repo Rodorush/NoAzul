@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
 import type { Conferencia } from '../../regras/conferencia.ts';
 import type { ItemDaFatura } from '../../regras/faturas.ts';
-import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
+import { fluxoDoMes, type LinhaDoFluxo } from '../../regras/fluxoDoMes.ts';
 import type { MenorSaldo } from '../../regras/menorSaldo.ts';
 import type { Cartao, Casa, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
 import { MOTIVOS } from '../../regras/pendente.ts';
@@ -102,11 +102,13 @@ const casa = (resto: Partial<Casa> = {}): Casa => ({
 
 const nomes = nomesDe(casa());
 
-/** As linhas de dezembro como a tela as mostra. */
+const deLancamento = (linhas: LinhaDoFluxo[]) => linhas.filter((l) => l.lancamento !== null);
+
+/** Os lançamentos de dezembro como a tela os mostra. */
 function linhas(c: Casa, conta: string | null = null) {
   const { faturas, movimento } = casaNoDia(c, HOJE);
   const porId = new Map(faturas.map((f) => [f.id, f]));
-  return fluxoDoMes(movimento, '2026-12', conta).linhas.map((l) => linhaNaTela(l, porId, nomes, HOJE));
+  return deLancamento(fluxoDoMes(movimento, '2026-12', conta).linhas).map((l) => linhaNaTela(l, porId, nomes, HOJE));
 }
 
 describe('a linha do fluxo de caixa', () => {
@@ -161,7 +163,7 @@ describe('a linha do fluxo de caixa', () => {
     expect(comum(aberta.detalhe)).toBe('28/12 · a pagar · pode mudar · fecha em 20/12 · projetada, com R$ 150,00 em compras · Corrente');
 
     const { faturas, movimento } = casaNoDia(casa({ compras }), '2026-12-21');
-    const [fechada] = fluxoDoMes(movimento, '2026-12').linhas;
+    const [fechada] = deLancamento(fluxoDoMes(movimento, '2026-12').linhas);
     expect(linhaNaTela(fechada, new Map(faturas.map((f) => [f.id, f])), nomes, '2026-12-21').detalhe).toBe(
       '28/12 · a pagar · pode mudar · fechada em 20/12 · Corrente',
     );

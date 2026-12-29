@@ -57,7 +57,9 @@ test.beforeEach(async ({ context }) => {
 const menu = (page: Page, tela: string) => page.getByRole('navigation', { name: 'Telas' }).getByRole('button', { name: tela });
 const seta = (page: Page, nome: 'Mês anterior' | 'Próximo mês') => page.getByRole('button', { name: nome });
 const titulo = (page: Page, mes: string) => page.getByRole('heading', { level: 2, name: mesPorExtenso(mes) });
-const saldos = (page: Page) => page.getByRole('group', { name: 'Saldo no fim do mês' });
+const fechamento = (page: Page) => page.getByRole('table', { name: 'Como o mês fecha' }).getByRole('row');
+/** Uma linha do quadro do fechamento: o nome, o real e o projetado. */
+const fecha = (nome: string, real: number, projetado = real) => nome + reais(real) + reais(projetado);
 const totais = (page: Page) => page.getByRole('group', { name: 'Totais' }).getByRole('button');
 const grupos = (page: Page, lado: 'Despesas' | 'Receitas') => page.getByRole('list', { name: `${lado} por categoria` }).getByRole('button');
 const grupo = (page: Page, nome: string) => page.getByRole('button', { name: new RegExp(`^${nome}\\s?-?R\\$`) });
@@ -96,17 +98,59 @@ test('o mês tem os totais e uma linha por categoria, da maior para a menor, com
   await expect(grupos(page, 'Receitas')).toHaveText([linha('Salário', 500000, 450000), linha('Sem categoria', 0, 0)]);
 });
 
-test('o saldo no fim do mês é o real e o projetado, e o previsto confirmado passa para o real', async ({ page }) => {
+test('o mês fecha do saldo inicial ao final, e o previsto confirmado passa para o real', async ({ page }) => {
   await abrirRelatorios(page);
   // Conferido em 1.000, mais o salário, menos o reparo e o aporte: 5.100. O aluguel e a fatura, de 180, podem mudar.
-  await expect(saldos(page)).toHaveText(`Real${reais(510000)}Projetado${reais(342000)}`);
+  await expect(fechamento(page)).toHaveText([
+    'RealProjetado',
+    fecha('Saldo inicial', 100000),
+    fecha('Receitas', 500000),
+    fecha('Despesas', -20000, -188000),
+    fecha('Transferências', -70000),
+    fecha('Saldo final', 510000, 342000),
+  ]);
+  await expect(page.getByText('o saldo inicial é calculado pelos lançamentos')).toBeVisible();
   await gravar(`${CASA}/transactions/aluguel3`, { ...DOCUMENTOS['transactions/aluguel3'], valorConfirmado: true });
-  await expect(saldos(page)).toHaveText(`Real${reais(360000)}Projetado${reais(342000)}`);
+  await expect(fechamento(page).last()).toHaveText(fecha('Saldo final', 360000, 342000));
   // Falta só a fatura.
   await expect(totais(page).nth(1)).toHaveText(`Despesas${reais(188000)}real ${reais(170000)}média ${reais(171250)}`);
   await seta(page, 'Mês anterior').click();
   await expect(page.getByText('Sem conferência até o fim deste mês, não há saldo.')).toBeVisible();
-  await expect(saldos(page)).toHaveCount(0);
+  await expect(fechamento(page)).toHaveCount(0);
+  // O mês seguinte parte do saldo final deste.
+  for (let i = 0; i < 2; i++) await seta(page, 'Próximo mês').click();
+  await expect(fechamento(page).nth(1)).toHaveText(fecha('Saldo inicial', 360000, 342000));
+  await expect(page.getByText('o saldo inicial é calculado pelos lançamentos')).toHaveCount(0);
+});
+
+test('o que a conferência acha e ninguém lançou tem a linha dele, fora da sobra, até ser lançado', async ({ page }, info) => {
+  // Até o dia 9, os lançamentos dão 5.100: faltam 300 no banco.
+  await gravar(`${CASA}/anchors/conta-corrente-2027-03-09`, { conta: 'corrente', data: '2027-03-09', valorCentavos: 480000 });
+  await abrirRelatorios(page);
+  const daDiferenca = fechamento(page).filter({ hasText: 'Sem lançamento' });
+  await expect(daDiferenca).toHaveText(fecha('Sem lançamento', -30000));
+  await expect(fechamento(page).last()).toHaveText(fecha('Saldo final', 480000, 312000));
+  await expect(totais(page).nth(2)).toContainText(reais(312000));
+  await expect(page.getByText('Ela fica fora da sobra e diminui quando se lança o que falta')).toBeVisible();
+
+  await menu(page, 'Fluxo de caixa').click();
+  const noFluxo = page.getByRole('table').getByRole('row').filter({ hasText: 'Sem lançamento' });
+  await expect(noFluxo).toContainText('diferença entre a conferência e os lançamentos');
+  await expect(noFluxo.getByRole('cell').nth(2)).toHaveText(reais(-30000));
+  await expect(noFluxo.getByRole('cell').nth(3)).toHaveText(reais(480000));
+  await expect(noFluxo.getByRole('button')).toHaveCount(0);
+  for (const largura of [1000, 360]) {
+    await page.setViewportSize({ width: largura, height: 740 });
+    expect(await cabe(page)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`diferenca-${largura}.png`), fullPage: true });
+  }
+
+  await gravar(`${CASA}/transactions/faltava`, lancamento('2027-03-07', 'Faltava', -30000));
+  await expect(noFluxo).toHaveCount(0);
+  await menu(page, 'Relatórios').click();
+  await expect(fechamento(page).last()).toHaveText(fecha('Saldo final', 480000, 312000));
+  await expect(daDiferenca).toHaveCount(0);
+  await expect(totais(page).nth(2)).toContainText(reais(282000));
 });
 
 test('a categoria se abre no mês a mês, nas subcategorias e nos lançamentos delas', async ({ page }) => {
@@ -299,7 +343,6 @@ for (const largura of [1280, 1000, 999, 800, 600, 360]) {
       expect(await cabe(page)).toBe(true);
       // O quadro esconde o que passa dele, e a coluna cortada não apareceria na conta da página.
       expect(await page.locator('.quadro').evaluateAll((qs) => qs.every((q) => q.scrollWidth <= q.clientWidth))).toBe(true);
-      expect(await saldos(page).locator('.total').evaluateAll((ts) => ts.every((t) => t.scrollWidth <= t.clientWidth))).toBe(true);
       expect(await totais(page).evaluateAll((ts) => ts.every((t) => t.scrollWidth <= t.clientWidth))).toBe(true);
       await foto('relatorio', true);
       // A barra cheia tem o mesmo tamanho em todas as linhas, seja qual for o texto ao lado.

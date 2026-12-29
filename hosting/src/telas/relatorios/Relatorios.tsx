@@ -2,8 +2,8 @@ import { useId, useMemo } from 'react';
 import type { Gravacao, Item } from '../../casa/gravacao.ts';
 import { useHoje } from '../../casa/useHoje.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
+import { type FechamentoDoMes, fechamentoDoMes } from '../../regras/fechamentoDoMes.ts';
 import type { Casa } from '../../regras/modelos.ts';
-import { type SaldoDoMes, saldoDoMes } from '../../regras/previsto.ts';
 import { type Bloco, relatorioDoMes, type Soma } from '../../regras/relatorio.ts';
 import { sugestaoDe } from '../../regras/sugestaoDeCategoria.ts';
 import { type Avisos, BarraDeAviso } from '../comum/BarraDeAviso.tsx';
@@ -17,7 +17,18 @@ import { Formulario } from '../lancamento/Formulario.tsx';
 import { Medida } from './Medida.tsx';
 import { MesAMes } from './MesAMes.tsx';
 import { PainelDoGrupo } from './PainelDoGrupo.tsx';
-import { type Lado, nomeDoGrupo, SEM_NADA, SEM_SALDO, SOBRE_O_SALDO, textoDaMedia, textoMedia, textoReal, TITULO } from './textos.ts';
+import {
+  type Lado,
+  linhasDoFechamento,
+  nomeDoGrupo,
+  notasDoFechamento,
+  SEM_NADA,
+  SEM_SALDO,
+  textoDaMedia,
+  textoMedia,
+  textoReal,
+  TITULO,
+} from './textos.ts';
 
 type Props = { casa: Casa; gravacao: Gravacao; avisos: Avisos; vista: Vista };
 
@@ -27,13 +38,13 @@ type PainelAberto =
   | { tipo: 'grupo'; lado: Lado; id: string }
   | { tipo: 'formulario'; aoAbrir: Item };
 
-/** O saldo no fim de um mês e as receitas e as despesas dele, por categoria, com a média dos meses anteriores ao lado. */
+/** Como um mês fecha, do saldo inicial ao final, e as receitas e as despesas dele, por categoria, com a média dos meses anteriores ao lado. */
 export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }: Props) {
   const hoje = useHoje();
   const { pilha, abrir, fechar } = usePaineis<PainelAberto>();
   const noDia = useMemo(() => casaNoDia(casa, hoje), [casa, hoje]);
   const relatorio = useMemo(() => relatorioDoMes(casa, noDia.faturas, mes, hoje), [casa, noDia, mes, hoje]);
-  const saldo = useMemo(() => saldoDoMes(noDia, mes), [noDia, mes]);
+  const fechamento = useMemo(() => fechamentoDoMes(noDia, mes), [noDia, mes]);
   const nomes = useMemo(() => nomesDe(casa), [casa]);
   const sugestao = useMemo(() => sugestaoDe(casa), [casa]);
 
@@ -47,7 +58,7 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
   return (
     <section className="tela relatorios" aria-label="Relatórios">
       <SeletorDeMes mes={mes} aoMudar={mudarMes} />
-      <NoFimDoMes saldo={saldo} />
+      <ComoFecha fechamento={fechamento} />
       <div role="group" aria-label="Totais" className="totais">
         {(['receitas', 'despesas', 'sobra'] as const).map((qual) => (
           <Total key={qual} qual={qual} soma={relatorio[qual]} aoAbrir={() => abrir({ tipo: 'total', qual })} />
@@ -119,25 +130,51 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
   );
 }
 
-/** Quanto há nas contas do fluxo de caixa no fim do mês, com e sem o que ainda pode mudar. */
-function NoFimDoMes({ saldo }: { saldo: SaldoDoMes | null }) {
+/** O caminho do saldo inicial ao final das contas do fluxo de caixa, sem e com o que ainda pode mudar. */
+function ComoFecha({ fechamento }: { fechamento: FechamentoDoMes | null }) {
   const id = useId();
   return (
     <>
-      <h3 id={id}>Saldo no fim do mês</h3>
-      {saldo === null ? (
+      <h3 id={id}>Como o mês fecha</h3>
+      {fechamento === null ? (
         <p className="fraco">{SEM_SALDO}</p>
       ) : (
         <>
-          <dl aria-labelledby={id} role="group" className="saldos">
-            {([['Real', saldo.realCentavos], ['Projetado', saldo.projetadoCentavos]] as const).map(([nome, centavos]) => (
-              <div key={nome} className="total">
-                <dt>{nome}</dt>
-                <dd className={corDoSaldo(centavos)}>{reais(centavos)}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="fraco">{SOBRE_O_SALDO}</p>
+          <div className="quadro">
+            {/* Os papéis vão escritos porque o navegador tira os da tabela quando o estilo muda a forma dela. */}
+            <table role="table" aria-labelledby={id} className="fechamento">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <td role="cell" />
+                  <th role="columnheader" scope="col">
+                    Real
+                  </th>
+                  <th role="columnheader" scope="col">
+                    Projetado
+                  </th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                {linhasDoFechamento(fechamento).map(({ nome, real, projetado }) => (
+                  <tr key={nome} role="row">
+                    <th role="rowheader" scope="row">
+                      {nome}
+                    </th>
+                    {[real, projetado].map((centavos, i) => (
+                      <td key={i} role="cell" className={nome.startsWith('Saldo') ? corDoSaldo(centavos) : corDoValor(centavos)}>
+                        {reais(centavos)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {notasDoFechamento(fechamento).map((nota) => (
+            <p key={nota} className="fraco">
+              {nota}
+            </p>
+          ))}
         </>
       )}
     </>

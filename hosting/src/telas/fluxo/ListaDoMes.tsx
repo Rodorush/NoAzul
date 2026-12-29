@@ -1,13 +1,13 @@
-import type { FluxoDoMes } from '../../regras/fluxoDoMes.ts';
+import type { FluxoDoMes, LinhaDeConferencia } from '../../regras/fluxoDoMes.ts';
 import type { Lancamento } from '../../regras/modelos.ts';
 import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
-import { corDoSaldo, diaEMes, mesPorExtenso, reais } from '../formatos.ts';
+import { corDoSaldo, corDoValor, diaEMes, mesPorExtenso, reais } from '../formatos.ts';
 import type { SugestaoNaTela } from './sugestoes.ts';
-import type { LinhaNaTela } from './textos.ts';
+import { type LinhaNaTela, TEXTO_DA_CONFERENCIA } from './textos.ts';
 
 type Props = {
   fluxo: FluxoDoMes;
-  linhas: readonly LinhaNaTela[];
+  linhas: readonly (LinhaNaTela | LinhaDeConferencia)[];
   /** A categoria sugerida para o que ainda não tem uma, pelo id. */
   sugestoes: ReadonlyMap<string, SugestaoNaTela>;
   /** O previsto em que o lançamento do aviso do banco pode dar baixa, pelo id do lançamento. */
@@ -21,7 +21,7 @@ type Props = {
 };
 
 /**
- * O saldo anterior e os lançamentos do mês, cada um com o saldo depois dele. Na tela larga é uma tabela. Na
+ * O saldo anterior, os lançamentos do mês e o que cada conferência mudou, com o saldo depois de cada um. Na tela larga é uma tabela. Na
  * estreita, cada linha é como a do app, com o detalhe embaixo da descrição. Os papéis vão escritos porque o
  * navegador tira os da tabela quando o estilo muda a forma dela.
  */
@@ -43,19 +43,23 @@ export function ListaDoMes({ fluxo, linhas, sugestoes, baixas, gravando, aoAbrir
         </thead>
         <tbody role="rowgroup">
           <SaldoAnterior fluxo={fluxo} />
-          {linhas.map((linha) => (
-            <Linha
-              key={linha.id}
-              linha={linha}
-              sugestao={sugestoes.get(linha.id)}
-              baixa={baixas.get(linha.id)}
-              gravando={gravando.has(linha.id)}
-              aoAbrir={() => aoAbrir(linha)}
-              aoRealizar={() => aoRealizar(linha.id)}
-              aoAceitar={aoAceitar}
-              aoDarBaixa={() => aoDarBaixa(linha.id)}
-            />
-          ))}
+          {linhas.map((linha) =>
+            'lancamento' in linha ? (
+              <DaConferencia key={linha.data + linha.coluna} linha={linha} />
+            ) : (
+              <Linha
+                key={linha.id}
+                linha={linha}
+                sugestao={sugestoes.get(linha.id)}
+                baixa={baixas.get(linha.id)}
+                gravando={gravando.has(linha.id)}
+                aoAbrir={() => aoAbrir(linha)}
+                aoRealizar={() => aoRealizar(linha.id)}
+                aoAceitar={aoAceitar}
+                aoDarBaixa={() => aoDarBaixa(linha.id)}
+              />
+            ),
+          )}
         </tbody>
       </table>
       {linhas.length === 0 && <p className="vazio">Nenhum lançamento neste mês.</p>}
@@ -71,8 +75,8 @@ function Titulo({ numero = false, children }: { numero?: boolean; children: stri
   );
 }
 
-/** O saldo do fim do mês anterior, de onde o das linhas parte. Sem conferência, diz o que falta. */
-function SaldoAnterior({ fluxo: { saldoAnterior, conta } }: { fluxo: FluxoDoMes }) {
+/** O saldo do fim do mês anterior, de onde o das linhas parte. Diz quando ele é calculado e, sem conferência, o que falta. */
+function SaldoAnterior({ fluxo: { saldoAnterior, calculado, conta } }: { fluxo: FluxoDoMes }) {
   const falta = conta === null ? 'Nenhum saldo conferido até o fim deste mês.' : 'Esta conta não tem saldo conferido até o fim deste mês.';
   return (
     <tr role="row" className="anterior">
@@ -80,9 +84,34 @@ function SaldoAnterior({ fluxo: { saldoAnterior, conta } }: { fluxo: FluxoDoMes 
       <td role="cell" className="descricao" colSpan={5}>
         Saldo anterior
         {saldoAnterior === null && <small>{falta}</small>}
+        {calculado && <small>calculado pelos lançamentos, sem conferência antes deste mês</small>}
       </td>
       <td role="cell" className="numero valor">
         {saldoAnterior !== null && <span className={corDoSaldo(saldoAnterior)}>{reais(saldoAnterior)}</span>}
+      </td>
+      <td role="cell" className="larga" />
+    </tr>
+  );
+}
+
+/** O que a conferência de um dia mudou no saldo sem lançamento nenhum. Não se abre: some conforme se lança o que falta. */
+function DaConferencia({ linha: { data, valor, saldo, coluna } }: { linha: LinhaDeConferencia }) {
+  const { nome, detalhe } = TEXTO_DA_CONFERENCIA[coluna];
+  return (
+    <tr role="row">
+      <td role="cell" className="larga curta">
+        {diaEMes(data)}
+      </td>
+      <td role="cell" className="descricao" colSpan={4}>
+        {nome}
+        <small className="larga">{detalhe}</small>
+        <small className="estreita">{`${diaEMes(data)} · ${detalhe}`}</small>
+      </td>
+      <td role="cell" className="numero valor">
+        <span className={corDoValor(valor)}>{reais(valor)}</span>
+      </td>
+      <td role="cell" className="numero saldo">
+        <span className={corDoSaldo(saldo)}>{reais(saldo)}</span>
       </td>
       <td role="cell" className="larga" />
     </tr>

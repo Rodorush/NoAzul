@@ -34,17 +34,19 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - Toda conta e todo cartão têm um titular, que é uma das pessoas da casa. A pessoa existe antes de ter conta no app, e o uid dela se liga quando ela entra.
 6. **Saldo projetado do dia D** = Σ âncoras das contas do fluxo de caixa + Σ realizados depois da âncora + Σ previstos até D.
    - A âncora é o saldo conferido no fim do dia dela: o realizado com data até esse dia já está nela.
+   - No fluxo do mês, o saldo anterior mais as linhas dá o saldo final. O que a conferência acha e nenhum lançamento explica é uma linha no dia dela, "Sem lançamento", que diminui quando se lança o que falta com data de até esse dia.
+   - O mês parte do saldo final do anterior. O da primeira conferência parte do que se calcula dela para trás, e a tela diz isso: o que faltou lançar até ela fica dentro do saldo inicial.
    - O app avisa quando o total fica abaixo de zero de hoje até o fim do mês seguinte, com o valor e o dia. Conta a conta não há aviso: o dinheiro circula entre elas, e a que fica negativa se cobre com o saldo de outra.
 7. **Categorias têm dois níveis: categoria e subcategoria**, as duas cadastradas pelo usuário. Exemplo: Transporte → Uber, Combustível, Pedágios.
    - O lançamento aponta para uma subcategoria ou só para a categoria.
    - Relatórios, médias e orçamento por categoria somam as subcategorias dela.
    - A sugestão automática propõe o nível mais fundo que o histórico sustenta.
-8. **O relatório do mês soma as receitas e as despesas por categoria, com o previsto junto**, e cada coisa conta uma vez. Ele mostra o real e o projetado, no saldo do fim do mês e nas receitas, despesas e sobra.
+8. **O relatório do mês soma as receitas e as despesas por categoria, com o previsto junto**, e cada coisa conta uma vez. Ele mostra o real e o projetado, no quadro que vai do saldo inicial ao final e nas receitas, despesas e sobra.
    - Real é o que aconteceu mais o previsto de valor confirmado. Projetado é o real mais o que ainda pode mudar. A média e o mês a mês são do projetado.
    - A sobra do mês é igual às entradas menos as saídas do fluxo de caixa, sem as transferências. Todo caso de `casos/relatorio.json` confere isso nos dois lados.
    - A compra no cartão conta na categoria dela, no mês em que a fatura é paga, e a parcelada, uma parcela em cada fatura. O crédito do estorno abate na fatura em que cai, e a compra riscada não conta.
    - Da fatura com o valor do banco, entra também a diferença para as compras. Da que ainda recebe compras, entra a estimativa, numa linha própria, porque não tem categoria.
-   - A transferência não conta.
+   - A transferência não conta nas receitas, nas despesas nem na sobra, e o "Sem lançamento" também não. Os dois têm linha própria no quadro, que sempre fecha.
    - A média é a dos meses encerrados, até 6, sem o primeiro mês da casa, que começou no meio.
 
 ## Convenções

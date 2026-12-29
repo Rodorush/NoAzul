@@ -1,0 +1,82 @@
+package br.com.rodorush.noazul.fluxo
+
+import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.fatura.Fatura
+import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.podeMudar
+import java.time.YearMonth
+
+/**
+ * O caminho do saldo inicial ao final de um mês, no total do fluxo de caixa: o inicial, mais as receitas, menos as
+ * despesas e mais o resto dá o final.
+ *
+ * @property transferenciasCentavos o que o resgate pôs no fluxo de caixa menos o que o aporte tirou.
+ * @property primeiraConferenciaCentavos o saldo das contas conferidas pela primeira vez no meio do mês.
+ * @property semLancamentoCentavos o que as conferências do mês encontraram e nenhum lançamento explica, positivo se
+ * entrou dinheiro. Não é receita nem despesa: diminui conforme se lança o que falta.
+ */
+data class Fechamento(
+    val inicialCentavos: Long,
+    val receitasCentavos: Long,
+    val despesasCentavos: Long,
+    val transferenciasCentavos: Long,
+    val primeiraConferenciaCentavos: Long,
+    val semLancamentoCentavos: Long,
+    val finalCentavos: Long,
+)
+
+/**
+ * Como um mês fecha.
+ *
+ * @property real só com o que já aconteceu e o previsto de valor confirmado.
+ * @property projetado também com o que ainda pode mudar, como a conta de luz e a fatura aberta.
+ * @property calculado se o saldo inicial é calculado, por não haver conferência antes do mês.
+ */
+data class FechamentoDoMes(val real: Fechamento, val projetado: Fechamento, val calculado: Boolean) {
+
+    companion object {
+
+        /**
+         * Como o [mes] fecha, ou `null` sem nenhuma conferência até o fim dele.
+         *
+         * @param lancamentos os que [FluxoDoMes.de] pede, com as [faturas] ainda não gravadas.
+         */
+        fun de(
+            ancoras: List<Ancora>,
+            lancamentos: List<Lancamento>,
+            contas: List<Conta>,
+            faturas: List<Fatura>,
+            mes: YearMonth,
+        ): FechamentoDoMes? {
+            val porId = faturas.associateBy { it.id }
+            val fluxo = FluxoDoMes.de(ancoras, lancamentos, contas, mes)
+            val real = fechar(FluxoDoMes.de(ancoras, lancamentos.filter { !podeMudar(it, porId[it.id]) }, contas, mes))
+            val projetado = fechar(fluxo)
+            return if (real == null || projetado == null) null else FechamentoDoMes(real, projetado, fluxo.calculado)
+        }
+
+        private fun fechar(fluxo: FluxoDoMes): Fechamento? {
+            val inicial = fluxo.saldoAnterior ?: return null
+            val final = fluxo.saldoFinal ?: return null
+            val soma = { naturezas: Set<Natureza> ->
+                fluxo.lancamentos.filter { it.lancamento.natureza in naturezas && !it.entreContas }.sumOf { it.valor }
+            }
+            val receitas = soma(setOf(Natureza.RECEITA))
+            val despesas = -soma(setOf(Natureza.DESPESA, Natureza.FATURA))
+            val transferencias = soma(setOf(Natureza.TRANSFERENCIA))
+            val primeira = fluxo.linhas.filterIsInstance<LinhaDoFluxo.DaConferencia>().filter { it.primeira }.sumOf { it.valor }
+            return Fechamento(
+                inicialCentavos = inicial,
+                receitasCentavos = receitas,
+                despesasCentavos = despesas,
+                transferenciasCentavos = transferencias,
+                primeiraConferenciaCentavos = primeira,
+                // O resto, e não a soma das linhas dela: o realizado que não segue conferência nenhuma também fica sem
+                // explicação.
+                semLancamentoCentavos = final - inicial - receitas + despesas - transferencias - primeira,
+                finalCentavos = final,
+            )
+        }
+    }
+}

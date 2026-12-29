@@ -333,13 +333,6 @@ small {
   gap: 8px;
 }
 
-.saldos {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-}
-
 .relatorios .total {
   display: grid;
   align-content: start;
@@ -349,25 +342,63 @@ small {
   background: var(--cartao);
 }
 
-/* O saldo não se abre, e por isso não tem o contorno de um botão. */
-.saldos .total {
-  border-radius: 12px;
+/* Do saldo inicial ao final, com os números numa coluna para o real e outra para o projetado. */
+.fechamento :is(th, td) {
+  padding: 8px 12px;
 }
 
-.saldos dd {
-  margin: 0;
+.fechamento tbody th {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.fechamento :is(th[scope='col'], td) {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fechamento tbody tr:last-child > * {
   font-weight: 700;
 }
 
-:is(.total strong, .saldos dd) {
+.total strong {
   font-size: 1.25rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
+/* No celular, o nome em cima e os dois valores embaixo: lado a lado, os três não caberiam. */
+@media (width < 600px) {
+  .fechamento,
+  .fechamento :is(thead, tbody) {
+    display: block;
+    font-size: 0.875rem;
+  }
+
+  .fechamento tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fechamento td:empty {
+    display: none;
+  }
+
+  .fechamento tbody th {
+    grid-column: 1 / -1;
+    padding-bottom: 0;
+  }
+
+  .fechamento tbody td {
+    padding-top: 0;
+  }
+}
+
 /* Um total por linha: três lado a lado não caberiam com os milhões. */
 @media (width < 800px) {
-  :is(.totais, .saldos) {
+  .totais {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -378,7 +409,7 @@ small {
     gap: 0 12px;
   }
 
-  :is(.total strong, .total small, .saldos dd) {
+  :is(.total strong, .total small) {
     grid-column: 2;
     text-align: right;
   }
@@ -701,26 +732,26 @@ tbody tr {
 
 
   .larga,
-  thead {
+  .fluxo thead {
     display: none !important;
   }
 
-  table,
-  tbody {
+  /* Só a lista do mês deixa de ser tabela. O :where não pesa: as classes das colunas continuam mandando nelas. */
+  :where(.fluxo) :is(table, tbody) {
     display: block;
   }
 
-  tbody tr {
+  :where(.fluxo) tbody tr {
     display: grid;
     grid-template: auto 1fr / minmax(0, 1fr) auto auto;
     padding: 10px 12px;
   }
 
-  tbody tr:first-child {
+  :where(.fluxo) tbody tr:first-child {
     border-top: 0;
   }
 
-  td {
+  :where(.fluxo) td {
     padding: 0;
   }
 
