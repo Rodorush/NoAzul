@@ -200,7 +200,6 @@
     <string name="sugestoes_titulo">Categorias sugeridas</string>
     <string name="sugestoes_instrucao">Desmarque a que não serve. Ela continua sem categoria.</string>
     <string name="sugestoes_nenhuma">Nenhuma categoria sugerida agora.</string>
-    <!-- O dia e a categoria. -->
     <string name="sugestoes_aceitar">Aceitar selecionadas (%1$d)</string>
     <!-- O previsto e o dia dele. -->
     <string name="confirmar_mudou">Este previsto já foi pago, mudou ou foi apagado em outro aparelho. Nada foi salvo.</string>

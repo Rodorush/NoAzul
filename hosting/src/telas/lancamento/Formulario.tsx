@@ -142,7 +142,10 @@ export function Formulario(props: Props) {
     const item = itemEm(agora);
     const erro = erroDe(item, original, casa, agora);
     if (erro !== null) return recusar(erro);
-    const mudanca = doPush && nomeDigitado !== null ? mudancaDeNome(nomesPorLugar(casa.nomesDosLugares), doPush, nomeDigitado) : null;
+    const mudanca =
+      doPush && nomeDigitado !== null
+        ? mudancaDeNome(nomesPorLugar(casa.nomesDosLugares), doPush, nomeDigitado, incerto)
+        : null;
     enviar('salvar', alvo, () =>
       aviso ? gravacao.lancarAviso(aviso.id, item) : gravacao.salvar(item, novo, !mexeuNoEstorno, mudanca),
     );

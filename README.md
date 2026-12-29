@@ -167,6 +167,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Nome do lugar:** o banco às vezes manda um nome que não lembra o lugar. No formulário do que veio do push, compra no cartão inclusive, o campo "Nome do lugar" dá outro, que vale para tudo o que já veio e o que ainda vier dele (`sugestao/NomesDosLugares.kt` e, na página, `regras/nomesDosLugares.ts`).
   - O nome dado aparece no fluxo de caixa, na fatura, nas sugestões, na conferência e nos relatórios. O do banco continua gravado como chegou e aparece no detalhe, como "push: JOTASILVA", para conferir com o app do banco.
   - O campo vazio, ou com o texto do banco, tira o nome. Ele tem até 60 caracteres.
+  - O aviso sem o lugar tem um texto igual para todos, como a TED do Bradesco, que só diz o banco de origem. O nome dado a um deles vale para todos.
   - O lançado à mão, o importado, a transferência e a fatura ficam com a descrição deles.
 - **Categoria sugerida:** o lançamento sem categoria, de um lugar que já teve uma, mostra a que o app sugere num botão, como "Transporte › Uber?". Um toque a grava, e sem ele nada muda. Com duas ou mais à vista, o topo da lista diz quantas são, e o toque abre a janela com o dia, a descrição, o valor e a categoria de cada uma. Elas abrem marcadas, e só as marcadas são aceitas. No formulário, o botão só preenche o campo, e o Salvar grava.
   - O lugar é a descrição, sem diferença de acento nem de maiúscula, e sem o que os bancos põem em volta do nome: o `DL*` ou `MP*` no começo, o `* PENDING` ou o código da cobrança no fim e a palavra repetida (`sugestao/SugestaoDeCategoria.kt` e, na página, `regras/sugestaoDeCategoria.ts`). O texto do banco e o nome que o casal deu são o mesmo lugar, e dois lugares com o mesmo nome também.
@@ -516,7 +517,7 @@ firebase deploy --only hosting
 ./gradlew installDebug
 ```
 
-- **Se as regras do Firestore mudaram**, elas vão antes da página e do app: `firebase deploy --only firestore:rules`. Sem isso, o servidor recusa o campo novo.
+- **Se as regras do Firestore mudaram**, elas vão antes da página e do app: `firebase deploy --only firestore:rules`. Sem isso, o servidor recusa o campo novo e, com uma coleção nova, a página inteira deixa de abrir, porque ela lê todas.
 - **O número sai do `git describe`** no build da página (`hosting/vite.config.ts`) e no do app (`app/build.gradle.kts`), e não se escreve em nenhum outro lugar.
 - **O build fora de uma tag** mostra a última tag, quantos commits vieram depois e o commit, como `0.2.0-3-g1f22013`, ou só o commit, se não há tag. O `-dirty` no fim diz que havia mudança sem commit.
 - **A publicação da página** põe no ar também o `versao.json`, que a aba aberta compara com a versão dela.
@@ -823,6 +824,8 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - A projeção não conhece a parcelada de antes do app até ela ser lançada com as parcelas que faltam. A média segue o gasto recente: uma compra grande ou um mês atípico a puxam até sair dos 60 dias.
 - O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje. Lê também todos os lançamentos com categoria, para sugerir a de cada lugar, e os dos últimos 90 dias, para completar a descrição.
 - O lugar que cada banco escreve de um jeito, fora os formatos já tratados, conta como lugares diferentes, e cada nome aprende a sua categoria. Dar o mesmo nome a eles os junta.
+- O nome que o casal dá ao lugar também se compara sem o código do fim: "Posto BR101" e "Posto BR116" contam como o mesmo lugar na sugestão e ao completar a descrição.
+- O estorno acha a compra pelo texto do banco. A compra lançada à mão com o nome que o casal deu não é achada, e o aviso do estorno espera na caixa de entrada: pôr na descrição dela o texto do banco e tocar em Ler de novo.
 - A caixa de entrada não sugere categoria nem completa a descrição: o formulário dela abre com o título do aviso, e não com o nome do lugar. O que sai dela recebe a sugestão no fluxo de caixa.
 - O Pix entre contas da casa avisado por um banco só supõe que o dinheiro saiu da conta corrente que a outra pessoa tem no app. Se ele saiu de uma conta fora do app, o saldo dela fica errado: apagar a transferência e lançar a receita à mão. O Nubank não avisa o Pix enviado, e o Bradesco avisa os dois lados.
 - O Pix da casa cujos dois avisos chegam com mais de 5 min entre eles pode contar duas vezes, quando cada pessoa tem uma conta corrente só. Com mais de uma, o segundo aviso vai para a caixa de entrada.

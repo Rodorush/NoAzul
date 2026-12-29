@@ -37,10 +37,13 @@ export function nomeDado(nomes: NomesPorLugar, item: DoLugar): string | null {
 /**
  * O que gravar com o nome [digitado] no formulário do [item], ou `null` quando nada muda. O vazio e o texto do banco
  * tiram o nome.
+ *
+ * @param semResposta uma gravação ficou sem resposta, e o servidor pode ter um nome que os [nomes] ainda não têm. Aí o
+ * digitado vai sempre.
  */
-export function mudancaDeNome(nomes: NomesPorLugar, item: DoLugar, digitado: string): MudancaDeNome | null {
+export function mudancaDeNome(nomes: NomesPorLugar, item: DoLugar, digitado: string, semResposta = false): MudancaDeNome | null {
   const nome = nomeNovo(item, digitado);
-  if (nome === nomeDado(nomes, item)) return null;
+  if (!semResposta && nome === nomeDado(nomes, item)) return null;
   const lugar = lugarDe(item.descricao);
   return { id: idDoLugar(lugar), lugar, nome };
 }

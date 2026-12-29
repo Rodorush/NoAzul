@@ -143,6 +143,29 @@ test('sem conexão, nem o nome nem a categoria são gravados', async ({ page, co
   expect(await lerColecao(`${CASA}/transactions`)).toEqual({ 'cap-l1': DEBITO });
 });
 
+test('desfazer o nome depois da resposta perdida o tira do servidor, mesmo sem a página saber que ele valeu', async ({ page, context }) => {
+  await entrar(page, 'Ana');
+  await abrir(page, 'JOTASILVA');
+  await preencher(page, { 'Nome do lugar': 'Engano' });
+  // A escuta cai antes de o servidor gravar, e a resposta da gravação não volta.
+  const escuta = await prender(context, /Listen\/channel/);
+  await context.route(/documents:commit/, async (rota) => {
+    await context.setOffline(true);
+    await rota.fetch();
+    await rota.abort();
+    await context.setOffline(false);
+  });
+  await botao(page, 'Salvar').click();
+  await expect(painel(page).getByRole('alert')).toContainText('não dá para saber se salvou', { timeout: 15_000 });
+  await context.unroute(/documents:commit/);
+  expect(await lugares()).toEqual({ Sk9UQVNJTFZB: { lugar: 'JOTASILVA', nome: 'Engano' } });
+  await expect(painel(page).getByRole('heading', { level: 2 })).toHaveText('JOTASILVA');
+  await preencher(page, { 'Nome do lugar': 'JOTASILVA' });
+  await salvar(page);
+  expect(await lugares()).toEqual({});
+  await escuta.soltar();
+});
+
 test('o nome dado vai para as sugestões, a conferência e o relatório, e completa a descrição', async ({ page }) => {
   await darNoServidor();
   await gravar(`${CASA}/transactions/cap-l2`, { ...DEBITO, data: '2026-12-10', valorCentavos: -4500, captura: 'l2' });

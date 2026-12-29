@@ -251,7 +251,8 @@ internal fun DialogoFatura(
                     val estornada = stringResource(R.string.faturas_estornada_em, compra.estornadaEm?.format(FORMATO_DATA).orEmpty())
                     val detalhe = listOfNotNull(
                         item.data.format(FORMATO_DATA),
-                        doPush.takeIf { compra.origem == Origem.CAPTURA && !credito },
+                        // No crédito, só com o nome dado: sem ele, o texto do banco já está no título.
+                        doPush.takeIf { compra.origem == Origem.CAPTURA && (!credito || cadastros.nomes.dado(compra) != null) },
                         // Também na que a fatura fechada cobrou: o crédito dela está em outra fatura.
                         estornada.takeIf { compra.estornadaEm != null && !credito },
                         compra.categoria?.let { nomes[it] }.takeIf { !credito },

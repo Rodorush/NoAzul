@@ -209,7 +209,7 @@ describe('a fatura', () => {
     );
   });
 
-  test('a compra diz a parcela, a origem, o estorno e a categoria, e o crédito, só o dia dele', () => {
+  test('a compra diz a parcela, a origem, o estorno e a categoria, e o crédito, o dia dele e o texto do banco de quem tem nome', () => {
     const item = (c: Compra, resto: Partial<ItemDaFatura> = {}): ItemDaFatura => ({
       compra: c,
       parcela: 1,
@@ -235,7 +235,10 @@ describe('a fatura', () => {
       nome: 'Loja da Ana 2/10',
       detalhe: '05/12/2026 · push: Loja · Transporte › Uber',
     });
-    expect(textoDoItem(item(estornada, { situacao: 'credito', data: '2026-12-08' }), comNome).nome).toBe('Estorno: Loja da Ana');
+    expect(textoDoItem(item(estornada, { situacao: 'credito', data: '2026-12-08' }), comNome)).toEqual({
+      nome: 'Estorno: Loja da Ana',
+      detalhe: '08/12/2026 · push: Loja',
+    });
     expect(textoDoItem(item({ ...loja, origem: 'manual' }), comNome).nome).toBe('Loja');
   });
 });

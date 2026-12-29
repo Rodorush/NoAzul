@@ -157,10 +157,17 @@ export function textoDaProjecao({ projecao }: Fatura): string | null {
   return `Projetada em ${semSinal(valorCentavos)} até fechar: ${semSinal(porDiaCentavos)} por dia ${nosDias}.`;
 }
 
-/** Uma compra na fatura: o nome do lugar, com a parcela, e o detalhe, com o estorno. O crédito tem a sua própria linha. */
+/**
+ * Uma compra na fatura: o nome do lugar, com a parcela, e o detalhe, com o estorno. O crédito tem a sua própria linha,
+ * com o texto do banco só quando o casal deu nome ao lugar: sem ele, o texto já está no nome.
+ */
 export function textoDoItem({ compra, parcela, situacao, data }: ItemDaFatura, nomes: Nomes): { nome: string; detalhe: string } {
-  const lugar = nomes.lugar(compra) ?? compra.descricao;
-  if (situacao === 'credito') return { nome: `Estorno: ${lugar}`, detalhe: diaMesEAno(data) };
+  const dado = nomes.lugar(compra);
+  const lugar = dado ?? compra.descricao;
+  if (situacao === 'credito') {
+    const doBanco = dado === null ? '' : ` · ${marcaDoPush(compra, nomes)}`;
+    return { nome: `Estorno: ${lugar}`, detalhe: `${diaMesEAno(data)}${doBanco}` };
+  }
   const detalhe = [
     diaMesEAno(data),
     marcaDoPush(compra, nomes),
