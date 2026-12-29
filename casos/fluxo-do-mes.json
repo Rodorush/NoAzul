@@ -526,6 +526,46 @@
           { "mes": "2026-12", "desde": "2026-11-30", "anterior": 1000, "linhas": [["saque", 300, 1000, "entreContas"]], "final": 1000 }
         ]
       }
+    },
+    {
+      "nome": "a conta nova com menos do que os lançamentos puseram nela não trouxe saldo: falta lançar",
+      "ancoras": [
+        { "data": "2026-11-30", "valorCentavos": 0 },
+        { "conta": "corrente", "data": "2026-11-30", "valorCentavos": 1000 },
+        { "conta": "carteira", "data": "2026-12-10", "valorCentavos": 250 }
+      ],
+      "lancamentos": [
+        { "id": "saque", "data": "2026-12-08", "valorCentavos": -300, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "carteira" }
+      ],
+      "esperado": {
+        "fluxo": [
+          {
+            "mes": "2026-12", "desde": "2026-11-30", "anterior": 1000,
+            "linhas": [["saque", 300, 1000, "entreContas"], ["2026-12-10", -50, 950, "semLancamento"]],
+            "final": 950
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o saldo das contas já estava na conferência de campo único, mesmo com uma delas conferida sozinha antes da de todas",
+      "ancoras": [
+        { "data": "2026-11-30", "valorCentavos": 5000 },
+        { "conta": "corrente", "data": "2026-12-05", "valorCentavos": 3000 },
+        { "data": "2026-12-17", "valorCentavos": 0 },
+        { "conta": "corrente", "data": "2026-12-17", "valorCentavos": 3000 },
+        { "conta": "carteira", "data": "2026-12-17", "valorCentavos": 1500 }
+      ],
+      "lancamentos": [],
+      "esperado": {
+        "fluxo": [
+          {
+            "mes": "2026-12", "desde": "2026-11-30", "anterior": 5000,
+            "linhas": [["2026-12-05", 3000, 8000, "semLancamento"], ["2026-12-17", -3500, 4500, "semLancamento"]],
+            "final": 4500
+          }
+        ]
+      }
     }
   ]
 }

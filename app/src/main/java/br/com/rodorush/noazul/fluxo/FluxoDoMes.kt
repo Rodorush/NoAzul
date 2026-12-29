@@ -155,8 +155,8 @@ data class FluxoDoMes(
                 }
                 if (dia in aConferir) {
                     val antes = vigentesAte(dia.minusDays(1))
-                    val novas = conferidas.filter { it.data == dia && ehPrimeira(it, antes) }
-                    acertar(dia, novas.sumOf { it.valorCentavos - jaMovido(lancamentos, it, antes, caixa) }, true)
+                    val novas = conferidas.filter { it.data == dia && ehPrimeira(it, antes, conferidas) }
+                    acertar(dia, novas.sumOf { trazido(it, jaMovido(lancamentos, it, antes, caixa)) }, true)
                     acertar(dia, saldoEm(dia) - saldo, false)
                 }
             }
@@ -164,16 +164,23 @@ data class FluxoDoMes(
         }
 
         /**
-         * Se [ancora] é a primeira de uma conta, e não a passagem da conferência de campo único, que só tem a do caixa
-         * todo, para a de cada conta: o saldo das contas já estava naquela.
+         * Se [ancora] é a primeira de uma conta. Não é quando a do caixa todo veio de uma conferência de campo único, sem
+         * a de conta nenhuma no mesmo dia: o saldo das contas já estava nela.
          */
-        private fun ehPrimeira(ancora: Ancora, antes: Map<String?, Ancora>): Boolean =
-            ancora.conta != null && ancora.conta !in antes && antes.keys != setOf(null)
+        private fun ehPrimeira(ancora: Ancora, antes: Map<String?, Ancora>, conferidas: List<Ancora>): Boolean {
+            if (ancora.conta == null || ancora.conta in antes) return false
+            val doCaixaTodo = antes[null] ?: return true
+            return conferidas.any { it.conta != null && it.data == doCaixaTodo.data }
+        }
 
         /**
-         * O que os realizados já moveram na conta de [ancora] até o dia dela, seguindo a do caixa todo: não é saldo que
-         * ela trouxe.
+         * O que a conta já tinha antes da primeira conferência dela, fora o [movido] pelos lançamentos. A que tem menos
+         * do que eles puseram nela não trouxe nada: o resto é o que falta lançar.
          */
+        private fun trazido(ancora: Ancora, movido: Long): Long =
+            if (movido == 0L) ancora.valorCentavos else (ancora.valorCentavos - movido).coerceAtLeast(0)
+
+        /** O que os realizados já moveram na conta de [ancora] até o dia dela, seguindo a do caixa todo. */
         private fun jaMovido(lancamentos: List<Lancamento>, ancora: Ancora, antes: Map<String?, Ancora>, caixa: Set<String>): Long {
             val doCaixaTodo = antes[null] ?: return 0
             return lancamentos

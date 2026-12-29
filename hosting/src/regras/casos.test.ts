@@ -299,18 +299,17 @@ function relatorio(casa: Casa, noDia: CasaNoDia, hoje: Dia, pergunta: PerguntaDe
   const r = relatorioDoMes(casa, noDia.faturas, pergunta.mes, hoje);
   expect(r.sobra.porMes, 'a sobra é a do fluxo de caixa').toEqual(r.meses.map((mes) => sobraDoFluxo(noDia, mes).projetada));
   expect(r.sobra.valorCentavos - r.sobra.podeMudarCentavos, 'a sobra real é a do fluxo').toBe(sobraDoFluxo(noDia, r.mes).real);
+  const { receitas, despesas } = r;
   const f = fechamentoDoMes(noDia, r.mes);
-  if (f !== null) {
-    const { receitas, despesas } = r;
-    expect([f.projetado.receitasCentavos, f.projetado.despesasCentavos], 'o fechamento tem os totais').toEqual([
-      receitas.valorCentavos,
-      despesas.valorCentavos,
-    ]);
-    expect([f.real.receitasCentavos, f.real.despesasCentavos], 'o fechamento real tem os totais reais').toEqual([
-      receitas.valorCentavos - receitas.podeMudarCentavos,
-      despesas.valorCentavos - despesas.podeMudarCentavos,
-    ]);
-  }
+  expect(f, 'a casa tem uma conferência do caixa todo antes de tudo').not.toBeNull();
+  const totais = (lado?: Fechamento) => [lado?.receitasCentavos, lado?.despesasCentavos, lado?.semLancamentoCentavos, lado?.foraDoSaldoCentavos];
+  expect(totais(f?.projetado), 'o fechamento tem os totais').toEqual([receitas.valorCentavos, despesas.valorCentavos, 0, 0]);
+  expect(totais(f?.real), 'o fechamento real tem os totais reais').toEqual([
+    receitas.valorCentavos - receitas.podeMudarCentavos,
+    despesas.valorCentavos - despesas.podeMudarCentavos,
+    0,
+    0,
+  ]);
   const tudo = { ...r, receitas: bloco(r.receitas), despesas: bloco(r.despesas), sobra: soma(r.sobra) };
   return Object.fromEntries(
     Object.entries(pergunta).map(([parte, pedido]) => {

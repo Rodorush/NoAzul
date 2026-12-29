@@ -109,8 +109,8 @@ export function fluxoDoMes(movimento: Movimento, mes: Mes, conta: string | null 
     }
     if (!aConferir.includes(dia)) continue;
     const antes = vigentesAte(maisDias(dia, -1));
-    const novas = conferidas.filter((a) => a.data === dia && ehPrimeira(a, antes));
-    acertar(dia, somar(novas.map((a) => a.valorCentavos - jaMovido(movimento.lancamentos, a, antes, caixa))), 'primeiraConferencia');
+    const novas = conferidas.filter((a) => a.data === dia && ehPrimeira(a, antes, conferidas));
+    acertar(dia, somar(novas.map((a) => trazido(a, jaMovido(movimento.lancamentos, a, antes, caixa)))), 'primeiraConferencia');
     acertar(dia, saldoEm(dia) - saldo, 'semLancamento');
   }
   return { mes, conta, saldoAnterior, calculado, linhas, saldoFinal: saldo };
@@ -142,18 +142,24 @@ function jaConferido(l: Lancamento, vigentes: ReturnType<typeof ancorasVigentes>
 }
 
 /**
- * Se [ancora] é a primeira de uma conta, e não a passagem da conferência de campo único, que só tem a do caixa todo,
- * para a de cada conta: o saldo das contas já estava naquela.
+ * Se [ancora] é a primeira de uma conta. Não é quando a do caixa todo veio de uma conferência de campo único, sem a de
+ * conta nenhuma no mesmo dia: o saldo das contas já estava nela.
  */
-function ehPrimeira({ conta }: Ancora, antes: ReturnType<typeof ancorasVigentes>): boolean {
-  const soDoCaixaTodo = antes.size === 1 && antes.has(null);
-  return conta !== null && !antes.has(conta) && !soDoCaixaTodo;
+function ehPrimeira({ conta }: Ancora, antes: ReturnType<typeof ancorasVigentes>, conferidas: readonly Ancora[]): boolean {
+  if (conta === null || antes.has(conta)) return false;
+  const doCaixaTodo = antes.get(null);
+  return doCaixaTodo === undefined || conferidas.some((a) => a.conta !== null && a.data === doCaixaTodo.data);
 }
 
 /**
- * O que os realizados já moveram na conta de [ancora] até o dia dela, seguindo a do caixa todo: não é saldo que ela
- * trouxe.
+ * O que a conta já tinha antes da primeira conferência dela, fora o [movido] pelos lançamentos. A que tem menos do que
+ * eles puseram nela não trouxe nada: o resto é o que falta lançar.
  */
+function trazido({ valorCentavos }: Ancora, movido: number): number {
+  return movido === 0 ? valorCentavos : Math.max(0, valorCentavos - movido);
+}
+
+/** O que os realizados já moveram na conta de [ancora] até o dia dela, seguindo a do caixa todo. */
 function jaMovido(
   lancamentos: readonly Lancamento[],
   { conta, data }: Ancora,

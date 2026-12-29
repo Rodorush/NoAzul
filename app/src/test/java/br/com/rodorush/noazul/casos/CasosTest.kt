@@ -509,12 +509,12 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         assertEquals("a sobra é a do fluxo de caixa", r.meses.map { sobraDoFluxo(it) }, r.sobra.porMes)
         val incertos = projetadas(dia).associateBy { it.id }
         assertEquals("a sobra real é a do fluxo", sobraDoFluxo(r.mes) { !podeMudar(it, incertos[it.id]) }, r.sobra.realCentavos)
-        fechamentoDe(r.mes)?.let { f ->
-            assertEquals("o fechamento tem as receitas", r.receitas.soma.valorCentavos, f.projetado.receitasCentavos)
-            assertEquals("o fechamento tem as despesas", r.despesas.soma.valorCentavos, f.projetado.despesasCentavos)
-            assertEquals("o fechamento real tem as receitas reais", r.receitas.soma.realCentavos, f.real.receitasCentavos)
-            assertEquals("o fechamento real tem as despesas reais", r.despesas.soma.realCentavos, f.real.despesasCentavos)
+        val f = requireNotNull(fechamentoDe(r.mes)) { "a casa não tem uma conferência do caixa todo antes de tudo" }
+        val totais = { lado: Fechamento ->
+            listOf(lado.receitasCentavos, lado.despesasCentavos, lado.semLancamentoCentavos, lado.foraDoSaldoCentavos)
         }
+        assertEquals("o fechamento tem os totais", listOf(r.receitas.soma.valorCentavos, r.despesas.soma.valorCentavos, 0, 0), totais(f.projetado))
+        assertEquals("o fechamento real tem os totais reais", listOf(r.receitas.soma.realCentavos, r.despesas.soma.realCentavos, 0, 0), totais(f.real))
         val obtido = copia(pergunta, "mes")
         for (parte in campos(pergunta) - "mes") {
             val tudo = when (parte) {

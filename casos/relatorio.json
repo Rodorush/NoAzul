@@ -1,5 +1,5 @@
 {
-  "sobre": "O relatório de um mês, por categoria, com o valor projetado, a parte dele que ainda pode mudar e a média. A compra no cartão conta no mês em que a fatura dela é paga, e quem lê confere também que a sobra é igual às entradas menos as saídas do fluxo de caixa do mês, sem as transferências. Hoje é 10/03/2027. O cartão fecha no dia 20 e vence no 28 do mesmo mês.",
+  "sobre": "O relatório de um mês, por categoria, com o valor projetado, a parte dele que ainda pode mudar e a média. A compra no cartão conta no mês em que a fatura dela é paga, e quem lê confere também que a sobra é igual às entradas menos as saídas do fluxo de caixa do mês, sem as transferências, e que as receitas e as despesas são as do fechamento do mês. Hoje é 10/03/2027. O cartão fecha no dia 20 e vence no 28 do mesmo mês.",
   "casa": {
     "hoje": "2027-03-10",
     "contas": [{ "id": "corrente", "tipo": "caixa" }, { "id": "reserva", "tipo": "investimento" }],
@@ -11,7 +11,8 @@
       { "id": "salario" },
       { "id": "transporte", "arquivada": true },
       { "id": "uber", "mae": "transporte" }
-    ]
+    ],
+    "ancoras": [{ "data": "2025-12-31", "valorCentavos": 100000 }]
   },
   "casos": [
     {

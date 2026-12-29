@@ -214,7 +214,7 @@
     <string name="fluxo_sem_lancamento">Sem lançamento</string>
     <string name="fluxo_sobre_o_sem_lancamento">diferença entre a conferência e os lançamentos</string>
     <string name="fluxo_primeira_conferencia">Primeira conferência</string>
-    <string name="fluxo_sobre_a_primeira_conferencia">o que a conta já tinha antes dela</string>
+    <string name="fluxo_sobre_a_primeira_conferencia">o que a conta já tinha, fora os lançamentos</string>
     <string name="fluxo_conta_sem_conferencia">Esta conta não tem saldo conferido até o fim deste mês.</string>
     <string name="fluxo_casa_sem_conferencia">Nenhum saldo conferido até o fim deste mês.</string>
     <!-- Se o valor do previsto é certo, depois de "a pagar" ou "a receber". -->
