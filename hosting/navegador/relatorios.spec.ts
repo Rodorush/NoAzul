@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { mesesDe } from '../src/regras/dias.ts';
 import { mesPorExtenso, reais } from '../src/telas/formatos.ts';
 import { apagar, criarContaGoogle, gravar, lerColecao, type Valor } from './emuladores.ts';
 import { barra, botao, cabe, cabeNoPainel, desfazer, entrar, paineis, painel, passarOToqueDuplo, preencher, test } from './pagina.ts';
@@ -161,7 +162,7 @@ test('a categoria se abre no mês a mês, nas subcategorias e nos lançamentos d
     `março de 2027${reais(170000)}`,
     `fevereiro de 2027${reais(150000)}`,
     `janeiro de 2027${reais(150000)}`,
-    ...['2026-12', '2026-11', '2026-10', '2026-09'].map((mes) => mesPorExtenso(mes) + reais(0)),
+    ...mesesDe('2026-03', '2026-12').reverse().map((mes) => mesPorExtenso(mes) + reais(0)),
   ]);
   await expect(painel(page)).toContainText(`Em março de 2027, ${reais(150000)} ainda pode mudar.`);
   await expect(painel(page).getByRole('group', { name: 'Aluguel' })).toContainText(`Aluguel${reais(150000)}média ${reais(150000)}`);
