@@ -73,6 +73,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 ## Próximo passo
 
 1. Pôr o uso diário de pé:
+   - uma conferência de todas as contas de uma vez, porque sem ela o que se lança sem conta não entra no saldo;
    - as recorrências de valor certo marcadas como confirmadas, para o saldo real dizer alguma coisa;
    - a conta da recorrência que está sem conta, porque o banco dela não está cadastrado;
    - as categorias, no histórico e nas recorrências;
