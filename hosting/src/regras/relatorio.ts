@@ -31,14 +31,14 @@ export type ItemDoRelatorio = { mes: Mes; data: Dia; valorCentavos: number; prev
  * Uma soma no mês à vista e nos outros.
  *
  * @property valorCentavos o valor projetado, com tudo o que é previsto.
- * @property podeMudarCentavos a parte de [valorCentavos] que ainda pode mudar. O resto dele é o valor real.
+ * @property podeMudarCentavos a parte de [valorCentavos] que ainda pode mudar. O resto dele é o valor confirmado.
  * @property porMes a soma em cada um dos meses do relatório, na ordem deles.
  * @property mediaCentavos a média dos meses que contam nela, ou `null` quando nenhum conta.
  */
 export type Soma = { valorCentavos: number; podeMudarCentavos: number; porMes: number[]; mediaCentavos: number | null };
 
 /** O que aconteceu mais o previsto de valor confirmado: a soma sem o que ainda pode mudar. */
-export const realDe = ({ valorCentavos, podeMudarCentavos }: Pick<Soma, 'valorCentavos' | 'podeMudarCentavos'>): number =>
+export const confirmadoDe = ({ valorCentavos, podeMudarCentavos }: Pick<Soma, 'valorCentavos' | 'podeMudarCentavos'>): number =>
   valorCentavos - podeMudarCentavos;
 
 /** Os [itens] do mês à vista numa subcategoria ou, com a [categoria] `null`, direto na categoria do grupo. */

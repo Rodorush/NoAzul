@@ -1,5 +1,5 @@
 {
-  "sobre": "O previsto confirmado e o que ainda pode mudar, o que o botão de confirmar grava, e o saldo do fim do mês com e sem o que pode mudar. O realizado nunca pode mudar, e a fatura do cartão só não pode com o valor do banco, que a grava.",
+  "sobre": "O previsto confirmado e o que ainda pode mudar, o que o botão de confirmar grava, e o saldo do fim do mês sem o previsto, com o confirmado e com tudo. O realizado nunca pode mudar, e a fatura do cartão só não pode com o valor do banco, que a grava.",
   "casa": {
     "contas": [{ "id": "corrente", "tipo": "caixa" }, { "id": "reserva", "tipo": "investimento" }],
     "cartoes": [
@@ -94,18 +94,20 @@
       "esperado": { "confirmar": [{ "id": "fatura-azul-2027-01", "grava": null }] }
     },
     {
-      "nome": "o saldo real do fim do mês não conta o que ainda pode mudar, e sem conferência até lá não há saldo",
+      "nome": "o saldo do fim do mês separa o que aconteceu, o confirmado e o que ainda pode mudar, e sem conferência até lá não há saldo",
       "esperado": {
         "fechamento": [
           { "mes": "2026-12" },
           {
             "mes": "2027-01", "calculado": true,
-            "real": { "inicial": 100000, "receitas": 500000, "despesas": 37000, "transferencias": -50000, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 513000 },
+            "realizado": { "inicial": 100000, "receitas": 0, "despesas": 30000, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 70000 },
+            "confirmado": { "inicial": 100000, "receitas": 500000, "despesas": 37000, "transferencias": -50000, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 513000 },
             "projetado": { "inicial": 99000, "receitas": 500000, "despesas": 61000, "transferencias": -50000, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 488000 }
           },
           {
             "mes": "2027-02",
-            "real": { "inicial": 513000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 513000 },
+            "realizado": { "inicial": 70000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 70000 },
+            "confirmado": { "inicial": 513000, "receitas": 0, "despesas": 0, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 513000 },
             "projetado": { "inicial": 488000, "receitas": 0, "despesas": 300, "transferencias": 0, "primeiraConferencia": 0, "semLancamento": 0, "foraDoSaldo": 0, "final": 487700 }
           }
         ]

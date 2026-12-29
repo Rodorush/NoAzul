@@ -4,6 +4,7 @@ import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.podeMudar
 import java.time.YearMonth
 
@@ -30,13 +31,19 @@ data class Fechamento(
 )
 
 /**
- * Como um mês fecha.
+ * Como um mês fecha. Cada um dos três soma tudo o que o anterior tem.
  *
- * @property real só com o que já aconteceu e o previsto de valor confirmado.
+ * @property realizado só com o que já aconteceu.
+ * @property confirmado também com o previsto de valor confirmado.
  * @property projetado também com o que ainda pode mudar, como a conta de luz e a fatura aberta.
  * @property calculado se o saldo inicial é calculado, por não haver conferência antes do mês.
  */
-data class FechamentoDoMes(val real: Fechamento, val projetado: Fechamento, val calculado: Boolean) {
+data class FechamentoDoMes(
+    val realizado: Fechamento,
+    val confirmado: Fechamento,
+    val projetado: Fechamento,
+    val calculado: Boolean,
+) {
 
     companion object {
 
@@ -54,9 +61,13 @@ data class FechamentoDoMes(val real: Fechamento, val projetado: Fechamento, val 
         ): FechamentoDoMes? {
             val porId = faturas.associateBy { it.id }
             val fluxo = FluxoDoMes.de(ancoras, lancamentos, contas, mes)
-            val real = fechar(FluxoDoMes.de(ancoras, lancamentos.filter { !podeMudar(it, porId[it.id]) }, contas, mes))
-            val projetado = fechar(fluxo)
-            return if (real == null || projetado == null) null else FechamentoDoMes(real, projetado, fluxo.calculado)
+            val soCom = { conta: (Lancamento) -> Boolean -> fechar(FluxoDoMes.de(ancoras, lancamentos.filter(conta), contas, mes)) }
+            return FechamentoDoMes(
+                realizado = soCom { it.status == StatusLancamento.REALIZADO } ?: return null,
+                confirmado = soCom { !podeMudar(it, porId[it.id]) } ?: return null,
+                projetado = fechar(fluxo) ?: return null,
+                calculado = fluxo.calculado,
+            )
         }
 
         private fun fechar(fluxo: FluxoDoMes): Fechamento? {

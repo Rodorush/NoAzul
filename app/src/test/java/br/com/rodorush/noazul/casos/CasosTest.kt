@@ -498,7 +498,8 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         val f = fechamentoDe(YearMonth.parse(pergunta.getString("mes")))
         return copia(pergunta, "mes")
             .put("calculado", true.takeIf { f?.calculado == true })
-            .put("real", f?.let { fechamento(it.real) })
+            .put("realizado", f?.let { fechamento(it.realizado) })
+            .put("confirmado", f?.let { fechamento(it.confirmado) })
             .put("projetado", f?.let { fechamento(it.projetado) })
     }
 
@@ -516,16 +517,25 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     private fun relatorio(pergunta: JSONObject): JSONObject {
         val dia = requireNotNull(hoje) { "falta o hoje" }
         val r = Relatorio.de(lancamentos, projetadas(dia), categorias, contas, YearMonth.parse(pergunta.getString("mes")), dia)
-        // Em todo caso, o resultado e a parte real dele têm de bater com o fluxo de caixa, mês a mês.
+        // Em todo caso, o resultado e a parte confirmada dele têm de bater com o fluxo de caixa, mês a mês.
         assertEquals("o resultado é o do fluxo de caixa", r.meses.map { resultadoDoFluxo(it) }, r.resultado.porMes)
         val incertos = projetadas(dia).associateBy { it.id }
-        assertEquals("o resultado real é o do fluxo", resultadoDoFluxo(r.mes) { !podeMudar(it, incertos[it.id]) }, r.resultado.realCentavos)
+        assertEquals("o resultado confirmado é o do fluxo", resultadoDoFluxo(r.mes) { !podeMudar(it, incertos[it.id]) }, r.resultado.confirmadoCentavos)
         val f = requireNotNull(fechamentoDe(r.mes)) { "a casa não tem uma conferência do caixa todo antes de tudo" }
         val totais = { lado: Fechamento ->
             listOf(lado.receitasCentavos, lado.despesasCentavos, lado.semLancamentoCentavos, lado.foraDoSaldoCentavos)
         }
         assertEquals("o fechamento tem os totais", listOf(r.receitas.soma.valorCentavos, r.despesas.soma.valorCentavos, 0, 0), totais(f.projetado))
-        assertEquals("o fechamento real tem os totais reais", listOf(r.receitas.soma.realCentavos, r.despesas.soma.realCentavos, 0, 0), totais(f.real))
+        assertEquals(
+            "o fechamento confirmado tem os totais confirmados",
+            listOf(r.receitas.soma.confirmadoCentavos, r.despesas.soma.confirmadoCentavos, 0, 0),
+            totais(f.confirmado),
+        )
+        assertEquals(
+            "o fechamento realizado tem o realizado do fluxo",
+            resultadoDoFluxo(r.mes) { it.status == StatusLancamento.REALIZADO },
+            f.realizado.run { receitasCentavos - despesasCentavos },
+        )
         val obtido = copia(pergunta, "mes")
         for (parte in campos(pergunta) - "mes") {
             val tudo = when (parte) {

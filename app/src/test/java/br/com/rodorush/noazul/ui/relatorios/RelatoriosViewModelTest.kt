@@ -91,13 +91,14 @@ class RelatoriosViewModelTest {
     private fun pronto() = viewModel.estado.value as EstadoRelatorios.Pronto
 
     @Test
-    fun `comeca no mes de hoje, com o saldo real e o projetado`() = runTest(despachante) {
+    fun `comeca no mes de hoje, com o saldo realizado, o confirmado e o projetado`() = runTest(despachante) {
         observar()
         assertEquals(YearMonth.of(2027, 3), pronto().relatorio.mes)
-        // No real ficam de fora a luz e a fatura sem o valor do banco, de R$ 50,00 em compras.
-        assertEquals(850_000L to 825_000L, pronto().fechamento?.run { real.finalCentavos to projetado.finalCentavos })
+        // Nada aconteceu ainda. No confirmado ficam de fora a luz e a fatura sem o valor do banco, de R$ 50,00 em compras.
+        val finais = pronto().fechamento?.run { listOf(realizado, confirmado, projetado).map { it.finalCentavos } }
+        assertEquals(listOf(1_000_000L, 850_000L, 825_000L), finais)
         assertEquals(175_000L, pronto().relatorio.despesas.soma.valorCentavos)
-        assertEquals(150_000L, pronto().relatorio.despesas.soma.realCentavos)
+        assertEquals(150_000L, pronto().relatorio.despesas.soma.confirmadoCentavos)
 
         viewModel.mesAnterior()
         assertEquals(YearMonth.of(2027, 2), pronto().relatorio.mes)
