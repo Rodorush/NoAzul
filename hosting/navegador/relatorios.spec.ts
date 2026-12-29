@@ -261,6 +261,26 @@ test('a compra ganha a categoria ali mesmo, e o valor muda de linha', async ({ p
   await expect(totais(page).nth(1)).toContainText(reais(188000));
 });
 
+test('a categoria nova se cadastra no formulário da compra, e a linha dela aparece no relatório', async ({ page }) => {
+  await abrirRelatorios(page);
+  await grupo(page, 'Sem categoria').first().click();
+  await itens(page, 'Lançamentos').filter({ hasText: 'Farmácia' }).getByText(reais(8000)).click();
+  await botao(page, 'Nova categoria').click();
+  await expect(paineis(page)).toHaveCount(3);
+  await preencher(page, { Nome: 'Remédios', 'Dentro de': 'Saúde' });
+  await botao(page, 'Salvar').click();
+  await expect(paineis(page)).toHaveCount(2);
+  await expect(painel(page).getByLabel('Categoria', { exact: true }).locator('option:checked')).toHaveText('Saúde › Remédios');
+  await passarOToqueDuplo(page);
+  await botao(page, 'Salvar').click();
+  await expect(paineis(page)).toHaveCount(1);
+  const nova = Object.entries(await lerColecao(`${CASA}/categories`)).find(([, c]) => c.nome === 'Remédios');
+  expect(nova?.[1]).toEqual({ nome: 'Remédios', mae: 'saude', arquivada: false });
+  expect((await lerColecao(`${CASA}/purchases`)).farmacia).toEqual({ ...farmacia, categoria: nova?.[0] });
+  await page.goBack();
+  await expect(grupos(page, 'Despesas').filter({ hasText: 'Saúde' })).toHaveText(linha('Saúde', 8000, 15000));
+});
+
 test('o lançamento apagado sai da soma, e o Desfazer o devolve', async ({ page }) => {
   await abrirRelatorios(page);
   await grupo(page, 'Moradia').click();

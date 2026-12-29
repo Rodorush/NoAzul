@@ -463,7 +463,7 @@ private fun DialogoCadastro(
 }
 
 /** Grava pelo [onSalvar] e fecha, ou devolve o erro para o formulário mostrar. */
-private fun gravar(cadastro: Cadastro, onSalvar: (Cadastro) -> ErroCadastro?, onFechar: () -> Unit): ErroCadastro? =
+private fun <T : Cadastro> gravar(cadastro: T, onSalvar: (T) -> ErroCadastro?, onFechar: () -> Unit): ErroCadastro? =
     onSalvar(cadastro).also { if (it == null) onFechar() }
 
 @Composable
@@ -712,11 +712,17 @@ private fun CampoFinais(finais: String, invalido: Boolean, onFinais: (String) ->
     )
 }
 
+/**
+ * O cadastro de uma categoria ou de uma subcategoria. O formulário do lançamento abre o mesmo, por cima dele.
+ *
+ * @param original a categoria como está gravada, ou `null` numa nova.
+ * @param onSalvar grava a categoria e devolve o erro que impediu a gravação, ou `null`.
+ */
 @Composable
-private fun DialogoCategoria(
+internal fun DialogoCategoria(
     original: Categoria?,
     cadastros: Cadastros,
-    onSalvar: (Cadastro) -> ErroCadastro?,
+    onSalvar: (Categoria) -> ErroCadastro?,
     onFechar: () -> Unit,
 ) {
     val maes = cadastros.categorias.filter {

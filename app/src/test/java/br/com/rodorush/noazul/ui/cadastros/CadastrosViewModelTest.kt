@@ -290,8 +290,9 @@ class CadastrosViewModelTest {
         override fun cartoes(hid: String) = lendo(dados(hid).cartoes)
         override fun categorias(hid: String) = lendo(dados(hid).categorias)
 
-        override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit) {
+        override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit): String {
             if (recusar) aoFalhar() else salvos += hid to cadastro
+            return cadastro.id
         }
     }
 }

@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cadastros
+import br.com.rodorush.noazul.cadastro.Categoria
+import br.com.rodorush.noazul.cadastro.NovaCategoria
 import br.com.rodorush.noazul.caixadeentrada.MotivoSemCadastro
 import br.com.rodorush.noazul.caixadeentrada.Pendente
 import br.com.rodorush.noazul.caixadeentrada.StatusPendente
@@ -75,6 +77,7 @@ fun CaixaDeEntradaRota(onVoltar: () -> Unit, viewModel: CaixaDeEntradaViewModel 
         onVoltar = onVoltar,
         onLancar = viewModel::lancar,
         onLancarCompra = viewModel::lancarCompra,
+        onCadastrarCategoria = viewModel::cadastrarCategoria,
         onDescartar = viewModel::descartar,
         onLerDeNovo = viewModel::lerDeNovo,
         onDesfazer = viewModel::desfazer,
@@ -91,6 +94,7 @@ fun CaixaDeEntradaRota(onVoltar: () -> Unit, viewModel: CaixaDeEntradaViewModel 
  *
  * @param onLancar grava o lançamento que resolve o aviso e devolve o erro que impediu a gravação, ou `null`.
  * @param onLancarCompra grava a compra no cartão que resolve o aviso e devolve o erro, ou `null`.
+ * @param onCadastrarCategoria grava a categoria cadastrada pelo formulário e devolve o id dela, ou o erro.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,6 +105,7 @@ fun CaixaDeEntradaScreen(
     onVoltar: () -> Unit,
     onLancar: (Pendente, Lancamento) -> ErroLancamento?,
     onLancarCompra: (Pendente, Compra) -> ErroCompra?,
+    onCadastrarCategoria: (Categoria) -> NovaCategoria,
     onDescartar: (Pendente) -> Unit,
     onLerDeNovo: (Pendente) -> Unit,
     onDesfazer: () -> Unit,
@@ -113,6 +118,7 @@ fun CaixaDeEntradaScreen(
     val toque = LocalToqueDuplo.current
     val textoAviso = when (aviso) {
         AvisoCaixaDeEntrada.FalhaAoSalvar -> stringResource(R.string.caixa_de_entrada_falha_ao_salvar)
+        AvisoCaixaDeEntrada.FalhaAoCadastrar -> stringResource(R.string.cadastros_falha_ao_salvar)
         is AvisoCaixaDeEntrada.Descartada -> stringResource(R.string.caixa_de_entrada_descartada)
         null -> null
     }
@@ -178,6 +184,7 @@ fun CaixaDeEntradaScreen(
                 hoje = hoje,
                 onSalvar = { onLancar(pendente, it) },
                 onApagar = {},
+                onCadastrarCategoria = onCadastrarCategoria,
                 onFechar = { lancando = null },
                 onSalvarCompra = { compra, _ -> onLancarCompra(pendente, compra) },
                 descricaoInicial = pendente.descricaoSugerida,
@@ -318,6 +325,7 @@ private fun CaixaDeEntradaScreenPreview() {
             onVoltar = {},
             onLancar = { _, _ -> null },
             onLancarCompra = { _, _ -> null },
+            onCadastrarCategoria = { NovaCategoria.Gravada("nova") },
             onDescartar = {},
             onLerDeNovo = {},
             onDesfazer = {},

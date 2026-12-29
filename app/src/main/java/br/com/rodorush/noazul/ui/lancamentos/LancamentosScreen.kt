@@ -59,6 +59,7 @@ import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.NovaCategoria
 import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.fatura.Compra
@@ -145,6 +146,7 @@ fun LancamentosRota(
         onAceitarSugestoes = viewModel::aceitarSugestoes,
         onAceitarSugestoesDasCompras = viewModel::aceitarSugestoesDasCompras,
         onApagarCompra = viewModel::apagarCompra,
+        onCadastrarCategoria = viewModel::cadastrarCategoria,
         onVoltarAsCompras = viewModel::voltarAsCompras,
         onDesfazer = viewModel::desfazer,
         onTentarDeNovo = viewModel::tentarDeNovo,
@@ -185,6 +187,7 @@ fun LancamentosRota(
  * estorno que está no servidor.
  * @param onAceitarSugestoes grava em cada lançamento a categoria que o app sugere para ele.
  * @param onAceitarSugestoesDasCompras grava em cada compra a categoria que o app sugere para ela.
+ * @param onCadastrarCategoria grava a categoria cadastrada pelo formulário e devolve o id dela, ou o erro.
  * @param onVoltarAsCompras apaga o valor gravado da fatura, que volta à soma das compras.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -214,6 +217,7 @@ fun LancamentosScreen(
     onAceitarSugestoes: (List<Lancamento>) -> Unit,
     onAceitarSugestoesDasCompras: (List<Compra>) -> Unit,
     onApagarCompra: (Compra) -> Unit,
+    onCadastrarCategoria: (Categoria) -> NovaCategoria,
     onVoltarAsCompras: (Fatura) -> Unit,
     onDesfazer: () -> Unit,
     onTentarDeNovo: () -> Unit,
@@ -352,6 +356,7 @@ fun LancamentosScreen(
                 hoje,
                 onSalvar,
                 onApagar,
+                onCadastrarCategoria,
                 fechar,
                 pronto.fluxo.conta,
                 onSalvarCompra = onSalvarCompra,
@@ -361,7 +366,17 @@ fun LancamentosScreen(
         } else {
             // O id que saiu da lista não mostra nada, para não virar um lançamento novo.
             pronto.lancamento(id)?.let {
-                DialogoLancamento(it, pronto.cadastros, it.data, hoje, onSalvar, onApagar, fechar, sugestao = pronto.sugestao)
+                DialogoLancamento(
+                    it,
+                    pronto.cadastros,
+                    it.data,
+                    hoje,
+                    onSalvar,
+                    onApagar,
+                    onCadastrarCategoria,
+                    fechar,
+                    sugestao = pronto.sugestao,
+                )
             }
         }
     }
@@ -394,6 +409,7 @@ fun LancamentosScreen(
                 hoje,
                 onSalvar,
                 onApagar,
+                onCadastrarCategoria,
                 onFechar = { compraAberta = null },
                 compraOriginal = it,
                 onSalvarCompra = onSalvarCompra,
@@ -909,6 +925,7 @@ private fun LancamentosScreenPreview() {
             onAceitarSugestoes = {},
             onAceitarSugestoesDasCompras = {},
             onApagarCompra = {},
+            onCadastrarCategoria = { NovaCategoria.Gravada("nova") },
             onVoltarAsCompras = {},
             onDesfazer = {},
             onTentarDeNovo = {},

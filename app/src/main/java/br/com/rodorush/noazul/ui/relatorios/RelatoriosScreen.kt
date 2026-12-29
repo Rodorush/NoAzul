@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Categoria
+import br.com.rodorush.noazul.cadastro.NovaCategoria
 import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
@@ -121,6 +122,7 @@ fun RelatoriosRota(onVoltar: () -> Unit, viewModel: RelatoriosViewModel = koinVi
         onSalvarCompra = viewModel::salvarCompra,
         onApagar = viewModel::apagar,
         onApagarCompra = viewModel::apagarCompra,
+        onCadastrarCategoria = viewModel::cadastrarCategoria,
         onDesfazer = viewModel::desfazer,
         onTentarDeNovo = viewModel::tentarDeNovo,
         onAvisoVisto = viewModel::avisoVisto,
@@ -134,6 +136,7 @@ fun RelatoriosRota(onVoltar: () -> Unit, viewModel: RelatoriosViewModel = koinVi
  *
  * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
  * @param onSalvarCompra grava a compra e devolve o erro, ou `null`. O `true` mantém o estorno que está no servidor.
+ * @param onCadastrarCategoria grava a categoria cadastrada pelo formulário e devolve o id dela, ou o erro.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -148,6 +151,7 @@ fun RelatoriosScreen(
     onSalvarCompra: (Compra, Boolean) -> ErroCompra?,
     onApagar: (Lancamento) -> Unit,
     onApagarCompra: (Compra) -> Unit,
+    onCadastrarCategoria: (Categoria) -> NovaCategoria,
     onDesfazer: () -> Unit,
     onTentarDeNovo: () -> Unit,
     onAvisoVisto: () -> Unit,
@@ -242,6 +246,7 @@ fun RelatoriosScreen(
                 hoje,
                 onSalvar,
                 onApagar,
+                onCadastrarCategoria,
                 fechar,
                 compraOriginal = compra.takeIf { lancamento == null },
                 onSalvarCompra = onSalvarCompra,
@@ -684,6 +689,7 @@ private fun RelatoriosScreenPreview() {
             onSalvarCompra = { _, _ -> null },
             onApagar = {},
             onApagarCompra = {},
+            onCadastrarCategoria = { NovaCategoria.Gravada("nova") },
             onDesfazer = {},
             onTentarDeNovo = {},
             onAvisoVisto = {},

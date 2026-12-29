@@ -62,7 +62,7 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
         Categoria(d.id, d.getString("nome") ?: return@observar null, d.getString("mae"), d.arquivada())
     }
 
-    override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit) {
+    override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit): String {
         val (colecao, dados) = when (cadastro) {
             // Sem o uid: só o admin o grava, e o merge mantém o que já está lá.
             // O nome completo, o banco, a mãe e o cashback da conta e os finais vazios saem do documento, e não ficam como texto
@@ -105,6 +105,7 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
             Log.w(TAG, "salvar $colecao: falhou (${e::class.java.simpleName}, ${codigo(e)})")
             aoFalhar()
         }
+        return ref.id
     }
 
     private fun colecao(hid: String, nome: String): CollectionReference =

@@ -8,12 +8,13 @@ import { type Dia, hojeNoAparelho, mesDe } from '../../regras/dias.ts';
 import { porPagar } from '../../regras/faturas.ts';
 import { fluxoDoMes } from '../../regras/fluxoDoMes.ts';
 import { lugaresConhecidos } from '../../regras/lugaresConhecidos.ts';
-import type { Casa, Conta, Lancamento } from '../../regras/modelos.ts';
+import type { Casa, Categoria, Conta, Lancamento } from '../../regras/modelos.ts';
 import { descricaoSugerida, diaDoAviso, idDoLancamento, type Pendente } from '../../regras/pendente.ts';
 import { confirmado } from '../../regras/previsto.ts';
 import { realizado } from '../../regras/realizar.ts';
 import { sugestaoDe } from '../../regras/sugestaoDeCategoria.ts';
 import { validarLancamento } from '../../regras/validacao.ts';
+import { Formulario as FormularioDoCadastro } from '../cadastros/Formulario.tsx';
 import { type Avisos, BarraDeAviso } from '../comum/BarraDeAviso.tsx';
 import { type Acao, type Alvo, textoDaFalha, textoDasNaoAceitas, textoDoErro } from '../comum/mensagens.ts';
 import { nomesDe } from '../comum/opcoes.ts';
@@ -37,13 +38,15 @@ const DA_BAIXA: Alvo = { parte: 'baixa' };
 
 /**
  * A fatura do id, a caixa de entrada, a conferência de uma conta ou de todas, ou o formulário de um lançamento ou
- * de uma compra, novo ou como estava ao abrir. O `aviso` é o do banco que o novo resolve.
+ * de uma compra, novo ou como estava ao abrir. O `aviso` é o do banco que o novo resolve. Por cima do formulário, o
+ * cadastro da categoria nova, que ele recebe pelo `aoSalva`.
  */
 type PainelAberto =
   | { tipo: 'fatura'; id: string }
   | { tipo: 'caixa' }
   | { tipo: 'conferencia'; conta: Conta | null }
-  | { tipo: 'formulario'; id: string; abertoCom: Item | Campos; aviso?: Pendente };
+  | { tipo: 'formulario'; id: string; abertoCom: Item | Campos; aviso?: Pendente }
+  | { tipo: 'categoria'; id: string; aoSalva: (nova: Categoria) => void };
 
 type Props = { casa: Casa; pendentes: readonly Pendente[]; gravacao: Gravacao; avisos: Avisos; vista: Vista };
 
@@ -220,7 +223,20 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
               lugares={lugares}
               aviso={aviso}
               avisoNaCaixa={pendentes.some((p) => p.id === aviso?.id)}
+              aoCadastrarCategoria={(aoSalva) => abrir({ tipo: 'categoria', id: gravacao.novoId(), aoSalva })}
               aoApagar={(item) => avisos.apagou(item, item.parte === 'compras' ? 'Compra apagada.' : 'Lançamento apagado.')}
+            />
+          );
+        }
+        if (painel.tipo === 'categoria') {
+          return (
+            <FormularioDoCadastro
+              key={painel.id}
+              {...comuns}
+              parte="categorias"
+              id={painel.id}
+              aoAbrir={null}
+              aoSalvo={({ parte, valor }) => parte === 'categorias' && painel.aoSalva(valor)}
             />
           );
         }
@@ -271,7 +287,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
           )
         );
       })}
-      {pilha.every((p) => p.tipo === 'formulario') && <BarraDeAviso avisos={avisos} />}
+      {pilha.every((p) => p.tipo === 'formulario' || p.tipo === 'categoria') && <BarraDeAviso avisos={avisos} />}
     </section>
   );
 }

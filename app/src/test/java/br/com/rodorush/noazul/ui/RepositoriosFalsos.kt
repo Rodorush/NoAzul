@@ -46,11 +46,19 @@ internal class CadastroRepositoryFalso : CadastroRepository {
     val categorias = MutableStateFlow<List<Categoria>>(emptyList())
     val cartoes = MutableStateFlow<List<Cartao>>(emptyList())
 
+    /** O que foi gravado em cada casa. O id é o da posição na lista, como `novo-1`. */
+    val salvos = mutableListOf<Pair<String, Cadastro>>()
+    var recusar = false
+
     override fun pessoas(hid: String): Flow<List<Pessoa>> = emptyFlow()
     override fun contas(hid: String): Flow<List<Conta>> = contas
     override fun cartoes(hid: String): Flow<List<Cartao>> = cartoes
     override fun categorias(hid: String): Flow<List<Categoria>> = categorias
-    override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit) = Unit
+    override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit): String {
+        salvos += hid to cadastro
+        if (recusar) aoFalhar()
+        return cadastro.id.ifEmpty { "novo-${salvos.size}" }
+    }
 }
 
 /** Os lançamentos de todas as casas numa lista só, filtrados pelo mês na consulta. */

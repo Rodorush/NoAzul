@@ -5,6 +5,10 @@ import androidx.lifecycle.viewModelScope
 import br.com.rodorush.noazul.auth.AuthRepository
 import br.com.rodorush.noazul.cadastro.CadastroRepository
 import br.com.rodorush.noazul.cadastro.Cadastros
+import br.com.rodorush.noazul.cadastro.Categoria
+import br.com.rodorush.noazul.cadastro.ErroCadastro
+import br.com.rodorush.noazul.cadastro.NovaCategoria
+import br.com.rodorush.noazul.cadastro.cadastrarCategoria
 import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.CompraRepository
@@ -122,6 +126,12 @@ class RelatoriosViewModel(
         val pronto = estado.value as? EstadoRelatorios.Pronto ?: return ErroCompra.INDISPONIVEL
         if (compra.id.isEmpty()) return ErroCompra.INDISPONIVEL
         return edicao.salvarCompra(pronto.hid, compra, pronto.cadastros, pronto.compras, manterEstorno)
+    }
+
+    /** Cadastra a [categoria] que falta no formulário. A recusa do servidor chega depois, em [aviso]. */
+    fun cadastrarCategoria(categoria: Categoria): NovaCategoria {
+        val pronto = estado.value as? EstadoRelatorios.Pronto ?: return NovaCategoria.Recusada(ErroCadastro.INDISPONIVEL)
+        return cadastros.cadastrarCategoria(pronto.hid, categoria, pronto.cadastros) { edicao.avisar(AvisoLancamentos.FalhaAoCadastrar) }
     }
 
     fun apagar(lancamento: Lancamento) {

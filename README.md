@@ -144,6 +144,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - **Lugares já usados:** com 2 letras na descrição do lançamento novo, aparecem até 4 lugares do histórico, cada um com o tipo, a conta ou o cartão e a categoria. O mesmo lugar tem uma linha por forma de pagar. O toque preenche o que a linha mostra, De e Para na transferência inclusive, e nunca o valor. A conta e a categoria escolhidas à mão ficam quando a linha não mostra outras. Quem grava é o Salvar (`sugestao/LugaresConhecidos.kt` e, na página, `regras/lugaresConhecidos.ts`).
   - A busca acha também o meio da palavra, sem diferença de acento nem de maiúscula. Vêm antes os nomes que começam com o digitado e, entre eles, o usado há menos tempo.
   - Contam as compras no cartão e os lançamentos com categoria, de qualquer data, e os sem categoria dos últimos 90 dias. A fatura e o que nasceu de recorrência ficam de fora.
+  - **Nova categoria:** o botão embaixo do campo Categoria cadastra uma categoria ou uma subcategoria por cima do formulário, que fica com o que já foi digitado e com ela escolhida. Vale em todo lugar que abre esse formulário: o lançamento novo, o gravado, a compra, os relatórios e a caixa de entrada.
 - **Transferência:** de uma conta para outra da casa, com De e Para no lugar da conta e da categoria. É um lançamento só, que mexe nas duas contas, e não é receita nem despesa.
   - As duas contas são diferentes, e pelo menos uma é do fluxo de caixa. A outra pode ser de qualquer tipo, e a conta fora do fluxo aparece com "(fora do fluxo)".
   - O Pix entre contas do fluxo sai de uma e entra na outra, e o total não muda. O aporte, para uma conta fora do fluxo, tira do total, e o resgate põe.
@@ -730,7 +731,7 @@ adb shell am start -n br.com.rodorush.noazul/.demonstracao.DemonstracaoActivity
 
 A `.demonstracao.DemonstracaoEscuraActivity` abre a mesma casa no tema escuro.
 
-As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Os dois cartões fecham em dias diferentes, para sempre haver uma fatura projetada, e o aviso de uma oficina pode dar baixa num previsto. Os lançamentos, as compras e as conferências mudam só na memória, até a demonstração fechar. O resto é só de leitura: salvar e apagar não mudam nada.
+As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com o aluguel e volta ao azul com o salário. Os dois cartões fecham em dias diferentes, para sempre haver uma fatura projetada, e o aviso de uma oficina pode dar baixa num previsto. Os lançamentos, as compras, as conferências e as categorias mudam só na memória, até a demonstração fechar. O resto é só de leitura: salvar e apagar não mudam nada.
 
 ---
 

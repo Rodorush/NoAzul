@@ -6,12 +6,11 @@ import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
 import br.com.rodorush.noazul.caixadeentrada.MotivoSemCadastro
 import br.com.rodorush.noazul.caixadeentrada.Pendente
 import br.com.rodorush.noazul.caixadeentrada.StatusPendente
-import br.com.rodorush.noazul.cadastro.Cadastro
-import br.com.rodorush.noazul.cadastro.CadastroRepository
 import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
-import br.com.rodorush.noazul.cadastro.Pessoa
+import br.com.rodorush.noazul.cadastro.ErroCadastro
+import br.com.rodorush.noazul.cadastro.NovaCategoria
 import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.fatura.Compra
@@ -21,13 +20,13 @@ import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.ui.CadastroRepositoryFalso
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -241,6 +240,25 @@ class CaixaDeEntradaViewModelTest {
     }
 
     @Test
+    fun `a categoria nova do formulario vai para a casa, e o lancamento do aviso a leva`() = runTest(despachante) {
+        repositorio.lista.value = listOf(naoEntendida)
+        observar()
+
+        assertEquals(NovaCategoria.Recusada(ErroCadastro.NOME_VAZIO), viewModel.cadastrarCategoria(Categoria("", " ")))
+        assertEquals(NovaCategoria.Gravada("novo-1"), viewModel.cadastrarCategoria(Categoria("", " Lazer ")))
+        assertEquals(listOf("casa1" to Categoria("", "Lazer")), cadastros.salvos)
+        assertNull(viewModel.aviso.value)
+
+        cadastros.categorias.value = listOf(Categoria("novo-1", "Lazer"))
+        assertNull(viewModel.lancar(naoEntendida, despesa.copy(categoria = "novo-1")))
+        assertEquals("novo-1", repositorio.lancados.single().third.categoria)
+
+        cadastros.recusar = true
+        viewModel.cadastrarCategoria(Categoria("", "Viagem"))
+        assertEquals(AvisoCaixaDeEntrada.FalhaAoCadastrar, viewModel.aviso.value)
+    }
+
+    @Test
     fun `ler de novo vale so para a semCadastro`() = runTest(despachante) {
         repositorio.lista.value = listOf(naoEntendida, semCadastro)
         observar()
@@ -278,18 +296,6 @@ class CaixaDeEntradaViewModelTest {
 
     private class CasaRepositoryFalso(val casas: MutableMap<String, String>) : CasaRepository {
         override suspend fun casaDe(uid: String): String? = casas[uid]
-    }
-
-    private class CadastroRepositoryFalso : CadastroRepository {
-        val contas = MutableStateFlow<List<Conta>>(emptyList())
-        val cartoes = MutableStateFlow<List<Cartao>>(emptyList())
-        val categorias = MutableStateFlow<List<Categoria>>(emptyList())
-
-        override fun pessoas(hid: String): Flow<List<Pessoa>> = emptyFlow()
-        override fun contas(hid: String): Flow<List<Conta>> = contas
-        override fun cartoes(hid: String): Flow<List<Cartao>> = cartoes
-        override fun categorias(hid: String): Flow<List<Categoria>> = categorias
-        override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit) = Unit
     }
 
     /** As capturas pendentes, as mesmas para todas as casas, e o registro do que foi pedido a cada uma. */

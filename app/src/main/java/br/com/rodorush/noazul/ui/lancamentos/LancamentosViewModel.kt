@@ -6,7 +6,11 @@ import br.com.rodorush.noazul.auth.AuthRepository
 import br.com.rodorush.noazul.cadastro.CadastroRepository
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Cartao
+import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.ErroCadastro
+import br.com.rodorush.noazul.cadastro.NovaCategoria
+import br.com.rodorush.noazul.cadastro.cadastrarCategoria
 import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
 import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.fatura.Compra
@@ -103,6 +107,9 @@ sealed interface AvisoLancamentos {
     data object FalhaAoSalvar : AvisoLancamentos
     data object FalhaAoApagar : AvisoLancamentos
     data object FalhaAoConferir : AvisoLancamentos
+
+    /** O servidor recusou a categoria cadastrada pelo formulário do lançamento. */
+    data object FalhaAoCadastrar : AvisoLancamentos
 
     /**
      * O [lancamento] saiu, e o aviso oferece desfazer. Cada lançamento apagado é um aviso novo, e
@@ -237,6 +244,15 @@ class LancamentosViewModel(
     fun salvarCompra(compra: Compra, manterEstorno: Boolean = false): ErroCompra? {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return ErroCompra.INDISPONIVEL
         return edicao.salvarCompra(pronto.hid, compra, pronto.cadastros, pronto.compras, manterEstorno)
+    }
+
+    /**
+     * Cadastra a [categoria] que falta no formulário do lançamento, sem sair dele. A recusa do servidor chega depois,
+     * em [aviso].
+     */
+    fun cadastrarCategoria(categoria: Categoria): NovaCategoria {
+        val pronto = estado.value as? EstadoLancamentos.Pronto ?: return NovaCategoria.Recusada(ErroCadastro.INDISPONIVEL)
+        return cadastros.cadastrarCategoria(pronto.hid, categoria, pronto.cadastros) { edicao.avisar(AvisoLancamentos.FalhaAoCadastrar) }
     }
 
     /**

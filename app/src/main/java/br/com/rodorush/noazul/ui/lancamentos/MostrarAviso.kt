@@ -18,6 +18,7 @@ internal fun MostrarAviso(aviso: AvisoLancamentos?, barra: SnackbarHostState, on
         AvisoLancamentos.FalhaAoSalvar -> stringResource(R.string.lancamentos_falha_ao_salvar)
         AvisoLancamentos.FalhaAoApagar -> stringResource(R.string.lancamentos_falha_ao_apagar)
         AvisoLancamentos.FalhaAoConferir -> stringResource(R.string.lancamentos_falha_ao_conferir)
+        AvisoLancamentos.FalhaAoCadastrar -> stringResource(R.string.cadastros_falha_ao_salvar)
         is AvisoLancamentos.Apagado -> stringResource(R.string.lancamentos_apagado)
         is AvisoLancamentos.CompraApagada -> stringResource(R.string.lancamentos_compra_apagada)
         is AvisoLancamentos.VoltouAsCompras -> stringResource(R.string.faturas_voltou_as_compras)

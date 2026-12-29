@@ -4,6 +4,8 @@ import br.com.rodorush.noazul.auth.Usuario
 import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.ErroCadastro
+import br.com.rodorush.noazul.cadastro.NovaCategoria
 import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
 import br.com.rodorush.noazul.caixadeentrada.Pendente
@@ -274,6 +276,30 @@ class LancamentosViewModelTest {
 
         assertEquals(AvisoLancamentos.NaoGravado(ErroLancamento.CATEGORIA_INVALIDA), viewModel.aviso.value)
         assertTrue(repositorio.salvos.isEmpty())
+    }
+
+    @Test
+    fun `a categoria nova do formulario vai para a casa, e o lancamento a leva`() = runTest(despachante) {
+        cadastros.categorias.value = listOf(Categoria("casa", "Casa"), Categoria("feira", "Feira", mae = "casa"))
+        observar()
+
+        assertEquals(NovaCategoria.Recusada(ErroCadastro.NOME_VAZIO), viewModel.cadastrarCategoria(Categoria("", "  ")))
+        // Só a categoria de primeiro nível tem subcategorias.
+        assertEquals(NovaCategoria.Recusada(ErroCadastro.MAE_INVALIDA), viewModel.cadastrarCategoria(Categoria("", "Luz", mae = "feira")))
+        assertTrue(cadastros.salvos.isEmpty())
+
+        assertEquals(NovaCategoria.Gravada("novo-1"), viewModel.cadastrarCategoria(Categoria("", " Luz ", mae = "casa")))
+        assertEquals(listOf("casa1" to Categoria("", "Luz", mae = "casa")), cadastros.salvos)
+        // Quem grava o lançamento é o Salvar.
+        assertTrue(repositorio.salvos.isEmpty())
+        cadastros.categorias.value += Categoria("novo-1", "Luz", mae = "casa")
+        assertNull(viewModel.salvar(mercado.copy(id = "", categoria = "novo-1")))
+        assertEquals("novo-1", repositorio.salvos.single().second.categoria)
+        assertNull(viewModel.aviso.value)
+
+        cadastros.recusar = true
+        viewModel.cadastrarCategoria(Categoria("", "Viagem"))
+        assertEquals(AvisoLancamentos.FalhaAoCadastrar, viewModel.aviso.value)
     }
 
     @Test

@@ -176,6 +176,25 @@ test.describe('lançar', () => {
     await expect(noBanco(page)).toContainText(reais(96000));
   });
 
+  test('a categoria nova se cadastra no formulário do aviso, que continua com o que foi digitado', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await abrirCaixa(page);
+    await acao(page, 'Lançar', 'Loja te devolveu R$ 10,00').click();
+    await painel(page).getByLabel('Receita').check();
+    await preencher(page, { Valor: '10' });
+    await botao(page, 'Nova categoria').click();
+    await expect(paineis(page)).toHaveCount(3);
+    await preencher(page, { Nome: 'Devoluções' });
+    await botao(page, 'Salvar').click();
+    await expect(paineis(page)).toHaveCount(2);
+    await expect(painel(page)).toContainText('Aviso do banco');
+    await passarOToqueDuplo(page);
+    await botao(page, 'Salvar').click();
+    await expect(paineis(page)).toHaveCount(1);
+    const nova = Object.entries(await lerColecao(`${CASA}/categories`)).find(([, c]) => c.nome === 'Devoluções');
+    expect((await lancamentos())['cap-estorno']).toMatchObject({ valorCentavos: 1000, natureza: 'receita', categoria: nova?.[0] });
+  });
+
   test('a compra no cartão vai para a fatura, e o motivo sai do aviso', async ({ page }) => {
     await entrar(page, 'Ana');
     await abrirCaixa(page);

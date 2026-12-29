@@ -4,6 +4,7 @@ import br.com.rodorush.noazul.auth.AuthRepository
 import br.com.rodorush.noazul.auth.Usuario
 import br.com.rodorush.noazul.cadastro.Cadastro
 import br.com.rodorush.noazul.cadastro.CadastroRepository
+import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
 import br.com.rodorush.noazul.caixadeentrada.Pendente
@@ -34,8 +35,8 @@ import org.koin.dsl.module
 
 /**
  * Os repositórios do app trocados pelos da [casa] inventada, para entrar depois do `appModule`, que
- * eles substituem. Os lançamentos, as compras e as âncoras mudam só na memória, até a demonstração fechar,
- * para o app se testar no aparelho sem tocar na casa do casal. O resto é só de leitura: salvar, apagar e
+ * eles substituem. Os lançamentos, as compras, as âncoras e as categorias mudam só na memória, até a demonstração
+ * fechar, para o app se testar no aparelho sem tocar na casa do casal. O resto é só de leitura: salvar, apagar e
  * sair não mudam nada. Nada chega ao Firebase.
  */
 internal fun moduloDeDemonstracao(casa: CasaDeDemonstracao): Module = module {
@@ -66,11 +67,20 @@ private class TudoLiberado : PermissoesColetor {
 }
 
 private class CadastrosDeDemonstracao(private val casa: CasaDeDemonstracao) : CadastroRepository {
+    private val categorias = MutableStateFlow(casa.cadastros.categorias)
+    private var novas = 0
+
     override fun pessoas(hid: String) = flowOf(casa.cadastros.pessoas)
     override fun contas(hid: String) = flowOf(casa.cadastros.contas)
     override fun cartoes(hid: String) = flowOf(casa.cadastros.cartoes)
-    override fun categorias(hid: String) = flowOf(casa.cadastros.categorias)
-    override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit) = Unit
+    override fun categorias(hid: String): Flow<List<Categoria>> = categorias
+
+    override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit): String {
+        if (cadastro !is Categoria) return cadastro.id
+        val gravada = if (cadastro.id.isEmpty()) cadastro.copy(id = "categoria-${++novas}") else cadastro
+        categorias.update { lista -> lista.filter { it.id != gravada.id } + gravada }
+        return gravada.id
+    }
 }
 
 private class LancamentosDeDemonstracao(casa: CasaDeDemonstracao) : LancamentoRepository {
