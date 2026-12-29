@@ -709,7 +709,6 @@ private fun ListaLancamentos(
     val nomes = nomesDasCategorias(pronto.cadastros.categorias)
     val contas = nomesDasContas(pronto.cadastros.contas)
     val nomeDaConta = { id: String? -> if (id == null) semConta else contas[id] ?: desconhecido }
-    val fundoPrevisto = corDoPrevisto()
     val toque = LocalToqueDuplo.current
     // Cada mês abre no topo: a rolagem do mês anterior não passa para o seguinte.
     val rolagem = rememberSaveable(pronto.mes, saver = LazyListState.Saver) { LazyListState() }
@@ -741,10 +740,11 @@ private fun ListaLancamentos(
             val ehPrevisto = l.status == StatusLancamento.PREVISTO
             val livre = l.id !in aCaminho
             val fatura = faturas[l.id]?.takeIf { l.cartao != null }
+            val podeMudar = podeMudar(l, fatura)
             val detalhe = listOfNotNull(
                 l.data.format(FORMATO_DIA),
                 textoColuna(linha.coluna),
-                if (ehPrevisto) (if (podeMudar(l, fatura)) incerto else confirmado) else null,
+                if (ehPrevisto) (if (podeMudar) incerto else confirmado) else null,
                 fatura?.takeIf { ehPrevisto }?.let { textoFechamento(it, hoje) },
                 fatura?.takeIf { it.projecao != null }?.let { textoProjetada(it) },
                 planilha.takeIf { l.origem == Origem.IMPORT },
@@ -806,7 +806,7 @@ private fun ListaLancamentos(
                     }
                 },
                 colors = if (ehPrevisto) {
-                    ListItemDefaults.colors(containerColor = fundoPrevisto)
+                    ListItemDefaults.colors(containerColor = corDoPrevisto(podeMudar))
                 } else {
                     ListItemDefaults.colors()
                 },

@@ -27,6 +27,7 @@ const TEXTO_DA_COLUNA: Record<Coluna, string> = {
  * fatura, a projeção e a origem.
  * @property detalhe tudo numa linha só, como no app, para a tela estreita.
  * @property cor a classe da cor do valor. A transferência entre contas do fluxo fica na cor do texto em volta.
+ * @property fundo a classe do fundo da linha, no previsto. O realizado não a tem.
  * @property aRealizar se o ✓ aparece.
  * @property aConfirmar se o botão que confirma o valor aparece, ao lado do ✓.
  */
@@ -42,7 +43,7 @@ export type LinhaNaTela = {
   valor: number;
   cor: string | undefined;
   saldo: number | null;
-  previsto: boolean;
+  fundo: 'podeMudar' | 'confirmado' | undefined;
   ehFatura: boolean;
   aRealizar: boolean;
   aConfirmar: boolean;
@@ -59,8 +60,9 @@ export function linhaNaTela(linha: LinhaDeLancamento, faturas: ReadonlyMap<strin
   const l = linha.lancamento;
   const previsto = l.status === 'previsto';
   const fatura = l.cartao === null ? undefined : faturas.get(l.id);
+  const incerto = podeMudar(l, fatura);
   const marcas = [
-    previsto && (podeMudar(l, fatura) ? 'pode mudar' : 'confirmado'),
+    previsto && (incerto ? 'pode mudar' : 'confirmado'),
     fatura && previsto && textoFechamento(fatura, hoje),
     fatura?.projecao && textoProjetada(fatura),
     l.origem === 'import' && 'planilha',
@@ -84,7 +86,7 @@ export function linhaNaTela(linha: LinhaDeLancamento, faturas: ReadonlyMap<strin
     valor: linha.valor,
     cor: linha.coluna === 'entreContas' ? undefined : corDoValor(linha.valor),
     saldo: linha.saldo,
-    previsto,
+    fundo: previsto ? (incerto ? 'podeMudar' : 'confirmado') : undefined,
     ehFatura: fatura !== undefined,
     aRealizar: podeRealizar(l, fatura),
     aConfirmar: podeConfirmar(l, fatura, hoje),

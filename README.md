@@ -125,7 +125,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - Leva ao fluxo de caixa e aos cadastros.
 
 ### Fluxo de caixa
-- O fluxo de caixa de um mês, como a aba da planilha: os lançamentos em ordem de data, com as setas para o mês anterior e o seguinte. O previsto fica em amarelo, como a célula prevista da planilha.
+- O fluxo de caixa de um mês, como a aba da planilha: os lançamentos em ordem de data, com as setas para o mês anterior e o seguinte. O previsto que ainda pode mudar fica em amarelo, como a célula prevista da planilha, o confirmado, em azul-claro, e o realizado, sem cor.
 - **Saldo linha a linha:** a primeira linha é o saldo anterior, o do fim do mês anterior, e cada lançamento mostra embaixo do valor o saldo depois dele. No mesmo dia, as saídas vêm depois das entradas.
 - **Sem lançamento:** quando a conferência não bate com os lançamentos, a diferença é uma linha no dia dela, depois das outras. Ela diminui conforme se lança o que faltou, ou se põe a conta no lançamento que está sem, com data de até o dia dela: a conferência de hoje fica no dia de ontem, porque confere o saldo do fim dele. O que uma conta já tinha antes da primeira conferência dela, fora o que os lançamentos puseram nela, também tem uma linha, "Primeira conferência".
 - **Cores:** o valor que entra fica em verde e o que sai, em vermelho. O saldo positivo fica em azul e o negativo, em vermelho. São as mesmas no app e na página, e não seguem o papel de parede do Android.

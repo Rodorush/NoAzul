@@ -38,15 +38,23 @@ fun NoAzulTheme(content: @Composable () -> Unit) {
 
 private val AmareloClaro = Color(0xFFFFF0B3)
 private val AmareloEscuro = Color(0xFF4D3F00)
+private val ConfirmadoClaro = Color(0xFFD9E8FF)
+private val ConfirmadoEscuro = Color(0xFF163661)
 
-/** Fundo do lançamento previsto, o amarelo da célula prevista da planilha, nos dois temas. */
+/**
+ * O fundo do lançamento previsto: o amarelo da célula prevista da planilha no que ainda [podeMudar], e o azul no
+ * confirmado. O realizado não tem fundo.
+ */
 @Composable
-fun corDoPrevisto(): Color = if (isSystemInDarkTheme()) AmareloEscuro else AmareloClaro
+fun corDoPrevisto(podeMudar: Boolean): Color = when {
+    podeMudar -> if (isSystemInDarkTheme()) AmareloEscuro else AmareloClaro
+    else -> if (isSystemInDarkTheme()) ConfirmadoEscuro else ConfirmadoClaro
+}
 
 /**
  * A cor do valor de um lançamento: verde no que entra e vermelho no que sai. As cores do dinheiro são fixas,
  * porque as do Material seguem o papel de parede no Android 12 ou mais novo. Todas têm contraste de pelo menos
- * 4,5:1 na tela, no cartão e no amarelo do previsto ([corDoPrevisto]).
+ * 4,5:1 na tela, no cartão e nos dois fundos do previsto ([corDoPrevisto]).
  */
 @Composable
 fun corDoValor(centavos: Long): Color = corDoDinheiro(centavos, positivo = if (isSystemInDarkTheme()) VerdeClaro else Verde)
