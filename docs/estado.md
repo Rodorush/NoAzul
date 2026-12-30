@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Retrato de 29/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
+Retrato de 30/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
 
 ## O que existe
 
@@ -12,9 +12,9 @@ Retrato de 29/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - As regras publicadas são as do `firestore.rules`, e o TTL das capturas é o do `firestore.indexes.json`.
   - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`. O Artifact Registry da região apaga as imagens com mais de 1 dia.
   - A casa do casal existe, com o usuário como único membro.
-  - Os cadastros da casa têm os dados reais do casal, com as 4 caixinhas da Nubank como subcontas dela e a Cashback como subconta do Mercado Pago, que recebe o cashback. No fluxo de caixa estão as 5 contas correntes, com a Dinheiro, e 1 das 4 caixinhas, que o casal marcou no app (medido em 28/12/2026). A pessoa do usuário está ligada ao uid dele. A outra pessoa da casa não tem login, e os avisos de todos os bancos chegam pelo celular do usuário.
-  - A casa tem o histórico importado da planilha, com 302 lançamentos sem conta e sem categoria, 14 recorrências, 18 previstos, 4 lançamentos do push e 58 compras no cartão, todas do push. Nenhum lançamento tem categoria, só 2 compras têm, e há 4 categorias cadastradas. Nenhum previsto está marcado como confirmado. As 6 contas do fluxo de caixa e a Cashback têm conferência de 27/12 (medido em 28/12/2026).
-  - As 4 contas correntes de banco (Bradesco, Inter, Mercado Pago e Nubank) e os 3 cartões (Inter, Mercado Pago e Nubank) têm o banco, e os cartões do Inter e do Nubank, os finais.
+  - Os cadastros da casa têm os dados reais do casal, com as 4 caixinhas da Nubank como subcontas dela e a Cashback como subconta do Mercado Pago, que recebe o cashback. No fluxo de caixa estão as 6 contas correntes, com a Dinheiro, e 1 das 4 caixinhas, que o casal marcou no app (medido em 30/12/2026). A pessoa do usuário está ligada ao uid dele. A outra pessoa da casa não tem login, e os avisos de todos os bancos chegam pelo celular do usuário.
+  - A casa tem o histórico importado da planilha, com 302 lançamentos sem conta, 88 lançados à mão, 29 do push e 64 compras no cartão, todas do push. As 14 recorrências têm categoria e conta. Das receitas, despesas e compras, 359 têm categoria e 72 não, quase todas Pix de e para pessoas. Há 15 categorias e 40 subcategorias ativas. 4 dos 18 previstos estão marcados como confirmados, e nenhuma recorrência. As 7 contas do fluxo de caixa e a Cashback têm conferência (medido em 30/12/2026).
+  - As 5 contas correntes de banco (Banco do Brasil, Bradesco, Inter, Mercado Pago e Nubank) e os 3 cartões (Inter, Mercado Pago e Nubank) têm o banco, e os cartões do Inter e do Nubank, os finais.
   - A casa tem 277 capturas reais, desde 13/12: 127 lançadas, 108 ignoradas, 42 duplicadas e nenhuma na caixa de entrada (medido em 29/12/2026).
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
@@ -79,10 +79,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 ## Próximo passo
 
 1. Pôr o uso diário de pé:
-   - uma conferência de todas as contas de uma vez, porque sem ela o que se lança sem conta não entra no saldo;
    - as recorrências de valor certo marcadas como confirmadas, para a coluna Confirmado dizer alguma coisa;
-   - a conta da recorrência que está sem conta, porque o banco dela não está cadastrado;
-   - as categorias, no histórico e nas recorrências;
    - o nome dos lugares que o aviso do banco não deixa claros;
    - o cheque especial de cada conta e o limite de cada cartão, em Cadastros;
    - as faturas abertas e o disponível de cada cartão comparados com o app do banco.

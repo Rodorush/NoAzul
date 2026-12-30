@@ -70,10 +70,11 @@ private val FORMATO_AVISO: DateTimeFormatter =
 fun CaixaDeEntradaRota(onVoltar: () -> Unit, viewModel: CaixaDeEntradaViewModel = koinViewModel()) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val aviso by viewModel.aviso.collectAsStateWithLifecycle()
+    val hoje by viewModel.dia.collectAsStateWithLifecycle()
     CaixaDeEntradaScreen(
         estado = estado,
         aviso = aviso,
-        hoje = LocalDate.now(),
+        hoje = hoje,
         onVoltar = onVoltar,
         onLancar = viewModel::lancar,
         onLancarCompra = viewModel::lancarCompra,

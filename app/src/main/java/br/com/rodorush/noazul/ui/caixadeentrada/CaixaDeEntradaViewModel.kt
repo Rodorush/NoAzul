@@ -20,6 +20,7 @@ import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.ui.comum.diaDeHoje
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -79,8 +80,11 @@ class CaixaDeEntradaViewModel(
 
     private val tentativas = MutableStateFlow(0)
 
+    /** O dia de hoje. Quando ele vira com a tela aberta, tudo se lê de novo, como na volta a ela. */
+    val dia: StateFlow<LocalDate> = viewModelScope.diaDeHoje(PARADA_MS, hoje)
+
     val estado: StateFlow<EstadoCaixaDeEntrada> =
-        combine(auth.usuario.map { it?.uid }.distinctUntilChanged(), tentativas) { uid, _ -> uid }
+        combine(auth.usuario.map { it?.uid }.distinctUntilChanged(), tentativas, dia) { uid, _, _ -> uid }
             .flatMapLatest { uid -> if (uid == null) flowOf(EstadoCaixaDeEntrada.SemCasa) else daConta(uid) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), EstadoCaixaDeEntrada.Carregando)
 

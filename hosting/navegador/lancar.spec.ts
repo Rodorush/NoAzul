@@ -543,6 +543,17 @@ test.describe('a categoria nova, pelo formulário', () => {
     expect(await lancamentos()).toEqual({ mercado, luz });
   });
 
+  test('com o nome de outra do mesmo nível, ela é recusada, e o digitado fica', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await abrir(page, 'Mercado');
+    await botao(page, 'Nova categoria').click();
+    await preencher(page, { Nome: 'casa' });
+    await botao(page, 'Salvar').click();
+    await expect(painel(page).getByRole('alert')).toHaveText('Já existe uma categoria com este nome no mesmo nível.');
+    await expect(painel(page).getByLabel('Nome')).toHaveValue('casa');
+    expect(await categorias()).toEqual(DA_CASA);
+  });
+
   test('sem internet, os dois formulários ficam com o digitado, e vale na volta', async ({ page, context }) => {
     await entrar(page, 'Ana');
     await abrir(page, 'Mercado');

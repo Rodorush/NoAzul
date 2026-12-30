@@ -56,6 +56,7 @@ const DO_CADASTRO: Record<ErroDoCadastro, string> = {
   limiteInvalido: 'O limite do cartão é maior que zero.',
   tipoImutavel: 'O tipo da conta não muda depois de criada.',
   temSubcategoria: 'Esta categoria tem subcategorias, mesmo que arquivadas. Mova-as antes de pôr esta dentro de outra.',
+  nomeRepetido: 'Já existe uma categoria com este nome no mesmo nível.',
 };
 
 export function textoDoErro(erro: ErroDoLancamento, natureza?: string): string {

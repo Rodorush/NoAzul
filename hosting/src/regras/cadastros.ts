@@ -1,9 +1,11 @@
 import type { Cartao, Casa, Categoria, Conta, Pessoa } from './modelos.ts';
+import { comparavel } from './sugestaoDeCategoria.ts';
 
 /*
  * Os cadastros da casa: pessoas, contas, cartões e categorias. As mesmas regras de `firestore.rules`, para o erro
- * aparecer no formulário, e três que só a tela confere: a conta que debita um cartão ativo fica no fluxo de caixa, o
- * final não se repete no mesmo banco, e a categoria que tem subcategorias não vira subcategoria.
+ * aparecer no formulário, e quatro que só a tela confere: a conta que debita um cartão ativo fica no fluxo de caixa, o
+ * final não se repete no mesmo banco, a categoria que tem subcategorias não vira subcategoria, e a categoria ativa não
+ * repete o nome de outra do mesmo nível.
  */
 
 /**
@@ -60,6 +62,8 @@ export type Cadastros = Pick<Casa, Cadastro['parte']>;
  * - `chequeEspecialInvalido`: o cheque especial não é maior que zero, ou a conta não é corrente.
  * - `limiteInvalido`: o limite do cartão não é maior que zero.
  * - `temSubcategoria`: a categoria tem subcategorias, mesmo arquivadas, e dentro de outra viraria um terceiro nível.
+ * - `nomeRepetido`: outra categoria ativa do mesmo nível já tem o nome, sem diferença de acento, maiúscula ou espaço, e o
+ *   relatório dividiria o gasto entre as duas.
  */
 export type ErroDoCadastro =
   | 'nomeVazio'
@@ -77,7 +81,8 @@ export type ErroDoCadastro =
   | 'chequeEspecialInvalido'
   | 'limiteInvalido'
   | 'tipoImutavel'
-  | 'temSubcategoria';
+  | 'temSubcategoria'
+  | 'nomeRepetido';
 
 /**
  * Primeiro erro do [cadastro] diante dos outros cadastros da casa, ou `null` se ele pode ser salvo. O cadastro cujo
@@ -177,10 +182,15 @@ function erroDoCartao(cartao: Cartao, base: Cadastros): ErroDoCadastro | null {
 }
 
 function erroDaCategoria(categoria: Categoria, base: Cadastros): ErroDoCadastro | null {
-  if (categoria.mae === null) return null;
-  const mae = base.categorias.find((c) => c.id === categoria.mae);
-  if (mae === undefined || mae.mae !== null || mae.id === categoria.id) return 'maeInvalida';
-  return base.categorias.some((c) => c.mae === categoria.id) ? 'temSubcategoria' : null;
+  if (categoria.mae !== null) {
+    const mae = base.categorias.find((c) => c.id === categoria.mae);
+    if (mae === undefined || mae.mae !== null || mae.id === categoria.id) return 'maeInvalida';
+    if (base.categorias.some((c) => c.mae === categoria.id)) return 'temSubcategoria';
+  }
+  const nome = comparavel(categoria.nome);
+  const repete = (outra: Categoria) =>
+    outra.id !== categoria.id && !outra.arquivada && outra.mae === categoria.mae && comparavel(outra.nome) === nome;
+  return !categoria.arquivada && base.categorias.some(repete) ? 'nomeRepetido' : null;
 }
 
 const ehFinal = (texto: string) => /^[0-9]{4}$/.test(texto);

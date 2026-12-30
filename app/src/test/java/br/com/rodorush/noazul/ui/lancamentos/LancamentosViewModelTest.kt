@@ -34,6 +34,7 @@ import br.com.rodorush.noazul.ui.CasaRepositoryFalso
 import br.com.rodorush.noazul.ui.CompraRepositoryFalso
 import br.com.rodorush.noazul.ui.LancamentoRepositoryFalso
 import br.com.rodorush.noazul.ui.RecorrenciaRepositoryFalso
+import br.com.rodorush.noazul.ui.comum.INTERVALO_DO_DIA_MS
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -1015,6 +1016,41 @@ class LancamentosViewModelTest {
         hoje = LocalDate.of(2026, 12, 20)
         assertNull(viewModel.confirmar(linha))
         assertTrue(repositorio.confirmados.isEmpty())
+    }
+
+    @Test
+    fun `na virada do dia, a tela aberta refaz a projecao e o saldo, sem piscar nem trocar o mes`() = runTest(despachante) {
+        comCompras(doCicloAberto)
+        val vistos = mutableListOf<EstadoLancamentos>()
+        backgroundScope.launch { viewModel.estado.collect { vistos += it } }
+        assertEquals(-23_000L, pronto().fluxo.lancamentos.single().valor)
+        assertEquals(hoje, pronto().conferencia.hoje)
+        vistos.clear()
+
+        // R$ 200,00 em 21 dias, com 2 dias por vir.
+        hoje = LocalDate.of(2026, 12, 17)
+        advanceTimeBy(INTERVALO_DO_DIA_MS + 1)
+        assertEquals(hoje, viewModel.dia.value)
+        assertEquals(-21_904L, pronto().fluxo.lancamentos.single().valor)
+        assertEquals(hoje, pronto().conferencia.hoje)
+
+        // Fechada, ela é só a soma das compras. A virada do mês não tira o casal do que ele está vendo.
+        hoje = LocalDate.of(2027, 1, 1)
+        advanceTimeBy(INTERVALO_DO_DIA_MS)
+        assertEquals(-20_000L, pronto().fluxo.lancamentos.single().valor)
+        assertEquals(YearMonth.of(2026, 12), pronto().mes)
+        assertTrue(vistos.none { it is EstadoLancamentos.Carregando })
+    }
+
+    @Test
+    fun `a virada do mes com a tela aberta gera o previsto do mes novo`() = runTest(despachante) {
+        recorrencias.lista.value = listOf(aluguel.copy(geradoAte = YearMonth.of(2027, 1)))
+        observar()
+        assertTrue(recorrencias.geracoes.isEmpty())
+
+        hoje = LocalDate.of(2027, 1, 1)
+        advanceTimeBy(INTERVALO_DO_DIA_MS + 1)
+        assertEquals(listOf("aluguel" to hoje), recorrencias.geracoes.map { it.id to it.hoje })
     }
 
     @Test

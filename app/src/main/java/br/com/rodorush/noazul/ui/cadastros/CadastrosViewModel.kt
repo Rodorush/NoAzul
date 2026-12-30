@@ -19,6 +19,7 @@ import br.com.rodorush.noazul.fluxo.AncoraRepository
 import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
+import br.com.rodorush.noazul.ui.comum.diaDeHoje
 import java.text.Collator
 import java.time.LocalDate
 import java.util.Locale
@@ -77,8 +78,11 @@ class CadastrosViewModel(
 
     private val tentativas = MutableStateFlow(0)
 
+    /** O dia de hoje. Quando ele vira com a tela aberta, tudo se lê de novo, como na volta a ela. */
+    private val dia: StateFlow<LocalDate> = viewModelScope.diaDeHoje(PARADA_MS, hoje)
+
     val estado: StateFlow<EstadoCadastros> =
-        combine(auth.usuario.map { it?.uid }.distinctUntilChanged(), tentativas) { uid, _ -> uid }
+        combine(auth.usuario.map { it?.uid }.distinctUntilChanged(), tentativas, dia) { uid, _, _ -> uid }
             .flatMapLatest { uid -> if (uid == null) flowOf(EstadoCadastros.SemCasa) else daConta(uid) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), EstadoCadastros.Carregando)
 
@@ -119,7 +123,7 @@ class CadastrosViewModel(
      */
     fun conferir(conta: String, saldo: Long): Boolean {
         val pronto = estado.value as? EstadoCadastros.Pronto ?: return false
-        // Refeita agora: com a tela aberta na virada do dia, a do estado ainda é a de ontem.
+        // Refeita agora: até a tela aberta conferir que o dia virou, a do estado ainda é a de ontem.
         val conferencia = foraDoPronto.conferencias(hoje())[conta] ?: return false
         ancoras.gravar(pronto.hid, listOf(conferencia.novaAncora(conta, saldo))) { _aviso.value = AvisoCadastros.FALHA_AO_CONFERIR }
         return true
