@@ -84,10 +84,11 @@ class ValidacaoCompraTest {
     }
 
     @Test
-    fun `na compra do push muda so a categoria e o estorno`() {
+    fun `na compra do push muda so a categoria, o estorno e a marca da media`() {
         val doPush = compra.copy(id = "cap-x1", origem = Origem.CAPTURA, captura = "x1")
         assertNull(validar(doPush.copy(categoria = "transporte"), doPush))
         assertNull(validar(doPush.copy(categoria = null), doPush.copy(categoria = "transporte")))
+        assertNull(validar(doPush.copy(foraDaMedia = true), doPush))
         assertEquals(ErroCompra.ORIGEM_INVALIDA, validar(doPush.copy(valorCentavos = -1), doPush))
         assertEquals(ErroCompra.ORIGEM_INVALIDA, validar(doPush.copy(parcelas = 2), doPush))
         assertEquals(ErroCompra.ORIGEM_INVALIDA, validar(doPush.copy(origem = Origem.MANUAL, captura = null), doPush))

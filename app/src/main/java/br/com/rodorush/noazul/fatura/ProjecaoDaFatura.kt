@@ -16,8 +16,20 @@ import java.time.temporal.ChronoUnit
  * @property dias os dias que a média conta. Na fatura aberta, os que faltam, de amanhã até a véspera do
  * fechamento.
  * @property cicloInteiro se a fatura ainda não abriu, e os [dias] são os do ciclo todo dela.
+ * @property media de onde a média por dia vem.
  */
-data class ProjecaoDaFatura(val valorCentavos: Long, val porDiaCentavos: Long, val dias: Int, val cicloInteiro: Boolean = false) {
+data class ProjecaoDaFatura(
+    val valorCentavos: Long,
+    val porDiaCentavos: Long,
+    val dias: Int,
+    val cicloInteiro: Boolean,
+    val media: MediaDoCartao,
+) {
+    /**
+     * Só o que ainda deve entrar, negativo: a média nos [dias]. Com a soma das compras, dá o [valorCentavos], menos
+     * quando ele para no zero.
+     */
+    val aEntrarCentavos: Long get() = media.em(dias)
 
     companion object {
         /** A média olha estes dias para trás, com hoje: cerca de dois ciclos, para a compra grande pesar menos. */
@@ -34,7 +46,8 @@ data class ProjecaoDaFatura(val valorCentavos: Long, val porDiaCentavos: Long, v
          * A média conta desde a primeira compra que veio do push, em qualquer cartão da casa, porque o cartão
          * parado também tem dias sem gasto. A lançada à mão de antes disso fica fora da média: sozinha, ela
          * juntaria à conta dias em que o app não via as compras. Sem nenhuma do push, vale a primeira de todas.
-         * Também ficam de fora a parcelada, que já põe as parcelas dela em cada fatura, e a estornada.
+         * Também ficam de fora a parcelada, que já põe as parcelas dela em cada fatura, a estornada e a que o
+         * casal marcou para não contar.
          *
          * @param compras as compras da casa, de qualquer data.
          * @param cartoes os cartões da casa. O arquivado não é projetado.
@@ -46,28 +59,46 @@ data class ProjecaoDaFatura(val valorCentavos: Long, val porDiaCentavos: Long, v
             val historico = ChronoUnit.DAYS.between(inicio, hoje) + 1
             if (historico < MINIMO_DIAS) return faturas
 
-            val gastos = aVista
-                .filter { it.estornadaEm == null && !it.data.isBefore(inicio) }
+            val medias = aVista
+                .filter { it.estornadaEm == null && !it.foraDaMedia && !it.data.isBefore(inicio) }
+                // A compra é negativa: a maior é a de menor valor.
+                .sortedWith(compareBy({ it.valorCentavos }, { it.data }, { it.id }))
                 .groupBy { it.cartao }
-                .mapValues { (_, doCartao) -> doCartao.sumOf { it.valorCentavos } }
+                .mapValues { (_, doCartao) -> MediaDoCartao(doCartao, inicio, historico.toInt()) }
             val porId = faturas.associateBy { it.id }
             val ate = Recorrencias.horizonte(hoje).atEndOfMonth()
             val projetadas = cartoes.filter { !it.arquivada }.flatMap { cartao ->
-                val gasto = gastos[cartao.id] ?: return@flatMap emptyList()
+                val media = medias[cartao.id] ?: return@flatMap emptyList()
                 val aberta = Faturas.mesDaCompra(cartao, hoje)
                 generateSequence(aberta) { it.plusMonths(1) }
                     .takeWhile { it == aberta || !Faturas.vencimento(cartao, it).isAfter(ate) }
                     .mapNotNull { mes ->
                         val fatura = porId[Faturas.idDe(cartao.id, mes)] ?: Faturas.fatura(cartao, mes)
                         val inicioDaMedia = if (mes == aberta) hoje.plusDays(1) else Faturas.fechamento(cartao, mes.minusMonths(1))
-                        val dias = ChronoUnit.DAYS.between(inicioDaMedia, fatura.fechamento)
+                        val dias = ChronoUnit.DAYS.between(inicioDaMedia, fatura.fechamento).toInt()
                         if (fatura.gravada != null || dias <= 0) return@mapNotNull null
-                        val valor = minOf(fatura.somaCentavos + gasto * dias / historico, 0)
-                        fatura.copy(projecao = ProjecaoDaFatura(valor, gasto / historico, dias.toInt(), cicloInteiro = mes != aberta))
+                        val valor = minOf(fatura.somaCentavos + media.em(dias), 0)
+                        fatura.copy(projecao = ProjecaoDaFatura(valor, media.em(1), dias, cicloInteiro = mes != aberta, media))
                     }
                     .toList()
             }
             return (porId + projetadas.associateBy { it.id }).values.sortedWith(Faturas.ORDEM)
         }
     }
+}
+
+/**
+ * De onde vem a média por dia de um cartão.
+ *
+ * @property compras as que entraram nela, da maior para a menor.
+ * @property desde o primeiro dia que ela conta.
+ * @property dias quantos dias ela conta, até hoje.
+ */
+data class MediaDoCartao(val compras: List<Compra>, val desde: LocalDate, val dias: Int) {
+
+    /** O que as [compras] somam, negativo. */
+    val gastoCentavos: Long get() = compras.sumOf { it.valorCentavos }
+
+    /** Quanto o cartão gasta em tantos [dias] nesta média, negativo, sem as frações de centavo. */
+    fun em(dias: Int): Long = gastoCentavos * dias / this.dias
 }

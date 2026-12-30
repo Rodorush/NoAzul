@@ -73,6 +73,7 @@ const compra = (id: string, data: string, valorCentavos: number, resto: Partial<
   origem: 'manual',
   captura: null,
   estornadaEm: null,
+  foraDaMedia: false,
   ...resto,
 });
 
@@ -195,7 +196,7 @@ describe('a fatura', () => {
   });
 
   test('a projeção de um dia só fala no singular, e sem projeção não há texto', () => {
-    const projecao = { valorCentavos: -2000, porDiaCentavos: -937, dias: 1, cicloInteiro: false };
+    const projecao = { ...dezembro.projecao!, dias: 1 };
     expect(textoDaProjecao({ ...dezembro, projecao })).toMatch(/ por dia no dia que falta\.$/);
     expect(textoDaProjecao({ ...dezembro, projecao: { ...projecao, cicloInteiro: true } })).toMatch(/ por dia no dia do ciclo\.$/);
     expect(textoDaProjecao({ ...dezembro, projecao: null })).toBeNull();

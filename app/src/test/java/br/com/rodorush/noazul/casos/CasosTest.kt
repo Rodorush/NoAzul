@@ -133,6 +133,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             )
         }
         "projecao" -> JSONArray(projetadas(requireNotNull(hoje) { "falta o hoje" }).map(::projetada))
+        "media" -> JSONArray(projetadas(requireNotNull(hoje) { "falta o hoje" }).filter { it.projecao != null }.map(::media))
         "saldo" -> JSONArray(objetos(esperado as JSONArray).map(::saldo))
         "fluxo" -> JSONArray(objetos(esperado as JSONArray).map(::fluxo))
         "ehProjecao" -> JSONArray(objetos(esperado as JSONArray).map(::ehProjecao))
@@ -320,6 +321,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             origem = requireNotNull(Origem.de(json.optString("origem", "manual"))),
             captura = json.textoOuNull("captura"),
             estornadaEm = json.dia("estornadaEm"),
+            foraDaMedia = json.optBoolean("foraDaMedia"),
         )
     }
 
@@ -375,6 +377,16 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         .put("porDia", f.projecao?.porDiaCentavos)
         .put("dias", f.projecao?.dias)
         .put("cicloInteiro", f.projecao?.cicloInteiro?.takeIf { it })
+
+    private fun media(f: Fatura) = f.projecao!!.media.let { m ->
+        JSONObject()
+            .put("id", f.id)
+            .put("estimativa", requireNotNull(f.projecao).aEntrarCentavos)
+            .put("gasto", m.gastoCentavos)
+            .put("desde", "${m.desde}")
+            .put("dias", m.dias)
+            .put("compras", JSONArray(m.compras.map { it.id }))
+    }
 
     private fun saldo(pergunta: JSONObject): JSONObject {
         val inicio = LocalDate.parse(pergunta.getString("inicio"))
@@ -925,6 +937,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         )
         private val CAMPOS_DA_COMPRA = setOf(
             "id", "cartao", "data", "descricao", "valorCentavos", "parcelas", "categoria", "origem", "captura", "estornadaEm",
+            "foraDaMedia",
         )
 
         private val CAMPOS_DA_RECORRENCIA = setOf(

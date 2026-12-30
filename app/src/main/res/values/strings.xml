@@ -211,7 +211,7 @@
     <string name="baixa_sem_conexao">Sem conexão, a baixa não foi dada. Ela precisa de rede, para não pagar duas vezes o mesmo previsto.</string>
     <string name="transferencia_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui muda só a categoria.</string>
     <string name="lancamentos_veio_do_push">Veio do aviso do banco. Valor e data vêm dele, e aqui mudam só o nome do lugar e a categoria.</string>
-    <string name="compras_veio_do_push">Veio do aviso do banco. Valor e data vêm dele, e aqui mudam só o nome do lugar, a categoria e o estorno.</string>
+    <string name="compras_veio_do_push">Veio do aviso do banco. Valor e data vêm dele, e aqui mudam só o nome do lugar, a categoria, o estorno e a marca da média.</string>
     <string name="lancamentos_importado">Veio da planilha. Data, valor e status se corrigem nela, e aqui muda só a categoria.</string>
     <string name="lancamentos_contador">%1$d/%2$d</string>
     <string name="lancamentos_salvar">Salvar</string>
@@ -348,8 +348,10 @@
     <string name="lancamentos_erro_cartao">Esta fatura não bate com um cartão da casa.</string>
     <string name="compras_erro_parcelas">As parcelas vão de 1 a %1$d, com pelo menos um centavo cada.</string>
     <string name="compras_erro_cartao">Escolha um cartão ativo da casa.</string>
-    <string name="compras_erro_origem">Na compra que veio do aviso do banco, só a categoria e o estorno mudam.</string>
+    <string name="compras_erro_origem">Na compra que veio do aviso do banco, só a categoria, o estorno e a marca da média mudam.</string>
     <string name="compras_erro_estorno">O estorno não pode ser de antes da compra.</string>
+    <string name="compras_fora_da_media">Não contar na média</string>
+    <string name="compras_fora_da_media_dica">Para a compra que não se repete: ela continua na fatura, e só não puxa a estimativa até fechar.</string>
     <string name="compras_estornada">Estornada</string>
     <string name="compras_estornada_dica">A loja devolveu a compra inteira.</string>
     <string name="compras_estorno_data">Data do estorno</string>

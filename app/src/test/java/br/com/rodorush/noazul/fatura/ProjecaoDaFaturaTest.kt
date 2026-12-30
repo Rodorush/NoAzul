@@ -38,13 +38,21 @@ class ProjecaoDaFaturaTest {
     private fun aberta(vararg compras: Compra, cartoes: List<Cartao> = listOf(nu), em: LocalDate = hoje) =
         faturas(*compras, cartoes = cartoes, em = em).singleOrNull { it.projecao?.cicloInteiro == false }
 
+    private fun assertProjecao(valor: Long, porDia: Long, dias: Int, fatura: Fatura, cicloInteiro: Boolean = false) {
+        val projecao = fatura.projecao!!
+        assertEquals(
+            listOf(valor, porDia, dias, cicloInteiro),
+            listOf(projecao.valorCentavos, projecao.porDiaCentavos, projecao.dias, projecao.cicloInteiro),
+        )
+    }
+
     @Test
     fun `soma as compras do ciclo com a media por dia ate a vespera do fechamento`() {
         // 20 dias de compras, com hoje: R$ 200,00, ou R$ 10,00 por dia. Faltam 9 dias, de 11 a 19/12.
         val fatura = aberta(compra(dia(11, 21), -15_000), compra(dia(12, 8), -5_000))!!
 
         assertEquals("fatura-nu-2026-12", fatura.id)
-        assertEquals(ProjecaoDaFatura(valorCentavos = -29_000, porDiaCentavos = -1_000, dias = 9), fatura.projecao)
+        assertProjecao(-29_000, -1_000, 9, fatura)
         assertEquals(-29_000L, fatura.noFluxo.valorCentavos)
         assertEquals(dia(12, 28), fatura.noFluxo.data)
         assertEquals(StatusLancamento.PREVISTO, fatura.noFluxo.status)
@@ -58,7 +66,7 @@ class ProjecaoDaFaturaTest {
         val fatura = aberta(compra(dia(11, 11), -30_000), compra(dia(12, 8), -3_000))!!
 
         // 30 dias, R$ 330,00: R$ 11,00 por dia.
-        assertEquals(ProjecaoDaFatura(-3_000L - 9 * 1_100, -1_100, 9), fatura.projecao)
+        assertProjecao(-3_000L - 9 * 1_100, -1_100, 9, fatura)
     }
 
     @Test
@@ -66,7 +74,7 @@ class ProjecaoDaFaturaTest {
         // R$ 100,00 em 30 dias: por 9 dias são R$ 30,00 exatos, e não 9 vezes R$ 3,33.
         val fatura = aberta(compra(dia(11, 11), -10_000))!!
 
-        assertEquals(ProjecaoDaFatura(-3_000, -333, 9), fatura.projecao)
+        assertProjecao(-3_000, -333, 9, fatura)
     }
 
     @Test
@@ -82,7 +90,7 @@ class ProjecaoDaFaturaTest {
         assertNull(faturas[0].projecao)
         assertEquals(-30_000L, faturas[0].noFluxo.valorCentavos)
         assertTrue(faturas[1].itens.isEmpty())
-        assertEquals(ProjecaoDaFatura(-30_000, -1_000, 30), faturas[1].projecao)
+        assertProjecao(-30_000, -1_000, 30, faturas[1])
         assertEquals(dia(1, 28, 2027), faturas[1].vencimento)
     }
 
@@ -215,7 +223,7 @@ class ProjecaoDaFaturaTest {
         val semCompra = faturas(base).last()
         assertEquals("fatura-nu-2027-01", semCompra.id)
         assertTrue(semCompra.itens.isEmpty())
-        assertEquals(ProjecaoDaFatura(-31_000, -1_000, 31, cicloInteiro = true), semCompra.projecao)
+        assertProjecao(-31_000, -1_000, 31, semCompra, cicloInteiro = true)
         assertEquals(-31_000L, semCompra.noFluxo.valorCentavos)
 
         val comParcela = faturas(base, compra(dia(12, 1), -9_000).copy(parcelas = 3)).first { it.id == "fatura-nu-2027-01" }

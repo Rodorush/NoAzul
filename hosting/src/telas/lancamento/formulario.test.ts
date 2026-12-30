@@ -63,6 +63,7 @@ const loja: Compra = {
   origem: 'manual',
   captura: null,
   estornadaEm: '2026-12-09',
+  foraDaMedia: false,
 };
 const lancamento = (resto: Partial<Lancamento> = {}): Item => ({ parte: 'lancamentos', valor: { ...mercado, ...resto } });
 const compra = (resto: Partial<Compra> = {}): Item => ({ parte: 'compras', valor: { ...loja, ...resto } });
@@ -81,6 +82,7 @@ test.each([
   ['do push', lancamento({ origem: 'captura', captura: 'x1' })],
   ['compra', compra()],
   ['compra do push', compra({ origem: 'captura', captura: 'x1', estornadaEm: null })],
+  ['compra à vista fora da média', compra({ parcelas: 1, foraDaMedia: true })],
 ])('abrir e salvar sem mexer grava o mesmo: %s', (_, item) => {
   expect(itemDe(camposDe(item), item.valor.id, item, CONTAS, HOJE)).toEqual(item);
 });
@@ -102,12 +104,20 @@ describe('o que o formulário grava', () => {
     expect(gravaria({ descricao: '  Feira ' })).toMatchObject({ valor: { descricao: 'Feira' } });
   });
 
-  test('no que veio do push e da planilha, só a categoria muda, e na compra também o estorno', () => {
+  test('no que veio do push e da planilha, só a categoria muda, e na compra também o estorno e a marca da média', () => {
     const campos = { valor: '1', descricao: 'Outra', data: HOJE, categoria: 'lazer' };
     const doPush = lancamento({ origem: 'captura' });
     expect(itemDe({ ...camposDe(doPush), ...campos }, 'm1', doPush, CONTAS, HOJE)).toEqual(lancamento({ origem: 'captura', categoria: 'lazer' }));
     const daLoja = compra({ origem: 'captura' });
     expect(itemDe({ ...camposDe(daLoja), ...campos, estornadaEm: null }, 'k1', daLoja, CONTAS, HOJE)).toEqual(compra({ origem: 'captura', categoria: 'lazer', estornadaEm: null }));
+    const aVista = compra({ origem: 'captura', parcelas: 1 });
+    expect(itemDe({ ...camposDe(aVista), ...campos, foraDaMedia: true }, 'k1', aVista, CONTAS, HOJE)).toEqual(compra({ origem: 'captura', parcelas: 1, categoria: 'lazer', foraDaMedia: true }));
+  });
+
+  test('a marca da média só vai na compra à vista', () => {
+    const marcada = (parcelas: string) => gravaria({ tipo: 'cartao', cartao: 'azul', parcelas, foraDaMedia: true }).valor;
+    expect(marcada('1')).toMatchObject({ parcelas: 1, foraDaMedia: true });
+    expect(marcada('2')).toMatchObject({ parcelas: 2, foraDaMedia: false });
   });
 });
 

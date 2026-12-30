@@ -37,7 +37,7 @@ class FirestoreCompraRepository(private val db: FirebaseFirestore) : CompraRepos
         val compras = colecao(hid)
         val ref = if (compra.id.isEmpty()) compras.document() else compras.document(compra.id)
         val tarefa = if (compra.origem == Origem.CAPTURA || manterEstorno) {
-            // A do push muda só a categoria e o estorno. Com merge, a mesma gravação os troca na que existe
+            // A do push muda só a categoria, o estorno e a marca da média. Com merge, a mesma gravação os troca na que existe
             // e recria a apagada, no desfazer.
             ref.set(camposParaJuntar(compra, manterEstorno), SetOptions.merge())
         } else {
@@ -68,6 +68,7 @@ class FirestoreCompraRepository(private val db: FirebaseFirestore) : CompraRepos
 }
 
 private const val ESTORNADA_EM = "estornadaEm"
+private const val FORA_DA_MEDIA = "foraDaMedia"
 
 /** A compra do documento, ou `null` se ele não existe ou se algum campo obrigatório falta ou não é reconhecido. */
 internal fun compraDe(d: DocumentSnapshot): Compra? {
@@ -84,6 +85,7 @@ internal fun compraDe(d: DocumentSnapshot): Compra? {
         origem = Origem.de(d.getString("origem")) ?: return null,
         captura = d.getString("captura"),
         estornadaEm = diaDe(d.getString(ESTORNADA_EM)),
+        foraDaMedia = d.getBoolean(FORA_DA_MEDIA) ?: false,
     )
 }
 
@@ -95,8 +97,8 @@ private fun diaDe(texto: String?): LocalDate? = try {
 }
 
 /**
- * Os campos da compra, como `firestore.rules` aceita. Sem o id, que é o do documento, e sem a categoria e
- * o estorno `null`: gravado sem merge, o documento perde o que foi tirado.
+ * Os campos da compra, como `firestore.rules` aceita. Sem o id, que é o do documento, sem a categoria e
+ * o estorno `null` e sem a marca da média `false`: gravado sem merge, o documento perde o que foi tirado.
  */
 internal fun camposDaCompra(c: Compra): Map<String, Any> = buildMap {
     put("cartao", c.cartao)
@@ -108,16 +110,19 @@ internal fun camposDaCompra(c: Compra): Map<String, Any> = buildMap {
     c.categoria?.let { put("categoria", it) }
     c.captura?.let { put("captura", it) }
     c.estornadaEm?.let { put(ESTORNADA_EM, it.toString()) }
+    if (c.foraDaMedia) put(FORA_DA_MEDIA, true)
 }
 
 /**
- * Os campos da compra para gravar com merge: a categoria e o estorno que ela não tem saem do documento.
+ * Os campos da compra para gravar com merge: a categoria, o estorno e a marca da média que ela não tem saem do
+ * documento.
  *
  * @param manterEstorno se o estorno fica de fora, e o do servidor continua como está.
  */
 internal fun camposParaJuntar(compra: Compra, manterEstorno: Boolean): Map<String, Any> {
     val campos = camposDaCompra(compra)
-    return if (manterEstorno) camposDoPush(campos - ESTORNADA_EM) else camposDoPush(campos, setOf("categoria", ESTORNADA_EM))
+    val opcionais = setOf("categoria", FORA_DA_MEDIA)
+    return if (manterEstorno) camposDoPush(campos - ESTORNADA_EM, opcionais) else camposDoPush(campos, opcionais + ESTORNADA_EM)
 }
 
 /** `households/{hid}/purchases`, onde ficam as compras no cartão da casa [hid]. */

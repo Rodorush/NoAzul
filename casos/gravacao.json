@@ -343,7 +343,7 @@
       }
     },
     {
-      "nome": "a compra leva as parcelas sempre, e a categoria e o estorno só quando tem",
+      "nome": "a compra leva as parcelas sempre, e a categoria, o estorno e a marca da média só quando tem",
       "compra": { "id": "c1", "cartao": "azul", "data": "2026-12-08", "descricao": "Loja", "valorCentavos": -9000 },
       "esperado": {
         "documento": [
@@ -356,6 +356,18 @@
               "valorCentavos": -9000,
               "parcelas": 1,
               "origem": "manual"
+            }
+          },
+          {
+            "compra": { "foraDaMedia": true },
+            "campos": {
+              "cartao": "azul",
+              "data": "2026-12-08",
+              "descricao": "Loja",
+              "valorCentavos": -9000,
+              "parcelas": 1,
+              "origem": "manual",
+              "foraDaMedia": true
             }
           },
           {

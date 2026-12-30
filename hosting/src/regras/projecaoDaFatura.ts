@@ -9,12 +9,32 @@ import type { Cartao, Compra } from './modelos.ts';
  *
  * @property valorCentavos a fatura inteira no fechamento, negativa como a despesa. Fica em zero se o crédito de
  * estorno passa até do que ainda deve entrar.
+ * @property aEntrarCentavos só o que ainda deve entrar, negativo: a média nos [dias]. Com a soma das compras, dá o
+ * [valorCentavos], menos quando ele para no zero.
  * @property porDiaCentavos a média por dia do cartão, negativa, sem as frações de centavo.
  * @property dias os dias que a média conta. Na fatura aberta, os que faltam, de amanhã até a véspera do
  * fechamento.
  * @property cicloInteiro se a fatura ainda não abriu, e os [dias] são os do ciclo todo dela.
+ * @property media de onde a média por dia vem.
  */
-export type ProjecaoDaFatura = { valorCentavos: number; porDiaCentavos: number; dias: number; cicloInteiro: boolean };
+export type ProjecaoDaFatura = {
+  valorCentavos: number;
+  aEntrarCentavos: number;
+  porDiaCentavos: number;
+  dias: number;
+  cicloInteiro: boolean;
+  media: MediaDoCartao;
+};
+
+/**
+ * De onde vem a média por dia de um cartão.
+ *
+ * @property compras as que entraram nela, da maior para a menor.
+ * @property gastoCentavos o que elas somam, negativo.
+ * @property desde o primeiro dia que ela conta.
+ * @property dias quantos dias ela conta, até hoje.
+ */
+export type MediaDoCartao = { compras: Compra[]; gastoCentavos: number; desde: Dia; dias: number };
 
 /** A média olha estes dias para trás, com hoje: cerca de dois ciclos, para a compra grande pesar menos. */
 const JANELA_DIAS = 60;
@@ -30,7 +50,7 @@ const MINIMO_DIAS = 14;
  * A média conta desde a primeira compra que veio do push, em qualquer cartão da casa, porque o cartão parado
  * também tem dias sem gasto. A lançada à mão de antes disso fica fora da média: sozinha, ela juntaria à conta
  * dias em que o app não via as compras. Sem nenhuma do push, vale a primeira de todas. Também ficam de fora a
- * parcelada, que já põe as parcelas dela em cada fatura, e a estornada.
+ * parcelada, que já põe as parcelas dela em cada fatura, a estornada e a que o casal marcou para não contar.
  *
  * @param compras as da casa, de qualquer data.
  * @param cartoes os da casa. O arquivado não é projetado.
@@ -50,13 +70,14 @@ export function projetarFaturas(
   const historico = diasEntre(inicio, hoje) + 1;
   if (historico < MINIMO_DIAS) return [...faturas];
 
-  const naMedia = aVista.filter((c) => c.estornadaEm === null && c.data >= inicio);
+  const naMedia = aVista.filter((c) => c.estornadaEm === null && !c.foraDaMedia && c.data >= inicio).sort(daMaiorParaAMenor);
   const porId = new Map(faturas.map((f) => [f.id, f]));
   const ate = fimDoMes(horizonte(hoje));
   for (const cartao of cartoes.filter((c) => !c.arquivada)) {
     const doCartao = naMedia.filter((c) => c.cartao === cartao.id);
     if (doCartao.length === 0) continue;
     const gasto = somar(doCartao.map((c) => c.valorCentavos));
+    const media = { compras: doCartao, gastoCentavos: gasto, desde: inicio, dias: historico };
     const aberta = mesDaCompra(cartao, hoje);
     for (let mes = aberta; ; mes = maisMeses(mes, 1)) {
       const fatura = porId.get(idDaFatura(cartao.id, mes)) ?? montarFatura(cartao, mes);
@@ -64,14 +85,24 @@ export function projetarFaturas(
       const inicioDaMedia = mes === aberta ? maisDias(hoje, 1) : fechamento(cartao, maisMeses(mes, -1));
       const dias = diasEntre(inicioDaMedia, fatura.fechamento);
       if (fatura.gravada !== null || dias <= 0) continue;
+      const aEntrarCentavos = dividir(gasto * dias, historico);
       const projecao = {
-        valorCentavos: Math.min(fatura.somaCentavos + dividir(gasto * dias, historico), 0),
+        valorCentavos: Math.min(fatura.somaCentavos + aEntrarCentavos, 0),
+        aEntrarCentavos,
         porDiaCentavos: dividir(gasto, historico),
         dias,
         cicloInteiro: mes !== aberta,
+        media,
       };
       porId.set(fatura.id, montarFatura(cartao, mes, fatura.itens, null, projecao));
     }
   }
   return [...porId.values()].sort(ordemDasFaturas);
+}
+
+/** A compra é negativa: a maior é a de menor valor. No mesmo valor, valem a data e o id. */
+function daMaiorParaAMenor(a: Compra, b: Compra): number {
+  if (a.valorCentavos !== b.valorCentavos) return a.valorCentavos - b.valorCentavos;
+  const [deA, deB] = a.data === b.data ? [a.id, b.id] : [a.data, b.data];
+  return deA < deB ? -1 : 1;
 }

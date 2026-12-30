@@ -99,7 +99,7 @@
       }
     },
     {
-      "nome": "na compra do push, só a categoria e o estorno mudam",
+      "nome": "na compra do push, só a categoria, o estorno e a marca da média mudam",
       "compra": {
         "id": "cap-x1",
         "cartao": "azul",
@@ -115,6 +115,8 @@
           { "com": {}, "gravado": { "categoria": "uber" } },
           { "com": { "estornadaEm": "2026-12-20" }, "gravado": {} },
           { "com": {}, "gravado": { "estornadaEm": "2026-12-18" } },
+          { "com": { "foraDaMedia": true }, "gravado": {} },
+          { "com": {}, "gravado": { "foraDaMedia": true } },
           { "com": { "estornadaEm": "2026-12-17" }, "gravado": {}, "erro": "estornoAntesDaCompra" },
           { "com": { "valorCentavos": -1 }, "gravado": {}, "erro": "origemInvalida" },
           { "com": { "parcelas": 2 }, "gravado": {}, "erro": "origemInvalida" },

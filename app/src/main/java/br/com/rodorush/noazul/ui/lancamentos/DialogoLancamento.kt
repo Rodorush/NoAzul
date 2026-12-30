@@ -68,7 +68,8 @@ import java.time.LocalDate
  * despesa ou transferência, e o tipo "Cartão" faz dele uma compra, que vai para a fatura do cartão. A
  * transferência vai de uma conta para outra, sem categoria, e [Transferencia] decide como ela é
  * gravada. No importado, só a categoria se edita, e nada se apaga. O lançamento não vira compra, nem a
- * compra vira lançamento. A compra já gravada, a do push inclusive, se marca e se desmarca como estornada.
+ * compra vira lançamento. A compra já gravada, a do push inclusive, se marca e se desmarca como estornada, e a à
+ * vista, também a nova, como fora da média que estima a fatura aberta.
  *
  * No que veio do push, a descrição é o texto do banco, e o casal dá um nome ao lugar, que vale para tudo dele.
  *
@@ -116,7 +117,8 @@ internal fun DialogoLancamento(
     // O nome dado ao lugar do que veio do push, e se este é um dos que têm lugar.
     val nomeDado = original?.let(cadastros.nomes::dado) ?: compraOriginal?.let(cadastros.nomes::dado)
     val aceitaNome = original?.let(NomesDosLugares::aceitaNome) ?: compraOriginal?.let(NomesDosLugares::aceitaNome) ?: false
-    // No importado e no do push, só a categoria muda, e no do push, também o nome do lugar e o estorno da compra.
+    // No importado e no do push, só a categoria muda. No do push, também o nome do lugar e, na compra, o estorno e a marca
+    // da média.
     val soCategoria = importado || doPush
     val editavel = !soCategoria
     var natureza by rememberSaveable { mutableStateOf(original?.natureza ?: Natureza.DESPESA) }
@@ -140,6 +142,8 @@ internal fun DialogoLancamento(
     var para by rememberSaveable { mutableStateOf(pontasOriginais?.second.orEmpty()) }
     var cartao by rememberSaveable { mutableStateOf(compraOriginal?.cartao.orEmpty()) }
     var parcelas by rememberSaveable { mutableStateOf((compraOriginal?.parcelas ?: 1).toString()) }
+    // Só vale na compra à vista, e fica como foi escolhida se as parcelas vão e voltam.
+    var foraDaMedia by rememberSaveable { mutableStateOf(compraOriginal?.foraDaMedia ?: false) }
     // O estorno que o casal viu ao mexer nele, com "" para sem estorno, ou null sem ter mexido. Até lá, vale o da
     // compra gravada, que o aviso do banco pode marcar com o formulário aberto.
     var estornoVisto by rememberSaveable { mutableStateOf<String?>(null) }
@@ -259,6 +263,14 @@ internal fun DialogoLancamento(
                 }
                 if (naCompra) {
                     CamposDaCompra(cadastros, compraOriginal, cartao, parcelas, numeroDeParcelas, dia, editavel, { cartao = it }) { parcelas = it }
+                    // A parcelada nunca entra na média.
+                    if (numeroDeParcelas == 1) {
+                        LinhaDeMarca(
+                            stringResource(R.string.compras_fora_da_media),
+                            stringResource(R.string.compras_fora_da_media_dica),
+                            foraDaMedia,
+                        ) { foraDaMedia = it }
+                    }
                     if (compraOriginal != null) {
                         CampoEstorno(
                             compra = compraOriginal.copy(
@@ -348,7 +360,11 @@ internal fun DialogoLancamento(
                     val absoluto = centavos ?: 0
                     if (naCompra && compraOriginal != null && doPush) {
                         erroCompra = onSalvarCompra(
-                            compraOriginal.copy(categoria = categoria.ifEmpty { null }, estornadaEm = estorno),
+                            compraOriginal.copy(
+                                categoria = categoria.ifEmpty { null },
+                                estornadaEm = estorno,
+                                foraDaMedia = foraDaMedia && numeroDeParcelas == 1,
+                            ),
                             manterEstorno,
                         )
                         if (erroCompra == null) fecharGravado()
@@ -366,6 +382,7 @@ internal fun DialogoLancamento(
                                 categoria = categoria.ifEmpty { null },
                                 origem = compraOriginal?.origem ?: Origem.MANUAL,
                                 estornadaEm = estorno,
+                                foraDaMedia = foraDaMedia && numeroDeParcelas == 1,
                             ),
                             compraOriginal != null && manterEstorno,
                         )
