@@ -186,7 +186,11 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
         const { origem, categoria } = item.valor;
         if (origem === 'manual') t.set(gravado.ref, documentoDe(item));
         else if (item.parte === 'lancamentos') t.update(gravado.ref, { categoria: categoria ?? deleteField() });
-        else t.update(gravado.ref, { categoria: categoria ?? deleteField(), estornadaEm: item.valor.estornadaEm ?? deleteField() });
+        else {
+          const { estornadaEm, foraDaMedia } = item.valor;
+          const doPush = { categoria: categoria ?? deleteField(), estornadaEm: estornadaEm ?? deleteField() };
+          t.update(gravado.ref, { ...doPush, foraDaMedia: foraDaMedia || deleteField() });
+        }
         if (mudanca !== null) {
           const { id, lugar, nome } = mudanca;
           const refDoLugar = doc(colecao('nomesDosLugares'), id);

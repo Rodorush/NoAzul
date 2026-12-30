@@ -55,6 +55,7 @@ const compra: Compra = {
   origem: 'captura',
   captura: null,
   estornadaEm: null,
+  foraDaMedia: false,
 };
 
 const azul: Cartao = {
@@ -103,7 +104,8 @@ describe('um item', () => {
 
   test('a estimativa diz a média por dia do cartão, e não se abre', () => {
     const e = (dias: number) => {
-      const fatura = montarFatura(azul, '2027-03', [], null, { valorCentavos: -1800, porDiaCentavos: -200, dias, cicloInteiro: false });
+      const media = { compras: [], gastoCentavos: -3000, desde: '2027-02-24', dias: 15 };
+      const fatura = montarFatura(azul, '2027-03', [], null, { valorCentavos: -1800, aEntrarCentavos: -1800, porDiaCentavos: -200, dias, cicloInteiro: false, media });
       return naTela({ ...comuns, data: '2027-03-29', previsto: true, podeMudar: true, tipo: 'estimativa', fatura });
     };
     expect(e(9)).toEqual([null, 'Fatura Azul', '29/03/2027 · pode mudar · R$ 2,00 por dia em 9 dias']);

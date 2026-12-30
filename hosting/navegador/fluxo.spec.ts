@@ -168,11 +168,19 @@ test('a fatura mostra as compras dela e se fecha pelo botão, pelo Esc, pelo fun
   await linhas(page).filter({ hasText: 'Fatura Azul' }).getByRole('cell').last().click();
   await expect(painel(page).getByRole('heading', { name: 'Fatura Azul' })).toBeVisible();
   await expect(painel(page)).toContainText('fecha em 20/12 · vence em 28/12/2026 · debitada em Banco da Ana');
-  await expect(painel(page)).toContainText(/Projetada em R\$\s320,00 até fechar: R\$\s10,00 por dia nos 9 dias que faltam\./);
+  // Até agora mais a estimativa dá o "ao fechar" do topo, e a lista das compras soma o mesmo.
+  const porDia = `Estimativa até 19/12${reais(1000)} por dia nos 9 dias que faltam`;
+  await expect(painel(page).locator('.aoFechar > div')).toHaveText([
+    `Até agora${reais(23000)}`,
+    `${porDia}${reais(9000)}`,
+    `Ao fechar${reais(32000)}`,
+  ]);
+  await expect(painel(page).locator('.aoFechar dd')).toHaveClass(['negativo', 'noLaranja', 'noLaranja']);
   await expect(painel(page).getByRole('listitem')).toHaveText([
     `Loja a121/11/2026${reais(-15000)}`,
     `Loja a3 1/301/12/2026${reais(-3000)}`,
     `Loja a208/12/2026${reais(-5000)}`,
+    `${porDia}${reais(-9000)}`,
   ]);
   await painel(page).getByRole('button', { name: 'Cancelar' }).click();
   await expect(painel(page)).toBeHidden();
@@ -209,10 +217,10 @@ test('as setas da fatura levam às vizinhas do cartão no mesmo painel, e ela di
   };
   const doTopo = aPagar(page).filter({ hasText: 'Azul' });
   await doTopo.click();
-  await naTela('dezembro de 2026', ['Loja a1', 'Loja a3 1/3', 'Loja a2']);
+  await naTela('dezembro de 2026', ['Loja a1', 'Loja a3 1/3', 'Loja a2', 'Estimativa até 19/12']);
   await expect(anterior).toBeDisabled();
   await proxima.click();
-  await naTela('janeiro de 2027', ['Loja a3 2/3']);
+  await naTela('janeiro de 2027', ['Loja a3 2/3', 'Estimativa até 19/01']);
   await expect(painel(page)).toContainText('vence em 28/01/2027');
   await expect(proxima).toBeFocused();
   await page.keyboard.press('Enter');
@@ -226,7 +234,7 @@ test('as setas da fatura levam às vizinhas do cartão no mesmo painel, e ela di
   await expect(painel(page)).toContainText('Salve ou cancele a mudança para ir a outra fatura.');
   await valor.fill('30,00');
   await anterior.click();
-  await naTela('janeiro de 2027', ['Loja a3 2/3']);
+  await naTela('janeiro de 2027', ['Loja a3 2/3', 'Estimativa até 19/01']);
 
   // A que se salva é a que está à vista, e um Voltar só fecha o painel.
   await valor.fill('45,00');
@@ -255,7 +263,10 @@ test('o topo tem um botão por fatura a pagar, com o gasto até agora e o projet
   await contas(page).filter({ hasText: 'Carteira' }).click();
   await aPagar(page).filter({ hasText: 'Verde' }).click();
   await expect(painel(page).getByRole('heading', { name: 'Fatura Verde' })).toBeVisible();
-  await expect(painel(page).getByRole('listitem')).toHaveText([`Loja v102/12/2026${reais(-6800)}`]);
+  await expect(painel(page).getByRole('listitem')).toHaveText([
+    `Loja v102/12/2026${reais(-6800)}`,
+    `Estimativa até 27/12${reais(340)} por dia nos 17 dias que faltam${reais(-5780)}`,
+  ]);
   await page.keyboard.press('Escape');
   await expect(painel(page)).toBeHidden();
   await expect(aPagar(page).filter({ hasText: 'Verde' })).toBeFocused();

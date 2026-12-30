@@ -792,6 +792,86 @@ test.describe('a fatura', () => {
     expect((await compras()).loja).toEqual(loja);
   });
 
+  test('a compra que não se repete sai da média pela lista de onde a estimativa vem, e continua na fatura', async ({ page }) => {
+    const doPush = { ...loja, descricao: 'Farmácia', valorCentavos: -3000, origem: 'captura', captura: 'x2' };
+    await gravar(`${CASA}/purchases/cap-x2`, doPush);
+    await entrar(page, 'Ana');
+    await abrir(page, 'Fatura Azul');
+    const conta = painel(page).locator('.aoFechar dd');
+    await expect(conta).toHaveText([12000, 6750, 18750].map(reais));
+    await painel(page).getByRole('button', { name: 'Estimativa até 19/12' }).first().click();
+    await expect(painel(page).getByRole('heading', { level: 2 })).toHaveText('De onde vem a estimativa');
+    await expect(painel(page)).toContainText(`${reais(750)} por dia: ${reais(12000)} em 2 compras, de 25/11 a 10/12 (16 dias).`);
+    const naMedia = painel(page).getByRole('listitem');
+    await expect(naMedia).toHaveText([`Loja25/11/2026${reais(-9000)}`, `Farmácia25/11/2026 · push${reais(-3000)}`]);
+
+    const marcar = async (nome: string, valor: boolean) => {
+      await passarOToqueDuplo(page);
+      await painel(page).getByRole('button', { name: nome, exact: true }).click();
+      await passarOToqueDuplo(page);
+      await painel(page).getByLabel('Não contar na média').setChecked(valor);
+      await botao(page, 'Salvar').click();
+    };
+    await marcar('Loja', true);
+    await expect(paineis(page)).toHaveCount(2);
+    await expect(naMedia).toHaveText([`Farmácia25/11/2026 · push${reais(-3000)}`]);
+    expect((await compras()).loja).toEqual({ ...loja, foraDaMedia: true });
+
+    // Sem nenhuma na média, a lista dela se fecha, e a fatura volta a ser só a soma das compras.
+    await marcar('Farmácia', true);
+    await expect(paineis(page)).toHaveCount(1);
+    await expect(conta).toHaveCount(0);
+    expect((await compras())['cap-x2']).toEqual({ ...doPush, foraDaMedia: true });
+    await expect(painel(page).getByRole('listitem')).toHaveText([
+      `Farmácia25/11/2026 · push · fora da média${reais(-3000)}`,
+      `Loja25/11/2026 · fora da média${reais(-9000)}`,
+    ]);
+    await expect(painel(page).getByLabel('Valor', { exact: true })).toHaveValue('120,00');
+
+    await marcar('Farmácia', false);
+    await expect(conta).toHaveText([12000, 1687, 13687].map(reais));
+    expect((await compras())['cap-x2']).toEqual(doPush);
+
+    // A parcelada nunca conta: a marca some com as parcelas e não vai junto.
+    await passarOToqueDuplo(page);
+    await painel(page).getByRole('button', { name: 'Loja', exact: true }).click();
+    await expect(painel(page).getByLabel('Não contar na média')).toBeChecked();
+    await preencher(page, { Parcelas: '2' });
+    await expect(painel(page).getByLabel('Não contar na média')).toHaveCount(0);
+    await botao(page, 'Salvar').click();
+    await expect(paineis(page)).toHaveCount(1);
+    expect((await compras()).loja).toEqual({ ...loja, parcelas: 2 });
+  });
+
+  test('o formulário aberto pela média fica quando a estimativa some, e só depois dele a média se fecha', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await abrir(page, 'Fatura Azul');
+    await painel(page).getByRole('button', { name: 'Estimativa até 19/12' }).last().click();
+    await painel(page).getByRole('button', { name: 'Loja', exact: true }).click();
+    await expect(paineis(page)).toHaveCount(3);
+    await preencher(page, { Descrição: 'Loja da esquina' });
+    // Em outro aparelho, a única compra da média sai dela.
+    await gravar(`${CASA}/purchases/loja`, { ...loja, foraDaMedia: true });
+    await expect(page.locator('.aoFechar')).toHaveCount(0);
+    await expect(painel(page).getByLabel('Descrição', { exact: true })).toHaveValue('Loja da esquina');
+    await passarOToqueDuplo(page);
+    await botao(page, 'Cancelar').click();
+    await expect(paineis(page)).toHaveCount(1);
+    await expect(painel(page).getByRole('heading', { name: 'Fatura Azul' })).toBeVisible();
+  });
+
+  test('o crédito de estorno maior que as compras entra na conta do ao fechar com o sinal dele', async ({ page }) => {
+    // Em 36 dias, a média é de R$ 2,50. A comprada em 05/11 está na fatura que já fechou, e o crédito dela, na aberta.
+    const estornada = { ...loja, data: '2026-11-05', descricao: 'Sofá', valorCentavos: -10000, estornadaEm: '2026-12-05' };
+    await gravar(`${CASA}/purchases/sofa`, estornada);
+    await entrar(page, 'Ana');
+    await abrir(page, 'Fatura Azul');
+    const conta = painel(page).locator('.aoFechar dd');
+    await expect(conta).toHaveText([-1000, 2250, 1250].map(reais));
+    await expect(conta).toHaveClass(['entra', 'noLaranja', 'noLaranja']);
+    await expect(painel(page).getByRole('listitem').last()).toContainText(reais(-2250));
+  });
+
   test('o estorno risca a compra, ou vira crédito quando a fatura já fechou', async ({ page }) => {
     const doPush = { ...loja, data: '2026-11-18', descricao: 'Farmácia', origem: 'captura', captura: 'x2' };
     await gravar(`${CASA}/purchases/cap-x2`, doPush);
@@ -814,7 +894,7 @@ test.describe('a fatura', () => {
     await page.getByRole('button', { name: 'Mês anterior' }).click();
     await abrir(page, 'Fatura Azul');
     await painel(page).getByRole('button', { name: 'Farmácia' }).click();
-    await expect(painel(page)).toContainText('aqui mudam só o nome do lugar, a categoria e o estorno');
+    await expect(painel(page)).toContainText('aqui mudam só o nome do lugar, a categoria, o estorno e a marca da média');
     await passarOToqueDuplo(page);
     await painel(page).getByLabel('Estornada').check();
     await expect(painel(page)).toContainText(/já tinha fechado nesse dia: o crédito de R\$\s90,00 entra na que vence em 28\/12\/2026/);
@@ -1093,6 +1173,13 @@ for (const largura of [1280, 360]) {
       await abrir(page, 'Fatura Azul');
       expect(await cabeNoPainel(page)).toBe(true);
       await foto('fatura');
+      await painel(page).getByRole('button', { name: 'Estimativa até 19/12' }).first().click();
+      await expect(paineis(page)).toHaveCount(2);
+      expect(await cabeNoPainel(page)).toBe(true);
+      await foto('media');
+      await botao(page, 'Fechar').click();
+      await expect(paineis(page)).toHaveCount(1);
+      await passarOToqueDuplo(page);
       await painel(page).getByRole('button', { name: comprido }).click();
       await painel(page).getByLabel('Estornada').check();
       expect(await cabeNoPainel(page)).toBe(true);

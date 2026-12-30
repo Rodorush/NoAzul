@@ -18,6 +18,7 @@ export type Tipo = Lancamento['natureza'] | 'cartao';
  *
  * @property status `null` até ser escolhido: no lançamento novo, ele segue a data.
  * @property valorConfirmado só vale no previsto. Ele fica como foi escolhido se o status vai e volta.
+ * @property foraDaMedia só vale na compra à vista, e também fica como foi escolhido se as parcelas vão e voltam.
  */
 export type Campos = {
   tipo: Tipo;
@@ -32,6 +33,7 @@ export type Campos = {
   cartao: string;
   parcelas: string;
   estornadaEm: string | null;
+  foraDaMedia: boolean;
   valorConfirmado: boolean;
 };
 
@@ -48,6 +50,7 @@ const VAZIOS: Campos = {
   cartao: '',
   parcelas: '1',
   estornadaEm: null,
+  foraDaMedia: false,
   valorConfirmado: false,
 };
 
@@ -65,7 +68,8 @@ export function diaDoNovo(mes: Mes, hoje: Dia): Dia {
 export function camposDe({ parte, valor: v }: Item): Campos {
   const comuns = { ...VAZIOS, valor: paraEditar(v.valorCentavos), data: v.data, descricao: v.descricao, categoria: v.categoria ?? '' };
   if (parte === 'compras') {
-    return { ...comuns, tipo: 'cartao', cartao: v.cartao, parcelas: String(v.parcelas), estornadaEm: v.estornadaEm };
+    const { cartao, parcelas, estornadaEm, foraDaMedia } = v;
+    return { ...comuns, tipo: 'cartao', cartao, parcelas: String(parcelas), estornadaEm, foraDaMedia };
   }
   const pontas = v.natureza === 'transferencia' ? deEPara(v) : { de: null, para: null };
   const { natureza: tipo, status, valorConfirmado } = v;
@@ -82,7 +86,7 @@ export function statusDe({ status, data }: Campos, hoje: Dia): Lancamento['statu
   return status ?? (data > hoje ? 'previsto' : 'realizado');
 }
 
-/** Se no [item] só a categoria muda, e na compra também o estorno: ele veio da planilha ou do push. */
+/** Se no [item] só a categoria muda, e na compra também o estorno e a marca da média: ele veio da planilha ou do push. */
 export function soCategoria(item: Item | null): boolean {
   return item !== null && item.valor.origem !== 'manual';
 }
@@ -112,9 +116,10 @@ export function podeSalvar(campos: Campos, original: Item | null): boolean {
 export function itemDe(campos: Campos, id: string, original: Item | null, contas: readonly Conta[], hoje: Dia): Item {
   const categoria = campos.categoria || null;
   const { estornadaEm } = campos;
+  const foraDaMedia = campos.foraDaMedia && parcelasDe(campos) === 1;
   if (original !== null && soCategoria(original)) {
     return original.parte === 'compras'
-      ? { parte: 'compras', valor: { ...original.valor, categoria, estornadaEm } }
+      ? { parte: 'compras', valor: { ...original.valor, categoria, estornadaEm, foraDaMedia } }
       : { parte: 'lancamentos', valor: { ...original.valor, categoria } };
   }
   const centavos = centavosDe(campos.valor) ?? 0;
@@ -127,6 +132,7 @@ export function itemDe(campos: Campos, id: string, original: Item | null, contas
       parcelas: parcelasDe(campos) ?? 0,
       categoria,
       estornadaEm,
+      foraDaMedia,
     };
     return { parte: 'compras', valor };
   }

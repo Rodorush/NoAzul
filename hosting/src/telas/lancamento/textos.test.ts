@@ -28,6 +28,7 @@ const compra: Compra = {
   origem: 'manual',
   captura: null,
   estornadaEm: null,
+  foraDaMedia: false,
 };
 
 const conta = (id: string, nome: string): Conta => ({

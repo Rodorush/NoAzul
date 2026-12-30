@@ -17,6 +17,8 @@ import java.time.LocalDate
  * `cap-{captura}`, o mesmo da compra manual que resolve a captura na caixa de entrada.
  * @property estornadaEm o dia em que a loja devolveu a compra inteira, ou `null` se ela vale. Ele decide se
  * a compra é riscada na fatura dela ou se vira crédito em outra ([Faturas.itens]).
+ * @property foraDaMedia se ela não se repete, e por isso não conta na média que estima a fatura aberta
+ * ([ProjecaoDaFatura]). Só na compra à vista: a parcelada nunca conta.
  */
 data class Compra(
     val id: String,
@@ -29,4 +31,5 @@ data class Compra(
     val origem: Origem = Origem.MANUAL,
     val captura: String? = null,
     val estornadaEm: LocalDate? = null,
+    val foraDaMedia: Boolean = false,
 )

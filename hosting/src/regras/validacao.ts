@@ -44,7 +44,7 @@ export type ErroDoLancamento =
  *
  * - `parcelasInvalidas`: fora de 1 a [PARCELAS_MAX], ou mais parcelas que centavos.
  * - `cartaoInvalido`: o cartão não é da casa, ou o cartão novo está arquivado.
- * - `origemInvalida`: à mão se cria só a compra manual. Na do push mudam só a categoria e o estorno.
+ * - `origemInvalida`: à mão se cria só a compra manual. Na do push mudam só a categoria, o estorno e a marca da média.
  */
 export type ErroDaCompra =
   | ErroDaDescricao
@@ -100,7 +100,8 @@ export function validarLancamento(l: Lancamento, base: Cadastros, original: Lanc
 export function validarCompra(c: Compra, base: Cadastros, original: Compra | null): ErroDaCompra | null {
   const estornoInvalido = c.estornadaEm !== null && c.estornadaEm < c.data;
   if (original?.origem === 'captura') {
-    if (!iguais({ ...c, categoria: original.categoria, estornadaEm: original.estornadaEm }, original)) return 'origemInvalida';
+    const { categoria, estornadaEm, foraDaMedia } = original;
+    if (!iguais({ ...c, categoria, estornadaEm, foraDaMedia }, original)) return 'origemInvalida';
     if (estornoInvalido) return 'estornoAntesDaCompra';
     return categoriaExiste(c.categoria, base) ? null : 'categoriaInvalida';
   }

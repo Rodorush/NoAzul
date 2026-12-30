@@ -110,6 +110,7 @@ const compraDe = (c: Json) =>
     origem: 'manual',
     captura: null,
     estornadaEm: null,
+    foraDaMedia: false,
   });
 
 const lancamentoDe = (l: Json) =>
@@ -206,6 +207,7 @@ function resultado(caso: Json, esperado: Json): Json {
         return uso === null ? [] : [[c.id, uso.limiteCentavos, uso.usadoCentavos, uso.disponivelCentavos]];
       }),
     projecao: () => comHoje().faturas.map((f) => projetada(f, comHoje().hoje)),
+    media: () => comHoje().faturas.flatMap(daMedia),
     saldo: (perguntas: PerguntaDeSaldo[]) => perguntas.map((p) => saldo(movimento, p)),
     fluxo: (perguntas: { mes: Mes; conta?: string }[]) => perguntas.map((p) => fluxo(movimento, p.mes, p.conta ?? null)),
     ehProjecao: (perguntas: { mes: Mes; conta?: string }[]) =>
@@ -558,6 +560,12 @@ function projetada(f: Fatura, hoje: Dia) {
     ...(f.projecao !== null && { porDia: f.projecao.porDiaCentavos, dias: f.projecao.dias }),
     ...(f.projecao?.cicloInteiro && { cicloInteiro: true }),
   };
+}
+
+function daMedia({ id, projecao }: Fatura) {
+  if (projecao === null) return [];
+  const { compras, gastoCentavos, desde, dias } = projecao.media;
+  return [{ id, estimativa: projecao.aEntrarCentavos, gasto: gastoCentavos, desde, dias, compras: compras.map((c) => c.id) }];
 }
 
 const baixa = (previsto: Lancamento | undefined, doBanco: Lancamento) =>

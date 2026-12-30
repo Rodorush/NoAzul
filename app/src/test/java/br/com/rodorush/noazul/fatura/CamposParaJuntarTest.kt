@@ -32,4 +32,12 @@ class CamposParaJuntarTest {
             assertEquals("casa", camposParaJuntar(compra.copy(categoria = "casa"), manter)["categoria"])
         }
     }
+
+    @Test
+    fun `a marca da media posta vai, e a tirada sai do documento, com o estorno mantido ou nao`() {
+        for (manter in listOf(true, false)) {
+            assertEquals(true, camposParaJuntar(compra.copy(foraDaMedia = true), manter)["foraDaMedia"])
+            assertEquals(FieldValue.delete(), camposParaJuntar(compra, manter)["foraDaMedia"])
+        }
+    }
 }

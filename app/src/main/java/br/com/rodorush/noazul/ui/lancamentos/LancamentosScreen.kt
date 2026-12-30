@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -395,7 +396,9 @@ fun LancamentosScreen(
 
     val idFatura = faturaAberta
     if (pronto != null && idFatura != null) {
-        // A fatura que sumiu, como a da última compra apagada, fecha o diálogo.
+        // A fatura que sumiu, como a da última compra apagada, fecha o diálogo, e ele não reabre se ela voltar.
+        val sumiu = pronto.faturas.none { it.id == idFatura }
+        LaunchedEffect(sumiu) { if (sumiu) faturaAberta = null }
         pronto.faturas.firstOrNull { it.id == idFatura }?.let {
             DialogoFatura(
                 fatura = it,

@@ -305,11 +305,12 @@ service cloud.firestore {
     // compra inteira, negativo como a despesa, e a compra parcelada põe uma
     // parcela em cada fatura, com pelo menos um centavo cada. A estornada, com
     // o dia do estorno em estornadaEm, continua com o valor dela: o app a risca
-    // na fatura ou a devolve como crédito.
+    // na fatura ou a devolve como crédito. foraDaMedia, só na compra à vista,
+    // diz que ela não conta na média por dia que estima a fatura aberta.
     function compraValida(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem'])
-        && d.keys().hasOnly(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem', 'categoria', 'captura', 'estornadaEm'])
+        && d.keys().hasOnly(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem', 'categoria', 'captura', 'estornadaEm', 'foraDaMedia'])
         && d.origem in ['manual', 'captura']
         && vinculoDaCaptura(d)
         && idValido(d.cartao) && exists(doc(hid, 'cards', d.cartao))
@@ -319,6 +320,7 @@ service cloud.firestore {
         && d.parcelas is int && d.parcelas >= 1 && d.parcelas <= 48
         && d.parcelas + d.valorCentavos <= 0
         && (!('estornadaEm' in d) || (dataValida(d.estornadaEm) && d.estornadaEm >= d.data))
+        && (!('foraDaMedia' in d) || (d.foraDaMedia == true && d.parcelas == 1))
         && categoriaDaCasa(hid, d);
     }
 
@@ -432,8 +434,8 @@ service cloud.firestore {
 
       // Compras no cartão: o membro lê, cria, altera e apaga a que lançou à mão.
       // Na compra do push, que a Cloud Function grava pelo Admin SDK, o cliente
-      // muda só a categoria e o estorno e a apaga, e a recria só para desfazer
-      // o apagar.
+      // muda só a categoria, o estorno e a marca da média e a apaga, e a recria
+      // só para desfazer o apagar.
       match /purchases/{compraId} {
         allow read: if membro(hid);
         allow create: if membro(hid) && compraValida(hid)
@@ -441,7 +443,7 @@ service cloud.firestore {
         allow update: if membro(hid) && compraValida(hid)
           && ((resource.data.origem == 'manual' && request.resource.data.origem == 'manual')
             || (resource.data.origem == 'captura'
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categoria', 'estornadaEm'])));
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categoria', 'estornadaEm', 'foraDaMedia'])));
         allow delete: if membro(hid) && resource.data.origem in ['manual', 'captura'];
       }
 

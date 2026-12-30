@@ -16,6 +16,7 @@
 
     <string name="comum_escolher">Escolher</string>
     <string name="comum_tentar_de_novo">Tentar de novo</string>
+    <string name="comum_fechar">Fechar</string>
 
     <string name="coletor_servico">No Azul: lançamentos pelas notificações</string>
     <string name="coletor_titulo">Coletor de notificações</string>
@@ -211,7 +212,7 @@
     <string name="baixa_sem_conexao">Sem conexão, a baixa não foi dada. Ela precisa de rede, para não pagar duas vezes o mesmo previsto.</string>
     <string name="transferencia_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui muda só a categoria.</string>
     <string name="lancamentos_veio_do_push">Veio do aviso do banco. Valor e data vêm dele, e aqui mudam só o nome do lugar e a categoria.</string>
-    <string name="compras_veio_do_push">Veio do aviso do banco. Valor e data vêm dele, e aqui mudam só o nome do lugar, a categoria e o estorno.</string>
+    <string name="compras_veio_do_push">Veio do aviso do banco. Valor e data vêm dele, e aqui mudam só o nome do lugar, a categoria, o estorno e a marca da média.</string>
     <string name="lancamentos_importado">Veio da planilha. Data, valor e status se corrigem nela, e aqui muda só a categoria.</string>
     <string name="lancamentos_contador">%1$d/%2$d</string>
     <string name="lancamentos_salvar">Salvar</string>
@@ -265,15 +266,26 @@
     <string name="faturas_limite">Limite de %1$s · usado %2$s · disponível %3$s</string>
     <string name="faturas_datas">%1$s · vence em %2$s · debitada em %3$s</string>
     <string name="faturas_valor_dica">A soma das compras. Troque pelo valor do banco quando ele for diferente.</string>
-    <plurals name="faturas_projetada">
-        <item quantity="one">Projetada em %1$s até fechar: %2$s por dia no dia que falta.</item>
-        <item quantity="other">Projetada em %1$s até fechar: %2$s por dia nos %3$d dias que faltam.</item>
+    <string name="faturas_ate_agora">Até agora</string>
+    <!-- O último dia em que uma compra entra na fatura. -->
+    <string name="faturas_estimativa">Estimativa até %1$s</string>
+    <string name="faturas_ao_fechar">Ao fechar</string>
+    <plurals name="faturas_por_dia">
+        <item quantity="one">%1$s por dia no dia que falta</item>
+        <item quantity="other">%1$s por dia nos %2$d dias que faltam</item>
     </plurals>
     <!-- A fatura que ainda não abriu: a média conta o ciclo todo dela. -->
-    <plurals name="faturas_projetada_ciclo">
-        <item quantity="one">Projetada em %1$s até fechar: %2$s por dia no dia do ciclo.</item>
-        <item quantity="other">Projetada em %1$s até fechar: %2$s por dia nos %3$d dias do ciclo.</item>
+    <plurals name="faturas_por_dia_ciclo">
+        <item quantity="one">%1$s por dia no dia do ciclo</item>
+        <item quantity="other">%1$s por dia nos %2$d dias do ciclo</item>
     </plurals>
+    <string name="faturas_media">De onde vem a estimativa</string>
+    <plurals name="faturas_media_resumo">
+        <item quantity="one">%1$s por dia: %2$s em %3$d compra, de %4$s a %5$s (%6$d dias).</item>
+        <item quantity="other">%1$s por dia: %2$s em %3$d compras, de %4$s a %5$s (%6$d dias).</item>
+    </plurals>
+    <string name="faturas_media_dica">A parcelada e a estornada não contam. Se uma destas não se repete, toque nela e marque \"Não contar na média\".</string>
+    <string name="faturas_fora_da_media">fora da média</string>
     <string name="faturas_valor_do_banco">É o valor do banco</string>
     <string name="faturas_erro_so_a_data">Para mudar a data, ponha o valor do banco. Se ele é esta soma, marque \"É o valor do banco\".</string>
     <string name="faturas_valor_do_banco_dica">Confirma a fatura com esta soma, e a compra nova não a muda mais.</string>
@@ -348,8 +360,10 @@
     <string name="lancamentos_erro_cartao">Esta fatura não bate com um cartão da casa.</string>
     <string name="compras_erro_parcelas">As parcelas vão de 1 a %1$d, com pelo menos um centavo cada.</string>
     <string name="compras_erro_cartao">Escolha um cartão ativo da casa.</string>
-    <string name="compras_erro_origem">Na compra que veio do aviso do banco, só a categoria e o estorno mudam.</string>
+    <string name="compras_erro_origem">Na compra que veio do aviso do banco, só a categoria, o estorno e a marca da média mudam.</string>
     <string name="compras_erro_estorno">O estorno não pode ser de antes da compra.</string>
+    <string name="compras_fora_da_media">Não contar na média</string>
+    <string name="compras_fora_da_media_dica">Para a compra que não se repete: ela continua na fatura, e só não puxa a estimativa até fechar.</string>
     <string name="compras_estornada">Estornada</string>
     <string name="compras_estornada_dica">A loja devolveu a compra inteira.</string>
     <string name="compras_estorno_data">Data do estorno</string>

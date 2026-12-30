@@ -130,9 +130,9 @@ async function relancar(fs, hid, ids, gravar) {
     const doc = body.find((r) => r.found)?.found;
     // O apagado no app voltaria pelo relançamento, e o manual é do casal.
     if (!doc) falhar(`o lançamento da captura ${id} foi apagado no app`);
-    const { origem, natureza, categoria, estornadaEm } = deCampos(doc.fields);
+    const { origem, natureza, categoria, estornadaEm, foraDaMedia } = deCampos(doc.fields);
     if (origem !== 'captura') falhar(`o lançamento da captura ${id} não veio do push`);
-    const perdas = [categoria && 'CATEGORIA', estornadaEm && 'ESTORNO'].filter(Boolean);
+    const perdas = [categoria && 'CATEGORIA', estornadaEm && 'ESTORNO', foraDaMedia && 'A MARCA DA MÉDIA'].filter(Boolean);
     console.log(`capturas: ${id}: ${natureza ?? 'compra'} a apagar e ler de novo${perdas.length ? ` (TEM ${perdas.join(' E ')}, que se perde)` : ''}`);
     // Com o updateTime, o que o casal mudar no meio faz o lote inteiro falhar.
     escritas.push({ delete: doc.name, currentDocument: { updateTime: doc.updateTime } }, voltarANova(captura, agora));

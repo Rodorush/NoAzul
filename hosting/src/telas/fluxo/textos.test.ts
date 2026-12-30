@@ -9,10 +9,12 @@ import { MOTIVOS } from '../../regras/pendente.ts';
 import { nomesDe } from '../comum/opcoes.ts';
 import {
   linhaNaTela,
+  nomeDaEstimativa,
   textoDaConferencia,
   textoDaDiferenca,
   textoDaDiferencaTotal,
-  textoDaProjecao,
+  textoDaEstimativa,
+  textoDaMedia,
   textoDasDatas,
   textoDasSugestoes,
   textoDoChequeEspecial,
@@ -73,6 +75,7 @@ const compra = (id: string, data: string, valorCentavos: number, resto: Partial<
   origem: 'manual',
   captura: null,
   estornadaEm: null,
+  foraDaMedia: false,
   ...resto,
 });
 
@@ -187,18 +190,24 @@ describe('a fatura', () => {
   const compras = [compra('a', '2026-11-25', -10000), compra('b', '2026-12-05', -5000)];
   const [dezembro, janeiro] = casaNoDia(casa({ compras }), HOJE).faturas;
 
-  test('as datas, a conta, o valor e a projeção', () => {
+  test('as datas, a conta, o valor e a estimativa', () => {
     expect(textoDasDatas(dezembro, nomes, HOJE)).toBe('fecha em 20/12 · vence em 28/12/2026 · debitada em Corrente');
     expect(textoDoValor(dezembro)).toBe('A soma das compras. Troque pelo valor do banco quando ele for diferente.');
-    expect(comum(textoDaProjecao(dezembro))).toBe('Projetada em R$ 234,37 até fechar: R$ 9,37 por dia nos 9 dias que faltam.');
-    expect(comum(textoDaProjecao(janeiro))).toBe('Projetada em R$ 290,62 até fechar: R$ 9,37 por dia nos 31 dias do ciclo.');
+    expect([dezembro, janeiro].map(nomeDaEstimativa)).toEqual(['Estimativa até 19/12', 'Estimativa até 19/01']);
+    expect(comum(textoDaEstimativa(dezembro.projecao!))).toBe('R$ 9,37 por dia nos 9 dias que faltam');
+    expect(comum(textoDaEstimativa(janeiro.projecao!))).toBe('R$ 9,37 por dia nos 31 dias do ciclo');
   });
 
-  test('a projeção de um dia só fala no singular, e sem projeção não há texto', () => {
-    const projecao = { valorCentavos: -2000, porDiaCentavos: -937, dias: 1, cicloInteiro: false };
-    expect(textoDaProjecao({ ...dezembro, projecao })).toMatch(/ por dia no dia que falta\.$/);
-    expect(textoDaProjecao({ ...dezembro, projecao: { ...projecao, cicloInteiro: true } })).toMatch(/ por dia no dia do ciclo\.$/);
-    expect(textoDaProjecao({ ...dezembro, projecao: null })).toBeNull();
+  test('a estimativa de um dia só fala no singular', () => {
+    const umDia = { ...dezembro.projecao!, dias: 1 };
+    expect(textoDaEstimativa(umDia)).toMatch(/ por dia no dia que falta$/);
+    expect(textoDaEstimativa({ ...umDia, cicloInteiro: true })).toMatch(/ por dia no dia do ciclo$/);
+  });
+
+  test('a média diz o que se gastou, em quantas compras e em que dias', () => {
+    expect(comum(textoDaMedia(dezembro.projecao!))).toBe('R$ 9,37 por dia: R$ 150,00 em 2 compras, de 25/11 a 10/12 (16 dias).');
+    const [comUma] = casaNoDia(casa({ compras: [compras[0]] }), HOJE).faturas;
+    expect(comum(textoDaMedia(comUma.projecao!))).toBe('R$ 6,25 por dia: R$ 100,00 em 1 compra, de 25/11 a 10/12 (16 dias).');
   });
 
   test('a gravada diz também quanto as compras somam', () => {
@@ -221,6 +230,7 @@ describe('a fatura', () => {
     const loja = compra('Loja', '2026-12-05', -5000, { origem: 'captura', categoria: 'u' });
     expect(textoDoItem(item(loja), nomes)).toEqual({ nome: 'Loja', detalhe: '05/12/2026 · push · Transporte › Uber' });
     expect(textoDoItem(item({ ...loja, parcelas: 10 }, { parcela: 2 }), nomes).nome).toBe('Loja 2/10');
+    expect(textoDoItem(item({ ...loja, foraDaMedia: true }), nomes).detalhe).toBe('05/12/2026 · push · fora da média · Transporte › Uber');
     const estornada = { ...loja, estornadaEm: '2026-12-08' };
     expect(textoDoItem(item(estornada, { situacao: 'riscado' }), nomes).detalhe).toBe(
       '05/12/2026 · push · estornada em 08/12/2026 · Transporte › Uber',

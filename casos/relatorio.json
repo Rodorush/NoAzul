@@ -402,6 +402,28 @@
       }
     },
     {
+      "nome": "a compra fora da média conta na categoria dela como as outras, e só sai da estimativa",
+      "compras": [
+        { "id": "mercado", "cartao": "azul", "data": "2027-02-24", "valorCentavos": -1400, "origem": "captura" },
+        { "id": "conserto", "cartao": "azul", "data": "2027-03-05", "valorCentavos": -90000, "origem": "captura", "categoria": "moradia", "foraDaMedia": true }
+      ],
+      "esperado": {
+        "relatorio": [
+          { "mes": "2027-03", "despesas": { "valor": 92240, "podeMudar": 92240, "ordem": ["moradia", "semCategoria", "estimativa"] } }
+        ],
+        "itensDoFechamento": [
+          {
+            "mes": "2027-03",
+            "despesas": {
+              "projetado": [
+                { "fatura": "fatura-azul-2027-03", "valor": -92240, "itens": [["mercado", -1400], ["conserto", -90000], ["estimativa", -840]] }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
       "nome": "o crédito que passa das compras não vira receita: a fatura fica em zero, e a diferença aparece",
       "lancamentos": [
         { "id": "fatura-azul-2027-02", "data": "2027-02-28", "valorCentavos": -9000, "status": "realizado", "natureza": "fatura", "cartao": "azul" }

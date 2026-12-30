@@ -1226,6 +1226,24 @@ describe('compras', () => {
     await assertFails(updateDoc(doc(db('ana'), `${C}/compra1`), { data: '2026-12-20' }));
   });
 
+  test('o membro põe e tira a compra da média, na manual e na do push, e só o true vale', async () => {
+    for (const id of ['compra1', 'cap-c0']) {
+      const ref = doc(db('ana'), `${C}/${id}`);
+      await assertSucceeds(updateDoc(ref, { foraDaMedia: true }));
+      await assertSucceeds(updateDoc(ref, { foraDaMedia: deleteField() }));
+      for (const foraDaMedia of [false, null, 'true', 1]) {
+        await assertFails(updateDoc(ref, { foraDaMedia }));
+      }
+    }
+    await assertSucceeds(gravar('ana', `${C}/c1`, compra({ foraDaMedia: true })));
+  });
+
+  test('só a compra à vista sai da média: a parcelada nunca entra nela', async () => {
+    await assertFails(gravar('ana', `${C}/c1`, compra({ foraDaMedia: true, parcelas: 2 })));
+    await assertSucceeds(updateDoc(doc(db('ana'), `${C}/compra1`), { foraDaMedia: true }));
+    await assertFails(updateDoc(doc(db('ana'), `${C}/compra1`), { parcelas: 2 }));
+  });
+
   test('na compra do push, o cliente põe, troca e tira a categoria', async () => {
     await assertSucceeds(updateDoc(doc(db('ana'), `${C}/cap-c0`), { categoria: 'lazer' }));
     await assertSucceeds(updateDoc(doc(db('bia'), `${C}/cap-c0`), { categoria: 'uber' }));
@@ -1244,7 +1262,7 @@ describe('compras', () => {
 
   test('o membro apaga a compra do push e a recria, como desfazer', async () => {
     await assertSucceeds(deleteDoc(doc(db('ana'), `${C}/cap-c0`)));
-    await assertSucceeds(gravar('bia', `${C}/cap-c0`, doPush({ categoria: 'lazer', estornadaEm: '2026-12-19' })));
+    await assertSucceeds(gravar('bia', `${C}/cap-c0`, doPush({ categoria: 'lazer', estornadaEm: '2026-12-19', foraDaMedia: true })));
   });
 
   test('a compra do push só se recria com o id cap- de uma captura da casa', async () => {

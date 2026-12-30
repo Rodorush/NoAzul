@@ -58,7 +58,7 @@ const { cartao: __, ...DO_LANCAMENTO } = DO_NOVO;
 
 /**
  * O formulário do lançamento e da compra no cartão, como o do app. No que veio da planilha e do push, só a
- * categoria muda, e na compra também o estorno. No do push, em que a descrição é o texto do banco, o casal dá ainda um
+ * categoria muda, e na compra também o estorno e a marca da média. No do push, em que a descrição é o texto do banco, o casal dá ainda um
  * nome ao lugar, que vale para tudo dele. O lançamento não vira compra, nem a compra vira lançamento.
  *
  * Aberto por um aviso do banco, ele mostra o texto do aviso, para ler o valor, e salvar tira o aviso da caixa. Ele
@@ -326,7 +326,7 @@ type PropsDaCompra = {
   mudar: (mudanca: Partial<Campos>) => void;
 };
 
-/** O que a compra tem a mais que o lançamento: o cartão, as parcelas e o estorno, com a fatura em que cada um cai. */
+/** O que a compra tem a mais que o lançamento: o cartão, as parcelas, a marca da média e o estorno, com a fatura em que ele cai. */
 function CamposDaCompra({ campos, casa, hoje, fixo, gravada, atual, item, mudar }: PropsDaCompra) {
   const cartao = casa.cartoes.find((c) => c.id === campos.cartao);
   const parcelas = parcelasDe(campos);
@@ -354,6 +354,15 @@ function CamposDaCompra({ campos, casa, hoje, fixo, gravada, atual, item, mudar 
         dica={invalidas ? `De 1 a ${PARCELAS_MAX}.` : dica}
         aoMudar={(texto) => mudar({ parcelas: texto })}
       />
+      {/* A parcelada nunca entra na média. */}
+      {parcelas === 1 && (
+        <Marca
+          rotulo="Não contar na média"
+          valor={campos.foraDaMedia}
+          dica="Para a compra que não se repete: ela continua na fatura, e só não puxa a estimativa até fechar."
+          aoMudar={(foraDaMedia) => mudar({ foraDaMedia })}
+        />
+      )}
       {gravada && (
         <Marca
           rotulo="Estornada"
@@ -406,6 +415,6 @@ function erroDe(item: Item, original: Item | null, casa: Casa, hoje: Dia): strin
 function textoDaOrigem(importado: boolean, naCompra: boolean, temLugar: boolean): string {
   if (importado) return 'Veio da planilha. Data, valor e status se corrigem nela, e aqui muda só a categoria.';
   if (!temLugar) return 'Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui muda só a categoria.';
-  const oQueMuda = naCompra ? 'o nome do lugar, a categoria e o estorno' : 'o nome do lugar e a categoria';
+  const oQueMuda = naCompra ? 'o nome do lugar, a categoria, o estorno e a marca da média' : 'o nome do lugar e a categoria';
   return `Veio do aviso do banco. Valor e data vêm dele, e aqui mudam só ${oQueMuda}.`;
 }

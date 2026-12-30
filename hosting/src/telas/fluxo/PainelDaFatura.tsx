@@ -13,10 +13,18 @@ import { textoDoErro } from '../comum/mensagens.ts';
 import type { Nomes } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
-import { mesPorExtenso, reais } from '../formatos.ts';
+import { corDoSaldo, corDoValor, mesPorExtenso, reais } from '../formatos.ts';
 import { type SugestaoNaTela, sugestoesDaFatura } from './sugestoes.ts';
 import { FaixaDeSugestoes } from './Sugestoes.tsx';
-import { SO_A_DATA_DA_FATURA, textoDaProjecao, textoDasDatas, textoDoItem, textoDoLimite, textoDoValor } from './textos.ts';
+import {
+  nomeDaEstimativa,
+  SO_A_DATA_DA_FATURA,
+  textoDaEstimativa,
+  textoDasDatas,
+  textoDoItem,
+  textoDoLimite,
+  textoDoValor,
+} from './textos.ts';
 
 type Props = {
   fatura: Fatura;
@@ -37,6 +45,8 @@ type Props = {
   aoAceitar: (sugestoes: SugestaoNaTela[]) => void;
   /** Abre por cima a lista das categorias sugeridas para as compras dela. */
   aoVerSugestoes: () => void;
+  /** Abre por cima as compras de onde a média da estimativa vem. */
+  aoVerMedia: () => void;
   /** A fatura voltou às compras, e o valor do banco que ela tinha foi apagado. */
   aoVoltar: (gravada: Item) => void;
   /** Mostra outra fatura neste mesmo painel. */
@@ -47,18 +57,20 @@ type Props = {
 };
 
 /**
- * A fatura de um cartão: o valor, a data, o status e as compras do ciclo, que se abrem por cima. O valor começa
- * na soma das compras, e trocá-lo pelo do banco grava a fatura, que daí em diante fica com ele. Quando a soma já é o
- * valor do banco, a marca a confirma. Os campos seguem a fatura enquanto o casal não mexe neles: a compra editada por
- * cima muda o valor à vista.
+ * A fatura de um cartão: o valor, a data, o status e as compras do ciclo, que se abrem por cima. Na projetada, a conta
+ * do que ela já tem mais a estimativa até fechar vem no alto, e a estimativa é também a última linha das compras: a
+ * lista soma o mesmo que o "ao fechar" do fluxo de caixa, que para no zero se o crédito de estorno passa de tudo. O
+ * valor começa na soma das compras, e trocá-lo pelo do banco grava a fatura, que daí em diante fica com ele. Quando a
+ * soma já é o valor do banco, a marca a confirma. Os campos seguem a fatura enquanto o casal não mexe neles: a compra
+ * editada por cima muda o valor à vista.
  *
  * As setas levam à fatura anterior e à seguinte do cartão. Com uma mudança por salvar elas travam, para não a perder.
  */
 export function PainelDaFatura(props: Props) {
   const { fatura, vizinhas, uso, casa, nomes, sugestao, gravando, hoje, gravacao, avisar } = props;
-  const { aoAbrirCompra, aoAceitar, aoVerSugestoes, aoVoltar, aoTrocar, aoFechar, children } = props;
+  const { aoAbrirCompra, aoAceitar, aoVerSugestoes, aoVerMedia, aoVoltar, aoTrocar, aoFechar, children } = props;
   const { anterior, seguinte } = vizinhas;
-  const { lancamento: atual, gravada } = fatura;
+  const { lancamento: atual, gravada, projecao, somaCentavos } = fatura;
   // O que o casal mudou, ou null para seguir a fatura.
   const [valorEditado, setValor] = useState<string | null>(null);
   const [dataEditada, setData] = useState<Dia | null>(null);
@@ -72,7 +84,6 @@ export function PainelDaFatura(props: Props) {
   // Paga antes do vencimento, ela sai hoje, como no ✓ da lista.
   const data = dataEditada ?? (status === 'realizado' && hoje < atual.data ? hoje : atual.data);
   const vale = centavos !== null && centavos > 0 && dataValida(data);
-  const projecao = textoDaProjecao(fatura);
   // O valor trocado já grava a fatura, e a gravada já tem o do banco.
   const confirma = gravada === null && status === 'previsto' && vale && 0 - centavos === atual.valorCentavos;
   const sugestoes = sugestoesDaFatura(fatura, sugestao, nomes);
@@ -137,16 +148,32 @@ export function PainelDaFatura(props: Props) {
       )}
       <p>{textoDasDatas(fatura, nomes, hoje)}</p>
       {uso && <p>{textoDoLimite(uso)}</p>}
+      {projecao && (
+        <dl className="aoFechar">
+          <div>
+            <dt>Até agora</dt>
+            <dd className={corDoValor(somaCentavos)}>{reais(0 - somaCentavos)}</dd>
+          </div>
+          <div>
+            <dt>
+              <button type="button" className="abrir" aria-haspopup="dialog" disabled={enviando !== null} onClick={aoVerMedia}>
+                {nomeDaEstimativa(fatura)}
+              </button>
+              <small>{textoDaEstimativa(projecao)}</small>
+            </dt>
+            <dd className={corDoSaldo(projecao.aEntrarCentavos, true)}>{reais(0 - projecao.aEntrarCentavos)}</dd>
+          </div>
+          <div>
+            <dt>Ao fechar</dt>
+            <dd className={corDoSaldo(projecao.valorCentavos, true)}>{reais(0 - projecao.valorCentavos)}</dd>
+          </div>
+        </dl>
+      )}
       <fieldset className="campos" disabled={enviando !== null}>
         <CampoDoValor
           valor={valor}
           invalido={valor.trim() !== '' && centavos === null}
-          dica={
-            <>
-              {textoDoValor(fatura)}
-              {projecao && <span className="projecao">{projecao}</span>}
-            </>
-          }
+          dica={textoDoValor(fatura)}
           aoMudar={setValor}
         />
         {confirma && (
@@ -190,6 +217,19 @@ export function PainelDaFatura(props: Props) {
             </li>
           );
         })}
+        {projecao && (
+          <li onClick={() => enviando === null && aoVerMedia()}>
+            <div>
+              <button type="button" className="abrir" aria-haspopup="dialog">
+                {nomeDaEstimativa(fatura)}
+              </button>
+              <small>{textoDaEstimativa(projecao)}</small>
+            </div>
+            <span className={`numero ${corDoSaldo(projecao.aEntrarCentavos, true) ?? ''}`}>
+              {reais(projecao.aEntrarCentavos)}
+            </span>
+          </li>
+        )}
       </ul>
       <p role="alert" className="erro">
         {erro}

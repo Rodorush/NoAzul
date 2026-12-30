@@ -21,7 +21,7 @@ enum class ErroCompra {
 
     /**
      * O app cria só a compra lançada à mão. A do push chega pela Cloud Function, e nela o app muda só
-     * a categoria e o estorno.
+     * a categoria, o estorno e a marca da média.
      */
     ORIGEM_INVALIDA,
 
@@ -51,8 +51,11 @@ object ValidacaoCompra {
         val estornoInvalido = compra.estornadaEm?.isBefore(compra.data) == true
         if (original?.origem == Origem.CAPTURA) {
             return when {
-                compra.copy(categoria = original.categoria, estornadaEm = original.estornadaEm) != original ->
-                    ErroCompra.ORIGEM_INVALIDA
+                compra.copy(
+                    categoria = original.categoria,
+                    estornadaEm = original.estornadaEm,
+                    foraDaMedia = original.foraDaMedia,
+                ) != original -> ErroCompra.ORIGEM_INVALIDA
                 estornoInvalido -> ErroCompra.ESTORNO_ANTES_DA_COMPRA
                 compra.categoria != null && base.categorias.none { it.id == compra.categoria } -> ErroCompra.CATEGORIA_INVALIDA
                 else -> null
