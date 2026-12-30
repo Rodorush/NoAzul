@@ -39,6 +39,7 @@ import br.com.rodorush.noazul.sugestao.LugaresConhecidos
 import br.com.rodorush.noazul.sugestao.MudancaDeNome
 import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
+import br.com.rodorush.noazul.ui.comum.diaDeHoje
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -172,8 +173,11 @@ class LancamentosViewModel(
     /** O id da conta escolhida no fluxo de caixa, ou `null` para o total. */
     private val contaEscolhida = MutableStateFlow<String?>(null)
 
+    /** O dia de hoje. Quando ele vira com a tela aberta, tudo se lê de novo, como na volta a ela. */
+    val dia: StateFlow<LocalDate> = viewModelScope.diaDeHoje(PARADA_MS, hoje)
+
     val estado: StateFlow<EstadoLancamentos> =
-        combine(auth.usuario.map { it?.uid }.distinctUntilChanged(), tentativas) { uid, _ -> uid }
+        combine(auth.usuario.map { it?.uid }.distinctUntilChanged(), tentativas, dia) { uid, _, _ -> uid }
             .flatMapLatest { uid -> if (uid == null) flowOf(EstadoLancamentos.SemCasa) else daConta(uid) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), EstadoLancamentos.Carregando)
 

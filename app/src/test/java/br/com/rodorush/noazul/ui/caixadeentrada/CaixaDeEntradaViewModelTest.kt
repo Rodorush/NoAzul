@@ -21,6 +21,7 @@ import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.ui.CadastroRepositoryFalso
+import br.com.rodorush.noazul.ui.comum.INTERVALO_DO_DIA_MS
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +47,7 @@ import org.junit.Test
 class CaixaDeEntradaViewModelTest {
 
     private val despachante = UnconfinedTestDispatcher()
-    private val hoje = LocalDate.of(2026, 12, 21)
+    private var hoje = LocalDate.of(2026, 12, 21)
     private val auth = AuthRepositoryFalso(Usuario(uid = "ana", nome = null))
     private val casas = CasaRepositoryFalso(mutableMapOf("ana" to "casa1", "bia" to "casa2"))
     private val cadastros = CadastroRepositoryFalso()
@@ -142,6 +143,21 @@ class CaixaDeEntradaViewModelTest {
         assertEquals(listOf("c1"), pronto().pendentes.map { it.id })
         // A lista voltou a ouvir o Firestore.
         assertEquals(2, repositorio.consultas.size)
+    }
+
+    @Test
+    fun `na virada do dia, a caixa aberta passa ao dia novo sem piscar`() = runTest(despachante) {
+        repositorio.lista.value = listOf(naoEntendida)
+        val vistos = mutableListOf<EstadoCaixaDeEntrada>()
+        backgroundScope.launch { viewModel.estado.collect { vistos += it } }
+        assertEquals(hoje, viewModel.dia.value)
+        vistos.clear()
+
+        hoje = LocalDate.of(2026, 12, 22)
+        advanceTimeBy(INTERVALO_DO_DIA_MS + 1)
+        assertEquals(hoje, viewModel.dia.value)
+        assertEquals(listOf("c1"), pronto().pendentes.map { it.id })
+        assertTrue(vistos.none { it is EstadoCaixaDeEntrada.Carregando })
     }
 
     @Test

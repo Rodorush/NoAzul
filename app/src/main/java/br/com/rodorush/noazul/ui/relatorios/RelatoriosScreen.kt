@@ -114,10 +114,11 @@ private enum class Total(@StringRes val nome: Int, @StringRes val pergunta: Int)
 fun RelatoriosRota(onVoltar: () -> Unit, viewModel: RelatoriosViewModel = koinViewModel()) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val aviso by viewModel.aviso.collectAsStateWithLifecycle()
+    val hoje by viewModel.dia.collectAsStateWithLifecycle()
     RelatoriosScreen(
         estado = estado,
         aviso = aviso,
-        hoje = LocalDate.now(),
+        hoje = hoje,
         onVoltar = onVoltar,
         onMesAnterior = viewModel::mesAnterior,
         onProximoMes = viewModel::proximoMes,

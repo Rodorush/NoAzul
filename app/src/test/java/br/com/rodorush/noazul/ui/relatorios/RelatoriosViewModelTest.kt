@@ -30,6 +30,7 @@ import br.com.rodorush.noazul.ui.CasaRepositoryFalso
 import br.com.rodorush.noazul.ui.CompraRepositoryFalso
 import br.com.rodorush.noazul.ui.LancamentoRepositoryFalso
 import br.com.rodorush.noazul.ui.RecorrenciaRepositoryFalso
+import br.com.rodorush.noazul.ui.comum.INTERVALO_DO_DIA_MS
 import br.com.rodorush.noazul.ui.lancamentos.AvisoLancamentos
 import java.time.LocalDate
 import java.time.YearMonth
@@ -41,6 +42,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -56,7 +58,7 @@ import org.junit.Test
 class RelatoriosViewModelTest {
 
     private val despachante = UnconfinedTestDispatcher()
-    private val hoje = LocalDate.of(2027, 3, 10)
+    private var hoje = LocalDate.of(2027, 3, 10)
     private val casas = CasaRepositoryFalso(mutableMapOf("ana" to "casa1"))
     private val cadastros = CadastroRepositoryFalso()
     private val repositorio = LancamentoRepositoryFalso()
@@ -140,6 +142,29 @@ class RelatoriosViewModelTest {
         casaDaBia.complete("casa2")
         assertEquals("casa2", (viewModel.estado.value as EstadoRelatorios.Pronto).hid)
         daBia.cancel()
+    }
+
+    @Test
+    fun `na virada do dia, o relatorio aberto refaz a projecao, sem piscar nem trocar o mes`() = runTest(despachante) {
+        // R$ 200,00 em 20 dias, até hoje, e 9 por vir antes do fechamento.
+        compras.lista.value = listOf(feira.copy(data = LocalDate.of(2027, 2, 19), valorCentavos = -20_000))
+        val vistos = mutableListOf<EstadoRelatorios>()
+        backgroundScope.launch { viewModel.estado.collect { vistos += it } }
+        viewModel.mesAnterior()
+        viewModel.proximoMes()
+        fun daFatura() = pronto().relatorio.despesas.soma.valorCentavos - 170_000
+        assertEquals(20_000L + 9 * 1_000, daFatura())
+        vistos.clear()
+
+        hoje = LocalDate.of(2027, 3, 20)
+        advanceTimeBy(INTERVALO_DO_DIA_MS + 1)
+        assertEquals(hoje, viewModel.dia.value)
+        assertEquals(20_000L, daFatura())
+
+        hoje = LocalDate.of(2027, 4, 1)
+        advanceTimeBy(INTERVALO_DO_DIA_MS)
+        assertEquals(YearMonth.of(2027, 3), pronto().relatorio.mes)
+        assertTrue(vistos.none { it is EstadoRelatorios.Carregando })
     }
 
     @Test

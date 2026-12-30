@@ -145,6 +145,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - Em "Todas", a transferência entre contas do fluxo aparece e não muda o saldo, porque sai de uma e entra na outra. O realizado que não segue conferência nenhuma, como o sem conta quando o caixa todo não foi conferido, também não o muda depois da primeira conferência.
 - **Conta fora do fluxo:** a receita e a despesa dela, como o cashback, não aparecem na lista, nos relatórios nem nas sugestões de lugar. Só o saldo dela as mostra, em [Cadastros](#cadastros).
 - Cada mês parte do saldo final do anterior, e a conferência de um mês não muda os que já acabaram. No mês da primeira conferência, o saldo anterior é calculado dela para trás, pelos lançamentos, e a tela diz isso. O mês que acabou antes dela fica sem saldo.
+- Com a tela aberta de um dia para o outro, o "hoje" vira sozinho, no app e no navegador, e a projeção das faturas, o saldo e as cores vão junto. O mês à vista continua o mesmo.
 - **Lançar à mão:** receita ou despesa, com valor, data, descrição, previsto ou realizado, conta do fluxo de caixa e categoria. A conta e a categoria são opcionais. Sem conta, o lançamento conta no caixa como um todo, como na planilha. O status começa pela data: futuro é previsto. O realizado é o que já está no banco, então não tem data futura. O tipo "Cartão" lança uma compra, que vai para a fatura do cartão ([Faturas do cartão](#faturas-do-cartão)).
   - **Lugares já usados:** com 2 letras na descrição do lançamento novo, aparecem até 4 lugares do histórico, cada um com o tipo, a conta ou o cartão e a categoria. O mesmo lugar tem uma linha por forma de pagar. O toque preenche o que a linha mostra, De e Para na transferência inclusive, e nunca o valor. A conta e a categoria escolhidas à mão ficam quando a linha não mostra outras. Quem grava é o Salvar (`sugestao/LugaresConhecidos.kt` e, na página, `regras/lugaresConhecidos.ts`).
   - A busca acha também o meio da palavra, sem diferença de acento nem de maiúscula. Vêm antes os nomes que começam com o digitado e, entre eles, o usado há menos tempo.
@@ -188,7 +189,6 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - A categoria sugerida e os lugares já usados são os mesmos do app. Na lista de lugares, as setas escolhem, o Enter preenche, e o Esc fecha só a lista. Depois de uma gravação sem resposta, o formulário não oferece lugares.
   - Aceitar uma sugestão grava só a categoria e não troca a que alguém acabou de pôr em outro aparelho. Na janela das sugestões, a que falha não segura as outras, e a tela diz quantas ficaram sem confirmação.
   - Nada aparece antes de o servidor responder por toda a casa, para não mostrar um saldo pela metade.
-  - Com a página aberta de um dia para o outro, o "hoje" vira sozinho.
 
 ### Faturas do cartão
 - **Compra no cartão:** o botão de adicionar tem o tipo "Cartão", com cartão, valor, data, descrição, parcelas e categoria opcional. A compra não vira linha do fluxo de caixa: a linha é a fatura do cartão.

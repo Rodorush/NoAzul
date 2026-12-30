@@ -19,6 +19,7 @@ import br.com.rodorush.noazul.sugestao.MudancaDeNome
 import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.ui.AncoraRepositoryFalso
 import br.com.rodorush.noazul.ui.LancamentoRepositoryFalso
+import br.com.rodorush.noazul.ui.comum.INTERVALO_DO_DIA_MS
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -243,6 +244,22 @@ class CadastrosViewModelTest {
         hoje = LocalDate.of(2026, 12, 18)
         assertTrue(viewModel.conferir("cashback", 5_100))
         assertEquals(listOf("casa1" to listOf(Ancora("cashback", LocalDate.of(2026, 12, 17), 5_100))), ancoras.gravadas)
+    }
+
+    @Test
+    fun `na virada do dia, a tela aberta mostra o saldo do dia novo, sem piscar`() = runTest(despachante) {
+        repositorio.dados("casa1").contas.value = listOf(corrente, cashback)
+        ancoras.lista.value = listOf(Ancora("cashback", LocalDate.of(2026, 12, 14), 5_000))
+        lancamentos.lancamentos.value = listOf(recebido(15, 47))
+        val vistos = mutableListOf<EstadoCadastros>()
+        backgroundScope.launch { viewModel.estado.collect { vistos += it } }
+        assertEquals(hoje, pronto().foraDoFluxo.getValue("cashback").hoje)
+        vistos.clear()
+
+        hoje = LocalDate.of(2026, 12, 18)
+        advanceTimeBy(INTERVALO_DO_DIA_MS + 1)
+        assertEquals(hoje, pronto().foraDoFluxo.getValue("cashback").hoje)
+        assertTrue(vistos.none { it is EstadoCadastros.Carregando })
     }
 
     @Test

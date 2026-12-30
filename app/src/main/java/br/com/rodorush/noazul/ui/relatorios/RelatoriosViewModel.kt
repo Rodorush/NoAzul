@@ -26,6 +26,7 @@ import br.com.rodorush.noazul.relatorio.ItensDoFechamento
 import br.com.rodorush.noazul.relatorio.Relatorio
 import br.com.rodorush.noazul.sugestao.MudancaDeNome
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
+import br.com.rodorush.noazul.ui.comum.diaDeHoje
 import br.com.rodorush.noazul.ui.lancamentos.AvisoLancamentos
 import br.com.rodorush.noazul.ui.lancamentos.EdicaoDeLancamentos
 import java.time.LocalDate
@@ -99,8 +100,11 @@ class RelatoriosViewModel(
 
     val aviso: StateFlow<AvisoLancamentos?> = edicao.aviso
 
+    /** O dia de hoje. Quando ele vira com a tela aberta, tudo se lê de novo, como na volta a ela. */
+    val dia: StateFlow<LocalDate> = viewModelScope.diaDeHoje(PARADA_MS, hoje)
+
     val estado: StateFlow<EstadoRelatorios> =
-        combine(auth.usuario.map { it?.uid }.distinctUntilChanged(), tentativas) { uid, _ -> uid }
+        combine(auth.usuario.map { it?.uid }.distinctUntilChanged(), tentativas, dia) { uid, _, _ -> uid }
             .flatMapLatest { uid -> if (uid == null) flowOf(EstadoRelatorios.SemCasa) else daConta(uid) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(PARADA_MS), EstadoRelatorios.Carregando)
 

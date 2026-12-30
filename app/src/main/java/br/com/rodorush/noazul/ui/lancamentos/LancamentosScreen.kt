@@ -127,11 +127,12 @@ fun LancamentosRota(
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val aviso by viewModel.aviso.collectAsStateWithLifecycle()
+    val hoje by viewModel.dia.collectAsStateWithLifecycle()
     val aCaminho by viewModel.aCaminho.collectAsStateWithLifecycle()
     LancamentosScreen(
         estado = estado,
         aviso = aviso,
-        hoje = LocalDate.now(),
+        hoje = hoje,
         onVoltar = onVoltar,
         onRecorrencias = onRecorrencias,
         onRelatorios = onRelatorios,
