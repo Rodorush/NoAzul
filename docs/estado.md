@@ -13,7 +13,7 @@ Retrato de 30/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`. O Artifact Registry da região apaga as imagens com mais de 1 dia.
   - A casa do casal existe, com o usuário como único membro.
   - Os cadastros da casa têm os dados reais do casal, com as 4 caixinhas da Nubank como subcontas dela e a Cashback como subconta do Mercado Pago, que recebe o cashback. No fluxo de caixa estão as 6 contas correntes, com a Dinheiro, e 1 das 4 caixinhas, que o casal marcou no app (medido em 30/12/2026). A pessoa do usuário está ligada ao uid dele. A outra pessoa da casa não tem login, e os avisos de todos os bancos chegam pelo celular do usuário.
-  - A casa tem o histórico importado da planilha, com 302 lançamentos sem conta, 88 lançados à mão, 31 do push e 75 compras no cartão, 67 do push e 8 à mão. As 8 são a fatura do Mercado Pago conferida com o banco, com as parceladas de antes do app: a que estava na última parcela entrou como compra à vista. As 14 recorrências têm categoria e conta. Das receitas, despesas e compras, 381 têm categoria e 63 não, quase todas Pix de e para pessoas. Há 16 categorias e 45 subcategorias ativas. 6 dos 18 previstos estão marcados como confirmados, e 2 recorrências. Nenhuma compra está fora da média. As 7 contas do fluxo de caixa e a Cashback têm conferência (medido em 30/12/2026).
+  - A casa tem o histórico importado da planilha, com 302 lançamentos sem conta, 88 lançados à mão, 31 do push e 75 compras no cartão, 67 do push e 8 à mão. As 8 são a fatura do Mercado Pago conferida com o banco, com as parceladas de antes do app: a que estava na última parcela entrou como compra à vista. As 14 recorrências têm categoria e conta. Das receitas, despesas e compras, 381 têm categoria e 63 não, quase todas Pix de e para pessoas. Há 16 categorias e 45 subcategorias ativas. 6 dos 18 previstos estão marcados como confirmados, e 2 recorrências. 6 compras do cartão do Mercado Pago estão fora da média. As 7 contas do fluxo de caixa e a Cashback têm conferência (medido em 30/12/2026).
   - As 5 contas correntes de banco (Banco do Brasil, Bradesco, Inter, Mercado Pago e Nubank) e os 3 cartões (Inter, Mercado Pago e Nubank) têm o banco e os finais. O do Inter está sem o limite.
   - A casa tem 290 capturas reais, desde 13/12: 135 lançadas, 111 ignoradas, 44 duplicadas e nenhuma na caixa de entrada (medido em 30/12/2026).
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
@@ -82,7 +82,6 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
    - as recorrências de valor certo marcadas como confirmadas, para a coluna Confirmado dizer alguma coisa;
    - o nome dos lugares que o aviso do banco não deixa claros;
    - o cheque especial de cada conta e o limite do cartão do Inter, em Cadastros;
-   - as compras que não se repetem marcadas como fora da média, a começar pelas últimas parcelas da fatura do Mercado Pago;
    - as faturas abertas e o disponível de cada cartão comparados com o app do banco.
 2. Até 10/02/2027, conferir todas as contas uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
 3. Em 10/02/2027, decidir a aprovação. Depois dela, abrir o C4 ou o que mais incomodar no uso.
