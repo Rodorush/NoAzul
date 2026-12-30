@@ -369,6 +369,10 @@ test('o ✓ aparece no previsto lançado à mão que tem o que pagar', () => {
   expect(comOV(casa({ compras, cartoes }))).toEqual(['fatura-azul-2026-12']);
   expect(comOV(casa({ compras: [compra('a', '2026-11-10', -10000, { estornadaEm: '2026-11-11' })], cartoes }))).toEqual([]);
   expect(comOV(casa({ compras }))).toEqual([]);
+  // A que ainda recebe compras não tem o ✓ nem com o valor do banco.
+  const doBanco = lancamento('fatura-azul-2026-12', -10000, { ...previsto, data: '2026-12-28', natureza: 'fatura', cartao: 'azul' });
+  expect(comOV(casa({ compras, lancamentos: [doBanco] }))).toEqual([]);
+  expect(comOV(casa({ compras, cartoes, lancamentos: [doBanco] }))).toEqual(['fatura-azul-2026-12']);
 });
 
 test('o fundo separa o que pode mudar do confirmado, e o realizado não tem fundo', () => {

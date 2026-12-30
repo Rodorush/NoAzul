@@ -91,7 +91,7 @@ export function linhaNaTela(linha: LinhaDeLancamento, faturas: ReadonlyMap<strin
     corDoSaldo: corDoSaldo(linha.saldo ?? 0, linha.temPrevisto),
     fundo: previsto ? (incerto ? 'podeMudar' : 'confirmado') : undefined,
     ehFatura: fatura !== undefined,
-    aRealizar: podeRealizar(l, fatura),
+    aRealizar: podeRealizar(l, fatura, hoje),
     aConfirmar: podeConfirmar(l, fatura, hoje),
   };
 }

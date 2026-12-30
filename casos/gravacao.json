@@ -182,6 +182,7 @@
           }
         ],
         "confirmar": [{ "id": "fatura-azul-2026-12", "grava": null }],
+        "podeRealizar": { "fatura-azul-2026-12": false },
         "realizar": [
           {
             "id": "fatura-azul-2026-12",
@@ -239,6 +240,7 @@
     },
     {
       "nome": "a fatura com o valor do banco é paga por ele",
+      "hoje": "2026-12-22",
       "compras": [{ "id": "b", "cartao": "azul", "data": "2026-12-08", "valorCentavos": -5000 }],
       "lancamentos": [
         {
@@ -257,7 +259,7 @@
           {
             "id": "fatura-azul-2026-12",
             "grava": {
-              "data": "2026-12-10",
+              "data": "2026-12-22",
               "descricao": "Fatura Azul",
               "valorCentavos": -25000,
               "status": "realizado",
