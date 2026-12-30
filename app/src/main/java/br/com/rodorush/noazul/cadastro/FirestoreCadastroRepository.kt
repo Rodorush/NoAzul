@@ -1,6 +1,9 @@
 package br.com.rodorush.noazul.cadastro
 
 import br.com.rodorush.customlogs.Log
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.sugestao.NomeDeLugar
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -10,10 +13,11 @@ import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 /**
- * [CadastroRepository] em `households/{hid}/people`, `accounts`, `cards` e `categories`, com os
+ * [CadastroRepository] em `households/{hid}/people`, `accounts`, `cards`, `categories` e `places`, com os
  * campos que `firestore.rules` aceita. As listas vêm do snapshot listener, com o cache offline.
  */
 class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroRepository {
@@ -64,6 +68,10 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
         Categoria(d.id, d.getString("nome") ?: return@observar null, d.getString("mae"), d.arquivada())
     }
 
+    override fun nomesDosLugares(hid: String): Flow<NomesDosLugares> = observar(hid, LUGARES) { d ->
+        NomeDeLugar(d.getString("lugar") ?: return@observar null, d.getString("nome") ?: return@observar null)
+    }.map(::NomesDosLugares).catch { emit(NomesDosLugares()) }
+
     override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit): String {
         val (colecao, dados) = when (cadastro) {
             // Sem o uid: só o admin o grava, e o merge mantém o que já está lá.
@@ -95,11 +103,11 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
                 "finais" to (cadastro.finais.takeIf { it.isNotEmpty() }?.joinToString(",") ?: FieldValue.delete()),
                 "limiteCentavos" to (cadastro.limiteCentavos ?: FieldValue.delete()),
             )
-            is Categoria -> CATEGORIAS to buildMap {
-                put("nome", cadastro.nome)
-                cadastro.mae?.let { put("mae", it) }
-                put("arquivada", cadastro.arquivada)
-            }
+            is Categoria -> CATEGORIAS to mapOf(
+                "nome" to cadastro.nome,
+                "mae" to (cadastro.mae ?: FieldValue.delete()),
+                "arquivada" to cadastro.arquivada,
+            )
         }
         val documentos = colecao(hid, colecao)
         val ref = if (cadastro.id.isEmpty()) documentos.document() else documentos.document(cadastro.id)
@@ -109,6 +117,16 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
             aoFalhar()
         }
         return ref.id
+    }
+
+    override fun darNome(hid: String, mudanca: MudancaDeNome, aoFalhar: () -> Unit) {
+        val ref = colecao(hid, LUGARES).document(mudanca.id)
+        val gravacao = mudanca.nome?.let { ref.set(mapOf("lugar" to mudanca.lugar, "nome" to it)) } ?: ref.delete()
+        gravacao.addOnFailureListener { e ->
+            // Só o tipo e o código: o lugar é onde a família gasta.
+            Log.w(TAG, "darNome: falhou (${e::class.java.simpleName}, ${codigo(e)})")
+            aoFalhar()
+        }
     }
 
     private fun colecao(hid: String, nome: String): CollectionReference =
@@ -138,5 +156,6 @@ class FirestoreCadastroRepository(private val db: FirebaseFirestore) : CadastroR
         const val CONTAS = "accounts"
         const val CARTOES = "cards"
         const val CATEGORIAS = "categories"
+        const val LUGARES = "places"
     }
 }

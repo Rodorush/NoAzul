@@ -24,6 +24,9 @@ import br.com.rodorush.noazul.lancamento.confirmado
 import br.com.rodorush.noazul.recorrencia.FalhaAoSalvar
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.sugestao.NomeDeLugar
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
@@ -36,8 +39,8 @@ import org.koin.dsl.module
 
 /**
  * Os repositórios do app trocados pelos da [casa] inventada, para entrar depois do `appModule`, que
- * eles substituem. Os lançamentos, as compras, as âncoras e as categorias mudam só na memória, até a demonstração
- * fechar, para o app se testar no aparelho sem tocar na casa do casal. O resto é só de leitura: salvar, apagar e
+ * eles substituem. Os lançamentos, as compras, as âncoras, as categorias e os nomes dos lugares mudam só na memória, até a
+ * demonstração fechar, para o app se testar no aparelho sem tocar na casa do casal. O resto é só de leitura: salvar, apagar e
  * sair não mudam nada. Nada chega ao Firebase.
  */
 internal fun moduloDeDemonstracao(casa: CasaDeDemonstracao): Module = module {
@@ -69,6 +72,7 @@ private class TudoLiberado : PermissoesColetor {
 
 private class CadastrosDeDemonstracao(private val casa: CasaDeDemonstracao) : CadastroRepository {
     private val categorias = MutableStateFlow(casa.cadastros.categorias)
+    private val nomes = MutableStateFlow(casa.cadastros.nomes)
     private var novas = 0
 
     override fun pessoas(hid: String) = flowOf(casa.cadastros.pessoas)
@@ -81,6 +85,13 @@ private class CadastrosDeDemonstracao(private val casa: CasaDeDemonstracao) : Ca
         val gravada = if (cadastro.id.isEmpty()) cadastro.copy(id = "categoria-${++novas}") else cadastro
         categorias.update { lista -> lista.filter { it.id != gravada.id } + gravada }
         return gravada.id
+    }
+
+    override fun nomesDosLugares(hid: String): Flow<NomesDosLugares> = nomes
+
+    override fun darNome(hid: String, mudanca: MudancaDeNome, aoFalhar: () -> Unit) = nomes.update { dados ->
+        val outros = dados.nomes.filter { it.lugar != mudanca.lugar }
+        NomesDosLugares(outros + listOfNotNull(mudanca.nome?.let { NomeDeLugar(mudanca.lugar, it) }))
     }
 }
 

@@ -134,6 +134,24 @@ describe('salvar', () => {
     expect(documentos.get(K1)).toEqual({ intocado: true, categoria: 'APAGAR', estornadaEm: 'APAGAR' });
   });
 
+  test('o nome do lugar vai junto com o item, e o tirado some', async () => {
+    const LUGAR = 'households/casa1/places/Sk9UQVNJTFZB';
+    const mudanca = { id: 'Sk9UQVNJTFZB', lugar: 'JOTASILVA', nome: 'Lava Rápido' };
+    documentos.set(K1, { intocado: true });
+    expect(await gravacao.salvar(compra({ origem: 'captura' }), false, true, mudanca)).toBe('feito');
+    expect(documentos.get(LUGAR)).toEqual({ lugar: 'JOTASILVA', nome: 'Lava Rápido' });
+    expect(documentos.get(K1)).toMatchObject({ intocado: true, categoria: 'casa' });
+    await gravacao.salvar(compra({ origem: 'captura' }), false, true);
+    expect(documentos.has(LUGAR)).toBe(true);
+    await gravacao.salvar(compra({ origem: 'captura' }), false, true, { ...mudanca, nome: null });
+    expect(documentos.has(LUGAR)).toBe(false);
+
+    // O item que sumiu não leva o nome.
+    documentos.delete(K1);
+    expect(await gravacao.salvar(compra({ origem: 'captura' }), false, true, mudanca)).toBe('sumiu');
+    expect(documentos.size).toBe(0);
+  });
+
   test('o estorno que o aviso do banco marcou com o formulário aberto continua', async () => {
     documentos.set(K1, { intocado: true, estornadaEm: '2026-12-12' });
     await gravacao.salvar(compra({ origem: 'captura' }), false, true);

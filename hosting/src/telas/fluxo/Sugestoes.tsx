@@ -74,7 +74,7 @@ export function PainelDasSugestoes({ sugestoes, gravando, aoAceitar, aoFechar, c
               />
               <span>
                 {sugestao.descricao}
-                <small>{`${diaEMes(sugestao.dia)} · ${sugestao.nome}`}</small>
+                <small>{[diaEMes(sugestao.dia), sugestao.push, sugestao.nome].filter((parte) => parte !== null).join(' · ')}</small>
               </span>
               <span className={`numero ${corDoValor(sugestao.valorCentavos) ?? ''}`}>{reais(sugestao.valorCentavos)}</span>
             </label>

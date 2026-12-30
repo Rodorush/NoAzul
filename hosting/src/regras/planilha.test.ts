@@ -84,7 +84,7 @@ test.skipIf(!existsSync(ARQUIVO))('o relatório de cada aba tem as entradas e as
   const { abas } = JSON.parse(readFileSync(ARQUIVO, 'utf8')) as { abas: Aba[] };
   // As abas juntas, para a média e os outros meses também terem o que somar.
   const lancamentos = abas.flatMap((a) => a.lancamentos.map(lancamento)).map((l, i) => ({ ...l, id: String(i) }));
-  const casa: Casa = { pessoas: [], contas: CONTAS, cartoes: [], categorias: [], lancamentos, compras: [], recorrencias: [], ancoras: [] };
+  const casa: Casa = { pessoas: [], contas: CONTAS, cartoes: [], categorias: [], nomesDosLugares: [], lancamentos, compras: [], recorrencias: [], ancoras: [] };
   for (const { aba, mes, lancamentos: daAba } of abas) {
     const { receitas, despesas } = relatorioDoMes(casa, [], mes, fimDoMes(mes));
     const soma = (entra: boolean) =>

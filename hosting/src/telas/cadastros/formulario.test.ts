@@ -189,6 +189,8 @@ test('as opções são só do que está ativo, mais o que já estava escolhido',
   expect(ids(contasDeDebito(CASA, 'antiga'))).toEqual(['corrente', 'antiga']);
   // A que saiu do fluxo não volta: a fatura não pode mais ser debitada nela.
   expect(ids(contasDeDebito(CASA, 'paralela'))).toEqual(['corrente']);
-  expect(ids(maes(CASA, null))).toEqual(['transporte']);
-  expect(ids(maes(CASA, 'velha'))).toEqual(['transporte', 'velha']);
+  expect(ids(maes(CASA, 'nova', null))).toEqual(['transporte']);
+  expect(ids(maes(CASA, 'uber', 'velha'))).toEqual(['transporte', 'velha']);
+  // Nenhuma categoria fica dentro dela mesma.
+  expect(ids(maes(CASA, 'transporte', null))).toEqual([]);
 });

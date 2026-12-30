@@ -36,7 +36,9 @@ enum class ErroCadastro {
     /** O limite do cartão não é maior que zero. */
     LIMITE_INVALIDO,
     TIPO_IMUTAVEL,
-    NIVEL_IMUTAVEL,
+
+    /** A categoria tem subcategorias, mesmo arquivadas, e dentro de outra viraria um terceiro nível. */
+    TEM_SUBCATEGORIA,
 
     /** Os cadastros da casa ainda não foram lidos. */
     INDISPONIVEL,
@@ -127,12 +129,12 @@ object ValidacaoCadastro {
     }
 
     private fun categoria(categoria: Categoria, base: Cadastros): ErroCadastro? {
-        val anterior = base.categorias.firstOrNull { it.id == categoria.id }
-        val mae = categoria.mae?.let { id -> base.categorias.firstOrNull { it.id == id } }
+        if (categoria.mae == null) return null
+        val mae = base.categorias.firstOrNull { it.id == categoria.mae }
         return when {
-            anterior != null && (anterior.mae == null) != (categoria.mae == null) -> ErroCadastro.NIVEL_IMUTAVEL
-            categoria.mae != null && (mae == null || mae.mae != null || mae.id == categoria.id) ->
-                ErroCadastro.MAE_INVALIDA
+            mae == null || mae.mae != null || mae.id == categoria.id -> ErroCadastro.MAE_INVALIDA
+            // Só o app e a página conferem isto: a regra do Firestore não consulta as filhas.
+            base.categorias.any { it.mae == categoria.id } -> ErroCadastro.TEM_SUBCATEGORIA
             else -> null
         }
     }

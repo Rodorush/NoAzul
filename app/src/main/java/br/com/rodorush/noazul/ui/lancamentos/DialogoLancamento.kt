@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -43,6 +44,8 @@ import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.sugestao.CamposDoLugar
 import br.com.rodorush.noazul.sugestao.LugaresConhecidos
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import br.com.rodorush.noazul.ui.cadastros.DialogoCategoria
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
@@ -67,6 +70,8 @@ import java.time.LocalDate
  * gravada. No importado, só a categoria se edita, e nada se apaga. O lançamento não vira compra, nem a
  * compra vira lançamento. A compra já gravada, a do push inclusive, se marca e se desmarca como estornada.
  *
+ * No que veio do push, a descrição é o texto do banco, e o casal dá um nome ao lugar, que vale para tudo dele.
+ *
  * @param original o lançamento como está gravado, ou `null` num lançamento novo ou numa compra.
  * @param dataInicial o dia que o formulário mostra ao abrir.
  * @param onCadastrarCategoria grava a categoria cadastrada por cima do formulário, que fica escolhida nele. Quem grava
@@ -84,6 +89,7 @@ import java.time.LocalDate
  * aparece num botão, que só preenche o campo: quem grava é o Salvar.
  * @param lugares os lugares já usados, que completam a descrição do lançamento novo. O toque num deles
  * preenche o que a linha dele mostra, e nunca o valor. Vazio, nada aparece.
+ * @param onDarNome grava o nome do lugar, depois de o resto ser aceito, e só se o casal o mudou.
  */
 @Composable
 internal fun DialogoLancamento(
@@ -103,10 +109,14 @@ internal fun DialogoLancamento(
     aviso: String? = null,
     sugestao: SugestaoDeCategoria = SugestaoDeCategoria(),
     lugares: LugaresConhecidos = LugaresConhecidos(),
+    onDarNome: (MudancaDeNome) -> Unit = {},
 ) {
     val importado = original?.origem == Origem.IMPORT
     val doPush = original?.origem == Origem.CAPTURA || compraOriginal?.origem == Origem.CAPTURA
-    // No importado e no do push, só a categoria muda, e na compra do push, também o estorno.
+    // O nome dado ao lugar do que veio do push, e se este é um dos que têm lugar.
+    val nomeDado = original?.let(cadastros.nomes::dado) ?: compraOriginal?.let(cadastros.nomes::dado)
+    val aceitaNome = original?.let(NomesDosLugares::aceitaNome) ?: compraOriginal?.let(NomesDosLugares::aceitaNome) ?: false
+    // No importado e no do push, só a categoria muda, e no do push, também o nome do lugar e o estorno da compra.
     val soCategoria = importado || doPush
     val editavel = !soCategoria
     var natureza by rememberSaveable { mutableStateOf(original?.natureza ?: Natureza.DESPESA) }
@@ -116,6 +126,8 @@ internal fun DialogoLancamento(
     var valor by rememberSaveable { mutableStateOf(valorOriginal?.let(Dinheiro::paraEditar).orEmpty()) }
     var data by rememberSaveable { mutableStateOf(dataInicial.toString()) }
     var descricao by rememberSaveable { mutableStateOf(original?.descricao ?: compraOriginal?.descricao ?: descricaoInicial) }
+    // O nome do lugar que o casal digitou, ou null sem ter mexido. Até lá, vale o que está na casa.
+    var nomeDigitado by rememberSaveable { mutableStateOf<String?>(null) }
     // No lançamento novo, o status segue a data até ser escolhido: futuro é previsto.
     var status by rememberSaveable { mutableStateOf(original?.status) }
     // Só vale no previsto, e fica como foi escolhido se o status vai e volta.
@@ -145,6 +157,7 @@ internal fun DialogoLancamento(
     val centavos = Dinheiro.centavosDe(valor)
     val valorInvalido = valor.isNotBlank() && centavos == null
     val transferencia = !naCompra && natureza == Natureza.TRANSFERENCIA
+    val nomeLongo = nomeDigitado?.let { NomesDosLugares.longo(descricao, it) } ?: false
     val numeroDeParcelas = parcelas.trim().toIntOrNull()?.takeIf { it in 1..ValidacaoCompra.PARCELAS_MAX }
     val estornoGravado = compraOriginal?.estornadaEm?.toString().orEmpty()
     val manterEstorno = estornoVisto == null
@@ -157,12 +170,17 @@ internal fun DialogoLancamento(
         else -> listOf(Natureza.DESPESA, Natureza.RECEITA, Natureza.TRANSFERENCIA, null)
     }
 
+    val fecharGravado = {
+        nomeDigitado?.let { cadastros.nomes.mudanca(descricao, it) }?.let(onDarNome)
+        onFechar()
+    }
+
     AlertDialog(
         onDismissRequest = onFechar,
         // O formulário fica acima do teclado, que senão cobre a lista de lugares.
         modifier = Modifier.safeDrawingPadding().ignorarToqueNoQueMudou(),
         properties = DialogProperties(decorFitsSystemWindows = false),
-        title = { Text(original?.descricao ?: compraOriginal?.descricao ?: stringResource(R.string.lancamentos_novo)) },
+        title = { Text(nomeDado ?: original?.descricao ?: compraOriginal?.descricao ?: stringResource(R.string.lancamentos_novo)) },
         text = {
             // O do formulário: o de fora é o da tela de trás, e não fecharia o teclado.
             val foco = LocalFocusManager.current
@@ -170,7 +188,15 @@ internal fun DialogoLancamento(
             Column(Modifier.verticalScroll(rolagem), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (importado) Rotulo(stringResource(R.string.lancamentos_importado))
                 if (doPush) {
-                    Rotulo(stringResource(if (naCompra) R.string.compras_veio_do_push else R.string.lancamentos_veio_do_push))
+                    Rotulo(
+                        stringResource(
+                            when {
+                                naCompra -> R.string.compras_veio_do_push
+                                aceitaNome -> R.string.lancamentos_veio_do_push
+                                else -> R.string.transferencia_veio_do_push
+                            },
+                        ),
+                    )
                 }
                 aviso?.let {
                     Rotulo(stringResource(R.string.caixa_de_entrada_aviso))
@@ -206,27 +232,31 @@ internal fun DialogoLancamento(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 CampoData(dia, editavel) { data = it.toString() }
-                DescricaoComLugares(
-                    descricao,
-                    editavel,
-                    lugares = if (descricao == completada) emptyList() else lugares.para(descricao),
-                    cadastros = cadastros,
-                    rolagem = rolagem,
-                    onEscolher = { lugar ->
-                        descricao = lugar.nome
-                        completada = lugar.nome
-                        naCompra = lugar.natureza == null
-                        lugar.natureza?.let { natureza = it }
-                        val campos = CamposDoLugar(conta, de, para, cartao, categoria).com(lugar, doLugar, contaInicial.orEmpty())
-                        doLugar = CamposDoLugar.de(lugar)
-                        conta = campos.conta
-                        de = campos.de
-                        para = campos.para
-                        cartao = campos.cartao
-                        categoria = campos.categoria
-                        foco.clearFocus()
-                    },
-                ) { descricao = it }
+                if (aceitaNome) {
+                    CampoNomeDoLugar(nomeDigitado ?: nomeDado ?: descricao, doBanco = descricao, longo = nomeLongo) { nomeDigitado = it }
+                } else {
+                    DescricaoComLugares(
+                        descricao,
+                        editavel,
+                        lugares = if (descricao == completada) emptyList() else lugares.para(descricao),
+                        cadastros = cadastros,
+                        rolagem = rolagem,
+                        onEscolher = { lugar ->
+                            descricao = lugar.nome
+                            completada = lugar.nome
+                            naCompra = lugar.natureza == null
+                            lugar.natureza?.let { natureza = it }
+                            val campos = CamposDoLugar(conta, de, para, cartao, categoria).com(lugar, doLugar, contaInicial.orEmpty())
+                            doLugar = CamposDoLugar.de(lugar)
+                            conta = campos.conta
+                            de = campos.de
+                            para = campos.para
+                            cartao = campos.cartao
+                            categoria = campos.categoria
+                            foco.clearFocus()
+                        },
+                    ) { descricao = it }
+                }
                 if (naCompra) {
                     CamposDaCompra(cadastros, compraOriginal, cartao, parcelas, numeroDeParcelas, dia, editavel, { cartao = it }) { parcelas = it }
                     if (compraOriginal != null) {
@@ -321,7 +351,7 @@ internal fun DialogoLancamento(
                             compraOriginal.copy(categoria = categoria.ifEmpty { null }, estornadaEm = estorno),
                             manterEstorno,
                         )
-                        if (erroCompra == null) onFechar()
+                        if (erroCompra == null) fecharGravado()
                         return@TextButton
                     }
                     if (naCompra) {
@@ -374,9 +404,9 @@ internal fun DialogoLancamento(
                         )
                     }
                     erro = onSalvar(novo)
-                    if (erro == null) onFechar()
+                    if (erro == null) fecharGravado()
                 },
-                enabled = soCategoria || (
+                enabled = if (soCategoria) !nomeLongo else (
                     centavos != null && centavos > 0 && descricao.isNotBlank() &&
                         (!transferencia || (de.isNotEmpty() && para.isNotEmpty() && de != para)) &&
                         (!naCompra || (cartao.isNotEmpty() && numeroDeParcelas != null))
@@ -418,6 +448,34 @@ internal fun DialogoLancamento(
             onFechar = { cadastrando = false },
         )
     }
+}
+
+/**
+ * O nome do lugar do que veio do push, com o texto que o banco mandou embaixo.
+ *
+ * @param doBanco o texto do aviso. O campo vazio, ou igual a ele, tira o nome dado.
+ * @param longo se o [nome] passa do limite.
+ */
+@Composable
+private fun CampoNomeDoLugar(nome: String, doBanco: String, longo: Boolean, onMudar: (String) -> Unit) {
+    OutlinedTextField(
+        value = nome,
+        onValueChange = onMudar,
+        label = { Text(stringResource(R.string.lancamentos_nome_do_lugar)) },
+        singleLine = true,
+        isError = longo,
+        supportingText = {
+            Text(
+                if (longo) {
+                    stringResource(R.string.lancamentos_erro_nome_longo, NomesDosLugares.NOME_MAX)
+                } else {
+                    stringResource(R.string.lancamentos_nome_do_lugar_dica, doBanco)
+                },
+            )
+        },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** Guarda os [CamposDoLugar] quando a tela gira. */

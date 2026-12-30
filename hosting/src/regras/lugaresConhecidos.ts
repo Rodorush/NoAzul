@@ -1,14 +1,16 @@
 import { type Dia, maisDias } from './dias.ts';
 import type { Casa, Lancamento } from './modelos.ts';
+import { nomesPorLugar } from './nomesDosLugares.ts';
 import { contasDoFluxo, mexeNoFluxo } from './saldoProjetado.ts';
-import { comparavel, lugarDe, nomeDoLugar, recentesPrimeiro, type Sugestao, sugerida } from './sugestaoDeCategoria.ts';
+import { comparavel, lugarDe, lugarNomeado, nomeDoLugar, recentesPrimeiro, type Sugestao, sugerida } from './sugestaoDeCategoria.ts';
 import { deEPara } from './transferencia.ts';
 
 /**
  * Um lugar que a casa já usou e a forma como o dinheiro andou nele. O valor fica de fora: ele muda de um uso
  * para o outro, e quem o digita é o casal.
  *
- * @property nome a descrição do uso mais recente do lugar, sem o que os bancos põem em volta.
+ * @property nome o que o casal deu ao lugar ou, sem ele, a descrição do uso mais recente, sem o que os bancos põem em
+ * volta.
  * @property natureza a do lançamento, ou `null` na compra no cartão.
  * @property conta a conta ou, na transferência, a de onde o dinheiro sai. `null` na compra, no lançamento sem
  * conta e no da conta que não se escolhe mais.
@@ -47,12 +49,21 @@ export function lugaresConhecidos(casa: Casa, hoje: Dia, sugestao: Sugestao): Lu
   const cartoes = new Set(casa.cartoes.filter((c) => !c.arquivada).map((c) => c.id));
   const se = (ids: ReadonlySet<string>, id: string | null) => (id !== null && ids.has(id) ? id : null);
   const desde = maisDias(hoje, -JANELA_DIAS);
+  const dados = nomesPorLugar(casa.nomesDosLugares);
+  const nomeDe = (descricao: string) => dados.get(lugarDe(descricao)) ?? nomeDoLugar(descricao);
+  const chaveDe = lugarNomeado(casa.nomesDosLugares);
+  const usoDe = ({ descricao, data, id }: { descricao: string; data: Dia; id: string }, lugar: LugarConhecido): Uso => ({
+    chave: chaveDe(descricao),
+    data,
+    id,
+    lugar,
+  });
 
   const dosLancamentos = casa.lancamentos
     .filter((l) => l.natureza !== 'fatura' && l.recorrencia === null && (l.categoria !== null || l.data > desde))
     .filter((l) => l.natureza === 'transferencia' || mexeNoFluxo(l, caixa))
     .map((l) => {
-      const lugar = { ...SEM_FORMA, nome: nomeDoLugar(l.descricao), natureza: l.natureza };
+      const lugar = { ...SEM_FORMA, nome: nomeDe(l.descricao), natureza: l.natureza };
       if (l.natureza !== 'transferencia') {
         const categoria = sugerida(sugestao, { parte: 'lancamentos', valor: { ...l, categoria: null } });
         return usoDe(l, { ...lugar, conta: se(doFluxo, l.conta), categoria });
@@ -63,7 +74,7 @@ export function lugaresConhecidos(casa: Casa, hoje: Dia, sugestao: Sugestao): Lu
     });
   const dasCompras = casa.compras.map((c) => {
     const categoria = sugerida(sugestao, { parte: 'compras', valor: { ...c, categoria: null } });
-    return usoDe(c, { ...SEM_FORMA, nome: nomeDoLugar(c.descricao), cartao: se(cartoes, c.cartao), categoria });
+    return usoDe(c, { ...SEM_FORMA, nome: nomeDe(c.descricao), cartao: se(cartoes, c.cartao), categoria });
   });
 
   const usos = [...dosLancamentos, ...dasCompras].sort(recentesPrimeiro);
@@ -98,13 +109,6 @@ export function lugaresPara(lugares: readonly LugarConhecido[], digitado: string
 type Uso = { chave: string; data: Dia; id: string; lugar: LugarConhecido };
 
 const SEM_FORMA: LugarConhecido = { nome: '', natureza: null, conta: null, para: null, cartao: null, categoria: null };
-
-const usoDe = ({ descricao, data, id }: { descricao: string; data: Dia; id: string }, lugar: LugarConhecido): Uso => ({
-  chave: lugarDe(descricao),
-  data,
-  id,
-  lugar,
-});
 
 const temForma = ({ lugar }: Uso) => lugar.conta !== null || lugar.cartao !== null;
 

@@ -131,6 +131,65 @@ test('o mês fecha do saldo inicial ao final, e o previsto confirmado passa para
   await expect(page.getByText('o saldo inicial é calculado pelos lançamentos')).toHaveCount(0);
 });
 
+test('cada valor do quadro se abre na lista que o forma, com as compras dentro da fatura delas', async ({ page }, info) => {
+  await gravar(`${CASA}/anchors/conta-corrente-2027-03-09`, { conta: 'corrente', data: '2027-03-09', valorCentavos: 480000 });
+  await gravar(`${CASA}/accounts/reserva`, { nome: 'Reserva', tipo: 'investimento', titular: 'ana', fluxoDeCaixa: false, arquivada: false });
+  await abrirRelatorios(page);
+  const valor = (nome: string, coluna: string) => page.getByRole('button', { name: new RegExp(`^${nome}, ${coluna}: `) });
+  const abrirValor = async (nome: string, coluna: string, centavos: number) => {
+    await valor(nome, coluna).click();
+    await expect(painel(page).getByRole('heading', { level: 2 })).toHaveText(`${nome} · ${coluna}`);
+    await expect(painel(page)).toContainText(`março de 2027${reais(centavos)}`);
+  };
+  const fecharValor = async () => {
+    await botao(page, 'Fechar').click();
+    await expect(paineis(page)).toHaveCount(0);
+    await passarOToqueDuplo(page);
+  };
+  const aluguel = `Aluguel15/03/2027 · previsto · pode mudar · Moradia › Aluguel · Banco da Ana${reais(-150000)}`;
+  const reparo = `Reparo08/03/2027 · Moradia · Banco da Ana${reais(-20000)}`;
+
+  await abrirValor('Despesas', 'Realizado', -20000);
+  await expect(itens(page, 'Lançamentos')).toHaveText([reparo]);
+  await fecharValor();
+  await abrirValor('Despesas', 'Projetado', -188000);
+  await expect(itens(page, 'Lançamentos')).toHaveText([reparo, aluguel]);
+  const daFatura = painel(page).getByRole('group', { name: 'Fatura Azul' });
+  await expect(daFatura).toContainText(`Fatura Azul${reais(-18000)}prevista para 29/03/2027 · pode mudar`);
+  await expect(itens(page, 'Fatura Azul')).toHaveText([
+    `Loja 2/310/02/2027 · pode mudar${reais(-10000)}`,
+    `Farmácia02/03/2027 · pode mudar · push${reais(-8000)}`,
+  ]);
+  for (const largura of [1050, 320]) {
+    await page.setViewportSize({ width: largura, height: 740 });
+    expect(await cabeNoPainel(page)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`lista-${largura}.png`) });
+  }
+  // O que se muda no formulário muda a lista, que continua aberta embaixo dele.
+  await itens(page, 'Lançamentos').filter({ hasText: 'Aluguel' }).getByRole('button').click();
+  await expect(paineis(page)).toHaveCount(2);
+  await gravar(`${CASA}/transactions/aluguel3`, { ...DOCUMENTOS['transactions/aluguel3'], valorCentavos: -160000 });
+  await page.keyboard.press('Escape');
+  await expect(painel(page)).toContainText(`março de 2027${reais(-198000)}`);
+  await page.setViewportSize({ width: 1050, height: 740 });
+  await fecharValor();
+
+  await abrirValor('Transferências', 'Confirmado', -70000);
+  await expect(itens(page, 'Lançamentos')).toHaveText([`Aporte06/03/2027 · Banco da Ana → Reserva${reais(-70000)}`]);
+  await fecharValor();
+  await abrirValor('Sem lançamento', 'Realizado', -30000);
+  await expect(itens(page, 'Lançamentos')).toHaveText([`Conferência de 09/03/2027diferença entre a conferência e os lançamentos${reais(-30000)}`]);
+  await expect(itens(page, 'Lançamentos').getByRole('button')).toHaveCount(0);
+  await gravar(`${CASA}/transactions/faltava`, lancamento('2027-03-07', 'Faltava', -30000));
+  await expect(painel(page)).toContainText('Nada aqui neste mês.');
+  await fecharValor();
+  // O saldo não é uma lista, e o valor sem nada não se abre.
+  await expect(page.getByRole('button', { name: /^Saldo/ })).toHaveCount(0);
+  for (let i = 0; i < 2; i++) await seta(page, 'Próximo mês').click();
+  await expect(fechamento(page).nth(2)).toHaveText(fecha('Receitas', 0));
+  await expect(valor('Receitas', 'Projetado')).toHaveCount(0);
+});
+
 test('as três colunas do fechamento cabem em qualquer largura, e uma embaixo da outra cada valor diz a coluna dele', async ({ page }, info) => {
   await gravar(`${CASA}/anchors/conta-corrente-2027-03-01`, { conta: 'corrente', data: '2027-03-01', valorCentavos: -9988877 });
   await abrirRelatorios(page);

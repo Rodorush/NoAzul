@@ -1,5 +1,7 @@
 package br.com.rodorush.noazul.cadastro
 
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
+
 /**
  * Item cadastrado na casa. Ninguém apaga um cadastro: ele é [arquivada], para o histórico não
  * perder a referência.
@@ -116,7 +118,7 @@ data class Cartao(
 ) : Cadastro
 
 /**
- * Categoria de lançamento, em dois níveis. O nível não muda depois de criado.
+ * Categoria de lançamento, em dois níveis.
  *
  * @property mae id da categoria de primeiro nível, numa subcategoria. `null` numa categoria de
  * primeiro nível.
@@ -128,10 +130,15 @@ data class Categoria(
     override val arquivada: Boolean = false,
 ) : Cadastro
 
-/** Os cadastros da casa num mesmo instante, que é a base da validação. */
+/**
+ * Os cadastros da casa num mesmo instante, que é a base da validação.
+ *
+ * @property nomes os nomes que o casal deu aos lugares que vêm do push.
+ */
 data class Cadastros(
     val pessoas: List<Pessoa> = emptyList(),
     val contas: List<Conta> = emptyList(),
     val cartoes: List<Cartao> = emptyList(),
     val categorias: List<Categoria> = emptyList(),
+    val nomes: NomesDosLugares = NomesDosLugares(),
 )

@@ -28,11 +28,13 @@ import { enesimoUtil, feriados, proximoUtil } from './diasUteis.ts';
 import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSinal } from './dinheiro.ts';
 import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
 import { aberta, type Fatura, faturasDe, porPagar, usoDoLimite, vizinhas } from './faturas.ts';
-import { type Fechamento, type FechamentoDoMes, fechamentoDoMes } from './fechamentoDoMes.ts';
+import { COLUNAS, type ColunaDoFechamento, type Fechamento, type FechamentoDoMes, fechamentoDoMes } from './fechamentoDoMes.ts';
 import { anteriorDe, desde, ehProjecao, fluxoDoMes, type LinhaDoFluxo, saldoNoFim } from './fluxoDoMes.ts';
+import { type GrupoDoFechamento, type ItensDoFechamento, itensDoFechamento, type LinhaDoFechamento } from './itensDoFechamento.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
 import { avisoNoVermelho, foraDoChequeEspecial, type MenorSaldo } from './menorSaldo.ts';
-import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, Pessoa, Recorrencia } from './modelos.ts';
+import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, NomeDeLugar, Pessoa, Recorrencia } from './modelos.ts';
+import { mudancaDeNome, nomeDado, nomeLongo, nomesPorLugar } from './nomesDosLugares.ts';
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
 import { confirmado, podeConfirmar, podeMudar } from './previsto.ts';
 import { realizado } from './realizar.ts';
@@ -52,7 +54,7 @@ import { validarCompra, validarLancamento } from './validacao.ts';
 type Json = Record<string, unknown>;
 
 const PASTA = new URL('../../../casos/', import.meta.url);
-const DA_CASA = ['hoje', 'pessoas', 'contas', 'cartoes', 'categorias', 'ancoras', 'compras', 'lancamentos'];
+const DA_CASA = ['hoje', 'pessoas', 'contas', 'cartoes', 'categorias', 'nomesDosLugares', 'ancoras', 'compras', 'lancamentos'];
 /** O lançamento, a compra, a recorrência e o cadastro das perguntas de validação e de gravação. */
 const DAS_PERGUNTAS = ['lancamento', 'compra', 'recorrencia', 'pessoa', 'conta', 'cartao', 'categoria'];
 
@@ -96,6 +98,8 @@ const cartaoDe = (c: Json) =>
 
 const categoriaDe = (c: Json) => lido<Categoria>(c, ['id'], { nome: c.id, mae: null, arquivada: false });
 
+const nomeDeLugarDe = (n: Json) => lido<NomeDeLugar>(n, ['lugar', 'nome'], {});
+
 const ancoraDe = (a: Json) => lido<Ancora>(a, ['data', 'valorCentavos'], { conta: null });
 
 const compraDe = (c: Json) =>
@@ -137,6 +141,7 @@ function ler(caso: Json) {
     contas: lista(caso, 'contas').map(contaDe),
     cartoes: lista(caso, 'cartoes').map(cartaoDe),
     categorias: lista(caso, 'categorias').map(categoriaDe),
+    nomesDosLugares: lista(caso, 'nomesDosLugares').map(nomeDeLugarDe),
     lancamentos: lista(caso, 'lancamentos').map(lancamentoDe),
     compras: lista(caso, 'compras').map(compraDe),
     // Nenhuma regra sobre a casa inteira as lê: a recorrência do caso vem nas perguntas.
@@ -267,7 +272,15 @@ function resultado(caso: Json, esperado: Json): Json {
     fechamento: (perguntas: { mes: Mes }[]) =>
       perguntas.map(({ mes }) => {
         const f = fechamentoDoMes({ faturas: noDia?.faturas ?? semProjecao, movimento }, mes);
+        conferirItens(casa, { faturas: noDia?.faturas ?? semProjecao, movimento }, mes);
         return { mes, ...(f !== null && { ...(f.calculado && { calculado: true }), ...lados(f) }) };
+      }),
+    itensDoFechamento: (perguntas: ({ mes: Mes } & Json)[]) =>
+      perguntas.map(({ mes, ...linhas }) => {
+        const itens = conferirItens(casa, { faturas: noDia?.faturas ?? semProjecao, movimento }, mes);
+        const daLinha = (linha: string, colunas: Json) =>
+          Object.keys(colunas).map((coluna) => [coluna, itens[coluna as ColunaDoFechamento][linha as LinhaDoFechamento].map(grupoDoFechamento)]);
+        return { mes, ...Object.fromEntries(Object.entries(linhas).map(([linha, colunas]) => [linha, Object.fromEntries(daLinha(linha, colunas as Json))])) };
       }),
     relatorio: (perguntas: PerguntaDeRelatorio[]) => perguntas.map((p) => relatorio(casa, comHoje(), comHoje().hoje, p)),
     documento: (perguntas: { lancamento?: Json; compra?: Json }[]) =>
@@ -282,6 +295,16 @@ function resultado(caso: Json, esperado: Json): Json {
     bancos: () => ({ ...BANCOS }),
     nomeDoLugar: (textos: Json) =>
       Object.fromEntries(Object.keys(textos).map((texto) => [texto, [lugarDe(texto), nomeDoLugar(texto)]])),
+    nomeDado: (ids: Json) => {
+      const nomes = nomesPorLugar(casa.nomesDosLugares);
+      return Object.fromEntries(Object.keys(ids).map((id) => [id, nomeDado(nomes, itemPeloId(casa, id).valor)]));
+    },
+    darNome: (perguntas: { item: string; digitado: string }[]) =>
+      perguntas.map(({ item, digitado }) => {
+        const { valor } = itemPeloId(casa, item);
+        if (nomeLongo(valor, digitado)) return { item, digitado, longo: true };
+        return { item, digitado, grava: mudancaDeNome(nomesPorLugar(casa.nomesDosLugares), valor, digitado) };
+      }),
     sugeridaPara: (perguntas: PerguntaDeSugestao[]) => perguntas.map((p) => sugeridaPara(casa, p)),
     sugeridas: (ids: Json) => Object.fromEntries(Object.keys(ids).map((id) => [id, sugeridaPeloId(casa, id)])),
     lugares: (textos: Json) => {
@@ -339,6 +362,42 @@ function resultado(caso: Json, esperado: Json): Json {
 /** O que o caso confere do relatório: de cada bloco, só o que ele pede, com a `ordem` das linhas no lugar delas. */
 type PerguntaDeRelatorio = { mes: Mes; mesesDaMedia?: Mes[]; receitas?: Json; despesas?: Json; resultado?: Json };
 
+/** Em todo caso com o fechamento, a soma do que se abre em cada valor do quadro tem de ser o valor. */
+function conferirItens(casa: Casa, noDia: Pick<CasaNoDia, 'faturas' | 'movimento'>, mes: Mes): ItensDoFechamento {
+  // O dia de hoje só muda a média, que não entra no quadro.
+  const itens = itensDoFechamento(noDia, relatorioDoMes(casa, noDia.faturas, mes, `${mes}-01`));
+  const f = fechamentoDoMes(noDia, mes);
+  if (f === null) return itens;
+  for (const coluna of COLUNAS) {
+    const lado = f[coluna];
+    const somas = Object.entries(itens[coluna]).map(([linha, grupos]) => [linha, somar(grupos.map((g) => g.valorCentavos))]);
+    expect(Object.fromEntries(somas), `${mes}, ${coluna}: a soma dos itens é o valor do quadro`).toEqual({
+      receitas: lado.receitasCentavos,
+      despesas: 0 - lado.despesasCentavos,
+      transferencias: lado.transferenciasCentavos,
+      primeiraConferencia: lado.primeiraConferenciaCentavos,
+      semLancamento: lado.semLancamentoCentavos,
+      foraDoSaldo: lado.foraDoSaldoCentavos,
+    });
+    for (const g of Object.values(itens[coluna]).flat()) {
+      expect(somar(g.itens.map((i) => i.valorCentavos)), 'a soma do grupo').toBe(g.valorCentavos);
+      if (g.fatura && coluna === 'projetado') expect(g.valorCentavos, 'a fatura inteira').toBe(g.fatura.noFluxo.valorCentavos);
+    }
+  }
+  return itens;
+}
+
+const grupoDoFechamento = ({ fatura, valorCentavos, itens }: GrupoDoFechamento) => ({
+  ...(fatura !== null && { fatura: fatura.id }),
+  valor: valorCentavos,
+  itens: itens.map(({ data, valorCentavos: valor, item }) => {
+    if (item === null) return [data, valor];
+    if (item.tipo === 'compra') return [item.item.compra.id, valor];
+    if (item.tipo === 'lancamento') return [item.lancamento.id, valor];
+    return [fatura === null && item.tipo === 'fatura' ? item.fatura.id : item.tipo, valor];
+  }),
+});
+
 const lados = ({ realizado, confirmado, projetado }: FechamentoDoMes) => ({
   realizado: fechamento(realizado),
   confirmado: fechamento(confirmado),
@@ -355,6 +414,7 @@ function relatorio(casa: Casa, noDia: CasaNoDia, hoje: Dia, pergunta: PerguntaDe
   expect(confirmadoDe(r.resultado), 'o resultado confirmado é o do fluxo').toBe(doFluxo.confirmada);
   const { receitas, despesas } = r;
   const f = fechamentoDoMes(noDia, r.mes);
+  conferirItens(casa, noDia, r.mes);
   expect(f, 'a casa tem uma conferência do caixa todo antes de tudo').not.toBeNull();
   const totais = (lado?: Fechamento) => [lado?.receitasCentavos, lado?.despesasCentavos, lado?.semLancamentoCentavos, lado?.foraDoSaldoCentavos];
   expect(totais(f?.projetado), 'o fechamento tem os totais').toEqual([receitas.valorCentavos, despesas.valorCentavos, 0, 0]);
@@ -423,12 +483,14 @@ function sugeridaPara(casa: Casa, { descricao, natureza }: PerguntaDeSugestao) {
     : { descricao, natureza, categoria: sugerida(sugestao, { parte: 'lancamentos', valor: { ...novo, natureza } }) };
 }
 
-function sugeridaPeloId(casa: Casa, id: string): string | null {
+const sugeridaPeloId = (casa: Casa, id: string) => sugerida(sugestaoDe(casa), itemPeloId(casa, id));
+
+function itemPeloId(casa: Casa, id: string) {
   const lancamento = casa.lancamentos.find((l) => l.id === id);
-  if (lancamento) return sugerida(sugestaoDe(casa), { parte: 'lancamentos', valor: lancamento });
+  if (lancamento) return { parte: 'lancamentos', valor: lancamento } as const;
   const compra = casa.compras.find((c) => c.id === id);
   if (compra === undefined) throw new Error(`falta ${id} no caso`);
-  return sugerida(sugestaoDe(casa), { parte: 'compras', valor: compra });
+  return { parte: 'compras', valor: compra } as const;
 }
 
 type PerguntaDeToque = { campos: Json; contaInicial?: string; anterior?: Json; toques: Json[]; ficam: unknown };

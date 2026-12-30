@@ -15,6 +15,8 @@ import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.ui.AncoraRepositoryFalso
 import br.com.rodorush.noazul.ui.LancamentoRepositoryFalso
 import java.time.LocalDate
@@ -289,6 +291,8 @@ class CadastrosViewModelTest {
         override fun contas(hid: String) = lendo(dados(hid).contas)
         override fun cartoes(hid: String) = lendo(dados(hid).cartoes)
         override fun categorias(hid: String) = lendo(dados(hid).categorias)
+        override fun nomesDosLugares(hid: String): Flow<NomesDosLugares> = error("a tela não os usa")
+        override fun darNome(hid: String, mudanca: MudancaDeNome, aoFalhar: () -> Unit) = error("a tela não o grava")
 
         override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit): String {
             if (recusar) aoFalhar() else salvos += hid to cadastro

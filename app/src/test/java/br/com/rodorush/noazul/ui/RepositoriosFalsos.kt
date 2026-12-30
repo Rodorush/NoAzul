@@ -21,6 +21,8 @@ import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.recorrencia.FalhaAoSalvar
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +47,10 @@ internal class CadastroRepositoryFalso : CadastroRepository {
     val contas = MutableStateFlow<List<Conta>>(emptyList())
     val categorias = MutableStateFlow<List<Categoria>>(emptyList())
     val cartoes = MutableStateFlow<List<Cartao>>(emptyList())
+    val nomes = MutableStateFlow(NomesDosLugares())
+
+    /** O nome dado a cada lugar, na ordem, em cada casa. */
+    val nomesDados = mutableListOf<Pair<String, MudancaDeNome>>()
 
     /** O que foi gravado em cada casa. O id é o da posição na lista, como `novo-1`. */
     val salvos = mutableListOf<Pair<String, Cadastro>>()
@@ -54,6 +60,11 @@ internal class CadastroRepositoryFalso : CadastroRepository {
     override fun contas(hid: String): Flow<List<Conta>> = contas
     override fun cartoes(hid: String): Flow<List<Cartao>> = cartoes
     override fun categorias(hid: String): Flow<List<Categoria>> = categorias
+    override fun nomesDosLugares(hid: String): Flow<NomesDosLugares> = nomes
+    override fun darNome(hid: String, mudanca: MudancaDeNome, aoFalhar: () -> Unit) {
+        nomesDados += hid to mudanca
+        if (recusar) aoFalhar()
+    }
     override fun salvar(hid: String, cadastro: Cadastro, aoFalhar: () -> Unit): String {
         salvos += hid to cadastro
         if (recusar) aoFalhar()

@@ -38,6 +38,7 @@ import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.fluxo.ContaNaConferencia
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 
 /**
  * Conferência do saldo de uma [conta] só, que já vem com o que o app espera: as outras ficam como estão. Os
@@ -46,6 +47,7 @@ import br.com.rodorush.noazul.lancamento.Lancamento
  *
  * @param semConta os realizados sem conta desde a última conferência de todas. Na [conta] fora do fluxo de caixa, nenhum.
  * @param noFluxo se a [conta] está no fluxo de caixa. Na de fora, a diferença não se explica pelo que falta lançar.
+ * @param nomes os nomes que o casal deu aos lugares.
  * @param onAbrir abre o lançamento do id por cima, para receber a conta. O saldo digitado fica.
  * @param onConferir recebe o saldo da conta em centavos, com sinal.
  */
@@ -58,6 +60,7 @@ internal fun DialogoConferenciaDaConta(
     onConferir: (Long) -> Unit,
     onFechar: () -> Unit,
     noFluxo: Boolean = true,
+    nomes: NomesDosLugares = NomesDosLugares(),
 ) {
     // O que foi digitado, ou `null` enquanto o campo segue o que o app espera.
     var texto by rememberSaveable { mutableStateOf<String?>(null) }
@@ -79,9 +82,11 @@ internal fun DialogoConferenciaDaConta(
                 if (semConta.isNotEmpty()) {
                     Rotulo(stringResource(R.string.conferencia_realizados_sem_conta))
                     semConta.forEach { l ->
+                        val dado = nomes.dado(l)
+                        val doBanco = dado?.let { marcaDoPush(l.descricao) }
                         ListItem(
-                            headlineContent = { Text(l.descricao) },
-                            supportingContent = { Text(l.data.format(FORMATO_DIA)) },
+                            headlineContent = { Text(dado ?: l.descricao) },
+                            supportingContent = { Text(listOfNotNull(l.data.format(FORMATO_DIA), doBanco).joinToString(" · ")) },
                             trailingContent = { Text(Dinheiro.formatar(l.valorCentavos)) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.clickable { onAbrir(l.id) },

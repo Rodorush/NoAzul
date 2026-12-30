@@ -53,6 +53,7 @@ import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.CampoData
@@ -63,6 +64,7 @@ import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.SUGESTOES_PARA_A_FAIXA
 import br.com.rodorush.noazul.ui.comum.Seletor
 import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
+import br.com.rodorush.noazul.ui.comum.marcaDoPush
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.comum.opcoesDeCartao
 import java.time.LocalDate
@@ -141,7 +143,8 @@ internal fun DialogoFatura(
     val sugestoes = fatura.itens.filter { it.situacao != SituacaoDoItem.CREDITO }.mapNotNull { item ->
         val categoria = sugestao.para(item.compra) ?: return@mapNotNull null
         val nome = nomes[categoria] ?: return@mapNotNull null
-        SugestaoNaLista(item.compra.id, item.data, nomeDoItemDaFatura(item), item.valorCentavos, categoria, nome)
+        val doBanco = item.compra.descricao.takeIf { cadastros.nomes.dado(item.compra) != null }
+        SugestaoNaLista(item.compra.id, item.data, nomeDoItemDaFatura(item, cadastros.nomes), item.valorCentavos, categoria, nome, doBanco)
     }
     var vendoSugestoes by rememberSaveable { mutableStateOf(false) }
 
@@ -238,17 +241,18 @@ internal fun DialogoFatura(
                     Text(stringResource(R.string.faturas_sem_compras), style = MaterialTheme.typography.bodyMedium)
                 }
                 if (sugestoes.size >= SUGESTOES_PARA_A_FAIXA) FaixaSugestoes(sugestoes.size) { vendoSugestoes = true }
-                val doPush = stringResource(R.string.lancamentos_do_push)
                 fatura.itens.forEach { item ->
                     val compra = item.compra
                     val credito = item.situacao == SituacaoDoItem.CREDITO
                     val riscado = item.situacao == SituacaoDoItem.RISCADO
                     val risco = if (riscado) TextDecoration.LineThrough else null
-                    val nome = nomeDoItemDaFatura(item)
+                    val nome = nomeDoItemDaFatura(item, cadastros.nomes)
+                    val doPush = marcaDoPush(compra.descricao.takeIf { cadastros.nomes.dado(compra) != null })
                     val estornada = stringResource(R.string.faturas_estornada_em, compra.estornadaEm?.format(FORMATO_DATA).orEmpty())
                     val detalhe = listOfNotNull(
                         item.data.format(FORMATO_DATA),
-                        doPush.takeIf { compra.origem == Origem.CAPTURA && !credito },
+                        // No crédito, só com o nome dado: sem ele, o texto do banco já está no título.
+                        doPush.takeIf { compra.origem == Origem.CAPTURA && (!credito || cadastros.nomes.dado(compra) != null) },
                         // Também na que a fatura fechada cobrou: o crédito dela está em outra fatura.
                         estornada.takeIf { compra.estornadaEm != null && !credito },
                         compra.categoria?.let { nomes[it] }.takeIf { !credito },
@@ -415,13 +419,14 @@ internal fun mensagemCompra(erro: ErroCompra): String = when (erro) {
     ErroCompra.INDISPONIVEL -> stringResource(R.string.compras_erro_indisponivel)
 }
 
-/** O nome da compra, com a parcela, ou do estorno dela. */
+/** O nome da compra, com a parcela, ou do estorno dela. O que o casal deu ao lugar, em [nomes], vale mais. */
 @Composable
-internal fun nomeDoItemDaFatura(item: ItemDaFatura): String {
+internal fun nomeDoItemDaFatura(item: ItemDaFatura, nomes: NomesDosLugares): String {
     val compra = item.compra
+    val nome = nomes.dado(compra) ?: compra.descricao
     return when {
-        item.situacao == SituacaoDoItem.CREDITO -> stringResource(R.string.faturas_estorno, compra.descricao)
-        compra.parcelas > 1 -> stringResource(R.string.faturas_parcela, compra.descricao, item.parcela, compra.parcelas)
-        else -> compra.descricao
+        item.situacao == SituacaoDoItem.CREDITO -> stringResource(R.string.faturas_estorno, nome)
+        compra.parcelas > 1 -> stringResource(R.string.faturas_parcela, nome, item.parcela, compra.parcelas)
+        else -> nome
     }
 }

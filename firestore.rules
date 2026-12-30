@@ -51,6 +51,18 @@ service cloud.firestore {
       return /databases/$(database)/documents/households/$(hid)/$(colecao)/$(id);
     }
 
+    // O nome que o casal deu a um lugar. O id sai da chave dele, em base64 de
+    // URL, para o mesmo lugar nunca ter dois nomes. O lançamento e a compra
+    // continuam com o texto do banco.
+    function lugarValido(lugarId) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['lugar', 'nome'])
+        && d.keys().hasOnly(['lugar', 'nome'])
+        && textoAte(d.lugar, 200) && d.lugar.size() > 0
+        && lugarId == d.lugar.toUtf8().toBase64().replace('[+]', '-').replace('/', '_').replace('=', '')
+        && textoAte(d.nome, 60) && d.nome.trim().size() > 0;
+    }
+
     // Nome visível de um cadastro: não vazio e até 60 caracteres. O
     // arquivamento troca o apagar, para o histórico não perder a referência.
     function cadastroValido(d) {
@@ -130,14 +142,16 @@ service cloud.firestore {
         && get(doc(hid, 'accounts', d.contaDebito)).data.fluxoDeCaixa == true;
     }
 
-    // Dois níveis: a mãe, se houver, é uma categoria sem mãe. O nível não muda
-    // depois de criado, e assim a mãe que tem filhas nunca vira filha.
-    function categoriaValida(hid) {
+    // Dois níveis: a mãe, se houver, é outra categoria, sem mãe. O get lê a mãe
+    // como estava antes da gravação, e por isso a própria categoria é negada à
+    // parte. A regra não consulta as filhas: a categoria que tem subcategorias e
+    // vira subcategoria quem recusa é o app e a página.
+    function categoriaValida(hid, categoriaId) {
       let d = request.resource.data;
       return d.keys().hasAll(['nome', 'arquivada'])
         && d.keys().hasOnly(['nome', 'mae', 'arquivada'])
         && cadastroValido(d)
-        && (!('mae' in d) || (idValido(d.mae) && !('mae' in get(doc(hid, 'categories', d.mae)).data)));
+        && (!('mae' in d) || (idValido(d.mae) && d.mae != categoriaId && !('mae' in get(doc(hid, 'categories', d.mae)).data)));
     }
 
     // Dia do fluxo de caixa, "AAAA-MM-DD", sem fuso horário. A regra confere o
@@ -387,9 +401,13 @@ service cloud.firestore {
 
       match /categories/{categoriaId} {
         allow read: if membro(hid);
-        allow create: if membro(hid) && categoriaValida(hid);
-        allow update: if membro(hid) && categoriaValida(hid)
-          && ('mae' in request.resource.data) == ('mae' in resource.data);
+        allow create, update: if membro(hid) && categoriaValida(hid, categoriaId);
+      }
+
+      // Nomes dos lugares: o membro lê, dá, troca e tira.
+      match /places/{lugarId} {
+        allow read, delete: if membro(hid);
+        allow create, update: if membro(hid) && lugarValido(lugarId);
       }
 
       // Lançamentos: o membro lê, cria, altera e apaga o manual. O importado

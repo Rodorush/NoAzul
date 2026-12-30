@@ -6,7 +6,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -43,17 +41,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -73,18 +66,23 @@ import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.relatorio.Bloco
 import br.com.rodorush.noazul.relatorio.Grupo
 import br.com.rodorush.noazul.relatorio.ItemDoRelatorio
 import br.com.rodorush.noazul.relatorio.Parte
 import br.com.rodorush.noazul.relatorio.Relatorio
 import br.com.rodorush.noazul.relatorio.Soma
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.ui.comum.FORMATO_DIA
 import br.com.rodorush.noazul.ui.comum.FORMATO_MES
 import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
 import br.com.rodorush.noazul.ui.comum.Mensagem
 import br.com.rodorush.noazul.ui.comum.Rotulo
 import br.com.rodorush.noazul.ui.comum.SeletorMes
+import br.com.rodorush.noazul.ui.comum.marcaDoPush
+import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.lancamentos.AvisoLancamentos
 import br.com.rodorush.noazul.ui.lancamentos.DialogoLancamento
 import br.com.rodorush.noazul.ui.lancamentos.MostrarAviso
@@ -98,7 +96,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import org.koin.compose.viewmodel.koinViewModel
 
-private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
+internal val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
 
 /**
  * Os três totais do mês. O [RESULTADO] não tem linhas por categoria.
@@ -128,6 +126,7 @@ fun RelatoriosRota(onVoltar: () -> Unit, viewModel: RelatoriosViewModel = koinVi
         onApagar = viewModel::apagar,
         onApagarCompra = viewModel::apagarCompra,
         onCadastrarCategoria = viewModel::cadastrarCategoria,
+        onDarNome = viewModel::darNome,
         onDesfazer = viewModel::desfazer,
         onTentarDeNovo = viewModel::tentarDeNovo,
         onAvisoVisto = viewModel::avisoVisto,
@@ -136,12 +135,14 @@ fun RelatoriosRota(onVoltar: () -> Unit, viewModel: RelatoriosViewModel = koinVi
 
 /**
  * Como um mês fecha, do saldo inicial ao final, e as receitas e as despesas dele por categoria, com a média dos meses
- * anteriores ao lado. Tocar num total mostra ele mês a mês, e numa categoria, também as subcategorias e o que cada
- * uma tem no mês. Tocar num lançamento ou numa compra abre o formulário, para pôr a categoria ali mesmo.
+ * anteriores ao lado. Tocar num valor do fechamento mostra o que o forma. Tocar num total mostra ele mês a mês, e numa
+ * categoria, também as subcategorias e o que cada uma tem no mês. Tocar num lançamento ou numa compra abre o formulário,
+ * para pôr a categoria ali mesmo.
  *
  * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
  * @param onSalvarCompra grava a compra e devolve o erro, ou `null`. O `true` mantém o estorno que está no servidor.
  * @param onCadastrarCategoria grava a categoria cadastrada pelo formulário e devolve o id dela, ou o erro.
+ * @param onDarNome grava o nome dado, no formulário, ao lugar do que veio do push.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -157,11 +158,13 @@ fun RelatoriosScreen(
     onApagar: (Lancamento) -> Unit,
     onApagarCompra: (Compra) -> Unit,
     onCadastrarCategoria: (Categoria) -> NovaCategoria,
+    onDarNome: (MudancaDeNome) -> Unit,
     onDesfazer: () -> Unit,
     onTentarDeNovo: () -> Unit,
     onAvisoVisto: () -> Unit,
 ) {
-    // O que está aberto no lugar da visão geral: um total inteiro ou, com o id, uma linha dele.
+    // O que está aberto no lugar da visão geral: um valor do quadro, um total inteiro ou, com o id, uma linha dele.
+    var doQuadro by rememberSaveable { mutableStateOf<ValorDoQuadro?>(null) }
     var total by rememberSaveable { mutableStateOf<Total?>(null) }
     var idDoGrupo by rememberSaveable { mutableStateOf<String?>(null) }
     // O id do lançamento ou da compra no formulário.
@@ -176,24 +179,28 @@ fun RelatoriosScreen(
         total = qual
         idDoGrupo = id
     }
+    val visaoGeral = total == null && doQuadro == null
     val voltar = {
-        if (total == null) {
+        if (visaoGeral) {
             onVoltar()
         } else {
             toque.mudou()
+            doQuadro = null
             total = null
             idDoGrupo = null
         }
     }
-    BackHandler(enabled = total != null, onBack = voltar)
+    BackHandler(enabled = !visaoGeral, onBack = voltar)
 
     Scaffold(
         topBar = {
+            val valor = doQuadro
             val aberto = total
             val id = idDoGrupo
             TopAppBar(
                 title = {
                     val titulo = when {
+                        valor != null -> "${stringResource(valor.linha.nome)} · ${stringResource(valor.coluna.nome)}"
                         aberto == null -> stringResource(R.string.relatorios_titulo)
                         id == null -> stringResource(aberto.nome)
                         else -> nomeDoGrupo(id, pronto?.cadastros?.categorias.orEmpty())
@@ -225,11 +232,23 @@ fun RelatoriosScreen(
                     // Cada mês abre no topo, e a volta de uma categoria, onde a lista estava.
                     val rolagem = rememberSaveable(r.mes, saver = LazyListState.Saver) { LazyListState() }
                     val aberto = total
-                    if (aberto == null) {
-                        SeletorMes(r.mes, onMesAnterior, onProximoMes)
-                        VisaoGeral(estado, hoje, rolagem, abrir)
-                    } else {
+                    val valor = doQuadro
+                    if (valor != null) {
+                        ListaDoValor(estado, valor, onAbrir = { editando = it })
+                    } else if (aberto != null) {
                         Detalhe(estado, hoje, aberto, idDoGrupo, onAbrir = { editando = it })
+                    } else {
+                        SeletorMes(r.mes, onMesAnterior, onProximoMes)
+                        VisaoGeral(
+                            estado,
+                            hoje,
+                            rolagem,
+                            onAbrirValor = {
+                                toque.mudou()
+                                doQuadro = it
+                            },
+                            onAbrir = abrir,
+                        )
                     }
                 }
             }
@@ -257,6 +276,7 @@ fun RelatoriosScreen(
                 onSalvarCompra = onSalvarCompra,
                 onApagarCompra = onApagarCompra,
                 sugestao = pronto.sugestao,
+                onDarNome = onDarNome,
             )
         }
     }
@@ -264,10 +284,16 @@ fun RelatoriosScreen(
 
 /** Como o mês fecha, os três totais e uma linha por categoria. */
 @Composable
-private fun VisaoGeral(pronto: EstadoRelatorios.Pronto, hoje: LocalDate, rolagem: LazyListState, onAbrir: (Total, String?) -> Unit) {
+private fun VisaoGeral(
+    pronto: EstadoRelatorios.Pronto,
+    hoje: LocalDate,
+    rolagem: LazyListState,
+    onAbrirValor: (ValorDoQuadro) -> Unit,
+    onAbrir: (Total, String?) -> Unit,
+) {
     val r = pronto.relatorio
     LazyColumn(Modifier.fillMaxSize(), rolagem, contentPadding = PaddingValues(bottom = 24.dp)) {
-        item { ComoFecha(pronto.fechamento) }
+        item { ComoFecha(pronto.fechamento, pronto.itens, onAbrirValor) }
         item { Titulo(stringResource(R.string.relatorios_no_mes)) }
         items(Total.entries) { qual -> LinhaDoTotal(qual, r.soma(qual), encerrado = r.mes < YearMonth.from(hoje)) { onAbrir(qual, null) } }
         item {
@@ -294,120 +320,6 @@ private fun VisaoGeral(pronto: EstadoRelatorios.Pronto, hoje: LocalDate, rolagem
         ) { onAbrir(Total.RECEITAS, it) }
     }
 }
-
-/** O caminho do saldo inicial ao final das contas do fluxo de caixa: o que aconteceu, com o confirmado e com tudo. */
-@Composable
-private fun ComoFecha(fechamento: FechamentoDoMes?) {
-    Titulo(stringResource(R.string.relatorios_como_fecha), stringResource(R.string.relatorios_pergunta_do_fechamento))
-    val notas = if (fechamento == null) {
-        listOf(R.string.relatorios_sem_saldo)
-    } else {
-        val lados = with(fechamento) { listOf(realizado, confirmado, projetado) }
-        Card(Modifier.padding(horizontal = 16.dp)) { QuadroDoFechamento(linhasDoFechamento(lados)) }
-        val ha = { valor: (Fechamento) -> Long -> lados.any { valor(it) != 0L } }
-        listOfNotNull(
-            R.string.relatorios_sobre_o_saldo,
-            R.string.relatorios_sobre_o_inicial.takeIf { lados.distinctBy { it.inicialCentavos }.size > 1 },
-            R.string.relatorios_sobre_o_calculado.takeIf { fechamento.calculado },
-            R.string.relatorios_sobre_o_sem_lancamento.takeIf { ha(Fechamento::semLancamentoCentavos) },
-            R.string.relatorios_sobre_o_fora_do_saldo.takeIf { ha(Fechamento::foraDoSaldoCentavos) },
-        )
-    }
-    for (nota in notas) {
-        Text(
-            stringResource(nota),
-            Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** As colunas do quadro, na ordem em que uma inclui a outra. */
-private val COLUNAS = listOf(R.string.relatorios_realizado, R.string.relatorios_confirmado, R.string.relatorios_projetado)
-
-/** Uma linha do quadro, com o valor de cada uma das [COLUNAS] e o sinal do que ela faz no saldo. */
-private data class LinhaDoFechamento(@StringRes val nome: Int, val valores: List<Long>, val ehSaldo: Boolean = false)
-
-/** O que pode não haver no mês, como a transferência, só entra quando há. */
-private fun linhasDoFechamento(lados: List<Fechamento>): List<LinhaDoFechamento> {
-    val linha = { nome: Int, valor: (Fechamento) -> Long -> LinhaDoFechamento(nome, lados.map(valor)) }
-    val opcionais = listOf(
-        linha(R.string.relatorios_transferencias, Fechamento::transferenciasCentavos),
-        linha(R.string.fluxo_primeira_conferencia, Fechamento::primeiraConferenciaCentavos),
-        linha(R.string.fluxo_sem_lancamento, Fechamento::semLancamentoCentavos),
-        linha(R.string.relatorios_fora_do_saldo, Fechamento::foraDoSaldoCentavos),
-    ).filter { linha -> linha.valores.any { it != 0L } }
-    return listOf(
-        linha(R.string.relatorios_saldo_inicial, Fechamento::inicialCentavos).copy(ehSaldo = true),
-        linha(R.string.relatorios_receitas, Fechamento::receitasCentavos),
-        linha(R.string.relatorios_despesas) { -it.despesasCentavos },
-    ) + opcionais + linha(R.string.relatorios_saldo_final, Fechamento::finalCentavos).copy(ehSaldo = true)
-}
-
-/**
- * O nome de cada linha em cima e os três valores embaixo. A letra diminui para eles caberem lado a lado e, se nem assim
- * couberem, cada valor fica na sua linha, com o nome da coluna.
- */
-@Composable
-private fun QuadroDoFechamento(linhas: List<LinhaDoFechamento>) {
-    val colunas = COLUNAS.map { stringResource(it) }
-    val normal = MaterialTheme.typography.bodyMedium
-    val menor = MaterialTheme.typography.bodySmall
-    val medidor = rememberTextMeasurer(cacheSize = 0)
-    BoxWithConstraints(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-        val largura = with(LocalDensity.current) { (maxWidth - ENTRE_AS_COLUNAS * 2).roundToPx() } / COLUNAS.size
-        // O negrito do saldo final é o mais largo.
-        val estilo = remember(linhas, largura, medidor, normal, menor) {
-            val textos = colunas + linhas.flatMap { it.valores.map(Dinheiro::formatar) }.distinct()
-            listOf(normal, menor).firstOrNull { estilo ->
-                textos.all { medidor.measure(it, estilo.copy(fontWeight = FontWeight.Bold), softWrap = false).size.width <= largura }
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (estilo != null) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ENTRE_AS_COLUNAS)) {
-                    for (coluna in colunas) Text(coluna, Modifier.weight(1f), style = estilo, textAlign = TextAlign.End)
-                }
-            }
-            linhas.forEachIndexed { i, linha ->
-                val ehFinal = i == linhas.lastIndex
-                val peso = FontWeight.Bold.takeIf { ehFinal }
-                if (ehFinal) HorizontalDivider()
-                val nome = stringResource(linha.nome)
-                // O leitor de tela lê a linha de uma vez, com o nome da coluna antes de cada valor.
-                val leitura = colunas.zip(linha.valores) { coluna, centavos -> "$coluna ${Dinheiro.formatar(centavos)}" }
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clearAndSetSemantics { contentDescription = (listOf(nome) + leitura).joinToString() },
-                ) {
-                    Text(nome, style = normal, fontWeight = peso)
-                    val valor: @Composable (Int, Modifier) -> Unit = { coluna, modifier ->
-                        val centavos = linha.valores[coluna]
-                        // Só o realizado, a primeira coluna, é saldo real: as outras têm previsto dentro.
-                        val cor = if (linha.ehSaldo) corDoSaldo(centavos, projecao = coluna > 0) else corDoValor(centavos)
-                        Text(Dinheiro.formatar(centavos), modifier, cor, style = estilo ?: normal, fontWeight = peso, textAlign = TextAlign.End)
-                    }
-                    if (estilo != null) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(ENTRE_AS_COLUNAS)) {
-                            for (coluna in colunas.indices) valor(coluna, Modifier.weight(1f))
-                        }
-                    } else {
-                        colunas.forEachIndexed { coluna, titulo ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(ENTRE_AS_COLUNAS)) {
-                                Text(titulo, style = normal, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                valor(coluna, Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private val ENTRE_AS_COLUNAS = 8.dp
 
 /**
  * Um total do mês: o confirmado em destaque e, quando algo ainda pode mudar, o projetado embaixo.
@@ -525,20 +437,33 @@ private fun LazyListScope.daParte(parte: Parte, sozinha: Boolean, cadastros: Cad
             )
         }
     }
-    items(parte.itens) { item ->
-        // A fatura e a estimativa dela se abrem no fluxo de caixa.
-        val id = when (item) {
-            is ItemDoRelatorio.DoLancamento -> item.lancamento.id
-            is ItemDoRelatorio.DaCompra -> item.item.compra.id
-            is ItemDoRelatorio.DaFatura, is ItemDoRelatorio.DaEstimativa -> null
-        }
-        ListItem(
-            headlineContent = { Text(nomeDoItem(item)) },
-            supportingContent = { Text(detalheDoItem(item, cadastros)) },
-            trailingContent = { Text(Dinheiro.formatar(item.valorCentavos), style = MaterialTheme.typography.bodyLarge) },
-            modifier = if (id == null) Modifier else Modifier.clickable { onAbrir(id) },
-        )
+    items(parte.itens) { Item(it, it.valorCentavos, cadastros, onAbrir) }
+}
+
+/**
+ * Um item com o [centavos] dele. Tocar nele chama o [onAbrir] com o id do lançamento ou da compra.
+ *
+ * @param noQuadro se ele está na lista de um valor do quadro "Como o mês fecha" ([detalheDoItem]).
+ */
+@Composable
+internal fun Item(item: ItemDoRelatorio, centavos: Long, cadastros: Cadastros, onAbrir: (String) -> Unit, noQuadro: Boolean = false) {
+    // A fatura e a estimativa dela se abrem no fluxo de caixa.
+    val id = when (item) {
+        is ItemDoRelatorio.DoLancamento -> item.lancamento.id.takeIf { item.lancamento.natureza != Natureza.FATURA }
+        is ItemDoRelatorio.DaCompra -> item.item.compra.id
+        is ItemDoRelatorio.DaFatura, is ItemDoRelatorio.DaEstimativa -> null
     }
+    LinhaDoItem(nomeDoItem(item, cadastros.nomes), detalheDoItem(item, cadastros, noQuadro), centavos, id?.let { { onAbrir(it) } })
+}
+
+@Composable
+internal fun LinhaDoItem(nome: String, detalhe: String, centavos: Long, onAbrir: (() -> Unit)?) {
+    ListItem(
+        headlineContent = { Text(nome) },
+        supportingContent = { Text(detalhe) },
+        trailingContent = { Text(Dinheiro.formatar(centavos), style = MaterialTheme.typography.bodyLarge) },
+        modifier = if (onAbrir == null) Modifier else Modifier.clickable(onClick = onAbrir),
+    )
 }
 
 /**
@@ -577,7 +502,7 @@ private fun MesAMes(r: Relatorio, soma: Soma, saldoDesde: YearMonth?) {
 }
 
 @Composable
-private fun Titulo(texto: String, pergunta: String? = null) {
+internal fun Titulo(texto: String, pergunta: String? = null) {
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
         Text(texto, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         if (pergunta != null) Rotulo(pergunta)
@@ -585,7 +510,7 @@ private fun Titulo(texto: String, pergunta: String? = null) {
 }
 
 @Composable
-private fun NomeEValor(nome: String, centavos: Long, peso: FontWeight? = null, cor: Color = Color.Unspecified) {
+internal fun NomeEValor(nome: String, centavos: Long, peso: FontWeight? = null, cor: Color = Color.Unspecified) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(nome, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = peso)
         Text(Dinheiro.formatar(centavos), style = MaterialTheme.typography.bodyLarge, fontWeight = peso, color = cor)
@@ -631,23 +556,35 @@ private fun nomeDoGrupo(id: String, categorias: List<Categoria>): String = when 
 }
 
 @Composable
-private fun nomeDoItem(item: ItemDoRelatorio): String = when (item) {
-    is ItemDoRelatorio.DoLancamento -> item.lancamento.descricao
+private fun nomeDoItem(item: ItemDoRelatorio, nomes: NomesDosLugares): String = when (item) {
+    is ItemDoRelatorio.DoLancamento -> nomes.dado(item.lancamento) ?: item.lancamento.descricao
     is ItemDoRelatorio.DaFatura -> item.fatura.descricao
     is ItemDoRelatorio.DaEstimativa -> item.fatura.lancamento.descricao
-    is ItemDoRelatorio.DaCompra -> nomeDoItemDaFatura(item.item)
+    is ItemDoRelatorio.DaCompra -> nomeDoItemDaFatura(item.item, nomes)
 }
 
-/** O dia, o que falta acontecer, de onde veio e a conta ou a fatura. */
+/**
+ * O dia, o que falta acontecer, de onde veio e a conta ou a fatura.
+ *
+ * @param noQuadro se ele está na lista de um valor do quadro "Como o mês fecha". Ela mistura as categorias, e por isso
+ * diz a do item. A fatura da compra já está em cima dela.
+ */
 @Composable
-private fun detalheDoItem(item: ItemDoRelatorio, cadastros: Cadastros): String {
+private fun detalheDoItem(item: ItemDoRelatorio, cadastros: Cadastros, noQuadro: Boolean): String {
     val origem = when (item) {
         is ItemDoRelatorio.DoLancamento -> item.lancamento.origem
         is ItemDoRelatorio.DaFatura -> item.fatura.origem
         is ItemDoRelatorio.DaCompra -> item.item.compra.origem
         is ItemDoRelatorio.DaEstimativa -> null
     }
+    // O texto do banco, quando a linha mostra o nome que o casal deu ao lugar.
+    val doBanco = when (item) {
+        is ItemDoRelatorio.DoLancamento -> item.lancamento.descricao.takeIf { cadastros.nomes.dado(item.lancamento) != null }
+        is ItemDoRelatorio.DaCompra -> item.item.compra.descricao.takeIf { cadastros.nomes.dado(item.item.compra) != null }
+        is ItemDoRelatorio.DaFatura, is ItemDoRelatorio.DaEstimativa -> null
+    }
     val desconhecido = stringResource(R.string.lancamentos_desconhecido)
+    val categorias = if (noQuadro) nomesDasCategorias(cadastros.categorias) else emptyMap()
     val certeza = stringResource(if (item.podeMudar) R.string.fluxo_pode_mudar else R.string.fluxo_confirmado)
     return listOfNotNull(
         item.data.format(FORMATO_DATA),
@@ -659,14 +596,19 @@ private fun detalheDoItem(item: ItemDoRelatorio, cadastros: Cadastros): String {
         },
         certeza.takeIf { if (item is ItemDoRelatorio.DaCompra) item.podeMudar else item.previsto },
         stringResource(R.string.lancamentos_planilha).takeIf { origem == Origem.IMPORT },
-        stringResource(R.string.lancamentos_do_push).takeIf { origem == Origem.CAPTURA },
+        marcaDoPush(doBanco).takeIf { origem == Origem.CAPTURA },
         when (item) {
             is ItemDoRelatorio.DoLancamento -> listOfNotNull(
                 stringResource(R.string.lancamentos_recorrente).takeIf { item.lancamento.recorrencia != null },
-                item.lancamento.conta?.let { nomesDasContas(cadastros.contas)[it] ?: desconhecido },
+                categorias[item.lancamento.categoria],
+                contaOuDePara(item.lancamento, cadastros),
             ).joinToString(" · ").ifEmpty { null }
             is ItemDoRelatorio.DaCompra ->
-                stringResource(R.string.relatorios_da_fatura, item.fatura.cartao.nome, item.fatura.noFluxo.data.format(FORMATO_DIA))
+                if (noQuadro) {
+                    categorias[item.item.compra.categoria]
+                } else {
+                    stringResource(R.string.relatorios_da_fatura, item.fatura.cartao.nome, item.fatura.noFluxo.data.format(FORMATO_DIA))
+                }
             is ItemDoRelatorio.DaEstimativa -> item.fatura.projecao?.let {
                 pluralStringResource(R.plurals.relatorios_por_dia, it.dias, Dinheiro.formatar(-it.porDiaCentavos), it.dias)
             }
@@ -681,6 +623,18 @@ private fun detalheDoItem(item: ItemDoRelatorio, cadastros: Cadastros): String {
             }
         },
     ).joinToString(" · ")
+}
+
+/** A conta do lançamento ou, na transferência, de onde e para onde o dinheiro vai. `null` se ele não tem conta. */
+@Composable
+private fun contaOuDePara(l: Lancamento, cadastros: Cadastros): String? {
+    val contas = nomesDasContas(cadastros.contas)
+    val desconhecido = stringResource(R.string.lancamentos_desconhecido)
+    if (l.natureza != Natureza.TRANSFERENCIA) return l.conta?.let { contas[it] ?: desconhecido }
+    val semConta = stringResource(R.string.lancamentos_sem_conta)
+    val nome = { id: String? -> if (id == null) semConta else contas[id] ?: desconhecido }
+    val (de, para) = Transferencia.deEPara(l)
+    return stringResource(R.string.lancamentos_de_para, nome(de), nome(para))
 }
 
 /** "projetado R$ 90,00", com o que ainda pode mudar, ou `null` quando ele é o próprio valor confirmado. */
@@ -733,7 +687,7 @@ private fun RelatoriosScreenPreview() {
                     calculado = false,
                 ),
                 Cadastros(categorias = categorias),
-                lancamentos,
+                lancamentos = lancamentos,
             ),
             aviso = null,
             hoje = dia,
@@ -745,6 +699,7 @@ private fun RelatoriosScreenPreview() {
             onApagar = {},
             onApagarCompra = {},
             onCadastrarCategoria = { NovaCategoria.Gravada("nova") },
+            onDarNome = {},
             onDesfazer = {},
             onTentarDeNovo = {},
             onAvisoVisto = {},

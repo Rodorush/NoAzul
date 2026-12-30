@@ -35,19 +35,33 @@ export type Fechamento = {
  * @property projetado também com o que ainda pode mudar, como a conta de luz e a fatura aberta.
  * @property calculado se o saldo inicial é calculado, por não haver conferência antes do mês.
  */
-export type FechamentoDoMes = { realizado: Fechamento; confirmado: Fechamento; projetado: Fechamento; calculado: boolean };
+export type FechamentoDoMes = Record<ColunaDoFechamento, Fechamento> & { calculado: boolean };
+
+/** As colunas do quadro, na ordem em que uma inclui a outra. */
+export const COLUNAS = ['realizado', 'confirmado', 'projetado'] as const;
+
+export type ColunaDoFechamento = (typeof COLUNAS)[number];
 
 /** Como o [mes] fecha, ou `null` sem nenhuma conferência até o fim dele. */
-export function fechamentoDoMes({ faturas, movimento }: Pick<CasaNoDia, 'faturas' | 'movimento'>, mes: Mes): FechamentoDoMes | null {
-  const porId = new Map(faturas.map((f) => [f.id, f]));
-  const soCom = (conta: (l: Lancamento) => boolean) =>
-    fechar(fluxoDoMes({ ...movimento, lancamentos: movimento.lancamentos.filter(conta) }, mes));
-  const fluxo = fluxoDoMes(movimento, mes);
-  const realizado = soCom((l) => l.status === 'realizado');
-  const confirmado = soCom((l) => !podeMudar(l, porId.get(l.id)));
-  const projetado = fechar(fluxo);
+export function fechamentoDoMes(noDia: Pick<CasaNoDia, 'faturas' | 'movimento'>, mes: Mes): FechamentoDoMes | null {
+  const fluxos = fluxosDoFechamento(noDia, mes);
+  const [realizado, confirmado, projetado] = [fechar(fluxos.realizado), fechar(fluxos.confirmado), fechar(fluxos.projetado)];
   if (realizado === null || confirmado === null || projetado === null) return null;
-  return { realizado, confirmado, projetado, calculado: fluxo.calculado };
+  return { realizado, confirmado, projetado, calculado: fluxos.projetado.calculado };
+}
+
+/** O fluxo de caixa do [mes] em cada coluna do quadro, só com os lançamentos que contam nela. */
+export function fluxosDoFechamento(
+  { faturas, movimento }: Pick<CasaNoDia, 'faturas' | 'movimento'>,
+  mes: Mes,
+): Record<ColunaDoFechamento, FluxoDoMes> {
+  const porId = new Map(faturas.map((f) => [f.id, f]));
+  const soCom = (conta: (l: Lancamento) => boolean) => fluxoDoMes({ ...movimento, lancamentos: movimento.lancamentos.filter(conta) }, mes);
+  return {
+    realizado: soCom((l) => l.status === 'realizado'),
+    confirmado: soCom((l) => !podeMudar(l, porId.get(l.id))),
+    projetado: fluxoDoMes(movimento, mes),
+  };
 }
 
 function fechar({ saldoAnterior, saldoFinal, linhas }: FluxoDoMes): Fechamento | null {

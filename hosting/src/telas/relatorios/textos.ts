@@ -1,9 +1,11 @@
 import { type Dia, mesDe } from '../../regras/dias.ts';
-import type { Fechamento, FechamentoDoMes } from '../../regras/fechamentoDoMes.ts';
+import { COLUNAS, type ColunaDoFechamento, type Fechamento, type FechamentoDoMes } from '../../regras/fechamentoDoMes.ts';
+import type { Fatura } from '../../regras/faturas.ts';
+import type { ItemDoFechamento, LinhaDoFechamento } from '../../regras/itensDoFechamento.ts';
 import type { Categoria } from '../../regras/modelos.ts';
 import type { Grupo, ItemDoRelatorio, Relatorio, Soma } from '../../regras/relatorio.ts';
-import type { Nomes } from '../comum/opcoes.ts';
-import { textoDoItem } from '../fluxo/textos.ts';
+import { marcaDoPush, type Nomes } from '../comum/opcoes.ts';
+import { TEXTO_DA_CONFERENCIA, textoDaConta, textoDoItem } from '../fluxo/textos.ts';
 import { diaEMes, diaMesEAno, mesPorExtenso, reais } from '../formatos.ts';
 
 /* Os textos dos relatórios. */
@@ -38,30 +40,70 @@ const SOBRE_O_SEM_LANCAMENTO =
 const SOBRE_O_FORA_DO_SALDO =
   'Fora do saldo é o que se lançou sem conta, ou numa conta antes da primeira conferência dela. Depois de conferir todas as contas, o que se lança assim já entra no saldo.';
 
-/** As colunas do quadro, na ordem em que uma inclui a outra. */
-export const COLUNAS = ['Realizado', 'Confirmado', 'Projetado'];
+export const NOME_DA_COLUNA: Record<ColunaDoFechamento, string> = {
+  realizado: 'Realizado',
+  confirmado: 'Confirmado',
+  projetado: 'Projetado',
+};
 
-const lados = ({ realizado, confirmado, projetado }: FechamentoDoMes) => [realizado, confirmado, projetado];
+export const NOME_DA_LINHA: Record<LinhaDoFechamento, string> = {
+  receitas: TITULO.receitas,
+  despesas: TITULO.despesas,
+  transferencias: 'Transferências',
+  primeiraConferencia: TEXTO_DA_CONFERENCIA.primeiraConferencia.nome,
+  semLancamento: TEXTO_DA_CONFERENCIA.semLancamento.nome,
+  foraDoSaldo: 'Fora do saldo',
+};
 
-/** Uma linha do quadro que vai do saldo inicial ao final, com o valor de cada coluna e o sinal do que ela faz no saldo. */
-export type LinhaDoFechamento = { nome: string; valores: number[] };
+const lados = (fechamento: FechamentoDoMes) => COLUNAS.map((coluna) => fechamento[coluna]);
+
+/**
+ * Uma linha do quadro que vai do saldo inicial ao final, com o valor de cada coluna e o sinal do que ela faz no saldo.
+ *
+ * @property linha a que se abre na lista de cada valor, ou `null` no saldo inicial e no final.
+ */
+export type LinhaDoQuadro = { linha: LinhaDoFechamento | null; nome: string; valores: number[] };
 
 /** O caminho do saldo inicial ao final. O que pode não haver no mês, como a transferência, só entra quando há. */
-export function linhasDoFechamento(fechamento: FechamentoDoMes): LinhaDoFechamento[] {
-  const linha = (nome: string, valor: (f: Fechamento) => number) => ({ nome, valores: lados(fechamento).map(valor) });
+export function linhasDoFechamento(fechamento: FechamentoDoMes): LinhaDoQuadro[] {
+  const saldo = (nome: string, valor: (f: Fechamento) => number) => ({ linha: null, nome, valores: lados(fechamento).map(valor) });
+  const linha = (qual: LinhaDoFechamento, valor: (f: Fechamento) => number) => ({ ...saldo(NOME_DA_LINHA[qual], valor), linha: qual });
   const opcionais = [
-    linha('Transferências', (f) => f.transferenciasCentavos),
-    linha('Primeira conferência', (f) => f.primeiraConferenciaCentavos),
-    linha('Sem lançamento', (f) => f.semLancamentoCentavos),
-    linha('Fora do saldo', (f) => f.foraDoSaldoCentavos),
+    linha('transferencias', (f) => f.transferenciasCentavos),
+    linha('primeiraConferencia', (f) => f.primeiraConferenciaCentavos),
+    linha('semLancamento', (f) => f.semLancamentoCentavos),
+    linha('foraDoSaldo', (f) => f.foraDoSaldoCentavos),
   ];
   return [
-    linha('Saldo inicial', (f) => f.inicialCentavos),
-    linha(TITULO.receitas, (f) => f.receitasCentavos),
-    linha(TITULO.despesas, (f) => 0 - f.despesasCentavos),
+    saldo('Saldo inicial', (f) => f.inicialCentavos),
+    linha('receitas', (f) => f.receitasCentavos),
+    linha('despesas', (f) => 0 - f.despesasCentavos),
     ...opcionais.filter(({ valores }) => valores.some((valor) => valor !== 0)),
-    linha('Saldo final', (f) => f.finalCentavos),
+    saldo('Saldo final', (f) => f.finalCentavos),
   ];
+}
+
+const SOBRE_A_COLUNA: Record<ColunaDoFechamento, string> = {
+  realizado: 'O que já aconteceu.',
+  confirmado: 'O que já aconteceu e o previsto de valor confirmado.',
+  projetado: 'O confirmado e o que ainda pode mudar.',
+};
+
+/** O que explica a lista de um valor do quadro. */
+export function notaDaLista(linha: LinhaDoFechamento, coluna: ColunaDoFechamento): string {
+  switch (linha) {
+    case 'receitas':
+    case 'despesas':
+      return SOBRE_A_COLUNA[coluna];
+    case 'transferencias':
+      return `${SOBRE_A_COLUNA[coluna]} A transferência entre duas contas do fluxo de caixa não muda o total e não entra aqui.`;
+    case 'primeiraConferencia':
+      return 'O que uma conta já tinha antes da primeira conferência dela, fora os lançamentos.';
+    case 'semLancamento':
+      return SOBRE_O_SEM_LANCAMENTO;
+    case 'foraDoSaldo':
+      return `${SOBRE_O_FORA_DO_SALDO} O sinal vem trocado, porque aqui se desconta o que já conta nas outras linhas.`;
+  }
 }
 
 /**
@@ -140,7 +182,25 @@ export function textoProjetado({ valorCentavos, podeMudarCentavos }: Soma): stri
  */
 export type ItemNaTela = { chave: string; id: string | null; nome: string; detalhe: string; valorCentavos: number };
 
-export function itemNaTela(item: ItemDoRelatorio, nomes: Nomes): ItemNaTela {
+/** Um item da lista de um valor do quadro, com o sinal do que ele faz no saldo. O que a conferência achou não se abre. */
+export function itemDoFechamentoNaTela({ data, valorCentavos, item }: ItemDoFechamento, linha: LinhaDoFechamento, nomes: Nomes): ItemNaTela {
+  if (item !== null) return { ...itemNaTela(item, nomes, true), valorCentavos };
+  const detalhe = linha === 'primeiraConferencia' || linha === 'semLancamento' ? TEXTO_DA_CONFERENCIA[linha].detalhe : '';
+  return { chave: data, id: null, nome: `Conferência de ${diaMesEAno(data)}`, detalhe, valorCentavos };
+}
+
+/** De que dia é a [fatura] na lista de um valor do quadro, e se o valor dela ainda pode mudar. */
+export function detalheDaFatura({ noFluxo }: Fatura, itens: readonly ItemDoFechamento[]): string {
+  const dia = diaMesEAno(noFluxo.data);
+  if (noFluxo.status === 'realizado') return `paga em ${dia}`;
+  return `prevista para ${dia} · ${itens.some(({ item }) => item?.podeMudar) ? 'pode mudar' : 'confirmado'}`;
+}
+
+/**
+ * @param noQuadro se o item vai na lista de um valor do quadro "Como o mês fecha". Ela mistura as categorias, e por isso
+ * diz a do item. A fatura da compra já está em cima dela.
+ */
+export function itemNaTela(item: ItemDoRelatorio, nomes: Nomes, noQuadro = false): ItemNaTela {
   const { data, valorCentavos, previsto } = item;
   const certeza = previsto && (item.podeMudar ? 'pode mudar' : 'confirmado');
   const juntas = (...partes: (string | false | null)[]) => partes.filter((parte) => parte).join(' · ');
@@ -171,8 +231,8 @@ export function itemNaTela(item: ItemDoRelatorio, nomes: Nomes): ItemNaTela {
       detalhe: juntas(
         dia,
         item.podeMudar && 'pode mudar',
-        compra.origem === 'captura' && 'push',
-        `fatura ${item.fatura.cartao.nome} de ${diaEMes(item.fatura.noFluxo.data)}`,
+        marcaDoPush(compra, nomes),
+        noQuadro ? nomes.categoria(compra.categoria) : `fatura ${item.fatura.cartao.nome} de ${diaEMes(item.fatura.noFluxo.data)}`,
       ),
       valorCentavos,
     };
@@ -186,16 +246,18 @@ export function itemNaTela(item: ItemDoRelatorio, nomes: Nomes): ItemNaTela {
   const { lancamento: l } = item;
   return {
     chave: l.id,
-    id: l.id,
-    nome: l.descricao,
+    // A fatura se abre no fluxo de caixa.
+    id: l.natureza === 'fatura' ? null : l.id,
+    nome: nomes.lugar(l) ?? l.descricao,
     detalhe: juntas(
       dia,
       previsto && 'previsto',
       certeza,
       l.origem === 'import' && 'planilha',
-      l.origem === 'captura' && 'push',
+      marcaDoPush(l, nomes),
       l.recorrencia !== null && 'recorrente',
-      l.conta !== null && nomes.conta(l.conta),
+      noQuadro && nomes.categoria(l.categoria),
+      textoDaConta(l, nomes),
     ),
     valorCentavos,
   };

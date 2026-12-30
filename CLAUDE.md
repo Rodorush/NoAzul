@@ -17,6 +17,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - O limite usado do cartão é o valor de toda fatura dele ainda não paga, com as parcelas dos meses seguintes. A estimativa não entra, e o crédito de estorno que passa das compras da fatura aberta abate as outras até ela fechar.
 3. **Nada é obrigatório na entrada.** A categoria vem sugerida, e "sem categoria" é válido. Só vai para a caixa de entrada o aviso que o parser não reconheceu, o que não achou a conta ou o cartão, o estorno sem a compra, o Pix entre contas da casa sem uma conta certa do outro lado, o saque sem a conta Dinheiro, o que falhou na leitura por mais de 1 hora e o da Carteira do Google sem o aviso do banco da mesma operação.
    - O autocompletar do lançamento à mão preenche só o que a linha tocada mostra, e nunca o valor.
+   - O casal dá nome ao lugar que veio do push, e o nome vale para tudo dele, na tela, na sugestão e no autocompletar. O texto do banco nunca muda: o estorno acha a compra por ele, e a tela o mostra no detalhe.
 4. **O previsto nasce sozinho**, das recorrências. Valor variável sai da média ou da mediana do histórico.
    - A recorrência cai num dia fixo do mês ou no N-ésimo dia útil, como o salário do quinto dia útil. Dia útil é de segunda a sexta, fora o calendário bancário da ANBIMA: os feriados nacionais, a segunda e a terça de Carnaval, a Sexta-feira Santa e Corpus Christi. Feriado municipal não entra.
    - O previsto nasce até o fim do mês seguinte, só com data de hoje em diante.
@@ -44,11 +45,13 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - O cheque especial é crédito, e não dinheiro da casa: ele não entra no saldo, na projeção nem no patrimônio, e o aviso continua a partir do zero.
 7. **Categorias têm dois níveis: categoria e subcategoria**, as duas cadastradas pelo usuário. Exemplo: Transporte → Uber, Combustível, Pedágios.
    - O lançamento aponta para uma subcategoria ou só para a categoria.
+   - A categoria muda de nível quando o casal quiser, e o que aponta para ela vai junto. A que tem subcategorias, mesmo arquivadas, não entra em outra: quem recusa é o app e a página, porque a regra do Firestore não consulta as filhas.
    - Relatórios, médias e orçamento por categoria somam as subcategorias dela.
    - A sugestão automática propõe o nível mais fundo que o histórico sustenta.
 8. **O relatório do mês soma as receitas e as despesas por categoria, com o previsto junto**, e cada coisa conta uma vez. O quadro que vai do saldo inicial ao final tem três colunas, o realizado, o confirmado e o projetado, e cada uma fecha sozinha.
    - Realizado é o que aconteceu. Confirmado é o realizado mais o previsto de valor confirmado. Projetado é o confirmado mais o que ainda pode mudar. Nos totais de receitas, despesas e resultado, o destaque é o confirmado, com o projetado embaixo. As categorias, a média e o mês a mês são do projetado.
    - O resultado do mês é igual às entradas menos as saídas do fluxo de caixa, sem as transferências. Todo caso de `casos/relatorio.json` confere isso nos dois lados.
+   - Cada valor do quadro se abre na lista do que o forma, e a soma da lista é o valor. Todo caso com o fechamento confere isso nos dois lados. O saldo inicial e o final não são lista e não se abrem.
    - A compra no cartão conta na categoria dela, no mês em que a fatura é paga, e a parcelada, uma parcela em cada fatura. O crédito do estorno abate na fatura em que cai, e a compra riscada não conta.
    - Da fatura com o valor do banco, entra também a diferença para as compras. Da que ainda recebe compras, entra a estimativa, numa linha própria, porque não tem categoria.
    - A transferência não conta nas receitas, nas despesas nem no resultado, e o "Sem lançamento" também não. Os dois têm linha própria no quadro, que sempre fecha.

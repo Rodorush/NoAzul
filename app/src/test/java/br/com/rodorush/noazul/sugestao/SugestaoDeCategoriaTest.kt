@@ -37,7 +37,7 @@ class SugestaoDeCategoriaTest {
 
     /** O que o app sugere na "Loja" depois destes usos dela, do mais antigo para o mais recente. */
     private fun depoisDe(vararg usos: String, com: List<Categoria> = categorias): String? =
-        SugestaoDeCategoria.de(usos.mapIndexed { i, c -> gasto("Loja", c, i.toLong()) }, emptyList(), com).paraCompra("Loja")
+        SugestaoDeCategoria.de(usos.mapIndexed { i, c -> gasto("Loja", c, i.toLong()) }, emptyList(), com, NomesDosLugares()).paraCompra("Loja")
 
     @Test
     fun `o lugar nao depende de acento, maiuscula nem espaco`() {
@@ -125,6 +125,7 @@ class SugestaoDeCategoriaTest {
             listOf(gasto("Padaria", "lazer")),
             listOf(compra("DL *Caronas", "taxi")),
             categorias,
+            NomesDosLugares(),
         )
         assertEquals("lazer", sugestao.para(compra("PADARIA", null)))
         assertEquals("taxi", sugestao.para(gasto("Caronas", null)))
@@ -135,7 +136,7 @@ class SugestaoDeCategoriaTest {
     @Test
     fun `o que entra e o que sai aprendem separados`() {
         val receita = gasto("Fulano", "lazer").copy(id = "r", valorCentavos = 1_000, natureza = Natureza.RECEITA)
-        val sugestao = SugestaoDeCategoria.de(listOf(receita), emptyList(), categorias)
+        val sugestao = SugestaoDeCategoria.de(listOf(receita), emptyList(), categorias, NomesDosLugares())
 
         assertEquals("lazer", sugestao.para(receita.copy(id = "r2", categoria = null)))
         assertNull(sugestao.para(gasto("Fulano", null)))
@@ -144,7 +145,7 @@ class SugestaoDeCategoriaTest {
 
     @Test
     fun `o que ja tem categoria nao recebe outra`() {
-        val sugestao = SugestaoDeCategoria.de(listOf(gasto("Loja", "taxi")), emptyList(), categorias)
+        val sugestao = SugestaoDeCategoria.de(listOf(gasto("Loja", "taxi")), emptyList(), categorias, NomesDosLugares())
         assertNull(sugestao.para(gasto("Loja", "lazer")))
         assertNull(sugestao.para(compra("Loja", "lazer")))
     }
@@ -153,16 +154,16 @@ class SugestaoDeCategoriaTest {
     fun `a transferencia e a fatura nem ensinam nem recebem`() {
         val transferencia = gasto("Loja", "lazer", 9).copy(natureza = Natureza.TRANSFERENCIA, conta = "a", contraConta = "b")
         val fatura = gasto("Loja", "lazer", 8).copy(natureza = Natureza.FATURA)
-        assertNull(SugestaoDeCategoria.de(listOf(transferencia, fatura), emptyList(), categorias).paraCompra("Loja"))
+        assertNull(SugestaoDeCategoria.de(listOf(transferencia, fatura), emptyList(), categorias, NomesDosLugares()).paraCompra("Loja"))
 
-        val sugestao = SugestaoDeCategoria.de(listOf(gasto("Loja", "taxi")), emptyList(), categorias)
+        val sugestao = SugestaoDeCategoria.de(listOf(gasto("Loja", "taxi")), emptyList(), categorias, NomesDosLugares())
         assertNull(sugestao.para(transferencia.copy(categoria = null)))
         assertNull(sugestao.para(fatura.copy(categoria = null)))
     }
 
     @Test
     fun `o previsto da recorrencia nao recebe, e o realizado e o previsto a mao recebem`() {
-        val sugestao = SugestaoDeCategoria.de(listOf(gasto("Loja", "taxi")), emptyList(), categorias)
+        val sugestao = SugestaoDeCategoria.de(listOf(gasto("Loja", "taxi")), emptyList(), categorias, NomesDosLugares())
         val previsto = gasto("Loja", null).copy(status = StatusLancamento.PREVISTO, origem = Origem.MANUAL)
 
         assertNull(sugestao.para(previsto.copy(recorrencia = "r1")))
@@ -173,7 +174,7 @@ class SugestaoDeCategoriaTest {
     @Test
     fun `no mesmo dia, a ordem da leitura nao muda a sugestao`() {
         val usos = listOf("taxi", "taxi", "taxi", "taxi", "taxi", "lazer").mapIndexed { i, c -> gasto("Loja", c).copy(id = "l$i") }
-        val sugestoes = listOf(usos, usos.reversed()).map { SugestaoDeCategoria.de(it, emptyList(), categorias).paraCompra("Loja") }
+        val sugestoes = listOf(usos, usos.reversed()).map { SugestaoDeCategoria.de(it, emptyList(), categorias, NomesDosLugares()).paraCompra("Loja") }
         assertEquals(listOf("taxi", "taxi"), sugestoes)
     }
 }

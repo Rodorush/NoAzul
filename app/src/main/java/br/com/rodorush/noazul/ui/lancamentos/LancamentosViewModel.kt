@@ -36,6 +36,8 @@ import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.GeracaoDoPrevisto
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
 import br.com.rodorush.noazul.sugestao.LugaresConhecidos
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import java.time.LocalDate
 import java.time.YearMonth
@@ -252,6 +254,12 @@ class LancamentosViewModel(
         return edicao.salvarCompra(pronto.hid, compra, pronto.cadastros, pronto.compras, manterEstorno)
     }
 
+    /** Dá, troca ou tira o nome do lugar de um lançamento ou de uma compra do push. A recusa do servidor chega em [aviso]. */
+    fun darNome(mudanca: MudancaDeNome) {
+        val pronto = estado.value as? EstadoLancamentos.Pronto ?: return
+        cadastros.darNome(pronto.hid, mudanca) { edicao.avisar(AvisoLancamentos.FalhaAoSalvar) }
+    }
+
     /**
      * Cadastra a [categoria] que falta no formulário do lançamento, sem sair dele. A recusa do servidor chega depois,
      * em [aviso].
@@ -386,17 +394,18 @@ class LancamentosViewModel(
         val categoriasDaCasa = cadastros.categorias(hid)
         // O repositório registra a falha. Sem os lançamentos, a sugestão aprende só com as compras.
         val historico = repositorio.comCategoria(hid).catch { emit(emptyList()) }
-        val semLugares = combine(cadastros.cartoes(hid), compras.todas(hid), repositorio.faturas(hid), historico, categoriasDaCasa) {
-                cartoes, lista, gravadas, comCategoria, categorias ->
+        val comNomes = combine(categoriasDaCasa, cadastros.nomesDosLugares(hid), ::Pair)
+        val semLugares = combine(cadastros.cartoes(hid), compras.todas(hid), repositorio.faturas(hid), historico, comNomes) {
+                cartoes, lista, gravadas, comCategoria, (categorias, nomes) ->
             val faturas = ProjecaoDaFatura.projetar(Faturas.de(lista, cartoes, gravadas), lista, cartoes, hoje())
-            DoCartao(cartoes, lista, faturas, comCategoria, SugestaoDeCategoria.de(comCategoria, lista, categorias))
+            DoCartao(cartoes, lista, faturas, comCategoria, SugestaoDeCategoria.de(comCategoria, lista, categorias, nomes), nomes)
         }
         // O lugar que ainda não tem categoria também completa a descrição, e o aviso do banco do mês vizinho disputa a
         // baixa do previsto. Sem esta leitura, valem os outros.
         val recentes = repositorio.depoisDe(hid, hoje().minusDays(LugaresConhecidos.JANELA_DIAS)).catch { emit(emptyList()) }
         val doCartao = combine(semLugares, recentes, contasDaCasa) { d, doPeriodo, contas ->
             val lancados = (d.comCategoria + doPeriodo).distinctBy { it.id }
-            d.copy(lugares = LugaresConhecidos.de(lancados, d.compras, contas, d.cartoes, d.sugestao), recentes = doPeriodo)
+            d.copy(lugares = LugaresConhecidos.de(lancados, d.compras, contas, d.cartoes, d.sugestao, d.nomes), recentes = doPeriodo)
         }
         val ancorasDaCasa = ancoras.todas(hid)
         // A conferência lê os lançamentos depois da âncora vigente mais antiga, e os de hoje mesmo
@@ -424,7 +433,7 @@ class LancamentosViewModel(
                 hid = hid,
                 mes = m,
                 lancamentos = lista,
-                cadastros = Cadastros(contas = contas, cartoes = d.cartoes, categorias = categorias),
+                cadastros = Cadastros(contas = contas, cartoes = d.cartoes, categorias = categorias, nomes = d.nomes),
                 conferencia = Conferencia.de(l.ancoras, l.posteriores, contas, hoje()),
                 fluxo = FluxoDoMes.de(l.ancoras, todos, contas, m, escolhida?.takeIf { it in ativas }),
                 noFim = buildMap {
@@ -443,7 +452,8 @@ class LancamentosViewModel(
 
     /**
      * Os cartões da casa, as compras neles, as faturas que nascem delas, os lançamentos com categoria, a
-     * sugestão, que aprende com as compras e com eles, os lugares já usados e os lançamentos recentes, de qualquer mês.
+     * sugestão, que aprende com as compras e com eles, os nomes dados aos lugares, os lugares já usados e os lançamentos
+     * recentes, de qualquer mês.
      */
     private data class DoCartao(
         val cartoes: List<Cartao>,
@@ -451,6 +461,7 @@ class LancamentosViewModel(
         val faturas: List<Fatura>,
         val comCategoria: List<Lancamento>,
         val sugestao: SugestaoDeCategoria,
+        val nomes: NomesDosLugares,
         val lugares: LugaresConhecidos = LugaresConhecidos(),
         val recentes: List<Lancamento> = emptyList(),
     )

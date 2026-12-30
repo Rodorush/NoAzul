@@ -98,6 +98,7 @@ const casa = (resto: Partial<Casa> = {}): Casa => ({
     { id: 'u', nome: 'Uber', mae: 't', arquivada: false },
     { id: 'o', nome: 'Solta', mae: 'sumiu', arquivada: false },
   ],
+  nomesDosLugares: [],
   lancamentos: [],
   compras: [],
   recorrencias: [],
@@ -208,7 +209,7 @@ describe('a fatura', () => {
     );
   });
 
-  test('a compra diz a parcela, a origem, o estorno e a categoria, e o crédito, só o dia dele', () => {
+  test('a compra diz a parcela, a origem, o estorno e a categoria, e o crédito, o dia dele e o texto do banco de quem tem nome', () => {
     const item = (c: Compra, resto: Partial<ItemDaFatura> = {}): ItemDaFatura => ({
       compra: c,
       parcela: 1,
@@ -228,6 +229,17 @@ describe('a fatura', () => {
       nome: 'Estorno: Loja',
       detalhe: '08/12/2026',
     });
+    // Com o nome dado ao lugar, o do banco vai no detalhe.
+    const comNome = nomesDe(casa({ nomesDosLugares: [{ lugar: 'LOJA', nome: 'Loja da Ana' }] }));
+    expect(textoDoItem(item({ ...loja, parcelas: 10 }, { parcela: 2 }), comNome)).toEqual({
+      nome: 'Loja da Ana 2/10',
+      detalhe: '05/12/2026 · push: Loja · Transporte › Uber',
+    });
+    expect(textoDoItem(item(estornada, { situacao: 'credito', data: '2026-12-08' }), comNome)).toEqual({
+      nome: 'Estorno: Loja da Ana',
+      detalhe: '08/12/2026 · push: Loja',
+    });
+    expect(textoDoItem(item({ ...loja, origem: 'manual' }), comNome).nome).toBe('Loja');
   });
 });
 

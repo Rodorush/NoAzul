@@ -3,7 +3,8 @@ import type { Gravacao, Item } from '../../casa/gravacao.ts';
 import { useHoje } from '../../casa/useHoje.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
 import { mesDe } from '../../regras/dias.ts';
-import { type FechamentoDoMes, fechamentoDoMes } from '../../regras/fechamentoDoMes.ts';
+import { COLUNAS, type ColunaDoFechamento, type FechamentoDoMes, fechamentoDoMes } from '../../regras/fechamentoDoMes.ts';
+import { type ItensDoFechamento, itensDoFechamento, type LinhaDoFechamento } from '../../regras/itensDoFechamento.ts';
 import type { Casa, Categoria } from '../../regras/modelos.ts';
 import { type Bloco, confirmadoDe, relatorioDoMes, type Soma } from '../../regras/relatorio.ts';
 import { sugestaoDe } from '../../regras/sugestaoDeCategoria.ts';
@@ -18,11 +19,12 @@ import { corDoSaldo, corDoValor, reais } from '../formatos.ts';
 import { Formulario } from '../lancamento/Formulario.tsx';
 import { Medida } from './Medida.tsx';
 import { MesAMes } from './MesAMes.tsx';
+import { PainelDoFechamento } from './PainelDoFechamento.tsx';
 import { PainelDoGrupo } from './PainelDoGrupo.tsx';
 import {
-  COLUNAS,
   type Lado,
   linhasDoFechamento,
+  NOME_DA_COLUNA,
   nomeDoGrupo,
   notasDoFechamento,
   PERGUNTA,
@@ -38,11 +40,12 @@ import { useFormaQueCabe } from './useFormaQueCabe.ts';
 type Props = { casa: Casa; gravacao: Gravacao; avisos: Avisos; vista: Vista };
 
 /**
- * Um total mês a mês, uma linha do relatório por dentro, ou o formulário de um item dela, como estava ao abrir. Por cima
- * do formulário, o cadastro da categoria nova, que ele recebe pelo `aoSalva`.
+ * Um total mês a mês, um valor do quadro ou uma linha do relatório por dentro, ou o formulário de um item, como estava ao
+ * abrir. Por cima do formulário, o cadastro da categoria nova, que ele recebe pelo `aoSalva`.
  */
 type PainelAberto =
   | { tipo: 'total'; qual: keyof typeof TITULO }
+  | { tipo: 'fechamento'; linha: LinhaDoFechamento; coluna: ColunaDoFechamento }
   | { tipo: 'grupo'; lado: Lado; id: string }
   | { tipo: 'formulario'; aoAbrir: Item }
   | { tipo: 'categoria'; id: string; aoSalva: (nova: Categoria) => void };
@@ -54,6 +57,7 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
   const noDia = useMemo(() => casaNoDia(casa, hoje), [casa, hoje]);
   const relatorio = useMemo(() => relatorioDoMes(casa, noDia.faturas, mes, hoje), [casa, noDia, mes, hoje]);
   const fechamento = useMemo(() => fechamentoDoMes(noDia, mes), [noDia, mes]);
+  const itens = useMemo(() => itensDoFechamento(noDia, relatorio), [noDia, relatorio]);
   const nomes = useMemo(() => nomesDe(casa), [casa]);
   const sugestao = useMemo(() => sugestaoDe(casa), [casa]);
 
@@ -67,7 +71,7 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
   return (
     <section className="tela relatorios" aria-label="Relatórios">
       <SeletorDeMes mes={mes} aoMudar={mudarMes} />
-      <ComoFecha fechamento={fechamento} />
+      <ComoFecha fechamento={fechamento} itens={itens} aoAbrir={(linha, coluna) => abrir({ tipo: 'fechamento', linha, coluna })} />
       <div role="group" aria-label="Totais" className="totais">
         {(['receitas', 'despesas', 'resultado'] as const).map((qual) => (
           <Total key={qual} qual={qual} soma={relatorio[qual]} encerrado={mes < mesDe(hoje)} aoAbrir={() => abrir({ tipo: 'total', qual })} />
@@ -121,6 +125,23 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
             />
           );
         }
+        if (painel.tipo === 'fechamento') {
+          const { linha, coluna } = painel;
+          return (
+            <PainelDoFechamento
+              key={`${linha}-${coluna}`}
+              mes={mes}
+              linha={linha}
+              coluna={coluna}
+              grupos={itens[coluna][linha]}
+              nomes={nomes}
+              aoAbrirItem={abrirItem}
+              aoFechar={aoFechar}
+            >
+              <BarraDeAviso avisos={avisos} />
+            </PainelDoFechamento>
+          );
+        }
         if (painel.tipo === 'grupo') {
           const { lado, id } = painel;
           return (
@@ -155,8 +176,17 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
   );
 }
 
-/** O caminho do saldo inicial ao final das contas do fluxo de caixa: o que aconteceu, com o confirmado e com tudo. */
-function ComoFecha({ fechamento }: { fechamento: FechamentoDoMes | null }) {
+type PropsDoQuadro = {
+  fechamento: FechamentoDoMes | null;
+  itens: ItensDoFechamento;
+  aoAbrir: (linha: LinhaDoFechamento, coluna: ColunaDoFechamento) => void;
+};
+
+/**
+ * O caminho do saldo inicial ao final das contas do fluxo de caixa: o que aconteceu, com o confirmado e com tudo. O valor
+ * que tem algum item se abre na lista deles.
+ */
+function ComoFecha({ fechamento, itens, aoAbrir }: PropsDoQuadro) {
   const id = useId();
   const quadro = useFormaQueCabe(fechamento);
   return (
@@ -177,26 +207,37 @@ function ComoFecha({ fechamento }: { fechamento: FechamentoDoMes | null }) {
                   <td role="cell" />
                   {COLUNAS.map((coluna) => (
                     <th key={coluna} role="columnheader" scope="col">
-                      {coluna}
+                      {NOME_DA_COLUNA[coluna]}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody role="rowgroup">
-                {linhasDoFechamento(fechamento).map(({ nome, valores }) => (
+                {linhasDoFechamento(fechamento).map(({ linha, nome, valores }) => (
                   <tr key={nome} role="row">
                     <th role="rowheader" scope="row">
                       {nome}
                     </th>
-                    {valores.map((centavos, i) => (
+                    {COLUNAS.map((coluna, i) => (
                       <td
-                        key={COLUNAS[i]}
+                        key={coluna}
                         role="cell"
-                        data-coluna={COLUNAS[i]}
+                        data-coluna={NOME_DA_COLUNA[coluna]}
                         // Só o realizado é saldo real: as outras colunas têm previsto dentro.
-                        className={nome.startsWith('Saldo') ? corDoSaldo(centavos, i > 0) : corDoValor(centavos)}
+                        className={linha === null ? corDoSaldo(valores[i], coluna !== 'realizado') : corDoValor(valores[i])}
                       >
-                        {reais(centavos)}
+                        {linha === null || itens[coluna][linha].length === 0 ? (
+                          reais(valores[i])
+                        ) : (
+                          <button
+                            type="button"
+                            aria-haspopup="dialog"
+                            aria-label={`${nome}, ${NOME_DA_COLUNA[coluna]}: ${reais(valores[i])}`}
+                            onClick={() => aoAbrir(linha, coluna)}
+                          >
+                            {reais(valores[i])}
+                          </button>
+                        )}
                       </td>
                     ))}
                   </tr>

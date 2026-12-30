@@ -308,6 +308,27 @@
             },
             "resultado": { "valor": 1316, "podeMudar": 3300, "porMes": [1316, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null }
           }
+        ],
+        "itensDoFechamento": [
+          {
+            "mes": "2027-03",
+            "receitas": {
+              "realizado": [],
+              "confirmado": [{ "valor": 300, "itens": [["salário", 300]] }],
+              "projetado": [{ "valor": 5300, "itens": [["bônus", 5000], ["salário", 300]] }]
+            },
+            "despesas": {
+              "realizado": [{ "valor": -200, "itens": [["pago", -200]] }],
+              "confirmado": [
+                { "valor": -2200, "itens": [["pago", -200], ["aluguel", -2000]] },
+                { "fatura": "fatura-azul-2027-03", "valor": -84, "itens": [["de hoje", -30], ["de amanhã", -4], ["fatura", -50]] }
+              ],
+              "projetado": [
+                { "valor": -3900, "itens": [["atrasado", -1000], ["pago", -200], ["aluguel", -2000], ["fatura da planilha", -700]] },
+                { "fatura": "fatura-azul-2027-03", "valor": -84, "itens": [["de hoje", -30], ["de amanhã", -4], ["fatura", -50]] }
+              ]
+            }
+          }
         ]
       }
     },
@@ -365,6 +386,18 @@
             "resultado": { "valor": -4285, "podeMudar": -4285, "porMes": [-4285, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "media": null }
           },
           { "mes": "2027-04", "despesas": { "valor": 4428, "podeMudar": 4428, "ordem": ["estimativa", "transporte", "semCategoria"] } }
+        ],
+        "itensDoFechamento": [
+          {
+            "mes": "2027-03",
+            "despesas": {
+              "confirmado": [],
+              "projetado": [
+                { "fatura": "fatura-azul-2027-02", "valor": -900, "itens": [["devolvida", -900]] },
+                { "fatura": "fatura-azul-2027-03", "valor": -3385, "itens": [["mercado", -1400], ["devolvida", 900], ["corrida", -1600], ["estimativa", -1285]] }
+              ]
+            }
+          }
         ]
       }
     },

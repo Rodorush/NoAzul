@@ -11,12 +11,18 @@ import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fluxo.Ancora
+import br.com.rodorush.noazul.fluxo.ColunaDoFechamento
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RegraDoDia
+import br.com.rodorush.noazul.relatorio.LinhaDoFechamento
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.sugestao.NomeDeLugar
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.ui.AncoraRepositoryFalso
 import br.com.rodorush.noazul.ui.AuthRepositoryFalso
 import br.com.rodorush.noazul.ui.CadastroRepositoryFalso
@@ -137,6 +143,17 @@ class RelatoriosViewModelTest {
     }
 
     @Test
+    fun `cada valor do quadro tem o que o forma, com a compra na fatura ainda nao gravada`() = runTest(despachante) {
+        observar()
+        val despesas = { coluna: ColunaDoFechamento ->
+            pronto().itens.de(LinhaDoFechamento.DESPESAS, coluna).map { it.fatura?.id to it.valorCentavos }
+        }
+        assertEquals(emptyList<Any>(), despesas(ColunaDoFechamento.REALIZADO))
+        assertEquals(listOf(null to -150_000L), despesas(ColunaDoFechamento.CONFIRMADO))
+        assertEquals(listOf(null to -170_000L, "fatura-azul-2027-03" to -5_000L), despesas(ColunaDoFechamento.PROJETADO))
+    }
+
+    @Test
     fun `o relatorio aberto sem passar pelo fluxo de caixa tambem faz nascer o previsto`() = runTest(despachante) {
         recorrencias.lista.value = listOf(Recorrencia("salario", "Salário", 500_000, Natureza.RECEITA, RegraDoDia.DIA_FIXO, 5))
         observar()
@@ -181,6 +198,23 @@ class RelatoriosViewModelTest {
         cadastros.recusar = true
         viewModel.cadastrarCategoria(Categoria("", "Viagem"))
         assertEquals(AvisoLancamentos.FalhaAoCadastrar, viewModel.aviso.value)
+    }
+
+    @Test
+    fun `o nome do lugar vai para a casa, e a recusa vira aviso`() = runTest(despachante) {
+        val mudanca = MudancaDeNome("id", "JOTASILVA", "Lava Rápido")
+        viewModel.darNome(mudanca)
+        assertTrue(cadastros.nomesDados.isEmpty())
+        cadastros.nomes.value = NomesDosLugares(listOf(NomeDeLugar("JOTASILVA", "Lava Rápido")))
+        observar()
+        assertEquals(cadastros.nomes.value, (viewModel.estado.value as EstadoRelatorios.Pronto).cadastros.nomes)
+
+        viewModel.darNome(mudanca)
+        assertEquals(listOf("casa1" to mudanca), cadastros.nomesDados)
+        assertNull(viewModel.aviso.value)
+        cadastros.recusar = true
+        viewModel.darNome(mudanca)
+        assertEquals(AvisoLancamentos.FalhaAoSalvar, viewModel.aviso.value)
     }
 
     @Test

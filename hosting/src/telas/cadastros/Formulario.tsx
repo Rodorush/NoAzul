@@ -95,7 +95,7 @@ export function Formulario({ parte, id, aoAbrir, casa, saldo, gravacao, avisar, 
     campos,
     casa,
     aoAbrir,
-    // Sem saber se a primeira tentativa gravou, o cadastro novo pode já existir, e o tipo e o nível não mudam mais.
+    // Sem saber se a primeira tentativa gravou, a conta nova pode já existir, e o tipo dela não muda mais.
     criado: !novo || incerto,
     mudar: (mudanca: Partial<Campos>) => setCampos((c) => ({ ...c, ...mudanca })),
   };
@@ -116,7 +116,7 @@ export function Formulario({ parte, id, aoAbrir, casa, saldo, gravacao, avisar, 
         {parte === 'pessoas' && <CamposDaPessoa {...comuns} />}
         {parte === 'contas' && <CamposDaConta {...comuns} />}
         {parte === 'cartoes' && <CamposDoCartao {...comuns} naCasa={naCasa} />}
-        {parte === 'categorias' && <CamposDaCategoria {...comuns} />}
+        {parte === 'categorias' && <CamposDaCategoria {...comuns} id={id} />}
         {!novo && saldo !== undefined && (
           <div className="saldoDaConta">
             {saldo.esperadoNoBanco === null ? (
@@ -272,16 +272,15 @@ function CamposDoCartao({ campos, casa, aoAbrir, naCasa, mudar }: PropsDaParte &
   );
 }
 
-/** O nível não muda depois de criada: a categoria nova escolhe, e a subcategoria só troca de categoria. */
-function CamposDaCategoria({ campos, casa, aoAbrir, criado, mudar }: PropsDaParte) {
-  if (criado && campos.mae === '') return <p className="fraco">É uma categoria. O nível não muda depois de criada.</p>;
+/** A categoria muda de nível quando o casal quiser: o que aponta para ela vai junto. */
+function CamposDaCategoria({ campos, casa, aoAbrir, id, mudar }: PropsDaParte & { id: string }) {
   return (
     <Selecao
       rotulo="Dentro de"
       valor={campos.mae}
-      opcoes={maes(casa, aoAbrir?.parte === 'categorias' ? aoAbrir.valor.mae : null)}
+      opcoes={maes(casa, id, aoAbrir?.parte === 'categorias' ? aoAbrir.valor.mae : null)}
       vazio="Nenhuma: é uma categoria"
-      opcional={!criado}
+      opcional
       aoMudar={(mae) => mudar({ mae })}
     />
   );

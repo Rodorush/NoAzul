@@ -4,6 +4,7 @@ import { type Dia, hojeNoAparelho } from '../../regras/dias.ts';
 import { centavosDe } from '../../regras/dinheiro.ts';
 import { camposDoLugar, comOLugar, type LugarConhecido, lugaresPara, SEM_LUGAR } from '../../regras/lugaresConhecidos.ts';
 import type { Casa, Categoria } from '../../regras/modelos.ts';
+import { aceitaNome, mudancaDeNome, NOME_DO_LUGAR_MAX, nomeLongo, nomesPorLugar } from '../../regras/nomesDosLugares.ts';
 import type { Pendente } from '../../regras/pendente.ts';
 import { type Sugestao, sugerida } from '../../regras/sugestaoDeCategoria.ts';
 import { PARCELAS_MAX, validarCompra, validarLancamento } from '../../regras/validacao.ts';
@@ -57,7 +58,8 @@ const { cartao: __, ...DO_LANCAMENTO } = DO_NOVO;
 
 /**
  * O formulário do lançamento e da compra no cartão, como o do app. No que veio da planilha e do push, só a
- * categoria muda, e na compra também o estorno. O lançamento não vira compra, nem a compra vira lançamento.
+ * categoria muda, e na compra também o estorno. No do push, em que a descrição é o texto do banco, o casal dá ainda um
+ * nome ao lugar, que vale para tudo dele. O lançamento não vira compra, nem a compra vira lançamento.
  *
  * Aberto por um aviso do banco, ele mostra o texto do aviso, para ler o valor, e salvar tira o aviso da caixa. Ele
  * não sugere nada: a descrição começa com o título do aviso, e não com o nome do lugar.
@@ -76,6 +78,10 @@ export function Formulario(props: Props) {
   // banco pode marcar com o formulário aberto.
   const [estornoVisto, setEstornoVisto] = useState<Dia | null | undefined>(undefined);
   const mexeuNoEstorno = estornoVisto !== undefined;
+  // O nome do lugar que o casal digitou, ou `null` sem ter mexido. Até lá, vale o que está na casa.
+  const [nomeDigitado, setNomeDigitado] = useState<string | null>(null);
+  // Uma tentativa de salvar já mandou um nome. Sem resposta, ele pode ter valido sem a casa mostrar.
+  const [mandouNome, setMandouNome] = useState(false);
   // A última categoria cadastrada por aqui.
   const [nova, setNova] = useState<Categoria | null>(null);
   const casa = comACategoria(props.casa, nova);
@@ -92,6 +98,10 @@ export function Formulario(props: Props) {
   const importado = fixo && original?.valor.origem === 'import';
   const deLancamento = original?.parte === 'lancamentos' ? original.valor : null;
   const deCompra = original?.parte === 'compras' ? original.valor : null;
+  // O que veio do push de um lugar, que o casal pode nomear.
+  const doPush = fixo && original !== null && aceitaNome(original.valor) ? original.valor : null;
+  const nomeDado = doPush && nomes.lugar(doPush);
+  const longo = doPush !== null && nomeDigitado !== null && nomeLongo(doPush, nomeDigitado);
   const campos = novo || mexeuNoEstorno || !deCompra ? digitados : { ...digitados, estornadaEm: deCompra.estornadaEm };
   const mudar = (mudanca: Partial<Campos>) => {
     setDigitados((c) => ({ ...c, ...mudanca }));
@@ -108,6 +118,7 @@ export function Formulario(props: Props) {
   // Sem saber se a primeira tentativa gravou, o lugar poderia trocar o lançamento por uma compra e deixar os dois.
   const semLugares = incerto || enviando !== null || campos.descricao === completada;
   const achados = semLugares ? [] : lugaresPara(lugares, campos.descricao);
+  const pode = podeSalvar(campos, novo ? null : original) && !longo;
   // O que o Salvar gravaria.
   const itemEm = (dia: Dia) => itemDe(campos, id, novo ? null : original, casa.contas, dia);
 
@@ -128,12 +139,19 @@ export function Formulario(props: Props) {
   };
 
   const salvar = () => {
-    if (sumiu || !podeSalvar(campos, novo ? null : original)) return;
+    if (sumiu || !pode) return;
     const agora = hojeNoAparelho();
     const item = itemEm(agora);
     const erro = erroDe(item, original, casa, agora);
     if (erro !== null) return recusar(erro);
-    enviar('salvar', alvo, () => (aviso ? gravacao.lancarAviso(aviso.id, item) : gravacao.salvar(item, novo, !mexeuNoEstorno)));
+    const mudanca =
+      doPush && nomeDigitado !== null
+        ? mudancaDeNome(nomesPorLugar(casa.nomesDosLugares), doPush, nomeDigitado, incerto && mandouNome)
+        : null;
+    if (mudanca !== null) setMandouNome(true);
+    enviar('salvar', alvo, () =>
+      aviso ? gravacao.lancarAviso(aviso.id, item) : gravacao.salvar(item, novo, !mexeuNoEstorno, mudanca),
+    );
   };
 
   const apagar = () => {
@@ -143,12 +161,12 @@ export function Formulario(props: Props) {
 
   return (
     <Painel
-      titulo={aoAbrir?.valor.descricao ?? 'Novo lançamento'}
+      titulo={nomeDado ?? aoAbrir?.valor.descricao ?? 'Novo lançamento'}
       ocupado={enviando !== null}
       aoFechar={aoFechar}
       aoEnviar={salvar}
     >
-      {fixo && <p className="fraco">{textoDaOrigem(importado, naCompra)}</p>}
+      {fixo && <p className="fraco">{textoDaOrigem(importado, naCompra, doPush !== null)}</p>}
       {aviso && (
         <div className="doBanco">
           <h3>Aviso do banco</h3>
@@ -173,14 +191,25 @@ export function Formulario(props: Props) {
           aoMudar={(valor) => mudar({ valor })}
         />
         <CampoDeData valor={campos.data} disabled={fixo} aoMudar={(data) => mudar({ data })} />
-        <CampoDaDescricao
-          valor={campos.descricao}
-          disabled={fixo}
-          lugares={novo && !aviso ? achados.map((lugar) => ({ nome: lugar.nome, detalhe: textoDoLugar(lugar, nomes) })) : undefined}
-          aoEscolher={(posicao) => escolherLugar(achados[posicao])}
-          aoDispensar={() => setCompletada(campos.descricao)}
-          aoMudar={(descricao) => mudar({ descricao })}
-        />
+        {doPush === null ? (
+          <CampoDaDescricao
+            valor={campos.descricao}
+            disabled={fixo}
+            lugares={novo && !aviso ? achados.map((lugar) => ({ nome: lugar.nome, detalhe: textoDoLugar(lugar, nomes) })) : undefined}
+            aoEscolher={(posicao) => escolherLugar(achados[posicao])}
+            aoDispensar={() => setCompletada(campos.descricao)}
+            aoMudar={(descricao) => mudar({ descricao })}
+          />
+        ) : (
+          <CampoDeTexto
+            rotulo="Nome do lugar"
+            autoCapitalize="words"
+            valor={nomeDigitado ?? nomeDado ?? doPush.descricao}
+            invalido={longo}
+            dica={longo ? `O nome tem até ${NOME_DO_LUGAR_MAX} caracteres.` : `No aviso do banco: ${doPush.descricao}. O nome vale para tudo deste lugar.`}
+            aoMudar={setNomeDigitado}
+          />
+        )}
         {naCompra ? (
           <CamposDaCompra
             campos={campos}
@@ -276,7 +305,7 @@ export function Formulario(props: Props) {
         <button type="button" className="discreto" disabled={enviando !== null} onClick={aoFechar}>
           Cancelar
         </button>
-        <button type="submit" disabled={enviando !== null || sumiu || !podeSalvar(campos, novo ? null : original)}>
+        <button type="submit" disabled={enviando !== null || sumiu || !pode}>
           {enviando === 'salvar' ? 'Salvando…' : 'Salvar'}
         </button>
       </footer>
@@ -374,8 +403,9 @@ function erroDe(item: Item, original: Item | null, casa: Casa, hoje: Dia): strin
   return erro && textoDoErro(erro, item.valor.natureza);
 }
 
-function textoDaOrigem(importado: boolean, naCompra: boolean): string {
+function textoDaOrigem(importado: boolean, naCompra: boolean, temLugar: boolean): string {
   if (importado) return 'Veio da planilha. Data, valor e status se corrigem nela, e aqui muda só a categoria.';
-  const oQueMuda = naCompra ? 'mudam só a categoria e o estorno' : 'muda só a categoria';
-  return `Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui ${oQueMuda}.`;
+  if (!temLugar) return 'Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui muda só a categoria.';
+  const oQueMuda = naCompra ? 'o nome do lugar, a categoria e o estorno' : 'o nome do lugar e a categoria';
+  return `Veio do aviso do banco. Valor e data vêm dele, e aqui mudam só ${oQueMuda}.`;
 }

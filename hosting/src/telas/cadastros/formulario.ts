@@ -226,9 +226,9 @@ export function contasMaes({ contas }: Cadastros, atual: string | null): Opcao[]
   return contas.filter((c) => c.tipo === 'caixa' && (c.id === atual || !c.arquivada));
 }
 
-/** As categorias de primeiro nível ativas, mais a [atual] se foi arquivada. */
-export function maes({ categorias }: Cadastros, atual: string | null): Opcao[] {
-  return categorias.filter((c) => c.mae === null && (c.id === atual || !c.arquivada));
+/** As categorias de primeiro nível ativas em que a do [id] pode ficar, mais a [atual] se foi arquivada. */
+export function maes({ categorias }: Cadastros, id: string, atual: string | null): Opcao[] {
+  return categorias.filter((c) => c.mae === null && c.id !== id && (c.id === atual || !c.arquivada));
 }
 
 function unica(opcoes: readonly Opcao[]): string {

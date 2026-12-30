@@ -85,6 +85,7 @@ const vazia: Casa = {
     categoria('transporte', null, true),
     categoria('uber', 'transporte'),
   ],
+  nomesDosLugares: [],
   lancamentos: [],
   compras: [],
   recorrencias: [],

@@ -1,17 +1,30 @@
 import { describe, expect, test } from 'vitest';
 import type { Fechamento } from '../../regras/fechamentoDoMes.ts';
 import { type ItemDaFatura, montarFatura } from '../../regras/faturas.ts';
+import type { LinhaDoFechamento } from '../../regras/itensDoFechamento.ts';
 import type { Cartao, Categoria, Compra, Lancamento } from '../../regras/modelos.ts';
 import type { ItemDoRelatorio, Relatorio } from '../../regras/relatorio.ts';
 import type { Nomes } from '../comum/opcoes.ts';
-import { COLUNAS, itemNaTela, linhasDoFechamento, nomeDaParte, nomeDoGrupo, notasDoFechamento, textoDaMedia, textoMedia, textoProjetado } from './textos.ts';
+import {
+  detalheDaFatura,
+  itemDoFechamentoNaTela,
+  itemNaTela,
+  linhasDoFechamento,
+  nomeDaParte,
+  nomeDoGrupo,
+  notaDaLista,
+  notasDoFechamento,
+  textoDaMedia,
+  textoMedia,
+  textoProjetado,
+} from './textos.ts';
 
 const HOJE = '2027-03-10';
 
 /** O texto com o espaço comum no lugar do que não quebra a linha, que o formatador põe depois do "R$". */
 const comum = (texto: string | null) => texto?.replaceAll('\u00a0', ' ') ?? null;
 
-const nomes: Nomes = { conta: () => 'Corrente', cartao: () => 'Azul', categoria: () => null };
+const nomes: Nomes = { conta: () => 'Corrente', cartao: () => 'Azul', categoria: () => null, lugar: () => null };
 
 const lancamento = (resto: Partial<Lancamento>): Lancamento => ({
   id: 'l1',
@@ -71,6 +84,10 @@ describe('um item', () => {
     expect(l({}, { previsto: true, podeMudar: true })).toEqual(['l1', 'Aluguel', '05/03/2027 · previsto · pode mudar · Corrente']);
     expect(l({ origem: 'import', conta: null })).toEqual(['l1', 'Aluguel', '05/03/2027 · planilha']);
     expect(l({ origem: 'captura' })).toEqual(['l1', 'Aluguel', '05/03/2027 · push · Corrente']);
+    // Com o nome dado ao lugar, o do banco vai no detalhe.
+    const comNome = { ...nomes, lugar: () => 'Casa da Ana' };
+    const { nome, detalhe } = itemNaTela({ ...comuns, tipo: 'lancamento', lancamento: lancamento({ origem: 'captura' }) }, comNome);
+    expect([nome, detalhe]).toEqual(['Casa da Ana', '05/03/2027 · push: Aluguel · Corrente']);
   });
 
   test('a compra diz a parcela e a fatura em que é paga, e o crédito, que é um estorno', () => {
@@ -104,6 +121,60 @@ describe('um item', () => {
     expect(f(-5834)).toEqual([null, 'Fatura Azul', '05/03/2027 · o banco cobrou R$ 50,00, e as compras somam R$ 58,34']);
     expect(f(8000, { valorCentavos: 0 })).toEqual([null, 'Fatura Azul', '05/03/2027 · os estornos passam das compras em R$ 80,00']);
     expect(f(0, { origem: 'import' })).toEqual([null, 'Fatura Azul', '05/03/2027 · planilha · nenhuma compra lançada']);
+  });
+});
+
+describe('a lista de um valor do quadro', () => {
+  const comuns = { mes: '2027-03', data: '2027-03-05', valorCentavos: 150000, previsto: false, podeMudar: false };
+  const comCategoria: Nomes = { ...nomes, conta: (id) => (id === 'c1' ? 'Corrente' : 'Reserva'), categoria: (id) => (id === null ? null : 'Moradia') };
+  const naLista = (item: ItemDoRelatorio | null, linha: LinhaDoFechamento = 'despesas') => {
+    const { id, nome, detalhe, valorCentavos } = itemDoFechamentoNaTela({ data: '2027-03-05', valorCentavos: -150000, item }, linha, comCategoria);
+    return [id, nome, comum(detalhe), valorCentavos];
+  };
+
+  test('o item diz a categoria dele e tem o sinal do que faz no saldo', () => {
+    expect(naLista({ ...comuns, tipo: 'lancamento', lancamento: lancamento({ categoria: 'm' }) })).toEqual([
+      'l1',
+      'Aluguel',
+      '05/03/2027 · Moradia · Corrente',
+      -150000,
+    ]);
+    const item: ItemDaFatura = { compra: { ...compra, categoria: 'm' }, parcela: 2, valorCentavos: -3000, situacao: 'cobrado', data: compra.data };
+    expect(naLista({ ...comuns, data: item.data, tipo: 'compra', item, fatura: montarFatura(azul, '2027-04') })).toEqual([
+      'k1',
+      'Loja 2/3',
+      '25/02/2027 · push · Moradia',
+      -150000,
+    ]);
+  });
+
+  test('a transferência diz de onde e para onde, e a fatura não se abre', () => {
+    const l = (resto: Partial<Lancamento>) => naLista({ ...comuns, tipo: 'lancamento', lancamento: lancamento(resto) }, 'transferencias');
+    expect(l({ natureza: 'transferencia', contraConta: 'c2', descricao: 'Aporte' })).toEqual(['l1', 'Aporte', '05/03/2027 · Corrente → Reserva', -150000]);
+    expect(l({ natureza: 'fatura', cartao: 'azul', descricao: 'Fatura Azul' })[0]).toBeNull();
+  });
+
+  test('o que a conferência achou é o dia dela, e não se abre', () => {
+    expect(naLista(null, 'semLancamento')).toEqual([null, 'Conferência de 05/03/2027', 'diferença entre a conferência e os lançamentos', -150000]);
+    expect(naLista(null, 'primeiraConferencia')[2]).toBe('o que a conta já tinha, fora os lançamentos');
+  });
+
+  test('a fatura diz o dia em que sai da conta e se o valor pode mudar', () => {
+    const fatura = montarFatura(azul, '2027-03');
+    const itens = (podeMudar: boolean) => [
+      { data: '2027-03-29', valorCentavos: -100, item: { ...comuns, previsto: true, podeMudar, tipo: 'estimativa' as const, fatura } },
+    ];
+    expect(detalheDaFatura(fatura, itens(true))).toBe('prevista para 29/03/2027 · pode mudar');
+    expect(detalheDaFatura(fatura, itens(false))).toBe('prevista para 29/03/2027 · confirmado');
+    const paga = montarFatura(azul, '2027-03', [], lancamento({ natureza: 'fatura', cartao: 'azul', data: '2027-03-30' }));
+    expect(detalheDaFatura(paga, itens(false))).toBe('paga em 30/03/2027');
+  });
+
+  test('a nota diz o que entra na coluna ou o que é a linha', () => {
+    expect(notaDaLista('despesas', 'confirmado')).toBe('O que já aconteceu e o previsto de valor confirmado.');
+    expect(notaDaLista('transferencias', 'realizado')).toMatch(/^O que já aconteceu\. A transferência entre duas contas do fluxo de caixa/);
+    expect(notaDaLista('semLancamento', 'realizado')).toMatch(/^Sem lançamento é a diferença/);
+    expect(notaDaLista('foraDoSaldo', 'realizado')).toMatch(/O sinal vem trocado/);
   });
 });
 
@@ -159,7 +230,6 @@ describe('o quadro do fechamento', () => {
   test('cada linha tem o valor das três colunas, na ordem delas', () => {
     const com = (receitasCentavos: number) => lado({ receitasCentavos, finalCentavos: 800 + receitasCentavos });
     const linhas = linhasDoFechamento({ realizado: com(500), confirmado: com(700), projetado: com(900), calculado: false });
-    expect(COLUNAS).toEqual(['Realizado', 'Confirmado', 'Projetado']);
     expect(linhas.map((l) => l.valores)).toEqual([[1000, 1000, 1000], [500, 700, 900], [-200, -200, -200], [1300, 1500, 1700]]);
   });
 

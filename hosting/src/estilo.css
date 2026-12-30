@@ -412,6 +412,37 @@ small {
   font-weight: 700;
 }
 
+/* O valor que se abre fica com a cor dele, e o toque vale na célula toda. */
+.fechamento td {
+  position: relative;
+}
+
+.tela .fechamento button {
+  text-decoration: underline 1px color-mix(in srgb, currentColor 55%, transparent);
+  text-underline-offset: 3px;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  &:hover::after {
+    background: color-mix(in srgb, var(--azul) 8%, transparent);
+  }
+}
+
+/* No toque, a célula é mais alta. */
+@media (pointer: coarse) {
+  .fechamento tbody :is(th, td) {
+    vertical-align: middle;
+  }
+
+  .fechamento tbody td {
+    height: 48px;
+  }
+}
+
 .total strong {
   font-size: 1.25rem;
   font-variant-numeric: tabular-nums;
@@ -581,6 +612,23 @@ small {
 .daParte small {
   grid-column: 1 / -1;
   text-align: right;
+}
+
+.daParte .daFatura {
+  text-align: left;
+}
+
+.totalDaLista {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.totalDaLista strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .fluxo .aviso {
@@ -1144,8 +1192,8 @@ input[aria-invalid='true'] {
   font-size: 1rem;
 }
 
-/* O nome da conta é do casal, e pode ser uma palavra comprida. */
-:is(.conteudo h2, .campo label) {
+/* O nome da conta é do casal, e o do lugar, do banco: qualquer um pode ser uma palavra comprida. */
+:is(.conteudo h2, .campo label, .campo small) {
   overflow-wrap: anywhere;
 }
 

@@ -31,6 +31,7 @@ const ANTES = {
 } satisfies Record<string, Documentos>;
 type Colecao = keyof typeof ANTES;
 const COLECOES = Object.keys(ANTES) as Colecao[];
+const NENHUMA = 'Nenhuma: é uma categoria';
 
 let uidDaAna: string;
 const antes = (): Record<Colecao, Documentos> => ({
@@ -318,12 +319,10 @@ test.describe('editar', () => {
     await clicarEFechar(page, 'Salvar');
 
     await abrir(page, 'Categorias', 'Transporte');
-    await expect(painel(page)).toContainText('É uma categoria. O nível não muda depois de criada.');
-    await expect(painel(page).getByLabel('Dentro de')).toHaveCount(0);
     await preencher(page, { Nome: 'Deslocamento' });
     await clicarEFechar(page, 'Salvar');
     await abrir(page, 'Categorias', 'Uber');
-    await expect(painel(page).getByLabel('Dentro de').getByRole('option')).toHaveText(['Deslocamento', 'Lazer']);
+    await expect(painel(page).getByLabel('Dentro de').getByRole('option')).toHaveText([NENHUMA, 'Deslocamento', 'Lazer']);
     await preencher(page, { 'Dentro de': 'Lazer' });
     await clicarEFechar(page, 'Salvar');
 
@@ -347,6 +346,33 @@ test.describe('editar', () => {
         uber: { nome: 'Uber', mae: 'lazer', arquivada: false },
       },
     });
+  });
+
+  test('a categoria vira subcategoria e volta, menos a que tem subcategorias, e o lançamento vai junto', async ({ page }) => {
+    await gravar(`${CASA}/transactions/mercado`, { ...mercado, categoria: 'lazer' });
+    await abrirCadastros(page);
+    await abrir(page, 'Categorias', 'Transporte');
+    await expect(painel(page).getByLabel('Dentro de').getByRole('option')).toHaveText([NENHUMA, 'Lazer']);
+    await preencher(page, { 'Dentro de': 'Lazer' });
+    await botao(page, 'Salvar').click();
+    await expect(alerta(page)).toHaveText(
+      'Esta categoria tem subcategorias, mesmo que arquivadas. Mova-as antes de pôr esta dentro de outra.',
+    );
+    await botao(page, 'Cancelar').click();
+
+    await abrir(page, 'Categorias', 'Lazer');
+    await preencher(page, { 'Dentro de': 'Transporte' });
+    await clicarEFechar(page, 'Salvar');
+    await expect(item(page, 'Lazer')).toContainText('Subcategoria de Transporte');
+    expect((await ler()).categories.lazer).toEqual({ nome: 'Lazer', mae: 'transporte', arquivada: false });
+
+    await abrir(page, 'Categorias', 'Uber');
+    await preencher(page, { 'Dentro de': NENHUMA });
+    await clicarEFechar(page, 'Salvar');
+    await expect(item(page, 'Uber')).not.toContainText('Subcategoria');
+    expect((await ler()).categories.uber).toEqual({ nome: 'Uber', arquivada: false });
+    await menu(page, 'Fluxo de caixa').click();
+    await expect(linha(page, 'Mercado')).toContainText('Transporte › Lazer');
   });
 
   test('o que muda em outro aparelho com o formulário aberto: fica o digitado, e o arquivamento é o de lá', async ({ page }) => {
@@ -541,7 +567,7 @@ test.describe('quando a gravação falha', () => {
     expect(await ler()).toEqual(antes());
   });
 
-  test('a resposta perdida trava o tipo e o nível, e salvar de novo deixa um só', async ({ page, context }) => {
+  test('a resposta perdida trava o tipo da conta, e salvar de novo deixa um só', async ({ page, context }) => {
     const perder = () =>
       context.route(/documents:commit/, async (rota) => {
         await rota.fetch();
@@ -565,7 +591,7 @@ test.describe('quando a gravação falha', () => {
     await perder();
     await botao(page, 'Salvar').click();
     await expect(alerta(page)).toHaveText(semResposta, { timeout: 20_000 });
-    await expect(painel(page).getByLabel('Dentro de').getByRole('option')).toHaveText(['Lazer', 'Transporte']);
+    await expect(painel(page).getByLabel('Dentro de').getByRole('option')).toHaveText([NENHUMA, 'Lazer', 'Transporte']);
     await context.unroute(/documents:commit/);
     await clicarEFechar(page, 'Salvar');
     expect((await oNovo('categories')).campos).toEqual({ nome: 'Táxi', mae: 'transporte', arquivada: false });
