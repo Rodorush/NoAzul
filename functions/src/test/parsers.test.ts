@@ -167,6 +167,9 @@ describe('Mercado Pago', () => {
     assert.equal(mercadoPago('Compre, raspe e ganhe mais!', 'A partir de R$ 50 no Mercado Livre.'), 'informativo');
     assert.equal(mercadoPago('Concorra a R$800.000! 💳', 'Você já acumulou 123 número(s) da sorte. Clique aqui e participe da compra da sorte!'), 'informativo');
     assert.equal(mercadoPago('Seu crédito segue disponível! ✅', 'Financie o seu carro hoje mesmo com o seu crédito aprovado de R$50.000.'), 'informativo');
+    assert.equal(mercadoPago('Parcele suas compras feitas à vista', 'Fulano de Tal, você tem 3 compras elegíveis somando R$ 450 para parcelar. Veja agora.'), 'informativo');
+    assert.equal(mercadoPago('Aproveite seus R$ 1.500 disponivell! 🤑', 'Aproveite o Mercado Parcelado para comprar agora e pagar em até 12x 🛍️✨'), 'informativo');
+    assert.equal(mercadoPago('Você tem R$ 1.500 disponíveis⚡', 'Aproveite e parcele suas compras como quiser — fácil, rápido e no seu tempo.'), 'informativo');
   });
 
   test('o pagamento sem a fatura do cartão não é reconhecido', () => {
@@ -177,6 +180,7 @@ describe('Mercado Pago', () => {
     assert.equal(mercadoPago('Você pagou R$ 11,00 a LOTERIA DA SORTE', 'O dinheiro saiu da sua conta.'), null);
     // Nem o aviso de dinheiro num formato que ainda não tem parser.
     assert.equal(mercadoPago('Pix enviado', 'Você enviou R$ 11,00 para LOTERIA DA SORTE.'), null);
+    assert.equal(mercadoPago('Parcela paga', 'Você pagou R$ 11,00 do Mercado Parcelado.'), null);
     assert.deepEqual(mercadoPago('Você pagou R$ 11,00 a LOTERIA DA SORTE', 'O valor vai entrar na próxima fatura do seu Cartão Mercado Pago.'), {
       tipo: 'credito',
       valorCentavos: 1100,
