@@ -32,6 +32,7 @@ const ANTES = {
 type Colecao = keyof typeof ANTES;
 const COLECOES = Object.keys(ANTES) as Colecao[];
 const NENHUMA = 'Nenhuma: é uma categoria';
+const NOME_REPETIDO = 'Já existe uma categoria com este nome no mesmo nível.';
 
 let uidDaAna: string;
 const antes = (): Record<Colecao, Documentos> => ({
@@ -54,9 +55,9 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(() => trocarRegras());
 
 const ler = async () => Object.fromEntries(await Promise.all(COLECOES.map(async (c) => [c, await lerColecao(`${CASA}/${c}`)])));
-/** O único documento que a coleção ganhou. */
-async function oNovo(colecao: Colecao) {
-  const novos = Object.entries(await lerColecao(`${CASA}/${colecao}`)).filter(([id]) => !(id in antes()[colecao]));
+/** O único documento que a coleção ganhou, fora os que o teste [gravados] pôs nela. */
+async function oNovo(colecao: Colecao, gravados: string[] = []) {
+  const novos = Object.entries(await lerColecao(`${CASA}/${colecao}`)).filter(([id]) => !(id in antes()[colecao]) && !gravados.includes(id));
   expect(novos).toHaveLength(1);
   return { id: novos[0][0], campos: novos[0][1] };
 }
@@ -373,6 +374,29 @@ test.describe('editar', () => {
     expect((await ler()).categories.uber).toEqual({ nome: 'Uber', arquivada: false });
     await menu(page, 'Fluxo de caixa').click();
     await expect(linha(page, 'Mercado')).toContainText('Transporte › Lazer');
+  });
+
+  test('a categoria não repete o nome de outra do mesmo nível, nem ao restaurar, e a repetida se arquiva', async ({ page }) => {
+    await gravar(`${CASA}/categories/lazer2`, { nome: 'Lazer', arquivada: false });
+    await abrirCadastros(page, 'Categorias');
+    await adicionar(page).click();
+    await preencher(page, { Nome: '  transporte ' });
+    await botao(page, 'Salvar').click();
+    await expect(alerta(page)).toHaveText(NOME_REPETIDO);
+    // Dentro de outra categoria, o mesmo nome vale.
+    await preencher(page, { 'Dentro de': 'Transporte' });
+    await clicarEFechar(page, 'Salvar');
+    expect((await oNovo('categories', ['lazer2'])).campos).toEqual({ nome: 'transporte', mae: 'transporte', arquivada: false });
+
+    await item(page, 'Lazer').first().click();
+    await clicarEFechar(page, 'Arquivar');
+    await expect(item(page, 'Lazer')).toHaveCount(1);
+    await page.getByLabel('Mostrar arquivados').check();
+    await item(page, 'Lazer').filter({ hasText: 'arquivad' }).click();
+    await botao(page, 'Restaurar').click();
+    await expect(alerta(page)).toHaveText(NOME_REPETIDO);
+    const { lazer, lazer2 } = (await ler()).categories;
+    expect([lazer.arquivada, lazer2.arquivada].sort()).toEqual([false, true]);
   });
 
   test('o que muda em outro aparelho com o formulário aberto: fica o digitado, e o arquivamento é o de lá', async ({ page }) => {

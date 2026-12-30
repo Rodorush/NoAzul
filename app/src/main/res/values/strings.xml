@@ -136,6 +136,7 @@
     <string name="cadastros_erro_limite">Um valor maior que zero, como 1.234,56. Vazio é sem limite.</string>
     <string name="cadastros_erro_tipo">O tipo da conta não muda depois de criada.</string>
     <string name="cadastros_erro_tem_subcategoria">Esta categoria tem subcategorias, mesmo que arquivadas. Mova-as antes de pôr esta dentro de outra.</string>
+    <string name="cadastros_erro_nome_repetido">Já existe uma categoria com este nome no mesmo nível.</string>
     <string name="cadastros_erro_indisponivel">Os cadastros ainda não carregaram.</string>
 
     <string name="lancamentos_titulo">Fluxo de caixa</string>

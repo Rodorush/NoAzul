@@ -1,5 +1,7 @@
 package br.com.rodorush.noazul.cadastro
 
+import br.com.rodorush.noazul.sugestao.comparavel
+
 /** O que impede um cadastro de ser salvo. */
 enum class ErroCadastro {
     NOME_VAZIO,
@@ -39,6 +41,12 @@ enum class ErroCadastro {
 
     /** A categoria tem subcategorias, mesmo arquivadas, e dentro de outra viraria um terceiro nível. */
     TEM_SUBCATEGORIA,
+
+    /**
+     * Outra categoria ativa do mesmo nível já tem o nome, sem diferença de acento, maiúscula ou espaço, e o relatório
+     * dividiria o gasto entre as duas.
+     */
+    NOME_REPETIDO,
 
     /** Os cadastros da casa ainda não foram lidos. */
     INDISPONIVEL,
@@ -129,13 +137,20 @@ object ValidacaoCadastro {
     }
 
     private fun categoria(categoria: Categoria, base: Cadastros): ErroCadastro? {
-        if (categoria.mae == null) return null
         val mae = base.categorias.firstOrNull { it.id == categoria.mae }
         return when {
-            mae == null || mae.mae != null || mae.id == categoria.id -> ErroCadastro.MAE_INVALIDA
-            // Só o app e a página conferem isto: a regra do Firestore não consulta as filhas.
-            base.categorias.any { it.mae == categoria.id } -> ErroCadastro.TEM_SUBCATEGORIA
+            categoria.mae != null && (mae == null || mae.mae != null || mae.id == categoria.id) -> ErroCadastro.MAE_INVALIDA
+            // Só o app e a página conferem estas duas: a regra do Firestore não consulta as outras categorias.
+            categoria.mae != null && base.categorias.any { it.mae == categoria.id } -> ErroCadastro.TEM_SUBCATEGORIA
+            !categoria.arquivada && nomeRepetido(categoria, base) -> ErroCadastro.NOME_REPETIDO
             else -> null
+        }
+    }
+
+    private fun nomeRepetido(categoria: Categoria, base: Cadastros): Boolean {
+        val nome = comparavel(categoria.nome)
+        return base.categorias.any { outra ->
+            outra.id != categoria.id && !outra.arquivada && outra.mae == categoria.mae && comparavel(outra.nome) == nome
         }
     }
 

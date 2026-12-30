@@ -247,6 +247,48 @@
       }
     },
     {
+      "nome": "a categoria ativa não repete o nome de outra do mesmo nível, sem diferença de acento, maiúscula ou espaço",
+      "categorias": [
+        { "id": "transporte", "nome": "Transporte" },
+        { "id": "oficina", "nome": "Manutenção", "mae": "transporte" },
+        { "id": "casa", "nome": "Casa" },
+        { "id": "agua", "nome": "Água", "mae": "casa" },
+        { "id": "doces", "nome": "Doces e Salgados" },
+        { "id": "lazer", "nome": "Lazer" },
+        { "id": "lazer2", "nome": "Lazer" },
+        { "id": "viagem", "nome": "Viagem", "arquivada": true },
+        { "id": "luz", "nome": "Luz", "mae": "casa", "arquivada": true },
+        { "id": "luzNova", "nome": "Luz", "mae": "casa" }
+      ],
+      "categoria": { "id": "nova", "nome": "Nova" },
+      "esperado": {
+        "validarCategoria": [
+          { "com": { "nome": "Transporte" }, "erro": "nomeRepetido" },
+          { "com": { "nome": "transporte" }, "erro": "nomeRepetido" },
+          { "com": { "nome": "DOCES  E SALGADOS" }, "erro": "nomeRepetido" },
+          { "com": { "nome": "agua", "mae": "casa" }, "erro": "nomeRepetido" },
+          { "com": { "nome": "manutencao", "mae": "transporte" }, "erro": "nomeRepetido" },
+          { "com": { "nome": "Manutenção", "mae": "casa" } },
+          { "com": { "nome": "Manutenção" } },
+          { "com": { "nome": "Transporte", "mae": "casa" } },
+          { "com": { "nome": "Viagem" } },
+          { "com": { "nome": "Transporte", "arquivada": true } },
+          { "com": { "id": "viagem", "nome": "Viagem" } },
+          { "com": { "id": "luz", "nome": "Luz", "mae": "casa" }, "erro": "nomeRepetido" },
+          { "com": { "id": "transporte", "nome": "TRANSPORTE" } },
+          { "com": { "id": "doces", "nome": "Casa" }, "erro": "nomeRepetido" },
+          { "com": { "id": "oficina", "nome": "Lazer" }, "erro": "nomeRepetido" },
+          { "com": { "id": "oficina", "nome": "Água", "mae": "casa" }, "erro": "nomeRepetido" },
+          { "com": { "id": "lazer2", "nome": "Lazer" }, "erro": "nomeRepetido" },
+          { "com": { "id": "lazer2", "nome": "Lazer", "arquivada": true } },
+          { "com": { "id": "lazer2", "nome": "Passeios" } },
+          { "com": { "id": "lazer2", "nome": "Lazer", "mae": "casa" } },
+          { "com": { "nome": "Água", "mae": "nao-existe" }, "erro": "maeInvalida" },
+          { "com": { "id": "transporte", "nome": "Água", "mae": "casa" }, "erro": "temSubcategoria" }
+        ]
+      }
+    },
+    {
       "nome": "os finais digitados saem na ordem, sem repetir, separados por vírgula, ponto e vírgula ou espaço",
       "esperado": {
         "finaisDigitados": {

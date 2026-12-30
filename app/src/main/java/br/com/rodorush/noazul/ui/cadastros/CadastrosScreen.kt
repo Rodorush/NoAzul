@@ -878,6 +878,7 @@ private fun mensagem(erro: ErroCadastro): String = when (erro) {
     ErroCadastro.LIMITE_INVALIDO -> stringResource(R.string.cadastros_erro_limite_do_cartao)
     ErroCadastro.TIPO_IMUTAVEL -> stringResource(R.string.cadastros_erro_tipo)
     ErroCadastro.TEM_SUBCATEGORIA -> stringResource(R.string.cadastros_erro_tem_subcategoria)
+    ErroCadastro.NOME_REPETIDO -> stringResource(R.string.cadastros_erro_nome_repetido)
     ErroCadastro.INDISPONIVEL -> stringResource(R.string.cadastros_erro_indisponivel)
 }
 
