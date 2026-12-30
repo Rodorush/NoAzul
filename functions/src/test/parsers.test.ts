@@ -181,6 +181,8 @@ describe('Mercado Pago', () => {
     // Nem o aviso de dinheiro num formato que ainda não tem parser.
     assert.equal(mercadoPago('Pix enviado', 'Você enviou R$ 11,00 para LOTERIA DA SORTE.'), null);
     assert.equal(mercadoPago('Parcela paga', 'Você pagou R$ 11,00 do Mercado Parcelado.'), null);
+    assert.equal(mercadoPago('Pix enviado', 'Você enviou R$ 11,00 para Fulano de Tal. Aproveite o Mercado Parcelado.'), null);
+    assert.equal(mercadoPago('Dinheiro de volta', 'Você recebeu R$ 11,00 pelas suas compras elegíveis.'), null);
     assert.deepEqual(mercadoPago('Você pagou R$ 11,00 a LOTERIA DA SORTE', 'O valor vai entrar na próxima fatura do seu Cartão Mercado Pago.'), {
       tipo: 'credito',
       valorCentavos: 1100,

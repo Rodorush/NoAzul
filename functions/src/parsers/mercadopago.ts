@@ -8,7 +8,9 @@ const RECEBEU = new RegExp(`^Você recebeu ${VALOR}$`);
 // O texto exigido é o do Pix: o mesmo canal traz propaganda, que também pode começar por "Você recebeu".
 const PIX_RECEBIDO = /^O valor que (.+?) te transferiu via Pix(?=\s|\.|$)/;
 // No canal Gerais, o Mercado Pago mistura transação e propaganda, que às vezes traz valor.
-const PROPAGANDA = /empréstimo|prêmio|Promoção|raspe|cofrinho|parcelar em até|retrospectiva|A partir de R\$|Concorra a R\$|número\(s\) da sorte|Financie o seu|compras elegíveis|Aproveite o Mercado Parcelado|Aproveite e parcele suas compras/i;
+const PROPAGANDA = /empréstimo|prêmio|Promoção|raspe|cofrinho|parcelar em até|retrospectiva|A partir de R\$|Concorra a R\$|número\(s\) da sorte|Financie o seu/i;
+// As ofertas de parcelar, pelo começo do texto delas: um aviso de dinheiro ainda sem parser pode citar o Mercado Parcelado.
+const OFERTA_DE_PARCELAR = /^(?:[^,]+, você tem \d+ compras elegíveis somando R\$|Aproveite o Mercado Parcelado para comprar|Aproveite e parcele suas compras)/;
 
 /**
  * Os avisos do Mercado Pago vistos nas capturas reais: a compra no cartão de crédito, que vem sem o
@@ -30,6 +32,6 @@ export function mercadoPago(titulo: string, texto: string): Leitura {
   if (m && pix) {
     return { tipo: 'entrada', valorCentavos: centavos(m[1], m[2]), descricao: `Pix de ${semDocumento(pix[1])}`, ...outroLado(pix[1]) };
   }
-  if (/A fatura fechou/.test(texto) || PROPAGANDA.test(`${titulo} ${texto}`)) return 'informativo';
+  if (/A fatura fechou/.test(texto) || PROPAGANDA.test(`${titulo} ${texto}`) || OFERTA_DE_PARCELAR.test(texto)) return 'informativo';
   return null;
 }
