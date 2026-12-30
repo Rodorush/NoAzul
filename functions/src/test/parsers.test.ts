@@ -79,6 +79,21 @@ describe('Nubank', () => {
     );
   });
 
+  test('transferência com o CPF escondido é de uma pessoa, que pode ser da casa', () => {
+    const recebida = (resto: string) => nubank('Transferência recebida', `Você recebeu uma transferência de ${resto}`);
+    assert.deepEqual(recebida('Beltrano de Exemplo, CPF: •••.123.456-•• no valor: R$ 1.310,05'), {
+      tipo: 'entrada', valorCentavos: 131005, descricao: 'Transferência de Beltrano de Exemplo', pessoa: 'Beltrano de Exemplo',
+    });
+    // Só por tolerância: nas capturas, o CPF vem com •, o CNPJ, com *, e o aviso, sem o ponto final.
+    assert.deepEqual(recebida('BELTRANO DE EXEMPLO, CPF: ***.123.456-** no valor: R$ 26.'), {
+      tipo: 'entrada', valorCentavos: 2600, descricao: 'Transferência de BELTRANO DE EXEMPLO', pessoa: 'BELTRANO DE EXEMPLO',
+    });
+    assert.deepEqual(recebida('FULANA DE TAL EXEMPLO 12345678901, CNPJ: ••.345.678/0001-•• no valor: R$ 26,00'), {
+      tipo: 'entrada', valorCentavos: 2600, descricao: 'Transferência de FULANA DE TAL EXEMPLO',
+    });
+    assert.equal(recebida('Beltrano de Exemplo, CPF: •••.123.456-••'), null);
+  });
+
   test('transferência da própria pessoa, sem nome', () => {
     assert.deepEqual(nubank('Transferência recebida', 'Recebemos sua transferência de R$ 4.000,04.'), {
       tipo: 'entrada',

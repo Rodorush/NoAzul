@@ -523,6 +523,7 @@ firebase deploy --only hosting
 ```
 
 - **Se as regras do Firestore mudaram**, elas vão antes da página e do app: `firebase deploy --only firestore:rules`. Sem isso, o servidor recusa o campo novo e, com uma coleção nova, a página inteira deixa de abrir, porque ela lê todas.
+- **Se só a Cloud Function mudou**, a tag vem antes do deploy dela, e a página e o app não se publicam: eles continuam mostrando o número anterior.
 - **O número sai do `git describe`** no build da página (`hosting/vite.config.ts`) e no do app (`app/build.gradle.kts`), e não se escreve em nenhum outro lugar.
 - **O build fora de uma tag** mostra a última tag, quantos commits vieram depois e o commit, como `0.2.0-3-g1f22013`, ou só o commit, se não há tag. O `-dirty` no fim diz que havia mudança sem commit.
 - **A publicação da página** põe no ar também o `versao.json`, que a aba aberta compara com a versão dela.
@@ -627,7 +628,7 @@ Roda a cada escrita numa captura e só segue quando a captura fica com o status 
 5. **Estorno** (`functions/src/estorno.ts`): grava o dia dele em `estornadaEm`, na compra do cartão do banco com o mesmo valor e a mesma loja, sem diferença de caixa nem de acento, de até o dia do estorno e ainda não estornada. Vale a mais recente. A captura fica `lancada`, com o `lancamento` apontando para a compra, e não segue adiante.
    - Sem a compra, ela fica `semCadastro`, com o motivo `semCompra`.
    - A captura que já aponta para uma compra não marca de novo, nem outra: o estorno que o casal desmarcou no app não volta no reprocessamento. O mesmo vale para a que aponta para o previsto que pagou.
-6. **Pix entre contas da casa** (`functions/src/transferencia.ts`): vale para a entrada e a saída cujo outro lado é uma pessoa da casa, pelo `nomeCompleto` dela ou porque o aviso diz que é o próprio titular. O nome seguido do CPF ou do CNPJ é o da conta de empresa, que não está no app, e não conta.
+6. **Pix entre contas da casa** (`functions/src/transferencia.ts`): vale para a entrada e a saída cujo outro lado é uma pessoa da casa, pelo `nomeCompleto` dela ou porque o aviso diz que é o próprio titular. O nome com o CPF ou o CNPJ escrito dentro dele é o da conta de empresa, que não está no app, e não conta. Com o documento num campo à parte, só o CNPJ é de empresa.
    - Procura o par: o aviso de outro banco no sentido contrário, com o mesmo valor, de até 5 min antes ou depois, com os titulares das duas contas batendo com os nomes. Vale o mais próximo, e cada aviso tem um par só.
    - Com o par já lançado, a captura fica `duplicada` dele. Com o par ainda `nova` ou `semCadastro`, ela lança a transferência, e o par vira `duplicada` dela na mesma transação.
    - Sem par, a outra conta é a única conta corrente ativa, com banco, da outra pessoa. Com mais de uma, a captura fica `semCadastro`, com o motivo `contraContaAmbigua`. Sem nenhuma, ela segue como receita ou despesa.
@@ -649,7 +650,7 @@ O banco sai do pacote da notificação (`functions/src/bancos.ts`), com o mesmo 
 | Bradesco | | | compra no débito | Pix e TED recebidos | Pix enviado e saque |
 | XP | | | | Pix recebido | |
 
-São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do canal geral do Mercado Pago, a compra negada do Nubank e a tentativa de compra que o Inter pede para reconhecer. A transferência do Nubank que traz o CNPJ é da conta de uma empresa: ela é receita, mesmo com o nome de uma pessoa da casa. O Pix da XP com CNPJ também é. Com CPF, ele pode ser de uma pessoa da casa, como nos outros bancos. Os outros bancos da allowlist ainda não têm parser.
+São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do canal geral do Mercado Pago, a compra negada do Nubank e a tentativa de compra que o Inter pede para reconhecer. A transferência do Nubank que traz o CNPJ é da conta de uma empresa: ela é receita, mesmo com o nome de uma pessoa da casa. O Pix da XP com CNPJ também é. Com CPF, os dois podem ser de uma pessoa da casa, como nos outros bancos. Os outros bancos da allowlist ainda não têm parser.
 
 **O status da captura:** `lancada`, `ignorada` (com o `motivo`: `propaganda`, `informativo` ou `teste`), `duplicada` (com o `duplicadaDe`: a captura repetida, o aviso do banco, na da Carteira do Google, ou o do outro banco, no Pix da casa), `semCadastro` (com o `motivo`: `semCartao`, `cartaoAmbiguo`, `semConta`, `contaAmbigua`, `contaForaDoFluxo`, `contraContaAmbigua`, `semContaDinheiro`, `semCompra` ou `falhaNaLeitura`) e `naoEntendida`. A Function grava também o `processadaEm`. A cada leitura, a captura fica só com os campos do resultado novo: a reprocessada perde o motivo, a origem da duplicata, o lançamento e o `expiraEm` do resultado anterior.
 
