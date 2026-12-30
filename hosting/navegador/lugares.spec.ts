@@ -79,7 +79,7 @@ test('o nome dado numa compra vale para tudo o que veio do push do lugar, e o te
   await entrar(page, 'Ana');
   await abrir(page, 'Fatura Azul');
   await daFatura(page, 'push').getByRole('button', { name: 'JOTASILVA' }).click();
-  await expect(painel(page)).toContainText('Valor e data vêm dele, e aqui mudam só o nome do lugar, a categoria e o estorno.');
+  await expect(painel(page)).toContainText('Valor e data vêm dele, e aqui mudam só o nome do lugar, a categoria, o estorno e a marca da média.');
   await expect(painel(page).getByLabel('Descrição')).toHaveCount(0);
   await expect(campo(page)).toHaveValue('JOTASILVA');
   await expect(painel(page)).toContainText(DICA);
@@ -92,6 +92,7 @@ test('o nome dado numa compra vale para tudo o que veio do push do lugar, e o te
   await expect(painel(page).getByRole('listitem')).toHaveText([
     new RegExp(`^${NOME}02/12/2026 · push: JOTASILVA · Carro`),
     /^JOTASILVA03\/12\/2026/,
+    /^Estimativa até 19\/12/,
   ]);
   await botao(page, 'Cancelar').click();
   await expect(linha(page, NOME)).toContainText('push: JOTASILVA');

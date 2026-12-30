@@ -1019,6 +1019,40 @@ tbody tr {
   overflow-wrap: anywhere;
 }
 
+/* O que a fatura projetada já tem, o que ainda deve entrar e a soma dos dois. */
+.aoFechar {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  background: var(--cartao);
+}
+
+.aoFechar > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.aoFechar > div:last-child {
+  padding-top: 8px;
+  border-top: 1px solid var(--borda);
+}
+
+.aoFechar small {
+  display: block;
+}
+
+.aoFechar dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .compras {
   margin: 0;
   padding: 0;
@@ -1195,10 +1229,6 @@ input[aria-invalid='true'] {
 /* O nome da conta é do casal, e o do lugar, do banco: qualquer um pode ser uma palavra comprida. */
 :is(.conteudo h2, .campo label, .campo small) {
   overflow-wrap: anywhere;
-}
-
-.projecao {
-  display: block;
 }
 
 /* Os lugares já usados, embaixo da descrição. A margem os tira de baixo dos botões do painel. */

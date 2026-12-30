@@ -8,7 +8,7 @@ import { type Dia, hojeNoAparelho, mesDe } from '../../regras/dias.ts';
 import { porPagar, usoDoLimite, vizinhas } from '../../regras/faturas.ts';
 import { fluxoDoMes, saldoNoFim } from '../../regras/fluxoDoMes.ts';
 import { lugaresConhecidos } from '../../regras/lugaresConhecidos.ts';
-import type { Casa, Categoria, Conta, Lancamento } from '../../regras/modelos.ts';
+import type { Casa, Categoria, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
 import { descricaoSugerida, diaDoAviso, idDoLancamento, type Pendente } from '../../regras/pendente.ts';
 import { confirmado } from '../../regras/previsto.ts';
 import { realizado } from '../../regras/realizar.ts';
@@ -28,6 +28,7 @@ import { ListaDoMes } from './ListaDoMes.tsx';
 import { PainelDaCaixa } from './PainelDaCaixa.tsx';
 import { PainelDaConferencia } from './PainelDaConferencia.tsx';
 import { PainelDaFatura } from './PainelDaFatura.tsx';
+import { PainelDaMedia } from './PainelDaMedia.tsx';
 import { type SugestaoNaTela, sugestoesDaFatura, sugestoesDoMes } from './sugestoes.ts';
 import { FaixaDeSugestoes, PainelDasSugestoes } from './Sugestoes.tsx';
 import { type LinhaNaTela, linhaNaTela, textoDosPendentes } from './textos.ts';
@@ -38,12 +39,13 @@ const DA_BAIXA: Alvo = { parte: 'baixa' };
 const DO_PREVISTO: Alvo = { parte: 'previsto' };
 
 /**
- * A fatura do id, as categorias sugeridas da fatura ou do mês, a caixa de entrada, a conferência de uma conta ou de
+ * A fatura do id, a média de onde a estimativa dela vem, as categorias sugeridas da fatura ou do mês, a caixa de entrada, a conferência de uma conta ou de
  * todas, ou o formulário de um lançamento ou de uma compra, novo ou como estava ao abrir. O `aviso` é o do banco que
  * o novo resolve. Por cima do formulário, o cadastro da categoria nova, que ele recebe pelo `aoSalva`.
  */
 type PainelAberto =
   | { tipo: 'fatura'; id: string }
+  | { tipo: 'media'; fatura: string }
   | { tipo: 'sugestoes'; fatura: string | null }
   | { tipo: 'caixa' }
   | { tipo: 'conferencia'; conta: Conta | null }
@@ -76,11 +78,19 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
 
   const baixas = useMemo(() => baixasDe(casa.lancamentos), [casa]);
 
-  // A fatura que some com a tela aberta, como a da última compra apagada, fecha o painel e o que há por cima.
-  const semFatura = pilha.findIndex((p) => p.tipo === 'fatura' && !faturas.some((f) => f.id === p.id));
+  // A fatura que some com a tela aberta, como a da última compra apagada, fecha o painel e o que há por cima. A média
+  // também, quando a última compra sai dela. O formulário por cima deles fecha antes, para o digitado não se perder.
+  const noFormulario = pilha.findLastIndex((p) => p.tipo === 'formulario' || p.tipo === 'categoria');
+  const semFatura = pilha.findIndex((p, i) => {
+    if (i < noFormulario) return false;
+    if (p.tipo === 'media') return !faturas.some((f) => f.id === p.fatura && f.projecao !== null);
+    return p.tipo === 'fatura' && !faturas.some((f) => f.id === p.id);
+  });
   useEffect(() => {
     if (semFatura >= 0) fechar(semFatura);
   }, [semFatura, fechar]);
+
+  const abrirCompra = (valor: Compra) => abrir({ tipo: 'formulario', id: valor.id, abertoCom: { parte: 'compras', valor } });
 
   const abrirLancamento = (valor: Lancamento) =>
     abrir({ tipo: 'formulario', id: valor.id, abertoCom: { parte: 'lancamentos', valor } });
@@ -299,6 +309,16 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
             </PainelDasSugestoes>
           );
         }
+        if (painel.tipo === 'media') {
+          const projecao = faturas.find((f) => f.id === painel.fatura)?.projecao;
+          return (
+            projecao && (
+              <PainelDaMedia key="media" projecao={projecao} nomes={nomes} aoAbrirCompra={abrirCompra} aoFechar={comuns.aoFechar}>
+                <BarraDeAviso avisos={avisos} />
+              </PainelDaMedia>
+            )
+          );
+        }
         const fatura = faturas.find((f) => f.id === painel.id);
         return (
           fatura && (
@@ -314,7 +334,8 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
               gravando={gravando}
               aoAceitar={aceitar}
               aoVerSugestoes={() => abrir({ tipo: 'sugestoes', fatura: fatura.id })}
-              aoAbrirCompra={(valor) => abrir({ tipo: 'formulario', id: valor.id, abertoCom: { parte: 'compras', valor } })}
+              aoVerMedia={() => abrir({ tipo: 'media', fatura: fatura.id })}
+              aoAbrirCompra={abrirCompra}
               aoVoltar={(gravada) => avisos.apagou(gravada, 'A fatura voltou à soma das compras.')}
             >
               <BarraDeAviso avisos={avisos} />

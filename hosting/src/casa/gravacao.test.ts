@@ -167,9 +167,9 @@ describe('salvar', () => {
   test('o estorno que o casal mudou ou tirou no formulário vale sobre o do servidor', async () => {
     documentos.set(K1, { estornadaEm: '2026-12-12' });
     await gravacao.salvar(compra({ origem: 'captura', estornadaEm: '2026-12-11' }), false, false);
-    expect(documentos.get(K1)).toMatchObject({ categoria: 'casa', estornadaEm: '2026-12-11' });
+    expect(documentos.get(K1)).toEqual({ categoria: 'casa', estornadaEm: '2026-12-11', foraDaMedia: 'APAGAR' });
     await gravacao.salvar(compra({ origem: 'captura' }), false, false);
-    expect(documentos.get(K1)).toMatchObject({ categoria: 'casa', estornadaEm: 'APAGAR' });
+    expect(documentos.get(K1)).toEqual({ categoria: 'casa', estornadaEm: 'APAGAR', foraDaMedia: 'APAGAR' });
   });
 });
 

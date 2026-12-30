@@ -1,6 +1,7 @@
 package br.com.rodorush.noazul.ui.lancamentos
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,10 +9,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +24,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +49,7 @@ import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.fatura.Faturas
 import br.com.rodorush.noazul.fatura.FaturasVizinhas
 import br.com.rodorush.noazul.fatura.ItemDaFatura
+import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
 import br.com.rodorush.noazul.fatura.SituacaoDoItem
 import br.com.rodorush.noazul.fatura.UsoDoLimite
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
@@ -57,6 +63,7 @@ import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.CampoData
+import br.com.rodorush.noazul.ui.comum.FORMATO_DIA
 import br.com.rodorush.noazul.ui.comum.FaixaSugestoes
 import br.com.rodorush.noazul.ui.comum.MesEntreSetas
 import br.com.rodorush.noazul.ui.comum.Opcoes
@@ -67,6 +74,8 @@ import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
 import br.com.rodorush.noazul.ui.comum.marcaDoPush
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.comum.opcoesDeCartao
+import br.com.rodorush.noazul.ui.theme.corDoSaldo
+import br.com.rodorush.noazul.ui.theme.corDoValor
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -75,13 +84,15 @@ import java.util.Locale
 private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
 
 /**
- * A fatura de um cartão: quando fecha e vence, a conta de débito, o valor, a data, o status e as
- * compras do ciclo. O valor começa na soma das compras, e trocá-lo pelo do banco grava a fatura, que
- * daí em diante fica com esse valor. Enquanto ela recebe compras, o texto do valor diz também quanto ela
- * deve somar no fechamento. "Voltar às compras" apaga o valor gravado. A compra estornada
- * aparece riscada, e o crédito do estorno de uma fatura já fechada, numa linha própria. Tocar numa compra
- * ou no crédito dela a abre por cima. A compra sem categoria mostra a que o app sugere, num botão que a
- * aceita, e com duas ou mais uma faixa abre a janela que as mostra juntas.
+ * A fatura de um cartão: quando fecha e vence, a conta de débito, o valor, a data, o status e as compras do
+ * ciclo. O valor começa na soma das compras, e trocá-lo pelo do banco grava a fatura, que daí em diante fica
+ * com esse valor. Na projetada, a conta do que ela já tem mais a estimativa até fechar vem no alto, e a
+ * estimativa é também a última linha das compras: a lista soma o mesmo que o "ao fechar" do fluxo de caixa, que
+ * para no zero se o crédito de estorno passa de tudo. Tocar na estimativa mostra as compras de onde a média
+ * vem. "Voltar às compras" apaga o valor gravado. A compra estornada aparece riscada, e o crédito do estorno de
+ * uma fatura já fechada, numa linha própria. Tocar numa compra ou no crédito dela a abre por cima. A compra sem
+ * categoria mostra a que o app sugere, num botão que a aceita, e com duas ou mais uma faixa abre a janela que
+ * as mostra juntas.
  *
  * Marcar como realizada a fatura que ainda vai vencer passa a data para hoje, enquanto o casal não escolhe
  * outra.
@@ -147,6 +158,9 @@ internal fun DialogoFatura(
         SugestaoNaLista(item.compra.id, item.data, nomeDoItemDaFatura(item, cadastros.nomes), item.valorCentavos, categoria, nome, doBanco)
     }
     var vendoSugestoes by rememberSaveable { mutableStateOf(false) }
+    var vendoMedia by rememberSaveable(fatura.id) { mutableStateOf(false) }
+    // A última compra que sai da média fecha a lista dela.
+    LaunchedEffect(fatura.projecao == null) { if (fatura.projecao == null) vendoMedia = false }
 
     AlertDialog(
         onDismissRequest = onFechar,
@@ -186,6 +200,7 @@ internal fun DialogoFatura(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
+                fatura.projecao?.let { ContaAoFechar(fatura, it) { vendoMedia = true } }
                 OutlinedTextField(
                     value = valor,
                     onValueChange = { valorEditado = it },
@@ -193,27 +208,14 @@ internal fun DialogoFatura(
                     singleLine = true,
                     isError = valorInvalido,
                     supportingText = {
-                        Column {
-                            Text(
-                                when {
-                                    valorInvalido -> stringResource(R.string.lancamentos_valor_exemplo)
-                                    fatura.gravada == null -> stringResource(R.string.faturas_valor_dica)
-                                    // Sem sinal, como o campo Valor ao lado.
-                                    else -> stringResource(R.string.faturas_valor_gravado, Dinheiro.formatar(-fatura.somaCentavos))
-                                },
-                            )
-                            fatura.projecao?.let {
-                                Text(
-                                    pluralStringResource(
-                                        if (it.cicloInteiro) R.plurals.faturas_projetada_ciclo else R.plurals.faturas_projetada,
-                                        it.dias,
-                                        Dinheiro.formatar(-it.valorCentavos),
-                                        Dinheiro.formatar(-it.porDiaCentavos),
-                                        it.dias,
-                                    ),
-                                )
-                            }
-                        }
+                        Text(
+                            when {
+                                valorInvalido -> stringResource(R.string.lancamentos_valor_exemplo)
+                                fatura.gravada == null -> stringResource(R.string.faturas_valor_dica)
+                                // Sem sinal, como o campo Valor ao lado.
+                                else -> stringResource(R.string.faturas_valor_gravado, Dinheiro.formatar(-fatura.somaCentavos))
+                            },
+                        )
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
@@ -243,32 +245,20 @@ internal fun DialogoFatura(
                 if (sugestoes.size >= SUGESTOES_PARA_A_FAIXA) FaixaSugestoes(sugestoes.size) { vendoSugestoes = true }
                 fatura.itens.forEach { item ->
                     val compra = item.compra
-                    val credito = item.situacao == SituacaoDoItem.CREDITO
-                    val riscado = item.situacao == SituacaoDoItem.RISCADO
-                    val risco = if (riscado) TextDecoration.LineThrough else null
-                    val nome = nomeDoItemDaFatura(item, cadastros.nomes)
-                    val doPush = marcaDoPush(compra.descricao.takeIf { cadastros.nomes.dado(compra) != null })
-                    val estornada = stringResource(R.string.faturas_estornada_em, compra.estornadaEm?.format(FORMATO_DATA).orEmpty())
-                    val detalhe = listOfNotNull(
-                        item.data.format(FORMATO_DATA),
-                        // No crédito, só com o nome dado: sem ele, o texto do banco já está no título.
-                        doPush.takeIf { compra.origem == Origem.CAPTURA && (!credito || cadastros.nomes.dado(compra) != null) },
-                        // Também na que a fatura fechada cobrou: o crédito dela está em outra fatura.
-                        estornada.takeIf { compra.estornadaEm != null && !credito },
-                        compra.categoria?.let { nomes[it] }.takeIf { !credito },
-                    )
-                    val sugerida = if (credito) null else sugestao.para(compra)?.let { nomes[it] }
+                    val sugerida = if (item.situacao == SituacaoDoItem.CREDITO) null else sugestao.para(compra)?.let { nomes[it] }
+                    LinhaDaCompra(item, cadastros.nomes, nomes, onAbrir = { onAbrirCompra(compra.id) }) {
+                        sugerida?.let { BotaoSugestao(it) { onAceitarSugestoes(listOf(compra)) } }
+                    }
+                }
+                fatura.projecao?.let {
                     ListItem(
-                        headlineContent = { Text(nome, textDecoration = risco) },
-                        supportingContent = {
-                            Column {
-                                Text(detalhe.joinToString(" · "))
-                                sugerida?.let { BotaoSugestao(it) { onAceitarSugestoes(listOf(compra)) } }
-                            }
+                        headlineContent = { Text(nomeDaEstimativa(fatura)) },
+                        supportingContent = { Text(textoDaEstimativa(it)) },
+                        trailingContent = {
+                            Text(Dinheiro.formatar(it.aEntrarCentavos), color = corDoSaldo(it.aEntrarCentavos, projecao = true))
                         },
-                        trailingContent = { Text(Dinheiro.formatar(item.valorCentavos), textDecoration = risco) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable { onAbrirCompra(compra.id) },
+                        modifier = Modifier.clickable { vendoMedia = true },
                     )
                 }
             }
@@ -303,6 +293,157 @@ internal fun DialogoFatura(
             onFechar = { vendoSugestoes = false },
         )
     }
+    if (vendoMedia) {
+        fatura.projecao?.let { DialogoDaMedia(it, cadastros.nomes, nomes, onAbrirCompra) { vendoMedia = false } }
+    }
+}
+
+/**
+ * Quanto a [fatura] deve somar no fechamento: o que ela já tem mais a estimativa, sem sinal e com as cores do topo do
+ * fluxo de caixa. O crédito de estorno que passa das compras aparece negativo. Tocar na estimativa mostra de onde ela vem.
+ */
+@Composable
+private fun ContaAoFechar(fatura: Fatura, projecao: ProjecaoDaFatura, onVerMedia: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
+    ) {
+        LinhaDaConta(stringResource(R.string.faturas_ate_agora), fatura.somaCentavos, corDoValor(fatura.somaCentavos))
+        LinhaDaConta(
+            nomeDaEstimativa(fatura),
+            projecao.aEntrarCentavos,
+            corDoSaldo(projecao.aEntrarCentavos, projecao = true),
+            Modifier.clickable(role = Role.Button, onClick = onVerMedia),
+            detalhe = textoDaEstimativa(projecao),
+        )
+        HorizontalDivider()
+        LinhaDaConta(stringResource(R.string.faturas_ao_fechar), projecao.valorCentavos, corDoSaldo(projecao.valorCentavos, projecao = true))
+    }
+}
+
+/**
+ * Uma linha da [ContaAoFechar], com o [centavos] da despesa sem o sinal.
+ *
+ * @param detalhe o que vem embaixo do [rotulo], na linha que se abre, ou `null` nas outras.
+ */
+@Composable
+private fun LinhaDaConta(rotulo: String, centavos: Long, cor: Color, modifier: Modifier = Modifier, detalhe: String? = null) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(rotulo, style = MaterialTheme.typography.bodyMedium, textDecoration = detalhe?.let { TextDecoration.Underline })
+            detalhe?.let { Rotulo(it) }
+        }
+        Text(Dinheiro.formatar(-centavos), color = cor, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** "Estimativa até 19/12", com o último dia em que uma compra entra na [fatura]. */
+@Composable
+private fun nomeDaEstimativa(fatura: Fatura): String =
+    stringResource(R.string.faturas_estimativa, fatura.fechamento.minusDays(1).format(FORMATO_DIA))
+
+/** A média por dia e os dias em que a estimativa a conta. */
+@Composable
+private fun textoDaEstimativa(projecao: ProjecaoDaFatura): String = pluralStringResource(
+    if (projecao.cicloInteiro) R.plurals.faturas_por_dia_ciclo else R.plurals.faturas_por_dia,
+    projecao.dias,
+    Dinheiro.formatar(-projecao.porDiaCentavos),
+    projecao.dias,
+)
+
+/**
+ * As compras de onde vem a média por dia da [projecao], da maior para a menor. A que se marca para não contar sai daqui.
+ *
+ * @param categorias o nome de cada categoria, pelo id.
+ */
+@Composable
+private fun DialogoDaMedia(
+    projecao: ProjecaoDaFatura,
+    nomes: NomesDosLugares,
+    categorias: Map<String, String>,
+    onAbrirCompra: (String) -> Unit,
+    onFechar: () -> Unit,
+) {
+    val media = projecao.media
+    AlertDialog(
+        onDismissRequest = onFechar,
+        modifier = Modifier.ignorarToqueNoQueMudou(),
+        title = { Text(stringResource(R.string.faturas_media)) },
+        text = {
+            LazyColumn {
+                item {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.faturas_media_resumo,
+                            media.compras.size,
+                            Dinheiro.formatar(-projecao.porDiaCentavos),
+                            Dinheiro.formatar(-media.gastoCentavos),
+                            media.compras.size,
+                            media.desde.format(FORMATO_DIA),
+                            media.desde.plusDays(media.dias - 1L).format(FORMATO_DIA),
+                            media.dias,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Rotulo(stringResource(R.string.faturas_media_dica))
+                }
+                items(media.compras, key = { it.id }) { compra ->
+                    LinhaDaCompra(ItemDaFatura(compra, 1, compra.valorCentavos), nomes, categorias, onAbrir = { onAbrirCompra(compra.id) })
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onFechar) { Text(stringResource(R.string.comum_fechar)) } },
+    )
+}
+
+/**
+ * Uma compra na lista da fatura ou da média, riscada quando o estorno a tirou da soma, ou o crédito do estorno dela.
+ *
+ * @param categorias o nome de cada categoria, pelo id.
+ * @param embaixo o que vem depois do detalhe, como o botão da categoria sugerida.
+ */
+@Composable
+private fun LinhaDaCompra(
+    item: ItemDaFatura,
+    nomes: NomesDosLugares,
+    categorias: Map<String, String>,
+    onAbrir: () -> Unit,
+    embaixo: @Composable () -> Unit = {},
+) {
+    val compra = item.compra
+    val credito = item.situacao == SituacaoDoItem.CREDITO
+    val risco = if (item.situacao == SituacaoDoItem.RISCADO) TextDecoration.LineThrough else null
+    val doPush = marcaDoPush(compra.descricao.takeIf { nomes.dado(compra) != null })
+    val estornada = stringResource(R.string.faturas_estornada_em, compra.estornadaEm?.format(FORMATO_DATA).orEmpty())
+    val foraDaMedia = stringResource(R.string.faturas_fora_da_media)
+    val detalhe = listOfNotNull(
+        item.data.format(FORMATO_DATA),
+        // No crédito, só com o nome dado: sem ele, o texto do banco já está no título.
+        doPush.takeIf { compra.origem == Origem.CAPTURA && (!credito || nomes.dado(compra) != null) },
+        // Também na que a fatura fechada cobrou: o crédito dela está em outra fatura.
+        estornada.takeIf { compra.estornadaEm != null && !credito },
+        foraDaMedia.takeIf { compra.foraDaMedia && !credito },
+        compra.categoria?.let { categorias[it] }.takeIf { !credito },
+    )
+    ListItem(
+        headlineContent = { Text(nomeDoItemDaFatura(item, nomes), textDecoration = risco) },
+        supportingContent = {
+            Column {
+                Text(detalhe.joinToString(" · "))
+                embaixo()
+            }
+        },
+        trailingContent = { Text(Dinheiro.formatar(item.valorCentavos), textDecoration = risco) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable(onClick = onAbrir),
+    )
 }
 
 /**
@@ -390,7 +531,7 @@ internal fun CampoEstorno(compra: Compra, cartao: Cartao?, hoje: LocalDate, dia:
 
 /** Uma marca de sim ou não, com a [dica] embaixo do nome dela. */
 @Composable
-private fun LinhaDeMarca(rotulo: String, dica: String, marcada: Boolean, onMarcar: (Boolean) -> Unit) {
+internal fun LinhaDeMarca(rotulo: String, dica: String, marcada: Boolean, onMarcar: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()

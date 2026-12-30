@@ -1,11 +1,12 @@
 import { chequeEspecialDe, type Conferencia, disponivel } from '../../regras/conferencia.ts';
-import type { Dia } from '../../regras/dias.ts';
+import { type Dia, maisDias } from '../../regras/dias.ts';
 import { aberta, type Fatura, type ItemDaFatura, type UsoDoLimite } from '../../regras/faturas.ts';
 import type { Coluna, LinhaDeConferencia, LinhaDeLancamento } from '../../regras/fluxoDoMes.ts';
 import { avisoNoVermelho, foraDoChequeEspecial, type MenorSaldo } from '../../regras/menorSaldo.ts';
-import type { Lancamento } from '../../regras/modelos.ts';
+import type { Compra, Lancamento } from '../../regras/modelos.ts';
 import type { Motivo, Pendente } from '../../regras/pendente.ts';
 import { podeConfirmar, podeMudar, podeRealizar } from '../../regras/previsto.ts';
+import type { ProjecaoDaFatura } from '../../regras/projecaoDaFatura.ts';
 import { deEPara } from '../../regras/transferencia.ts';
 import { marcaDoPush, type Nomes } from '../comum/opcoes.ts';
 import { corDoSaldo, corDoValor, diaEMes, diaMesEAno, reais } from '../formatos.ts';
@@ -147,18 +148,33 @@ export function textoDoValor(fatura: Fatura): string {
 /** O que impede de salvar a fatura que é a soma das compras só com a data trocada. */
 export const SO_A_DATA_DA_FATURA = 'Para mudar a data, ponha o valor do banco. Se ele é esta soma, marque "É o valor do banco".';
 
-/** Quanto a fatura deve somar no fechamento, ou `null` se ela não tem projeção. */
-export function textoDaProjecao({ projecao }: Fatura): string | null {
-  if (projecao === null) return null;
-  const { valorCentavos, porDiaCentavos, dias, cicloInteiro } = projecao;
+/** O nome da linha com o que a [fatura] ainda deve receber, com o último dia em que uma compra entra nela. */
+export function nomeDaEstimativa({ fechamento }: Fatura): string {
+  return `Estimativa até ${diaEMes(maisDias(fechamento, -1))}`;
+}
+
+/** A média por dia e os dias em que a estimativa a conta. */
+export function textoDaEstimativa({ porDiaCentavos, dias, cicloInteiro }: ProjecaoDaFatura): string {
   const nosDias = cicloInteiro
     ? dias === 1 ? 'no dia do ciclo' : `nos ${dias} dias do ciclo`
     : dias === 1 ? 'no dia que falta' : `nos ${dias} dias que faltam`;
-  return `Projetada em ${semSinal(valorCentavos)} até fechar: ${semSinal(porDiaCentavos)} por dia ${nosDias}.`;
+  return `${semSinal(porDiaCentavos)} por dia ${nosDias}`;
 }
 
+/** De onde vem a média por dia: quanto se gastou, em quantas compras e em que dias. */
+export function textoDaMedia({ porDiaCentavos, media }: ProjecaoDaFatura): string {
+  const { compras, gastoCentavos, desde, dias } = media;
+  const emCompras = `${compras.length} ${compras.length === 1 ? 'compra' : 'compras'}`;
+  const ate = maisDias(desde, dias - 1);
+  return `${semSinal(porDiaCentavos)} por dia: ${semSinal(gastoCentavos)} em ${emCompras}, de ${diaEMes(desde)} a ${diaEMes(ate)} (${dias} dias).`;
+}
+
+/** O que fica fora da média, e como tirar dela uma compra. */
+export const SOBRE_A_MEDIA =
+  'A parcelada e a estornada não contam. Se uma destas não se repete, toque nela e marque "Não contar na média".';
+
 /**
- * Uma compra na fatura: o nome do lugar, com a parcela, e o detalhe, com o estorno. O crédito tem a sua própria linha,
+ * Uma compra na fatura: o nome do lugar, com a parcela, e o detalhe, com o estorno e a marca da média. O crédito tem a sua própria linha,
  * com o texto do banco só quando o casal deu nome ao lugar: sem ele, o texto já está no nome.
  */
 export function textoDoItem({ compra, parcela, situacao, data }: ItemDaFatura, nomes: Nomes): { nome: string; detalhe: string } {
@@ -173,12 +189,19 @@ export function textoDoItem({ compra, parcela, situacao, data }: ItemDaFatura, n
     marcaDoPush(compra, nomes),
     // Também na que a fatura fechada cobrou: o crédito dela está em outra fatura.
     compra.estornadaEm !== null && `estornada em ${diaMesEAno(compra.estornadaEm)}`,
+    compra.foraDaMedia && 'fora da média',
     nomes.categoria(compra.categoria),
   ].filter((parte) => typeof parte === 'string');
   return {
     nome: compra.parcelas > 1 ? `${lugar} ${parcela}/${compra.parcelas}` : lugar,
     detalhe: detalhe.join(' · '),
   };
+}
+
+/** Uma compra à vista fora da fatura dela, como na lista de onde a média vem. */
+export function textoDaCompra(compra: Compra, nomes: Nomes): { nome: string; detalhe: string } {
+  const { data, valorCentavos } = compra;
+  return textoDoItem({ compra, parcela: 1, valorCentavos, situacao: 'cobrado', data }, nomes);
 }
 
 /** De quando é o saldo do banco à vista, no total ou na [conta]. */
