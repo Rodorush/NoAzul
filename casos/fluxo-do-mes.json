@@ -597,6 +597,53 @@
           { "mes": "2027-01", "conta": "carteira", "anterior": false, "final": true }
         ]
       }
+    },
+    {
+      "nome": "no topo, a conta sem previsto e com o saldo final igual ao de hoje mostra só o de hoje, e a de previstos que se anulam mostra os dois",
+      "hoje": "2026-12-15",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-09", "valorCentavos": 5000 },
+        { "conta": "carteira", "data": "2026-12-09", "valorCentavos": 2000 }
+      ],
+      "lancamentos": [
+        { "id": "feito", "data": "2026-12-12", "valorCentavos": -1000, "status": "realizado", "conta": "corrente" },
+        { "id": "entra", "data": "2026-12-20", "valorCentavos": 700, "status": "previsto", "conta": "corrente" },
+        { "id": "sai", "data": "2026-12-22", "valorCentavos": -700, "status": "previsto", "conta": "corrente" },
+        { "id": "janeiro", "data": "2027-01-05", "valorCentavos": -500, "status": "previsto", "conta": "carteira" }
+      ],
+      "esperado": {
+        "topo": [
+          { "mes": "2026-11", "todas": [6000], "contas": { "corrente": [4000], "carteira": [2000] } },
+          { "mes": "2026-12", "todas": [6000, 6000], "contas": { "corrente": [4000, 4000], "carteira": [2000] } },
+          { "mes": "2027-01", "todas": [6000, 5500], "contas": { "corrente": [4000, 4000], "carteira": [2000, 1500] } }
+        ]
+      }
+    },
+    {
+      "nome": "no topo, a transferência prevista entre contas do fluxo muda as duas e deixa o total com um valor só",
+      "hoje": "2026-12-15",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-09", "valorCentavos": 5000 },
+        { "conta": "carteira", "data": "2026-12-09", "valorCentavos": 2000 }
+      ],
+      "lancamentos": [
+        { "id": "saque", "data": "2026-12-20", "valorCentavos": -300, "status": "previsto", "natureza": "transferencia", "conta": "corrente", "contraConta": "carteira" }
+      ],
+      "esperado": {
+        "topo": [{ "mes": "2026-12", "todas": [7000], "contas": { "corrente": [5000, 4700], "carteira": [2000, 2300] } }]
+      }
+    },
+    {
+      "nome": "no topo, o mês que passou mostra o saldo final dele só quando não é o de hoje",
+      "hoje": "2027-01-10",
+      "ancoras": [
+        { "conta": "corrente", "data": "2026-12-09", "valorCentavos": 5000 },
+        { "conta": "carteira", "data": "2026-12-09", "valorCentavos": 2000 }
+      ],
+      "lancamentos": [{ "id": "feito", "data": "2027-01-05", "valorCentavos": -1000, "status": "realizado", "conta": "corrente" }],
+      "esperado": {
+        "topo": [{ "mes": "2026-12", "todas": [6000, 7000], "contas": { "corrente": [4000, 5000], "carteira": [2000] } }]
+      }
     }
   ]
 }

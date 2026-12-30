@@ -141,6 +141,21 @@ test('o topo mostra o saldo de hoje e o do fim do mês em cada conta, o dia da c
   await expect(page.getByRole('heading', { name: 'dezembro de 2026' })).toBeVisible();
 });
 
+test('a conta que não muda até o fim do mês mostra só o saldo de hoje, e o do fim volta no mês em que há um previsto', async ({ page }) => {
+  await gravar(`${CASA}/accounts/parada`, { nome: 'Conta parada', tipo: 'caixa', titular: 'p1', arquivada: false, fluxoDeCaixa: true });
+  await gravar(`${CASA}/anchors/conta-parada-2026-12-10`, { conta: 'parada', data: '2026-12-10', valorCentavos: 50000 });
+  await gravar(`${CASA}/transactions/anuidade`, lancamento({ id: 'anuidade', data: '2027-01-20', valorCentavos: -5000, status: 'previsto', conta: 'parada' }));
+  await entrar(page, 'Ana');
+  const parada = contas(page).filter({ hasText: 'Conta parada' });
+  await expect(parada).toHaveText(`Conta paradahoje ${reais(50000)}`);
+  await expect(parada.locator('strong')).toHaveClass(['entra']);
+  // As outras têm previsto em dezembro, e continuam com os dois.
+  await expect(contas(page).filter({ hasText: 'fim de dez' })).toHaveCount(3);
+  await abrirOMes(page, '2027-01');
+  await expect(parada).toHaveText(`Conta paradahoje ${reais(50000)}fim de jan ${reais(45000)}`);
+  await expect(parada.locator('strong')).toHaveClass(['entra', 'noAzul']);
+});
+
 test('o cheque especial diz quanto resta na conta escolhida e se o vermelho do total cabe nele', async ({ page }) => {
   await entrar(page, 'Ana');
   const aviso = page.getByRole('button', { name: /^O fluxo de caixa fica em -R\$\s1\.150,80 em 05\/01/ });

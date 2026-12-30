@@ -29,7 +29,7 @@ import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSina
 import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
 import { aberta, type Fatura, faturasDe, porPagar, usoDoLimite, vizinhas } from './faturas.ts';
 import { COLUNAS, type ColunaDoFechamento, type Fechamento, type FechamentoDoMes, fechamentoDoMes } from './fechamentoDoMes.ts';
-import { anteriorDe, desde, ehProjecao, fluxoDoMes, type LinhaDoFluxo, saldoNoFim } from './fluxoDoMes.ts';
+import { anteriorDe, desde, ehProjecao, fluxoDoMes, type LinhaDoFluxo, repeteOHoje, saldoNoFim } from './fluxoDoMes.ts';
 import { type GrupoDoFechamento, type ItensDoFechamento, itensDoFechamento, type LinhaDoFechamento } from './itensDoFechamento.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
 import { avisoNoVermelho, foraDoChequeEspecial, type MenorSaldo } from './menorSaldo.ts';
@@ -218,6 +218,20 @@ function resultado(caso: Json, esperado: Json): Json {
           ...(conta !== undefined && { conta }),
           ...(anterior !== null && { anterior: ehProjecao(anterior, comHoje().hoje) }),
           ...(final !== null && { final: ehProjecao(final, comHoje().hoje) }),
+        };
+      }),
+    topo: (perguntas: { mes: Mes }[]) =>
+      perguntas.map(({ mes }) => {
+        const { total, contas } = comHoje().conferencia;
+        const valores = (hojeNoBanco: number | null, conta: string | null) => {
+          if (hojeNoBanco === null) return [];
+          const final = saldoNoFim(movimento, mes, conta);
+          return final === null || repeteOHoje(final, hojeNoBanco) ? [hojeNoBanco] : [hojeNoBanco, final.saldoCentavos];
+        };
+        return {
+          mes,
+          todas: valores(total, null),
+          contas: Object.fromEntries(contas.map((c) => [c.conta.id, valores(c.esperadoNoBanco, c.conta.id)])),
         };
       }),
     menor: () => menor(comHoje().menor, comHoje().hoje, comHoje().conferencia),

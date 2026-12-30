@@ -153,6 +153,14 @@ export function ehProjecao({ data, temPrevisto }: SaldoNoFim, hoje: Dia): boolea
   return temPrevisto || data >= hoje;
 }
 
+/**
+ * Se o saldo do fim do mês só repete o de hoje no banco: é o mesmo valor, sem previsto dentro. Com previsto, o valor
+ * igual é de entradas e saídas que se anulam, e o saldo ainda vai mudar.
+ */
+export function repeteOHoje({ saldoCentavos, temPrevisto }: SaldoNoFim, hojeNoBanco: number): boolean {
+  return !temPrevisto && saldoCentavos === hojeNoBanco;
+}
+
 /** Se algum previsto com data de até [dia] move o saldo, no total ou na [conta]. */
 function temPrevistoAte({ lancamentos, contas }: Movimento, dia: Dia, conta: string | null): boolean {
   const caixa = contasDoFluxo(contas);

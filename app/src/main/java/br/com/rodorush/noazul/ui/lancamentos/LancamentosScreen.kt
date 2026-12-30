@@ -445,8 +445,9 @@ private fun novoEm(mes: YearMonth, hoje: LocalDate): LocalDate =
 
 /**
  * "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o que o app espera no banco hoje, o mesmo
- * número da conferência, e o saldo no fim do mês à vista. A escolhida é a que a lista mostra. Depois das contas, uma
- * entrada por fatura a pagar, que a abre, com o gasto até agora e quanto ela deve somar no fechamento.
+ * número da conferência, e o saldo no fim do mês à vista, se ele não for só o mesmo. A escolhida é a que a lista mostra.
+ * Depois das contas, uma entrada por fatura a pagar, que a abre, com o gasto até agora e quanto ela deve somar no
+ * fechamento.
  *
  * @param faturas as que ainda não foram pagas, de todos os cartões.
  */
@@ -486,11 +487,11 @@ private fun FaixaContas(
 /** O valor de agora ou o projetado de uma conta ou de uma fatura, com o que ele é. */
 private data class ValorNoTopo(val rotulo: String, val centavos: Long, val cor: Color)
 
-/** O [saldo] de hoje e o do fim do [mes], que falta no mês de antes da primeira conferência. */
+/** O [saldo] de hoje e o do fim do [mes], que falta quando só repetiria o de hoje e no mês de antes da primeira conferência. */
 @Composable
 private fun daConta(saldo: Long, noFim: SaldoNoFim?, mes: YearMonth, hoje: LocalDate): List<ValorNoTopo> = listOfNotNull(
     ValorNoTopo(stringResource(R.string.fluxo_hoje), saldo, corDoSaldo(saldo, projecao = false)),
-    noFim?.let {
+    noFim?.takeUnless { it.repete(saldo) }?.let {
         val rotulo = stringResource(R.string.fluxo_fim_do_mes, mesCurto(mes))
         ValorNoTopo(rotulo, it.saldoCentavos, corDoSaldo(it.saldoCentavos, it.ehProjecao(hoje)))
     },
