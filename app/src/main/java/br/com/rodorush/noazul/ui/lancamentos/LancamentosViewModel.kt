@@ -186,6 +186,9 @@ class LancamentosViewModel(
     /** A conta do último [EstadoLancamentos.Pronto] emitido. */
     private var uidDoPronto: String? = null
 
+    /** A conferência do último [EstadoLancamentos.Pronto] emitido, no dia que se pedir. Só vale depois dele. */
+    private var conferenciaDoPronto: (LocalDate) -> Conferencia = { error("a casa ainda não foi lida") }
+
     private val geracao = GeracaoDoPrevisto(recorrencias, hoje)
 
     /** Lê de novo a casa e os lançamentos, depois de a casa não ser achada ou de a leitura falhar. */
@@ -372,7 +375,8 @@ class LancamentosViewModel(
     /** Grava as âncoras que [novas] tira da conferência de hoje, ou nada, se ela devolver `null`. */
     private fun gravarAncoras(novas: (Conferencia) -> List<Ancora>?): Boolean {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return false
-        val lista = novas(pronto.conferencia) ?: return false
+        // Refeita agora: com a tela aberta na virada do dia, a do estado ainda é a de ontem.
+        val lista = novas(conferenciaDoPronto(hoje())) ?: return false
         ancoras.gravar(pronto.hid, lista) { edicao.avisar(AvisoLancamentos.FalhaAoConferir) }
         return true
     }
@@ -424,6 +428,7 @@ class LancamentosViewModel(
         combine(contasDaCasa, categoriasDaCasa, doMes, lidas, escolha) {
                 contas, categorias, (m, lista), l, (d, escolhida, n) ->
             uidDoPronto = uid
+            conferenciaDoPronto = { dia -> Conferencia.de(l.ancoras, l.posteriores, contas, dia) }
             val ativas = contas.filter { it.fluxoDeCaixa && !it.arquivada }.map { it.id }
             // A fatura ainda não gravada entra no fluxo como prevista. A gravada já está nas listas.
             val derivadas = d.faturas.filter { it.gravada == null }.map { it.noFluxo }
@@ -434,7 +439,7 @@ class LancamentosViewModel(
                 mes = m,
                 lancamentos = lista,
                 cadastros = Cadastros(contas = contas, cartoes = d.cartoes, categorias = categorias, nomes = d.nomes),
-                conferencia = Conferencia.de(l.ancoras, l.posteriores, contas, hoje()),
+                conferencia = conferenciaDoPronto(hoje()),
                 fluxo = FluxoDoMes.de(l.ancoras, todos, contas, m, escolhida?.takeIf { it in ativas }),
                 noFim = buildMap {
                     for (conta in ativas + null) FluxoDoMes.saldoNoFim(l.ancoras, todos, contas, m, conta)?.let { put(conta, it) }
