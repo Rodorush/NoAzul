@@ -76,6 +76,12 @@ data class SaldoNoFim(val data: LocalDate, val saldoCentavos: Long, val temPrevi
 
     /** Se ele é uma projeção: tem previsto dentro, ou é de um dia que ainda não acabou. */
     fun ehProjecao(hoje: LocalDate): Boolean = temPrevisto || data >= hoje
+
+    /**
+     * Se ele só repete o saldo de hoje no banco: é o mesmo valor, sem previsto dentro. Com previsto, o valor igual é de
+     * entradas e saídas que se anulam, e o saldo ainda vai mudar.
+     */
+    fun repete(hojeNoBanco: Long): Boolean = !temPrevisto && saldoCentavos == hojeNoBanco
 }
 
 /**

@@ -13,8 +13,8 @@ Retrato de 30/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`. O Artifact Registry da região apaga as imagens com mais de 1 dia.
   - A casa do casal existe, com o usuário como único membro.
   - Os cadastros da casa têm os dados reais do casal, com as 4 caixinhas da Nubank como subcontas dela e a Cashback como subconta do Mercado Pago, que recebe o cashback. No fluxo de caixa estão as 6 contas correntes, com a Dinheiro, e 1 das 4 caixinhas, que o casal marcou no app (medido em 30/12/2026). A pessoa do usuário está ligada ao uid dele. A outra pessoa da casa não tem login, e os avisos de todos os bancos chegam pelo celular do usuário.
-  - A casa tem o histórico importado da planilha, com 302 lançamentos sem conta, 88 lançados à mão, 31 do push e 75 compras no cartão, 67 do push e 8 à mão. As 8 são a fatura do Mercado Pago conferida com o banco, com as parceladas de antes do app: a que estava na última parcela entrou como compra à vista. As 14 recorrências têm categoria e conta. Das receitas, despesas e compras, 381 têm categoria e 63 não, quase todas Pix de e para pessoas. Há 16 categorias e 45 subcategorias ativas. 6 dos 18 previstos estão marcados como confirmados, e 2 recorrências. Nenhuma compra está fora da média. As 7 contas do fluxo de caixa e a Cashback têm conferência (medido em 30/12/2026).
-  - As 5 contas correntes de banco (Banco do Brasil, Bradesco, Inter, Mercado Pago e Nubank) e os 3 cartões (Inter, Mercado Pago e Nubank) têm o banco e os finais. O do Inter está sem o limite.
+  - A casa tem o histórico importado da planilha, com 302 lançamentos sem conta, 88 lançados à mão, 32 do push e 94 compras no cartão, 72 do push e 22 à mão. As 22 completam as faturas do Mercado Pago e do Inter que fecham em janeiro, conferidas com o banco, com as parceladas de antes do app: cada uma entrou só com as parcelas que faltavam, no primeiro dia da fatura, e a que estava na última, como compra à vista. As 14 recorrências têm categoria e conta. Das receitas, despesas e compras, 397 têm categoria e 67 não, quase todas Pix de e para pessoas. Há 16 categorias e 47 subcategorias ativas. 6 dos 18 previstos estão marcados como confirmados, e 2 recorrências. 7 compras do cartão do Mercado Pago e 4 do Inter estão fora da média. As 7 contas do fluxo de caixa e a Cashback têm conferência (medido em 30/12/2026).
+  - As 5 contas correntes de banco (Banco do Brasil, Bradesco, Inter, Mercado Pago e Nubank) e os 3 cartões (Inter, Mercado Pago e Nubank) têm o banco e os finais, e os cartões, também o limite.
   - A casa tem 290 capturas reais, desde 13/12: 135 lançadas, 111 ignoradas, 44 duplicadas e nenhuma na caixa de entrada (medido em 30/12/2026).
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
@@ -22,7 +22,7 @@ Retrato de 30/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - A tela de cadastros de pessoas, contas, cartões e categorias, com o banco da conta e do cartão, os finais do cartão e o nome completo da pessoa, que os bancos escrevem nos avisos. As duas pessoas da casa têm o nome completo. A conta de investimento pode ser subconta de uma corrente, no máximo uma delas recebe o cashback (`cadastro/Subcontas.kt`), e o nome das duas aparece em toda tela. A conta corrente pode ter cheque especial, e o cartão, o limite. A conta fora do fluxo de caixa mostra ali o saldo dela, que se confere no formulário.
   - A tela de fluxo de caixa do mês, no lugar da de lançamentos:
     - Cada lançamento mostra a coluna da planilha (a receber, recebido, a pagar ou pago) e o saldo depois dele, a partir do saldo anterior, que é o final do mês passado. O que a conferência acha e nenhum lançamento explica tem uma linha própria, "Sem lançamento". O valor e o saldo real ficam em verde ou vermelho, e o saldo com previsto dentro, em azul ou laranja. Em "Todas", a transferência entre contas do fluxo diz "entre contas", sem sinal nem cor, e o que é só de uma conta fora do fluxo não aparece.
-    - No topo, "Todas" e cada conta ativa do fluxo, com o saldo de hoje no banco e o do fim do mês à vista. Tocar numa conta filtra a lista e o saldo. Depois delas, um botão por fatura a pagar, com o gasto e a projeção, que a abre.
+    - No topo, "Todas" e cada conta ativa do fluxo, com o saldo de hoje no banco e o do fim do mês à vista, se ele não só repetir o de hoje. Tocar numa conta filtra a lista e o saldo. Depois delas, um botão por fatura a pagar, com o gasto e a projeção, que a abre.
     - Lança, marca o previsto como realizado e apaga o manual, com desfazer. O ✓ do previsto com data futura realiza com a data de hoje. O formulário cadastra a categoria que falta, sem sair dele (`cadastro/NovaCategoria.kt`).
     - O previsto e a recorrência dizem se o valor está confirmado ou pode mudar (`valorConfirmado`, que só existe quando é `true`). O cadeado na linha confirma o previsto e a fatura fechada, sem abrir o formulário (`lancamento/Previsto.kt`).
     - A linha do push perto de um previsto parecido oferece a baixa nele, com Desfazer (`lancamento/Baixa.kt`).
@@ -68,7 +68,7 @@ O C7, da aprovação em uso diário, está aberto. O C0, o C1, o C2, o C3 e o C5
 O uso diário vai de 28/12/2026 a 10/02/2027. O No Azul está aprovado se, até lá:
 
 - em cada conferência semanal, toda diferença se explica por algo que faltou lançar;
-- cada fatura de ciclo completo fecha com o valor do banco, ou com a diferença explicada. São a do Mercado Pago que fecha em 15/01 e as do Inter e do Nubank que fecham em 03/02. As que os dois fecham em 03/01 não contam, porque só têm compras desde 13/12/2026.
+- cada fatura de ciclo completo fecha com o valor do banco, ou com a diferença explicada. São a do Mercado Pago que fecha em 15/01 e as do Inter e do Nubank que fecham em 03/02. As que os dois fecham em 03/01 não contam, porque a captura começou no meio do ciclo delas.
 
 O projeto fecha só com o uso do usuário. A entrada do outro membro da casa é a ideia https://trello.com/c/ZTIy05Lr, e nenhum ciclo depende dela.
 
@@ -81,9 +81,8 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 1. Pôr o uso diário de pé:
    - as recorrências de valor certo marcadas como confirmadas, para a coluna Confirmado dizer alguma coisa;
    - o nome dos lugares que o aviso do banco não deixa claros;
-   - o cheque especial de cada conta e o limite do cartão do Inter, em Cadastros;
-   - as compras que não se repetem marcadas como fora da média, a começar pelas últimas parcelas da fatura do Mercado Pago;
-   - as faturas abertas e o disponível de cada cartão comparados com o app do banco.
+   - o cheque especial de cada conta, em Cadastros;
+   - a fatura aberta do Nubank e o disponível dele e do Mercado Pago comparados com o app do banco.
 2. Até 10/02/2027, conferir todas as contas uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
 3. Em 10/02/2027, decidir a aprovação. Depois dela, abrir o C4 ou o que mais incomodar no uso.
 
@@ -107,8 +106,9 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
   - **[SUPOSIÇÃO]** Na compra parcelada, o banco devolve de uma vez as parcelas já cobradas e cancela as outras. Conferir no primeiro estorno de compra parcelada.
 - **Código da cobrança no nome do lugar.** A categoria sugerida tira a palavra de 5 ou 6 letras e números do fim do nome, vista nos avisos de dois lugares. **[SUPOSIÇÃO]** Ela muda a cada cobrança: só há um aviso real de cada lugar. Conferir na próxima cobrança dos dois. A regra tem um custo: dois lugares que só diferem nessa última palavra, como duas lojas com um código de 5 letras e números no fim do nome, contam como um.
 - **Projeção da fatura.** A do Mercado Pago está na ordem das faturas da planilha. **[SUPOSIÇÃO]** Ela acerta com a média de poucos dias, que começa em 15/12/2026. Para conferir, comparar o "ao fechar" de agora com o valor do banco em 15/01/2027.
-  - As faturas abertas do Inter e do Nubank só têm as compras desde 13/12/2026, quando a captura começou, e o ciclo delas começou antes. Pôr o valor do banco quando fecharem. **[SUPOSIÇÃO]** Faltam nelas as parceladas de antes do app: conferir a fatura no app de cada banco.
+  - A fatura do Nubank que fecha em 03/01/2027 só tem as compras desde 13/12/2026, quando a captura começou, e o ciclo dela começou antes. Pôr o valor do banco quando ela e a do Inter fecharem. **[SUPOSIÇÃO]** Faltam na do Nubank as parceladas de antes do app: conferir a fatura no app do banco.
+- **Fechamento no fim de semana.** O cartão fecha no app sempre no mesmo dia, e o Inter mostra 04/01/2027 para a fatura do dia 3, que cai num domingo. **[SUPOSIÇÃO]** O banco passa o fechamento para o dia útil seguinte, e a compra do domingo entra na fatura que o app já fechou. Para conferir, ver em que fatura do banco cai a compra de 03/01/2027.
 - **Cashback do Mercado Pago.** A Function o lança como receita na subconta, no dia do aviso. **[SUPOSIÇÃO]** Ele entra no saldo do banco nesse dia, e o saldo inicial da subconta já tinha os avisados até a conferência. Comparar com o app do Mercado Pago depois do próximo cashback. Se diferir, "Conferir saldo", em Cadastros, acerta.
-- **Limite usado do cartão.** O app conta a compra parcelada inteira, com as parcelas dos meses seguintes. **[SUPOSIÇÃO]** O banco faz igual, porque é a prática comum dos cartões. Para conferir, comparar o disponível com o app de cada banco, depois de lançar as parceladas de antes do app.
-- **Resto da parcela.** A compra parcelada põe o resto dos centavos na primeira parcela. **[SUPOSIÇÃO]** Os bancos fazem igual. Para conferir, comparar com uma fatura real que tenha compra parcelada com valor que não divide por igual.
+- **Limite usado do cartão.** O app conta a compra parcelada inteira, com as parcelas dos meses seguintes. O Inter faz igual: o usado e o disponível do app são os do banco (conferido em 30/12/2026). **[SUPOSIÇÃO]** O Mercado Pago e o Nubank também. Para conferir, comparar o disponível com o app de cada um, no Nubank depois de lançar as parceladas de antes do app.
+- **Resto da parcela.** A compra parcelada põe o resto dos centavos na primeira parcela. **[SUPOSIÇÃO]** Os bancos fazem igual. No Inter, a conta bate quando o resto é de 1 centavo. Com resto maior, a lista dele sugere 1 centavo em cada uma das primeiras parcelas. Para conferir, comparar a primeira e a segunda parcela de uma compra assim nas faturas do banco.
 - **[SUPOSIÇÃO]** O plano gratuito do Meu Pluggy é para uso pessoal, mas os limites não foram confirmados. Confirmar ao abrir o C4.

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { Conferencia } from '../../regras/conferencia.ts';
 import type { Dia, Mes } from '../../regras/dias.ts';
 import type { Fatura } from '../../regras/faturas.ts';
-import { ehProjecao, type SaldoNoFim } from '../../regras/fluxoDoMes.ts';
+import { ehProjecao, repeteOHoje, type SaldoNoFim } from '../../regras/fluxoDoMes.ts';
 import type { Nomes } from '../comum/opcoes.ts';
 import { corDoSaldo, corDoValor, diaEMes, mesCurto, reais } from '../formatos.ts';
 import { textoDaConferencia, textoDoChequeEspecial, textoDoGasto, textoSemConferencia } from './textos.ts';
@@ -25,10 +25,10 @@ type Props = {
 };
 
 /**
- * O saldo de hoje no banco e o do fim do mês à vista, no total e em cada conta, e de quando é o do banco, com o botão
- * que o confere. O botão de cada conta escolhe o que a lista mostra, e a escolhida diz quanto se pode gastar com o cheque
- * especial. Depois delas, um botão por fatura a pagar, que a abre, com o gasto até agora e quanto ela deve somar no
- * fechamento.
+ * O saldo de hoje no banco e o do fim do mês à vista, se ele não for só o mesmo, no total e em cada conta, e de quando é
+ * o do banco, com o botão que o confere. O botão de cada conta escolhe o que a lista mostra, e a escolhida diz quanto se
+ * pode gastar com o cheque especial. Depois delas, um botão por fatura a pagar, que a abre, com o gasto até agora e
+ * quanto ela deve somar no fechamento.
  */
 export function Contas(props: Props) {
   const { conferencia, hoje, mes, noFim, faturas, nomes, escolhida, aoEscolher, aoAbrirFatura, aoConferir } = props;
@@ -39,7 +39,7 @@ export function Contas(props: Props) {
     const hojeNoBanco = { rotulo: 'hoje', centavos: saldo, cor: corDoSaldo(saldo, false) };
     const final = noFim(id);
     // O mês de antes da primeira conferência não tem saldo final.
-    if (final === null) return [hojeNoBanco];
+    if (final === null || repeteOHoje(final, saldo)) return [hojeNoBanco];
     const { saldoCentavos } = final;
     return [hojeNoBanco, { rotulo: `fim de ${mesCurto(mes)}`, centavos: saldoCentavos, cor: corDoSaldo(saldoCentavos, ehProjecao(final, hoje)) }];
   };

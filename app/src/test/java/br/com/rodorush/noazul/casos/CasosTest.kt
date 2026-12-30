@@ -137,6 +137,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "saldo" -> JSONArray(objetos(esperado as JSONArray).map(::saldo))
         "fluxo" -> JSONArray(objetos(esperado as JSONArray).map(::fluxo))
         "ehProjecao" -> JSONArray(objetos(esperado as JSONArray).map(::ehProjecao))
+        "topo" -> JSONArray(objetos(esperado as JSONArray).map(::topo))
         "menor" -> menor(requireNotNull(hoje) { "falta o hoje" }) ?: JSONObject.NULL
         "conferencia" -> conferencia(conferenciaDeHoje())
         "chequeEspecial" -> chequeEspecial(conferenciaDeHoje())
@@ -431,6 +432,19 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             .put("conta", conta)
             .put("anterior", FluxoDoMes.de(ancoras, comFaturas, contas, mes, conta).anterior?.ehProjecao(dia))
             .put("final", FluxoDoMes.saldoNoFim(ancoras, comFaturas, contas, mes, conta)?.ehProjecao(dia))
+    }
+
+    private fun topo(pergunta: JSONObject): JSONObject {
+        val mes = YearMonth.parse(pergunta.getString("mes"))
+        val conferencia = conferenciaDeHoje()
+        fun valores(hojeNoBanco: Long?, conta: String?): JSONArray {
+            if (hojeNoBanco == null) return JSONArray()
+            val final = FluxoDoMes.saldoNoFim(ancoras, comFaturas, contas, mes, conta)?.takeUnless { it.repete(hojeNoBanco) }
+            return JSONArray(listOfNotNull(hojeNoBanco, final?.saldoCentavos))
+        }
+        val porConta = JSONObject()
+        for (c in conferencia.contas) porConta.put(c.conta.id, valores(c.esperadoNoBanco, c.conta.id))
+        return JSONObject().put("mes", "$mes").put("todas", valores(conferencia.total, null)).put("contas", porConta)
     }
 
     private fun menor(hoje: LocalDate): JSONObject? = MenorSaldo.de(ancoras, comFaturas, contas, hoje)?.let { m ->
