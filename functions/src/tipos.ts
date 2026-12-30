@@ -30,8 +30,8 @@ export type Aviso =
 /** Quem está do outro lado de um Pix ou transferência, para reconhecer as pessoas da casa. */
 export interface OutroLado {
   /**
-   * O nome completo, como o banco escreve. Fica de fora quando o banco põe o CPF ou o CNPJ junto do
-   * nome: é a conta de empresa, que não está no app.
+   * O nome completo, como o banco escreve. Fica de fora na conta de empresa, que não está no app: é a
+   * que traz o CPF ou o CNPJ dentro do nome, ou o CNPJ num campo à parte.
    */
   pessoa?: string;
   /** Se o aviso diz que o outro lado é o próprio titular da conta, sem dar o nome. */

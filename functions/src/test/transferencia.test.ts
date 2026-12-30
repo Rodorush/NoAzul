@@ -65,6 +65,15 @@ describe('aviso de um banco só', () => {
     assert.equal(resumo(destino(nubankRecebe('a', 0), [], soBradesco)), 'brad>nu');
   });
 
+  test('no Nubank com o documento, o CPF acha a pessoa da casa, e o CNPJ é receita', () => {
+    const soBradesco = CONTAS.filter((c) => c.id !== 'mp');
+    const recebe = (documento: string) => aviso('a', 0, 'com.nu.production', 'Transferência recebida',
+      `Você recebeu uma transferência de Beto De Tal, ${documento} no valor: R$ 50,00`);
+    assert.equal(resumo(destino(recebe('CPF: •••.123.456-••'), [], soBradesco)), 'brad>nu');
+    assert.equal(resumo(destino(recebe('CPF: •••.123.456-••'), [bradescoEnvia('b', -3)])), 'brad>nu+b');
+    assert.equal(destino(recebe('CNPJ: 12.3**.***/****-**'), [], soBradesco), null);
+  });
+
   test('sem outra conta no app, é receita: o dinheiro veio de fora', () => {
     assert.equal(destino(nubankRecebe('a', 0, '50,00', 'ANA CONCEICAO EXEMPLO')), null);
     assert.equal(destino(aviso('a', 0, 'com.nu.production', 'Transferência recebida', 'Recebemos sua transferência de R$ 50,00.')), null);
