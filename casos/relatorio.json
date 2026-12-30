@@ -424,6 +424,29 @@
       }
     },
     {
+      "nome": "a estimativa que para no limite do cartão entra no mês só até ele",
+      "cartoes": [{ "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28, "limiteCentavos": 2000 }],
+      "compras": [
+        { "id": "mercado", "cartao": "azul", "data": "2027-02-24", "valorCentavos": -1400, "origem": "captura" }
+      ],
+      "esperado": {
+        "relatorio": [
+          { "mes": "2027-03", "despesas": { "valor": 2000, "podeMudar": 2000, "ordem": ["semCategoria", "estimativa"] } },
+          { "mes": "2027-04", "despesas": { "valor": 2000, "podeMudar": 2000, "ordem": ["estimativa", "semCategoria"] } }
+        ],
+        "itensDoFechamento": [
+          {
+            "mes": "2027-03",
+            "despesas": {
+              "projetado": [
+                { "fatura": "fatura-azul-2027-03", "valor": -2000, "itens": [["mercado", -1400], ["estimativa", -600]] }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
       "nome": "o crédito que passa das compras não vira receita: a fatura fica em zero, e a diferença aparece",
       "lancamentos": [
         { "id": "fatura-azul-2027-02", "data": "2027-02-28", "valorCentavos": -9000, "status": "realizado", "natureza": "fatura", "cartao": "azul" }

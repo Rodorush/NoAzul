@@ -2,35 +2,35 @@ package br.com.rodorush.noazul.fatura
 
 import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.lancamento.Origem
+import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.recorrencia.Recorrencias
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /**
  * Quanto a fatura deve somar no fechamento: as compras já feitas mais a média por dia do cartão nos dias que
- * ainda recebem compra. É só estimativa, e nunca é gravada.
+ * ainda recebem compra, até o limite do cartão. É só estimativa, e nunca é gravada.
  *
  * @property valorCentavos a fatura inteira no fechamento, negativa como a despesa. Fica em zero se o crédito
  * de estorno passa até do que ainda deve entrar.
+ * @property aEntrarCentavos só o que ainda deve entrar, negativo: a média nos [dias], ou o que cabe no limite do
+ * cartão, se ela passa dele. Com a soma das compras, dá o [valorCentavos], menos quando ele para no zero.
  * @property porDiaCentavos a média por dia do cartão, negativa, sem as frações de centavo.
  * @property dias os dias que a média conta. Na fatura aberta, os que faltam, de amanhã até a véspera do
  * fechamento.
  * @property cicloInteiro se a fatura ainda não abriu, e os [dias] são os do ciclo todo dela.
+ * @property noLimite se a média nos [dias] passaria do limite do cartão, e a estimativa parou nele.
  * @property media de onde a média por dia vem.
  */
 data class ProjecaoDaFatura(
     val valorCentavos: Long,
+    val aEntrarCentavos: Long,
     val porDiaCentavos: Long,
     val dias: Int,
     val cicloInteiro: Boolean,
+    val noLimite: Boolean,
     val media: MediaDoCartao,
 ) {
-    /**
-     * Só o que ainda deve entrar, negativo: a média nos [dias]. Com a soma das compras, dá o [valorCentavos], menos
-     * quando ele para no zero.
-     */
-    val aEntrarCentavos: Long get() = media.em(dias)
-
     companion object {
         /** A média olha estes dias para trás, com hoje: cerca de dois ciclos, para a compra grande pesar menos. */
         const val JANELA_DIAS = 60L
@@ -48,6 +48,8 @@ data class ProjecaoDaFatura(
          * juntaria à conta dias em que o app não via as compras. Sem nenhuma do push, vale a primeira de todas.
          * Também ficam de fora a parcelada, que já põe as parcelas dela em cada fatura, a estornada e a que o
          * casal marcou para não contar.
+         *
+         * No cartão com limite, a estimativa para nele, porque o banco recusa a compra que passa dele.
          *
          * @param compras as compras da casa, de qualquer data.
          * @param cartoes os cartões da casa. O arquivado não é projetado.
@@ -77,12 +79,37 @@ data class ProjecaoDaFatura(
                         val inicioDaMedia = if (mes == aberta) hoje.plusDays(1) else Faturas.fechamento(cartao, mes.minusMonths(1))
                         val dias = ChronoUnit.DAYS.between(inicioDaMedia, fatura.fechamento).toInt()
                         if (fatura.gravada != null || dias <= 0) return@mapNotNull null
-                        val valor = minOf(fatura.somaCentavos + media.em(dias), 0)
-                        fatura.copy(projecao = ProjecaoDaFatura(valor, media.em(1), dias, cicloInteiro = mes != aberta, media))
+                        val daMedia = media.em(dias)
+                        val aEntrar = maxOf(daMedia, cabeNoLimite(fatura, faturas) ?: daMedia)
+                        fatura.copy(
+                            projecao = ProjecaoDaFatura(
+                                valorCentavos = minOf(fatura.somaCentavos + aEntrar, 0),
+                                aEntrarCentavos = aEntrar,
+                                porDiaCentavos = media.em(1),
+                                dias = dias,
+                                cicloInteiro = mes != aberta,
+                                noLimite = aEntrar != daMedia,
+                                media = media,
+                            ),
+                        )
                     }
                     .toList()
             }
             return (porId + projetadas.associateBy { it.id }).values.sortedWith(Faturas.ORDEM)
+        }
+
+        /**
+         * Quanto ainda pode entrar na [fatura] sem passar do limite do cartão, negativo como a compra, ou `null` sem
+         * limite. É zero se as compras dela já passam dele. Das outras do cartão, ocupam o limite as que só se pagam
+         * do fechamento dela em diante: as seguintes, com as parcelas, e a anterior que vence tão tarde. A que se paga
+         * antes devolve o limite.
+         */
+        private fun cabeNoLimite(fatura: Fatura, faturas: List<Fatura>): Long? {
+            val limite = fatura.cartao.limiteCentavos ?: return null
+            val outras = faturas.filter { it.cartao.id == fatura.cartao.id && it.id != fatura.id }
+                .map { it.lancamento }
+                .filter { it.status == StatusLancamento.PREVISTO && !it.data.isBefore(fatura.fechamento) }
+            return minOf(-limite - fatura.somaCentavos - outras.sumOf { it.valorCentavos }, 0)
         }
     }
 }

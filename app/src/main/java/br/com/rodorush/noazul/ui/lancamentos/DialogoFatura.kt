@@ -349,14 +349,17 @@ private fun LinhaDaConta(rotulo: String, centavos: Long, cor: Color, modifier: M
 private fun nomeDaEstimativa(fatura: Fatura): String =
     stringResource(R.string.faturas_estimativa, fatura.fechamento.minusDays(1).format(FORMATO_DIA))
 
-/** A média por dia e os dias em que a estimativa a conta. */
+/** A média por dia e os dias em que a estimativa a conta, e se ela parou no limite do cartão. */
 @Composable
-private fun textoDaEstimativa(projecao: ProjecaoDaFatura): String = pluralStringResource(
-    if (projecao.cicloInteiro) R.plurals.faturas_por_dia_ciclo else R.plurals.faturas_por_dia,
-    projecao.dias,
-    Dinheiro.formatar(-projecao.porDiaCentavos),
-    projecao.dias,
-)
+private fun textoDaEstimativa(projecao: ProjecaoDaFatura): String {
+    val media = pluralStringResource(
+        if (projecao.cicloInteiro) R.plurals.faturas_por_dia_ciclo else R.plurals.faturas_por_dia,
+        projecao.dias,
+        Dinheiro.formatar(-projecao.porDiaCentavos),
+        projecao.dias,
+    )
+    return if (projecao.noLimite) stringResource(R.string.faturas_ate_o_limite, media) else media
+}
 
 /**
  * As compras de onde vem a média por dia da [projecao], da maior para a menor. A que se marca para não contar sai daqui.

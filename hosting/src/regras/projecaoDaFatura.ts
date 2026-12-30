@@ -5,16 +5,17 @@ import type { Cartao, Compra } from './modelos.ts';
 
 /**
  * Quanto a fatura deve somar no fechamento: as compras já feitas mais a média por dia do cartão nos dias que
- * ainda recebem compra. É só estimativa, e nunca é gravada.
+ * ainda recebem compra, até o limite do cartão. É só estimativa, e nunca é gravada.
  *
  * @property valorCentavos a fatura inteira no fechamento, negativa como a despesa. Fica em zero se o crédito de
  * estorno passa até do que ainda deve entrar.
- * @property aEntrarCentavos só o que ainda deve entrar, negativo: a média nos [dias]. Com a soma das compras, dá o
- * [valorCentavos], menos quando ele para no zero.
+ * @property aEntrarCentavos só o que ainda deve entrar, negativo: a média nos [dias], ou o que cabe no limite do cartão,
+ * se ela passa dele. Com a soma das compras, dá o [valorCentavos], menos quando ele para no zero.
  * @property porDiaCentavos a média por dia do cartão, negativa, sem as frações de centavo.
  * @property dias os dias que a média conta. Na fatura aberta, os que faltam, de amanhã até a véspera do
  * fechamento.
  * @property cicloInteiro se a fatura ainda não abriu, e os [dias] são os do ciclo todo dela.
+ * @property noLimite se a média nos [dias] passaria do limite do cartão, e a estimativa parou nele.
  * @property media de onde a média por dia vem.
  */
 export type ProjecaoDaFatura = {
@@ -23,6 +24,7 @@ export type ProjecaoDaFatura = {
   porDiaCentavos: number;
   dias: number;
   cicloInteiro: boolean;
+  noLimite: boolean;
   media: MediaDoCartao;
 };
 
@@ -51,6 +53,8 @@ const MINIMO_DIAS = 14;
  * também tem dias sem gasto. A lançada à mão de antes disso fica fora da média: sozinha, ela juntaria à conta
  * dias em que o app não via as compras. Sem nenhuma do push, vale a primeira de todas. Também ficam de fora a
  * parcelada, que já põe as parcelas dela em cada fatura, a estornada e a que o casal marcou para não contar.
+ *
+ * No cartão com limite, a estimativa para nele, porque o banco recusa a compra que passa dele.
  *
  * @param compras as da casa, de qualquer data.
  * @param cartoes os da casa. O arquivado não é projetado.
@@ -85,19 +89,36 @@ export function projetarFaturas(
       const inicioDaMedia = mes === aberta ? maisDias(hoje, 1) : fechamento(cartao, maisMeses(mes, -1));
       const dias = diasEntre(inicioDaMedia, fatura.fechamento);
       if (fatura.gravada !== null || dias <= 0) continue;
-      const aEntrarCentavos = dividir(gasto * dias, historico);
+      const daMedia = dividir(gasto * dias, historico);
+      const aEntrarCentavos = Math.max(daMedia, cabeNoLimite(fatura, faturas) ?? daMedia);
       const projecao = {
         valorCentavos: Math.min(fatura.somaCentavos + aEntrarCentavos, 0),
         aEntrarCentavos,
         porDiaCentavos: dividir(gasto, historico),
         dias,
         cicloInteiro: mes !== aberta,
+        noLimite: aEntrarCentavos !== daMedia,
         media,
       };
       porId.set(fatura.id, montarFatura(cartao, mes, fatura.itens, null, projecao));
     }
   }
   return [...porId.values()].sort(ordemDasFaturas);
+}
+
+/**
+ * Quanto ainda pode entrar na [fatura] sem passar do limite do cartão, negativo como a compra, ou `null` sem limite. É
+ * zero se as compras dela já passam dele. Das outras do cartão, ocupam o limite as que só se pagam do [fechamento] dela
+ * em diante: as seguintes, com as parcelas, e a anterior que vence tão tarde. A que se paga antes devolve o limite.
+ */
+function cabeNoLimite({ id, cartao, fechamento, somaCentavos }: Fatura, faturas: readonly Fatura[]): number | null {
+  if (cartao.limiteCentavos === null) return null;
+  const outras = faturas
+    .filter((f) => f.cartao.id === cartao.id && f.id !== id)
+    .map((f) => f.lancamento)
+    .filter((l) => l.status === 'previsto' && l.data >= fechamento);
+  const jaUsado = somaCentavos + somar(outras.map((l) => l.valorCentavos));
+  return Math.min(0 - cartao.limiteCentavos - jaUsado, 0);
 }
 
 /** A compra é negativa: a maior é a de menor valor. No mesmo valor, valem a data e o id. */

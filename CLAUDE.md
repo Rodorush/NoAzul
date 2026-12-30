@@ -13,6 +13,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - A fatura vence no dia do cartão, ou no dia útil seguinte, e sai da conta de débito dele.
    - O valor da fatura é a soma das compras do ciclo até o casal pôr o valor do banco.
    - A fatura aberta entra no saldo projetado com essa soma mais a média por dia do cartão nos dias que faltam para o fechamento. A fatura que ainda não abriu e vence até o fim do mês seguinte entra do mesmo jeito, com a média no ciclo todo dela. A estimativa nunca é gravada, e a tela diz quanto do valor já foi gasto.
+   - No cartão com limite, a fatura estimada para nele, descontadas as outras faturas que só se pagam do fechamento dela em diante, como as seguintes, com as parcelas. A que se paga antes devolve o limite. As compras ficam inteiras mesmo acima do limite.
    - A compra à vista que não se repete sai da média quando o casal a marca. Ela continua na fatura e no relatório, e só não puxa a estimativa.
    - A fatura abre a conta da estimativa: o que há até agora, o que ainda deve entrar e a soma, com as compras de onde a média vem.
    - A compra estornada antes de a fatura fechar aparece riscada e sai da soma. Depois de fechada, ela continua na fatura dela, e o estorno entra como crédito na que está aberta. O app grava só o dia do estorno na compra, nunca uma compra positiva.

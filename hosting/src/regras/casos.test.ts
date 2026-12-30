@@ -573,6 +573,7 @@ function projetada(f: Fatura, hoje: Dia) {
     aberta: aberta(f, hoje),
     ...(f.projecao !== null && { porDia: f.projecao.porDiaCentavos, dias: f.projecao.dias }),
     ...(f.projecao?.cicloInteiro && { cicloInteiro: true }),
+    ...(f.projecao?.noLimite && { noLimite: true }),
   };
 }
 
