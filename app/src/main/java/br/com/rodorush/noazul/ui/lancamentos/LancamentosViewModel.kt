@@ -379,7 +379,7 @@ class LancamentosViewModel(
     /** Grava as âncoras que [novas] tira da conferência de hoje, ou nada, se ela devolver `null`. */
     private fun gravarAncoras(novas: (Conferencia) -> List<Ancora>?): Boolean {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return false
-        // Refeita agora: com a tela aberta na virada do dia, a do estado ainda é a de ontem.
+        // Refeita agora: até a tela aberta conferir que o dia virou, a do estado ainda é a de ontem.
         val lista = novas(conferenciaDoPronto(hoje())) ?: return false
         ancoras.gravar(pronto.hid, lista) { edicao.avisar(AvisoLancamentos.FalhaAoConferir) }
         return true

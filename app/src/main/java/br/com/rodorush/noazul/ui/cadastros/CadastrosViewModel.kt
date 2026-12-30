@@ -123,7 +123,7 @@ class CadastrosViewModel(
      */
     fun conferir(conta: String, saldo: Long): Boolean {
         val pronto = estado.value as? EstadoCadastros.Pronto ?: return false
-        // Refeita agora: com a tela aberta na virada do dia, a do estado ainda é a de ontem.
+        // Refeita agora: até a tela aberta conferir que o dia virou, a do estado ainda é a de ontem.
         val conferencia = foraDoPronto.conferencias(hoje())[conta] ?: return false
         ancoras.gravar(pronto.hid, listOf(conferencia.novaAncora(conta, saldo))) { _aviso.value = AvisoCadastros.FALHA_AO_CONFERIR }
         return true
