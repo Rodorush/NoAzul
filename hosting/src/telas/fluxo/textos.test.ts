@@ -369,6 +369,10 @@ test('o ✓ aparece no previsto lançado à mão que tem o que pagar', () => {
   expect(comOV(casa({ compras, cartoes }))).toEqual(['fatura-azul-2026-12']);
   expect(comOV(casa({ compras: [compra('a', '2026-11-10', -10000, { estornadaEm: '2026-11-11' })], cartoes }))).toEqual([]);
   expect(comOV(casa({ compras }))).toEqual([]);
+  // A que ainda recebe compras não tem o ✓ nem com o valor do banco.
+  const doBanco = lancamento('fatura-azul-2026-12', -10000, { ...previsto, data: '2026-12-28', natureza: 'fatura', cartao: 'azul' });
+  expect(comOV(casa({ compras, lancamentos: [doBanco] }))).toEqual([]);
+  expect(comOV(casa({ compras, cartoes, lancamentos: [doBanco] }))).toEqual(['fatura-azul-2026-12']);
 });
 
 test('o fundo separa o que pode mudar do confirmado, e o realizado não tem fundo', () => {
@@ -405,6 +409,15 @@ test('o botão de confirmar aparece no que tem o ✓ e ainda pode mudar', () => 
   const doBanco = lancamento('fatura-azul-2026-12', -10000, { ...previsto, data: '2026-12-14', natureza: 'fatura', cartao: 'azul' });
   expect(comOBotao(casa({ ...fechada, lancamentos: [doBanco] }))).toEqual([]);
   expect(comOBotao(casa({ compras }))).toEqual([]);
+});
+
+test('a fatura com a projeção de um dia anterior não se confirma nem se paga no dia em que fecha', () => {
+  const { faturas, movimento } = casaNoDia(casa({ compras: [compra('a', '2026-11-25', -10000)] }), HOJE);
+  const [linha] = deLancamento(fluxoDoMes(movimento, '2026-12', null).linhas);
+  const porId = new Map(faturas.map((f) => [f.id, f]));
+  expect(porId.get(linha.lancamento.id)?.projecao).not.toBeNull();
+  const { aConfirmar, aRealizar } = linhaNaTela(linha, porId, nomes, '2026-12-20');
+  expect({ aConfirmar, aRealizar }).toEqual({ aConfirmar: false, aRealizar: false });
 });
 
 describe('a caixa de entrada', () => {

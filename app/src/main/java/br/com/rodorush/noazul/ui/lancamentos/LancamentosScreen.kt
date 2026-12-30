@@ -860,7 +860,7 @@ private fun ListaLancamentos(
                                 Icon(painterResource(R.drawable.ic_confirmar), stringResource(R.string.lancamentos_confirmar))
                             }
                         }
-                        if (podeRealizar(l, fatura)) {
+                        if (podeRealizar(l, fatura, hoje)) {
                             IconButton(
                                 onClick = {
                                     toque.mudou()

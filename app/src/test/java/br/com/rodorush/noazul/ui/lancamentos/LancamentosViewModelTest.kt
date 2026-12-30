@@ -62,7 +62,7 @@ import org.junit.Test
 class LancamentosViewModelTest {
 
     private val despachante = UnconfinedTestDispatcher()
-    private val hoje = LocalDate.of(2026, 12, 16)
+    private var hoje = LocalDate.of(2026, 12, 16)
     private val auth = AuthRepositoryFalso(Usuario(uid = "ana", nome = null))
     private val casas = CasaRepositoryFalso(mutableMapOf("ana" to "casa1"))
     private val cadastros = CadastroRepositoryFalso()
@@ -659,6 +659,29 @@ class LancamentosViewModelTest {
     }
 
     @Test
+    fun `com a tela aberta na virada do dia, a conferencia vale no dia em que e salva`() = runTest(despachante) {
+        val aberta = hoje
+        cadastros.contas.value = listOf(corrente, carteira)
+        ancoras.lista.value = listOf(Ancora("corrente", aberta.minusDays(3), 50_000), Ancora(null, aberta.minusDays(3), 0))
+        repositorio.lancamentos.value = listOf(
+            mercado.copy(id = "m2", data = aberta, status = StatusLancamento.REALIZADO, conta = "corrente"),
+            mercado.copy(id = "m3", data = aberta, status = StatusLancamento.REALIZADO, valorCentavos = -500),
+        )
+        observar()
+
+        // Os do dia em que a tela abriu passam a estar nas âncoras, que agora são as do fim dele.
+        hoje = aberta.plusDays(1)
+        assertTrue(viewModel.conferir(mapOf("corrente" to 40_000L, "carteira" to 300L)))
+        assertEquals(
+            listOf("casa1" to listOf(Ancora("corrente", aberta, 40_000), Ancora("carteira", aberta, 300), Ancora(null, aberta, 0))),
+            ancoras.gravadas,
+        )
+
+        assertTrue(viewModel.conferirConta("corrente", 39_000))
+        assertEquals("casa1" to listOf(Ancora("corrente", aberta, 39_000)), ancoras.gravadas.last())
+    }
+
+    @Test
     fun `conferir a conta fora da conferencia ou sem a casa lida nao grava, e a recusa do servidor vira aviso`() =
         runTest(despachante) {
             cadastros.contas.value = listOf(corrente, carteira.copy(fluxoDeCaixa = false))
@@ -980,6 +1003,18 @@ class LancamentosViewModelTest {
         confirmarALinha()
         assertEquals(1, repositorio.confirmados.size)
         assertTrue(repositorio.salvos.isEmpty())
+    }
+
+    @Test
+    fun `com a tela aberta ate o fechamento, a fatura ainda projetada nao se confirma pela estimativa`() = runTest(despachante) {
+        comCompras(doCicloAberto)
+        observar()
+        val linha = pronto().fluxo.lancamentos.single().lancamento
+        assertEquals(faturaDeDezembro().projecao?.valorCentavos, linha.valorCentavos)
+
+        hoje = LocalDate.of(2026, 12, 20)
+        assertNull(viewModel.confirmar(linha))
+        assertTrue(repositorio.confirmados.isEmpty())
     }
 
     @Test

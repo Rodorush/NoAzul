@@ -46,6 +46,7 @@ import br.com.rodorush.noazul.lancamento.comBaixa
 import br.com.rodorush.noazul.lancamento.confirmado
 import br.com.rodorush.noazul.lancamento.podeConfirmar
 import br.com.rodorush.noazul.lancamento.podeMudar
+import br.com.rodorush.noazul.lancamento.podeRealizar
 import br.com.rodorush.noazul.lancamento.realizado
 import br.com.rodorush.noazul.recorrencia.DiasUteis
 import br.com.rodorush.noazul.recorrencia.Recorrencia
@@ -165,6 +166,11 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "fechamento" -> JSONArray(objetos(esperado as JSONArray).map(::fechamento))
         "itensDoFechamento" -> JSONArray(objetos(esperado as JSONArray).map(::itensDoFechamento))
         "relatorio" -> JSONArray(objetos(esperado as JSONArray).map(::relatorio))
+        "podeRealizar" -> JSONObject().apply {
+            val dia = requireNotNull(hoje) { "falta o hoje" }
+            val faturas = projetadas(dia)
+            for (id in campos(esperado as JSONObject)) put(id, podeRealizar(comFaturas.single { it.id == id }, faturas.firstOrNull { it.id == id }, dia))
+        }
         "podeMudar" -> JSONObject().apply {
             val faturas = Faturas.de(compras, cartoes, lancamentos)
             for (id in campos(esperado as JSONObject)) put(id, podeMudar(comFaturas.single { it.id == id }, faturas.firstOrNull { it.id == id }))

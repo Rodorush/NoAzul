@@ -36,7 +36,7 @@ import { avisoNoVermelho, foraDoChequeEspecial, type MenorSaldo } from './menorS
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, NomeDeLugar, Pessoa, Recorrencia } from './modelos.ts';
 import { mudancaDeNome, nomeDado, nomeLongo, nomesPorLugar } from './nomesDosLugares.ts';
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
-import { confirmado, podeConfirmar, podeMudar } from './previsto.ts';
+import { confirmado, podeConfirmar, podeMudar, podeRealizar } from './previsto.ts';
 import { realizado } from './realizar.ts';
 import { aGerar, aoSalvar, dataEm, ocorrencia, validarRecorrencia } from './recorrencias.ts';
 import { type Bloco, confirmadoDe, type ItemDoRelatorio, relatorioDoMes, type Soma } from './relatorio.ts';
@@ -263,6 +263,10 @@ function resultado(caso: Json, esperado: Json): Json {
         const fatura = (noDia?.faturas ?? semProjecao).find((f) => f.id === id);
         return { id, grava: podeConfirmar(l, fatura, comHoje().hoje) ? documentoDoLancamento(confirmado(l)) : null };
       }),
+    podeRealizar: (ids: Json) =>
+      Object.fromEntries(
+        Object.keys(ids).map((id) => [id, podeRealizar(naLista(id), comHoje().faturas.find((f) => f.id === id), comHoje().hoje)]),
+      ),
     podeMudar: (ids: Json) =>
       Object.fromEntries(Object.keys(ids).map((id) => [id, podeMudar(naLista(id), semProjecao.find((f) => f.id === id))])),
     baixas: (ids: Json) => {
