@@ -411,6 +411,15 @@ test('o botão de confirmar aparece no que tem o ✓ e ainda pode mudar', () => 
   expect(comOBotao(casa({ compras }))).toEqual([]);
 });
 
+test('a fatura com a projeção de um dia anterior não se confirma nem se paga no dia em que fecha', () => {
+  const { faturas, movimento } = casaNoDia(casa({ compras: [compra('a', '2026-11-25', -10000)] }), HOJE);
+  const [linha] = deLancamento(fluxoDoMes(movimento, '2026-12', null).linhas);
+  const porId = new Map(faturas.map((f) => [f.id, f]));
+  expect(porId.get(linha.lancamento.id)?.projecao).not.toBeNull();
+  const { aConfirmar, aRealizar } = linhaNaTela(linha, porId, nomes, '2026-12-20');
+  expect({ aConfirmar, aRealizar }).toEqual({ aConfirmar: false, aRealizar: false });
+});
+
 describe('a caixa de entrada', () => {
   test('a faixa conta os avisos', () => {
     expect(textoDosPendentes(1)).toBe('1 aviso para ver na caixa de entrada');

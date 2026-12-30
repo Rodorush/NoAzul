@@ -1006,6 +1006,18 @@ class LancamentosViewModelTest {
     }
 
     @Test
+    fun `com a tela aberta ate o fechamento, a fatura ainda projetada nao se confirma pela estimativa`() = runTest(despachante) {
+        comCompras(doCicloAberto)
+        observar()
+        val linha = pronto().fluxo.lancamentos.single().lancamento
+        assertEquals(faturaDeDezembro().projecao?.valorCentavos, linha.valorCentavos)
+
+        hoje = LocalDate.of(2026, 12, 20)
+        assertNull(viewModel.confirmar(linha))
+        assertTrue(repositorio.confirmados.isEmpty())
+    }
+
+    @Test
     fun `a data sozinha nao grava a fatura, que ficaria confirmada sem o valor do banco`() = runTest(despachante) {
         comCompras(feira)
         observar()
