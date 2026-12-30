@@ -279,6 +279,8 @@
         <item quantity="one">%1$s por dia no dia do ciclo</item>
         <item quantity="other">%1$s por dia nos %2$d dias do ciclo</item>
     </plurals>
+    <!-- Depois da média por dia, quando ela passaria do limite do cartão e a estimativa parou nele. -->
+    <string name="faturas_ate_o_limite">%1$s, até o limite do cartão</string>
     <string name="faturas_media">De onde vem a estimativa</string>
     <plurals name="faturas_media_resumo">
         <item quantity="one">%1$s por dia: %2$s em %3$d compra, de %4$s a %5$s (%6$d dias).</item>

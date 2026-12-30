@@ -5,7 +5,7 @@ import type { ItemDoFechamento, LinhaDoFechamento } from '../../regras/itensDoFe
 import type { Categoria } from '../../regras/modelos.ts';
 import type { Grupo, ItemDoRelatorio, Relatorio, Soma } from '../../regras/relatorio.ts';
 import { marcaDoPush, type Nomes } from '../comum/opcoes.ts';
-import { TEXTO_DA_CONFERENCIA, textoDaConta, textoDoItem } from '../fluxo/textos.ts';
+import { ATE_O_LIMITE, TEXTO_DA_CONFERENCIA, textoDaConta, textoDoItem } from '../fluxo/textos.ts';
 import { diaEMes, diaMesEAno, mesPorExtenso, reais } from '../formatos.ts';
 
 /* Os textos dos relatórios. */
@@ -239,8 +239,8 @@ export function itemNaTela(item: ItemDoRelatorio, nomes: Nomes, noQuadro = false
   }
   if (item.tipo === 'estimativa') {
     const { lancamento, projecao } = item.fatura;
-    const { dias = 0, porDiaCentavos = 0 } = projecao ?? {};
-    const media = `${reais(0 - porDiaCentavos)} por dia em ${dias} ${dias === 1 ? 'dia' : 'dias'}`;
+    const { dias = 0, porDiaCentavos = 0, noLimite = false } = projecao ?? {};
+    const media = `${reais(0 - porDiaCentavos)} por dia em ${dias} ${dias === 1 ? 'dia' : 'dias'}${noLimite ? ATE_O_LIMITE : ''}`;
     return { chave: lancamento.id, id: null, nome: lancamento.descricao, detalhe: juntas(dia, certeza, media), valorCentavos };
   }
   const { lancamento: l } = item;

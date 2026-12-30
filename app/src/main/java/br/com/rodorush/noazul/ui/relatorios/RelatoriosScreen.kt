@@ -611,7 +611,8 @@ private fun detalheDoItem(item: ItemDoRelatorio, cadastros: Cadastros, noQuadro:
                     stringResource(R.string.relatorios_da_fatura, item.fatura.cartao.nome, item.fatura.noFluxo.data.format(FORMATO_DIA))
                 }
             is ItemDoRelatorio.DaEstimativa -> item.fatura.projecao?.let {
-                pluralStringResource(R.plurals.relatorios_por_dia, it.dias, Dinheiro.formatar(-it.porDiaCentavos), it.dias)
+                val media = pluralStringResource(R.plurals.relatorios_por_dia, it.dias, Dinheiro.formatar(-it.porDiaCentavos), it.dias)
+                if (it.noLimite) stringResource(R.string.faturas_ate_o_limite, media) else media
             }
             is ItemDoRelatorio.DaFatura -> when {
                 item.comprasCentavos == 0L -> stringResource(R.string.relatorios_fatura_sem_compra)

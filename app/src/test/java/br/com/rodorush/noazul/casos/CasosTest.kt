@@ -378,6 +378,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         .put("porDia", f.projecao?.porDiaCentavos)
         .put("dias", f.projecao?.dias)
         .put("cicloInteiro", f.projecao?.cicloInteiro?.takeIf { it })
+        .put("noLimite", f.projecao?.noLimite?.takeIf { it })
 
     private fun media(f: Fatura) = f.projecao!!.media.let { m ->
         JSONObject()

@@ -204,6 +204,12 @@ describe('a fatura', () => {
     expect(textoDaEstimativa({ ...umDia, cicloInteiro: true })).toMatch(/ por dia no dia do ciclo$/);
   });
 
+  test('a estimativa que para no limite do cartão diz isso', () => {
+    const noLimite = { ...dezembro.projecao!, noLimite: true };
+    expect(comum(textoDaEstimativa(noLimite))).toBe('R$ 9,37 por dia nos 9 dias que faltam, até o limite do cartão');
+    expect(textoDaEstimativa({ ...noLimite, cicloInteiro: true })).toMatch(/ nos 9 dias do ciclo, até o limite do cartão$/);
+  });
+
   test('a média diz o que se gastou, em quantas compras e em que dias', () => {
     expect(comum(textoDaMedia(dezembro.projecao!))).toBe('R$ 9,37 por dia: R$ 150,00 em 2 compras, de 25/11 a 10/12 (16 dias).');
     const [comUma] = casaNoDia(casa({ compras: [compras[0]] }), HOJE).faturas;

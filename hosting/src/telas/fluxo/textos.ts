@@ -148,17 +148,20 @@ export function textoDoValor(fatura: Fatura): string {
 /** O que impede de salvar a fatura que é a soma das compras só com a data trocada. */
 export const SO_A_DATA_DA_FATURA = 'Para mudar a data, ponha o valor do banco. Se ele é esta soma, marque "É o valor do banco".';
 
+/** O fim do texto da estimativa que parou no limite do cartão. A média por dia vezes os dias passa do valor dela. */
+export const ATE_O_LIMITE = ', até o limite do cartão';
+
 /** O nome da linha com o que a [fatura] ainda deve receber, com o último dia em que uma compra entra nela. */
 export function nomeDaEstimativa({ fechamento }: Fatura): string {
   return `Estimativa até ${diaEMes(maisDias(fechamento, -1))}`;
 }
 
-/** A média por dia e os dias em que a estimativa a conta. */
-export function textoDaEstimativa({ porDiaCentavos, dias, cicloInteiro }: ProjecaoDaFatura): string {
+/** A média por dia e os dias em que a estimativa a conta, e se ela parou no limite do cartão. */
+export function textoDaEstimativa({ porDiaCentavos, dias, cicloInteiro, noLimite }: ProjecaoDaFatura): string {
   const nosDias = cicloInteiro
     ? dias === 1 ? 'no dia do ciclo' : `nos ${dias} dias do ciclo`
     : dias === 1 ? 'no dia que falta' : `nos ${dias} dias que faltam`;
-  return `${semSinal(porDiaCentavos)} por dia ${nosDias}`;
+  return `${semSinal(porDiaCentavos)} por dia ${nosDias}${noLimite ? ATE_O_LIMITE : ''}`;
 }
 
 /** De onde vem a média por dia: quanto se gastou, em quantas compras e em que dias. */
