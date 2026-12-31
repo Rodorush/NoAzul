@@ -535,6 +535,31 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
     assert.equal((await casa.collection('captures').doc('adi-w').get()).data()?.duplicadaDe, 'adi');
   });
 
+  test('a Carteira que reposta o aviso da compra anterior vira duplicada, com o nome da loja trocado', async () => {
+    const base = INSTANTE + 45_000_000;
+    const texto = 'Compra de R$ 9,87 APROVADA em LOJA EXEMPLO para o cartão com final 1234.';
+    assert.equal((await interpretada('rpt-banco', captura({ texto, postedAt: Timestamp.fromMillis(base) }))).status, 'lancada');
+    assert.equal((await interpretada('rpt-w1', carteira('9,87', base + 3_000))).duplicadaDe, 'rpt-banco');
+    const depois = base + 42 * 60_000;
+    const w = await interpretada('rpt-w2', carteira('9,87', depois, { titulo: 'Loja Exemplo Comércio Ltda' }));
+    assert.equal(w.status, 'duplicada');
+    assert.equal(w.duplicadaDe, 'rpt-w1');
+    assert.equal((w.expiraEm as Timestamp).toMillis(), depois + VIDA_DA_IGNORADA_MS);
+    // Longe da primeira, com o mesmo texto, é outra compra: sem o aviso do banco, vai para a caixa.
+    assert.equal((await interpretada('rpt-w3', carteira('9,87', base + 5 * 3_600_000))).status, 'naoEntendida');
+  });
+
+  test('duas compras iguais entram as duas, mesmo com a segunda Carteira antes do aviso do banco', async () => {
+    const base = INSTANTE + 90_000_000;
+    const texto = 'Compra de R$ 9,65 APROVADA em LOJA EXEMPLO para o cartão com final 1234.';
+    await interpretada('igu-b1', captura({ texto, postedAt: Timestamp.fromMillis(base) }));
+    await interpretada('igu-w1', carteira('9,65', base + 3_000));
+    const segunda = base + 20 * 60_000;
+    assert.equal((await interpretada('igu-w2', carteira('9,65', segunda))).status, 'duplicada');
+    assert.equal((await interpretada('igu-b2', captura({ texto, postedAt: Timestamp.fromMillis(segunda + 30_000) }))).status, 'lancada');
+    for (const id of ['cap-igu-b1', 'cap-igu-b2']) assert.ok((await casa.collection('purchases').doc(id).get()).exists, id);
+  });
+
   test('o reprocessamento não troca o que já foi lançado, nem a categoria posta', async () => {
     const compra = casa.collection('purchases').doc('cap-compra1');
     await compra.update({ categoria: 'lazer' });

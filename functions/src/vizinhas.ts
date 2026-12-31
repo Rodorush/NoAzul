@@ -21,6 +21,12 @@ export const CARTEIRA_ANTES_NO_MESMO_BANCO_MS = 5 * 60_000;
  */
 export const CARTEIRA_DEPOIS_MS = 30 * 60_000;
 
+/**
+ * Até quanto depois a Carteira do Google reposta o aviso de uma compra, o que ela faz quando se paga de novo por
+ * aproximação. Nas capturas reais, o maior intervalo é de 42 min.
+ */
+export const CARTEIRA_REPOSTA_MS = 2 * 60 * 60_000;
+
 /** A captura como a leitura das vizinhas a vê: o aviso, o instante, o status e a origem da duplicata. */
 export interface Vizinha {
   id: string;
@@ -138,4 +144,26 @@ export function carteiraSemPar(aviso: Vizinha, vizinhas: Vizinha[]): Vizinha | n
     && (w.status === 'naoEntendida' || (w.status === 'nova' && !repeticaoDe(w, vizinhas)))
     && naJanela(w, aviso)
     && valorDaCarteira(w) === valor));
+}
+
+/**
+ * O aviso da Carteira do Google que a captura [carteira] reposta: o mais próximo dela em até [CARTEIRA_REPOSTA_MS], com
+ * o mesmo texto, que diz o valor e o cartão, e o mesmo valor, que no Pix só o título diz. O nome da loja não conta,
+ * porque a Carteira às vezes o troca ao repostar. Só vale para a que não achou o aviso do banco (`parDaCarteira`): as
+ * duas compras iguais de verdade têm cada uma o seu.
+ *
+ * O aviso de antes serve com qualquer status: o que o casal descartou ou lançou à mão não volta à caixa. O de depois,
+ * que foi lido primeiro, só serve se já tem o aviso do banco. Senão, as duas apontariam uma para a outra, e nenhuma
+ * ficaria na caixa.
+ *
+ * @param outras as capturas com o mesmo texto, de qualquer app e de qualquer data.
+ */
+export function repostaDaCarteira(carteira: Vizinha, outras: Vizinha[]): Vizinha | null {
+  const valor = valorDaCarteira(carteira);
+  if (valor === null) return null;
+  const iguais = outras.filter((o) => o.id !== carteira.id && o.texto === carteira.texto && valorDaCarteira(o) === valor);
+  const daCarteira = new Set([carteira, ...iguais].map((o) => o.id));
+  const temBanco = (o: Vizinha) => o.status === 'duplicada' && o.duplicadaDe !== undefined && !daCarteira.has(o.duplicadaDe);
+  return maisProxima(carteira, iguais.filter((o) =>
+    Math.abs(o.postedAtMs - carteira.postedAtMs) <= CARTEIRA_REPOSTA_MS && (antes(o, carteira) || temBanco(o))));
 }
