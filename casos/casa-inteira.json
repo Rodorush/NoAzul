@@ -50,8 +50,8 @@
             "linhas": [
               ["aluguel", -120000, -390000, "aPagar"],
               ["salario", 500000, 110000, "recebido"],
-              ["mercado", -8000, 102000, "pago"],
-              ["sem-conta", -2500, 99500, "pago"],
+              ["sem-conta", -2500, 107500, "pago"],
+              ["mercado", -8000, 99500, "pago"],
               ["aporte", -50000, 49500, "aPagar"],
               ["saque", 10000, 49500, "entreContas"],
               ["fatura-azul-2026-12", -32000, 17500, "aPagar"]
@@ -61,8 +61,8 @@
           {
             "mes": "2027-01", "desde": "2026-12-09", "anterior": 17500,
             "linhas": [
-              ["aluguel-jan", -120000, -102500, "aPagar"],
-              ["fatura-verde-2027-01", -12580, -115080, "aPagar"],
+              ["fatura-verde-2027-01", -12580, 4920, "aPagar"],
+              ["aluguel-jan", -120000, -115080, "aPagar"],
               ["salario-jan", 500000, 384920, "aReceber"],
               ["fatura-azul-2027-01", -34000, 350920, "aPagar"]
             ],

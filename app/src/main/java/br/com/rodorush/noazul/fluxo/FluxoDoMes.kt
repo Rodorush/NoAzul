@@ -99,8 +99,9 @@ data class SaldoNoFim(val data: LocalDate, val saldoCentavos: Long, val temPrevi
  * @property saldoAnterior o saldo final do mês anterior ou, no mês da primeira conferência, o que se calcula dela para
  * trás. `null` sem âncora até o fim do mês: no total, sem nenhuma, e numa conta, sem a dela.
  * @property calculado se o [saldoAnterior] é calculado: o que faltou lançar até a primeira conferência fica dentro dele.
- * @property linhas as que mexem no fluxo de caixa ou, numa conta, nela, em ordem de data. No mesmo dia, as saídas vêm
- * depois das entradas, para o saldo do meio do dia não ficar negativo à toa, e a conferência, por último.
+ * @property linhas as que mexem no fluxo de caixa ou, numa conta, nela, em ordem de data. No mesmo dia, os créditos e
+ * depois os débitos, para o saldo do meio do dia não ficar negativo à toa, cada grupo do menor valor para o maior. O
+ * que vai de uma conta do fluxo para outra fica entre os dois, e a conferência, por último.
  * @property anteriorTemPrevisto se há um previsto de antes do mês dentro do [saldoAnterior].
  */
 data class FluxoDoMes(
@@ -260,7 +261,14 @@ data class FluxoDoMes(
         private fun linhasDoMes(lancamentos: List<Lancamento>, mes: YearMonth, caixa: Set<String>, conta: String?) = lancamentos
             .filter { YearMonth.from(it.data) == mes }
             .mapNotNull { l -> (if (conta == null) noTotal(l, caixa) else naConta(l, conta)) }
-            .sortedWith(compareBy({ it.data }, { it.valor <= 0 }))
+            .sortedWith(compareBy({ it.data }, ::grupoNoDia, { abs(it.valor) }))
+
+        /** O lugar da [linha] entre as do mesmo dia: o crédito, o que vai de uma conta do fluxo para outra e o débito. */
+        private fun grupoNoDia(linha: LinhaDoFluxo.DoLancamento): Int = when {
+            linha.entreContas -> 1
+            linha.valor > 0 -> 0
+            else -> 2
+        }
 
         /**
          * Quanto [l], com data de até a primeira conferência, pesa no saldo dela. A do que não tem conta não se sabe, e
