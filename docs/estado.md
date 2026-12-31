@@ -41,7 +41,7 @@ Retrato de 31/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - A conferência no topo do fluxo de caixa, de todas as contas ou só da escolhida, com cada campo já no saldo que o app espera e a diferença do que mudou. A de todas só salva com todos os campos preenchidos e grava a âncora de cada conta e a do caixa todo no fim de ontem, num lote só. A de uma conta grava só a âncora dela e lista os realizados sem conta que a de todas ainda não descontou, para receberem a conta antes de salvar.
   - Os relatórios do mês (`relatorio/`, `ui/relatorios/`), abertos pela tela inicial e pelo fluxo de caixa: o quadro que vai do saldo inicial ao final, no realizado, no confirmado e no projetado, com a lista do que forma cada valor (`relatorio/ItensDoFechamento.kt`), as receitas, as despesas e o resultado, e cada categoria com as subcategorias, o mês a mês e os lançamentos. A compra no cartão conta no mês em que a fatura é paga, e o resultado bate com o fluxo de caixa.
   - O segundo toque de um toque duplo não vale quando o primeiro mudou a tela (`ui/comum/ToqueDuplo.kt`).
-  - A demonstração do build debug (`app/src/debug/`): o app com uma casa inventada, em memória, de onde saem as capturas de tela do README. Nela, lançar, categorizar, cadastrar categoria e conferir funcionam até ela fechar, sem tocar na casa do casal.
+  - A demonstração do build debug (`app/src/debug/`): o app com uma casa inventada, em memória, de onde saem as capturas de tela do README. Nela, lançar, categorizar, cadastrar categoria e conferir funcionam até ela fechar, sem tocar na casa do casal. As recorrências são só de leitura: salvar não grava, e nenhum previsto nasce.
   - No celular do usuário, o build debug do C7 está instalado, com acesso a notificações e bateria liberados, e os 12 apps da allowlist podem notificar. Nos apps de banco que têm essa opção, o aviso de compra e de Pix está ligado. Ele grava em `captures` os avisos reais de Nubank, Inter, Mercado Pago, Bradesco, XP e Carteira do Google.
   - No OnePlus 5 de teste (Android 10, sem app de banco), onde rodam os testes instrumentados, o build debug tem acesso e bateria liberados.
   - A tela inicial mostra a versão do app, que o build tira da tag do git. A página mostra a dela no topo (`hosting/src/versao.ts`), e a aba com a versão antiga avisa e oferece Recarregar. A última tag é a versão no ar, e o app e a página mostram a da última publicação deles.
@@ -78,7 +78,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Instalar a v0.8.0 no celular do usuário, que tem a v0.7.1, e testar nela a recorrência de transferência e a de semanas (https://trello.com/c/4znHXWki e https://trello.com/c/LFtcauZY). A página já é a v0.8.0.
+1. A partir de 01/01/2027, abrir o app antes da página e conferir que ele gera o previsto de fevereiro da recorrência de transferência e da de semanas (https://trello.com/c/4znHXWki e https://trello.com/c/LFtcauZY). É a primeira vez que o app as grava no Firestore: o teste no celular só alcança o formulário.
 2. Pôr o uso diário de pé:
    - o nome dos lugares que o aviso do banco não deixa claros;
    - o disponível do Mercado Pago comparado com o app do banco;
