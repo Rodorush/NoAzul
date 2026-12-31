@@ -13,9 +13,9 @@ export const VIDA_DA_IGNORADA_MS = 30 * 24 * 60 * 60 * 1000;
 /**
  * Quanto a leitura das vizinhas alcança para cada lado da captura. Não basta a janela do par: também entra
  * a captura já pareada com o aviso vizinho, para o par ser de um para um, na Carteira e no Pix. A mais
- * distante é a do outro banco no Pix entre contas da casa, visto da Carteira atrasada.
+ * distante, no Pix entre contas da casa, é o aviso do banco da Carteira que está na janela do aviso do outro banco.
  */
-const ALCANCE_DAS_VIZINHAS_MS = CARTEIRA_DEPOIS_MS + Math.max(CARTEIRA_ANTES_NO_MESMO_BANCO_MS, JANELA_PIX_MS);
+const ALCANCE_DAS_VIZINHAS_MS = CARTEIRA_DEPOIS_MS + CARTEIRA_ANTES_NO_MESMO_BANCO_MS + JANELA_PIX_MS;
 
 /**
  * O que aconteceu com a captura, para o log, sem texto nem valor. O `carteira` é o id da captura da

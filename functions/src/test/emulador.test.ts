@@ -557,6 +557,8 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
     const segunda = base + 20 * 60_000;
     assert.equal((await interpretada('igu-w2', carteira('9,65', segunda))).status, 'duplicada');
     assert.equal((await interpretada('igu-b2', captura({ texto, postedAt: Timestamp.fromMillis(segunda + 30_000) }))).status, 'lancada');
+    // O aviso do banco toma para si a Carteira dele, e não fica livre para a de outra compra.
+    assert.equal((await casa.collection('captures').doc('igu-w2').get()).data()?.duplicadaDe, 'igu-b2');
     for (const id of ['cap-igu-b1', 'cap-igu-b2']) assert.ok((await casa.collection('purchases').doc(id).get()).exists, id);
   });
 

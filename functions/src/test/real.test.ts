@@ -56,7 +56,7 @@ test('nas capturas reais, o aviso da Carteira do Google acha o do banco, quando 
   let pares = 0;
   let repetidas = 0;
   let maiorIntervaloMs = 0;
-  let repostas = 0;
+  const repostas: Vizinha[] = [];
   let maiorRepostaMs = 0;
   const semPar: Vizinha[] = [];
   for (const w of vizinhas.filter((v) => v.pacote === CARTEIRA && classificar(v).status === 'carteira')) {
@@ -67,7 +67,7 @@ test('nas capturas reais, o aviso da Carteira do Google acha o do banco, quando 
     const par = parDaCarteira(w, vizinhas);
     const reposta = par ? null : repostaDaCarteira(w, vizinhas);
     if (reposta) {
-      repostas++;
+      repostas.push(w);
       maiorRepostaMs = Math.max(maiorRepostaMs, Math.abs(reposta.postedAtMs - w.postedAtMs));
       Object.assign(w, { status: 'duplicada', duplicadaDe: reposta.id });
       continue;
@@ -81,11 +81,11 @@ test('nas capturas reais, o aviso da Carteira do Google acha o do banco, quando 
     Object.assign(w, { status: 'duplicada', duplicadaDe: par.id });
   }
   console.log(`  Carteira: ${pares} com par, ${repetidas} repetidas, ${semPar.length} sem par, maior intervalo ${maiorIntervaloMs / 1000} s`);
-  console.log(`  Carteira: ${repostas} repostas, a mais distante da anterior a ${Math.round(maiorRepostaMs / 60_000)} min`);
+  console.log(`  Carteira: ${repostas.length} repostas, a mais distante da anterior a ${Math.round(maiorRepostaMs / 60_000)} min`);
   // Sem par nenhum, a Carteira avisou o que o banco não avisou, e ela fica para o casal ver. O erro é haver perto
-  // dela um aviso do banco com o mesmo valor que também ficou sem par.
+  // dela um aviso do banco com o mesmo valor que também ficou sem par. A reposta com um assim é outra compra.
   const comCarteira = new Set(vizinhas.filter((v) => v.pacote === CARTEIRA).map((v) => v.duplicadaDe));
-  const perdidas = semPar.filter((w) => {
+  const perdidas = [...semPar, ...repostas].filter((w) => {
     const r = classificar(w);
     return r.status === 'carteira' && vizinhas.some((b) =>
       contaOperacao(b, vizinhas) && !comCarteira.has(b.id) && valorDoAviso(b) === r.valorCentavos

@@ -131,19 +131,28 @@ export function parDaCarteira(carteira: Vizinha, vizinhas: Vizinha[]): Vizinha |
 }
 
 /**
+ * Se a captura da Carteira [carteira] ficou como reposta de outra dela (`repostaDaCarteira`), sem o aviso do banco. A
+ * outra pode estar longe demais para ser vizinha. O aviso do banco, não: a leitura das vizinhas sempre o alcança.
+ */
+function ficouReposta(carteira: Vizinha, vizinhas: Vizinha[]): boolean {
+  return carteira.status === 'duplicada' && !repeticaoDe(carteira, vizinhas)
+    && !vizinhas.some((v) => v.id === carteira.duplicadaDe && v.pacote !== CARTEIRA);
+}
+
+/**
  * A captura da Carteira que o aviso do banco [aviso] absorve, quando é lido depois dela: a mais próxima na
  * janela (`naJanela`), com o mesmo valor, que ficou sem par (`naoEntendida`) ou que ainda não foi lida
  * (`nova`). A `nova` que repete outra captura da Carteira fica de fora: absorvê-la deixaria sem par a
- * primeira. `null` se o aviso já tem a sua captura da Carteira.
+ * primeira. Sem nenhuma, vale a que ficou como reposta: na segunda de duas compras iguais, a Carteira pode vir antes
+ * do banco, e o aviso dele, livre, tomaria a de outra compra. `null` se o aviso já tem a sua captura da Carteira.
  */
 export function carteiraSemPar(aviso: Vizinha, vizinhas: Vizinha[]): Vizinha | null {
   const valor = valorDoAviso(aviso);
   if (valor === null || temCarteira(aviso.id, vizinhas)) return null;
-  return maisProxima(aviso, vizinhas.filter((w) =>
-    w.id !== aviso.id && w.pacote === CARTEIRA
-    && (w.status === 'naoEntendida' || (w.status === 'nova' && !repeticaoDe(w, vizinhas)))
-    && naJanela(w, aviso)
-    && valorDaCarteira(w) === valor));
+  const perto = vizinhas.filter((w) =>
+    w.id !== aviso.id && w.pacote === CARTEIRA && naJanela(w, aviso) && valorDaCarteira(w) === valor);
+  return maisProxima(aviso, perto.filter((w) => w.status === 'naoEntendida' || (w.status === 'nova' && !repeticaoDe(w, vizinhas))))
+    ?? maisProxima(aviso, perto.filter((w) => ficouReposta(w, vizinhas)));
 }
 
 /**

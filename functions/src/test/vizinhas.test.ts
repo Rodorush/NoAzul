@@ -258,6 +258,26 @@ describe('Carteira sem par absorvida pelo aviso do banco', () => {
     assert.equal(carteiraSemPar(b, [carteira('w', -5, '4,20', { status: 'lancada' }), b]), null);
   });
 
+  test('a que ficou como reposta de uma compra igual, lida antes do aviso do banco dela', () => {
+    const b1 = nubank('b1', -20 * 60);
+    const w1 = carteira('w1', -20 * 60 + 3, '4,20', { status: 'duplicada', duplicadaDe: 'b1' });
+    const w2 = carteira('w2', -30, '4,20', { status: 'duplicada', duplicadaDe: 'w1' });
+    const b2 = nubank('b2', 0, '4,20', { status: 'nova' });
+    assert.equal(carteiraSemPar(b2, [b1, w1, w2, b2])?.id, 'w2');
+    // A primeira pode estar longe demais para ser vizinha.
+    assert.equal(carteiraSemPar(b2, [w2, b2])?.id, 'w2');
+    // A que tem o aviso do banco fica com ele, e a que espera na caixa vem antes da reposta.
+    assert.equal(carteiraSemPar(b2, [b1, { ...w1, postedAtMs: w2.postedAtMs }, b2]), null);
+    const naCaixa = carteira('w0', -50, '4,20', { status: 'naoEntendida' });
+    assert.equal(carteiraSemPar(b2, [naCaixa, { ...w2, duplicadaDe: 'w0' }, b2])?.id, 'w0');
+  });
+
+  test('a repetição de até 10 s não conta como reposta', () => {
+    const b = nubank('b', 0, '4,20', { status: 'nova' });
+    const lancada = carteira('w1', -5, '4,20', { status: 'lancada' });
+    assert.equal(carteiraSemPar(b, [lancada, carteira('w2', -4, '4,20', { status: 'duplicada', duplicadaDe: 'w1' }), b]), null);
+  });
+
   test('a propaganda não absorve nada', () => {
     const p = nubank('p', 0, '4,20', { canal: 'NUBANK_NOTIFICATION_CHANNEL_PROMOTIONS', status: 'nova' });
     assert.equal(carteiraSemPar(p, [carteira('w', -5, '4,20', { status: 'naoEntendida' }), p]), null);
