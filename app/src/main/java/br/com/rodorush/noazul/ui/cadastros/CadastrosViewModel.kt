@@ -10,6 +10,7 @@ import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.ErroCadastro
+import br.com.rodorush.noazul.cadastro.ORDEM_DOS_NOMES
 import br.com.rodorush.noazul.cadastro.Pessoa
 import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
 import br.com.rodorush.noazul.cadastro.subcontasDepoisDaMae
@@ -20,9 +21,7 @@ import br.com.rodorush.noazul.fluxo.Conferencia
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.ui.comum.diaDeHoje
-import java.text.Collator
 import java.time.LocalDate
-import java.util.Locale
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -155,10 +154,10 @@ class CadastrosViewModel(
                 EstadoCadastros.Pronto(
                     hid,
                     Cadastros(
-                        pessoas.sortedWith(compareBy(ordem) { it.nome }),
-                        subcontasDepoisDaMae(contas.sortedWith(compareBy(ordem) { it.nome })),
-                        cartoes.sortedWith(compareBy(ordem) { it.nome }),
-                        categorias.sortedWith(compareBy(ordem) { it.nome }),
+                        pessoas.sortedWith(compareBy(ORDEM_DOS_NOMES) { it.nome }),
+                        subcontasDepoisDaMae(contas.sortedWith(compareBy(ORDEM_DOS_NOMES) { it.nome })),
+                        cartoes.sortedWith(compareBy(ORDEM_DOS_NOMES) { it.nome }),
+                        categorias.sortedWith(compareBy(ORDEM_DOS_NOMES) { it.nome }),
                     ),
                     fora.conferencias(hoje()),
                 )
@@ -199,10 +198,5 @@ class CadastrosViewModel(
     private companion object {
         /** Fora da tela por mais que isso, as listas param de ouvir o Firestore. */
         const val PARADA_MS = 5_000L
-
-        /** Ordem alfabética do português, com "Água" antes de "Banco" e sem separar maiúscula. */
-        val ordem: Collator = Collator.getInstance(Locale.forLanguageTag("pt-BR")).apply {
-            strength = Collator.SECONDARY
-        }
     }
 }

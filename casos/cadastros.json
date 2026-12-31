@@ -157,6 +157,28 @@
       }
     },
     {
+      "nome": "as categorias em ordem alfabética, cada uma seguida das subcategorias, sem diferença de maiúscula, com o acento no lugar da letra e, no fim, a que não está dentro de uma categoria",
+      "categorias": [
+        { "id": "uber", "nome": "Uber", "mae": "transporte" },
+        { "id": "transporte", "nome": "Transporte" },
+        { "id": "saude", "nome": "Saúde" },
+        { "id": "neta", "nome": "Bico", "mae": "luz" },
+        { "id": "solta", "nome": "Avulsa", "mae": "sumiu" },
+        { "id": "luz", "nome": "Luz", "mae": "casa" },
+        { "id": "pedagio", "nome": "pedágio", "mae": "transporte" },
+        { "id": "combustivel", "nome": "Combustível", "mae": "transporte", "arquivada": true },
+        { "id": "aluguel", "nome": "Aluguel", "mae": "casa" },
+        { "id": "educacao", "nome": "Educação" },
+        { "id": "agua", "nome": "Água", "mae": "casa" },
+        { "id": "casa", "nome": "casa" }
+      ],
+      "esperado": {
+        "categoriasNaOrdem": [
+          "casa", "agua", "aluguel", "luz", "educacao", "saude", "transporte", "combustivel", "pedagio", "uber", "solta", "neta"
+        ]
+      }
+    },
+    {
       "nome": "o cartão debita só em conta corrente do fluxo de caixa, com os dias de 1 a 31",
       "cartao": { "id": "novo", "nome": "Novo", "titular": "ana", "contaDebito": "corrente", "diaFechamento": 3, "diaVencimento": 10 },
       "esperado": {

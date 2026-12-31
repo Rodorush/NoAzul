@@ -5,15 +5,14 @@ import androidx.lifecycle.viewModelScope
 import br.com.rodorush.noazul.auth.AuthRepository
 import br.com.rodorush.noazul.cadastro.CadastroRepository
 import br.com.rodorush.noazul.cadastro.Cadastros
+import br.com.rodorush.noazul.cadastro.ORDEM_DOS_NOMES
 import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.recorrencia.ErroRecorrencia
 import br.com.rodorush.noazul.recorrencia.FalhaAoSalvar
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.RecorrenciaRepository
 import br.com.rodorush.noazul.recorrencia.ValidacaoRecorrencia
-import java.text.Collator
 import java.time.LocalDate
-import java.util.Locale
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -119,7 +118,7 @@ class RecorrenciasViewModel(
                 uidDoPronto = uid
                 EstadoRecorrencias.Pronto(
                     hid = hid,
-                    recorrencias = recorrencias.sortedWith(compareBy(ordem) { it.descricao }),
+                    recorrencias = recorrencias.sortedWith(compareBy(ORDEM_DOS_NOMES) { it.descricao }),
                     cadastros = Cadastros(contas = contas, categorias = categorias),
                 )
             },
@@ -129,10 +128,5 @@ class RecorrenciasViewModel(
     private companion object {
         /** Fora da tela por mais que isso, as listas param de ouvir o Firestore. */
         const val PARADA_MS = 5_000L
-
-        /** Ordem alfabética do português, com "Água" antes de "Banco" e sem separar maiúscula. */
-        val ordem: Collator = Collator.getInstance(Locale.forLanguageTag("pt-BR")).apply {
-            strength = Collator.SECONDARY
-        }
     }
 }

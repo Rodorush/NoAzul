@@ -52,8 +52,9 @@ export type LinhaDoFluxo = LinhaDeLancamento | LinhaDeConferencia;
  * trás.
  * @property calculado se o [saldoAnterior] é calculado: o que faltou lançar até a primeira conferência fica dentro dele.
  * @property anteriorTemPrevisto se há um previsto de antes do mês dentro do [saldoAnterior].
- * @property linhas as que mexem no fluxo de caixa ou, numa conta, nela, em ordem de data. No mesmo dia, as saídas
- * vêm depois das entradas, para o saldo do meio do dia não ficar negativo à toa, e a conferência, por último.
+ * @property linhas as que mexem no fluxo de caixa ou, numa conta, nela, em ordem de data. No mesmo dia, os créditos e
+ * depois os débitos, para o saldo do meio do dia não ficar negativo à toa, cada grupo do menor valor para o maior. O
+ * que vai de uma conta do fluxo para outra fica entre os dois, e a conferência, por último.
  */
 export type FluxoDoMes = {
   mes: Mes;
@@ -178,8 +179,14 @@ function linhasDoMes(lancamentos: readonly Lancamento[], mes: Mes, caixa: Readon
     })
     .sort((a, b) => {
       if (a.lancamento.data !== b.lancamento.data) return a.lancamento.data < b.lancamento.data ? -1 : 1;
-      return Number(a.valor <= 0) - Number(b.valor <= 0);
+      return grupoNoDia(a) - grupoNoDia(b) || Math.abs(a.valor) - Math.abs(b.valor);
     });
+}
+
+/** O lugar da linha entre as do mesmo dia: o crédito, o que vai de uma conta do fluxo para outra e o débito. */
+function grupoNoDia({ valor, coluna }: Vista): number {
+  if (coluna === 'entreContas') return 1;
+  return valor > 0 ? 0 : 2;
 }
 
 /**

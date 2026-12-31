@@ -9,6 +9,7 @@ import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.Pessoa
 import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
+import br.com.rodorush.noazul.cadastro.categoriasNaOrdem
 import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.cadastro.subcontasDepoisDaMae
 import br.com.rodorush.noazul.caixadeentrada.MotivoSemCadastro
@@ -215,6 +216,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "nomesDasContas" -> nomesDasContas(contas).let { nomes ->
             JSONArray(subcontasDepoisDaMae(contas).map { JSONArray(listOf(it.id, nomes.getValue(it.id))) })
         }
+        "categoriasNaOrdem" -> JSONArray(categoriasNaOrdem(categorias).map { it.id })
         "bancosDoCadastro" -> JSONArray(Banco.entries.map { JSONArray(listOf(it.valor, it.nome)) })
         else -> error("o caso espera \"$parte\", que o teste não conhece")
     }

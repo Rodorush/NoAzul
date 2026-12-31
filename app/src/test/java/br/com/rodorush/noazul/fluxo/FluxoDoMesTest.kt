@@ -97,13 +97,13 @@ class FluxoDoMesTest {
     }
 
     @Test
-    fun `no mesmo dia, as entradas vem antes das saidas, e o resto fica na ordem lida`() {
-        val primeira = previsto(dia(5), -300)
-        val segunda = previsto(dia(5), -100)
+    fun `no mesmo dia, as entradas vem antes das saidas, e cada grupo do menor valor para o maior`() {
+        val maior = previsto(dia(5), -300)
+        val menor = previsto(dia(5), -100)
         val entrada = previsto(dia(5), 500)
-        val f = fluxo(listOf(Ancora(null, dia(1), 100)), listOf(primeira, segunda, entrada))
-        assertEquals(listOf(entrada, primeira, segunda), f.lancamentos.map { it.lancamento })
-        assertEquals(listOf(600L, 300L, 200L), f.linhas.map { it.saldo })
+        val f = fluxo(listOf(Ancora(null, dia(1), 100)), listOf(maior, menor, entrada))
+        assertEquals(listOf(entrada, menor, maior), f.lancamentos.map { it.lancamento })
+        assertEquals(listOf(600L, 500L, 200L), f.linhas.map { it.saldo })
     }
 
     @Test

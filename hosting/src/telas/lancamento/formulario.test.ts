@@ -6,7 +6,6 @@ import {
   camposDe,
   camposNovos,
   comTipo,
-  diaDoNovo,
   itemDe,
   opcoesDeCartao,
   podeSalvar,
@@ -139,12 +138,6 @@ test('a conta escolhida vira a origem da transferência, menos quando já há um
   expect(comTipo(novo({ conta: 'banco' }), 'transferencia')).toMatchObject({ tipo: 'transferencia', de: 'banco' });
   expect(comTipo(novo({ conta: 'banco', de: 'reserva' }), 'transferencia').de).toBe('reserva');
   expect(comTipo(novo({ conta: 'banco' }), 'receita').de).toBe('');
-});
-
-test('o lançamento novo nasce hoje, ou no primeiro dia do mês à vista', () => {
-  expect(diaDoNovo('2026-12', HOJE)).toBe(HOJE);
-  expect(diaDoNovo('2027-01', HOJE)).toBe('2027-01-01');
-  expect(diaDoNovo('2026-11', HOJE)).toBe('2026-11-01');
 });
 
 describe('o Salvar', () => {

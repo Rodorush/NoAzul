@@ -1,5 +1,5 @@
 import { collection, type Firestore, onSnapshot, query, type Unsubscribe, where } from 'firebase/firestore';
-import { subcontasDepoisDaMae } from '../regras/cadastros.ts';
+import { ORDEM_DOS_NOMES, subcontasDepoisDaMae } from '../regras/cadastros.ts';
 import type { Casa } from '../regras/modelos.ts';
 import { type Pendente, STATUS_PENDENTES } from '../regras/pendente.ts';
 import { FalhaDeRede } from '../sessao/rede.ts';
@@ -18,9 +18,6 @@ import {
 } from './leitura.ts';
 
 const PRAZO_MS = 10_000;
-
-/** Ordem dos nomes na tela, sem diferença de caixa. É a das listas de cadastro e de recorrências do app. */
-const ordem = new Intl.Collator('pt-BR', { sensitivity: 'accent' });
 
 /**
  * @property pendentes os avisos da caixa de entrada, o mais novo primeiro.
@@ -114,7 +111,7 @@ function pendentesDe(documentos: readonly Documento[]): Pendente[] {
 export function montarCasa(documentos: (parte: keyof Casa) => readonly Documento[]): Casa {
   const ler = <T>(parte: keyof Casa, de: (id: string, campos: Campos) => T | null): T[] =>
     documentos(parte).flatMap(({ id, campos }) => de(id, campos) ?? []);
-  const porNome = <T extends { nome: string }>(cadastros: T[]) => cadastros.sort((a, b) => ordem.compare(a.nome, b.nome));
+  const porNome = <T extends { nome: string }>(cadastros: T[]) => cadastros.sort((a, b) => ORDEM_DOS_NOMES.compare(a.nome, b.nome));
   return {
     pessoas: porNome(ler('pessoas', pessoaDe)),
     contas: subcontasDepoisDaMae(porNome(ler('contas', contaDe))),
@@ -123,7 +120,7 @@ export function montarCasa(documentos: (parte: keyof Casa) => readonly Documento
     nomesDosLugares: ler('nomesDosLugares', nomeDeLugarDe),
     lancamentos: ler('lancamentos', lancamentoDe),
     compras: ler('compras', compraDe),
-    recorrencias: ler('recorrencias', recorrenciaDe).sort((a, b) => ordem.compare(a.descricao, b.descricao)),
+    recorrencias: ler('recorrencias', recorrenciaDe).sort((a, b) => ORDEM_DOS_NOMES.compare(a.descricao, b.descricao)),
     ancoras: ler('ancoras', ancoraDe),
   };
 }

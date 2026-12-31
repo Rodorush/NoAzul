@@ -61,7 +61,7 @@ test('o aviso perto de um previsto que pode mudar dá baixa nele, e o Desfazer d
   await expect(barra(page)).toContainText('Baixa dada em Luz.');
   await expect(botoes(page)).toHaveCount(0);
   await expect(paineis(page)).toHaveCount(0);
-  await expect(descricoes(page)).toHaveText(['IMOBILIARIA EXEMPLO', 'Luz', 'Aluguel']);
+  await expect(descricoes(page)).toHaveText(['Luz', 'IMOBILIARIA EXEMPLO', 'Aluguel']);
   expect(await lancamentos()).toEqual(COM_BAIXA);
 
   await desfazer(page);
