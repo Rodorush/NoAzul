@@ -85,12 +85,13 @@ test.describe('lançar', () => {
     await expect(noBanco(page)).toContainText(reais(95000 - 123456));
   });
 
-  test('a receita no mês seguinte nasce prevista no dia 1, sem conta nem categoria', async ({ page }) => {
+  test('com outro mês à vista, a data sugerida é a de hoje, e a de depois dela nasce prevista, sem conta nem categoria', async ({ page }) => {
     await entrar(page, 'Ana');
     await page.getByRole('button', { name: 'Próximo mês' }).click();
     await page.getByRole('button', { name: 'Adicionar' }).click();
+    await expect(painel(page).getByLabel('Data')).toHaveValue('2026-12-10');
     await painel(page).getByLabel('Receita').check();
-    await preencher(page, { Valor: '10', Descrição: 'Bônus' });
+    await preencher(page, { Valor: '10', Data: '2027-01-01', Descrição: 'Bônus' });
     await expect(painel(page).getByLabel('Previsto')).toBeChecked();
     await salvar(page);
     expect(await oNovo(lancamentos, ['mercado', 'luz'])).toEqual({

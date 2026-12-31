@@ -1,5 +1,5 @@
 import type { Item } from '../../casa/gravacao.ts';
-import { type Dia, type Mes, mesDe } from '../../regras/dias.ts';
+import type { Dia } from '../../regras/dias.ts';
 import { centavosDe, paraEditar } from '../../regras/dinheiro.ts';
 import type { Cartao, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
 import { deEPara, transferencia } from '../../regras/transferencia.ts';
@@ -56,11 +56,6 @@ const VAZIOS: Campos = {
 /** Os campos do lançamento novo, com os [iniciais] de quem o abre. O resto começa vazio. */
 export function camposNovos(iniciais: Partial<Campos>): Campos {
   return { ...VAZIOS, ...iniciais };
-}
-
-/** O dia do lançamento novo: hoje, no mês de hoje, ou o primeiro dia do mês à vista. */
-export function diaDoNovo(mes: Mes, hoje: Dia): Dia {
-  return mesDe(hoje) === mes ? hoje : `${mes}-01`;
 }
 
 /** Os campos de um lançamento ou de uma compra como estão gravados. */

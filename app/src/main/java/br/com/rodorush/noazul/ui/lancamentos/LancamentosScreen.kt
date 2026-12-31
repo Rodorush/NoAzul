@@ -364,7 +364,7 @@ fun LancamentosScreen(
             DialogoLancamento(
                 null,
                 pronto.cadastros,
-                novoEm(pronto.mes, hoje),
+                dataInicial = hoje,
                 hoje,
                 onSalvar,
                 onApagar,
@@ -438,10 +438,6 @@ fun LancamentosScreen(
         }
     }
 }
-
-/** Dia do lançamento novo: hoje, no mês de hoje, ou o primeiro dia do mês à vista. */
-private fun novoEm(mes: YearMonth, hoje: LocalDate): LocalDate =
-    if (YearMonth.from(hoje) == mes) hoje else mes.atDay(1)
 
 /**
  * "Todas" e uma entrada por conta ativa do fluxo de caixa, cada uma com o que o app espera no banco hoje, o mesmo

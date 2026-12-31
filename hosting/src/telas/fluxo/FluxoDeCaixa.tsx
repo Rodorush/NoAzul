@@ -20,7 +20,7 @@ import { type Acao, type Alvo, textoDaFalha, textoDasNaoAceitas, textoDoErro } f
 import { nomesDe } from '../comum/opcoes.ts';
 import { SeletorDeMes } from '../comum/SeletorDeMes.tsx';
 import { usePaineis } from '../comum/usePaineis.ts';
-import { type Campos, camposNovos, diaDoNovo } from '../lancamento/formulario.ts';
+import { type Campos, camposNovos } from '../lancamento/formulario.ts';
 import { Formulario } from '../lancamento/Formulario.tsx';
 import { AvisoDoMenorSaldo } from './AvisoDoMenorSaldo.tsx';
 import { Contas } from './Contas.tsx';
@@ -105,7 +105,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
     abrir({ tipo: 'conferencia', conta: conferencia.contas.find((c) => c.conta.id === conta)?.conta ?? null });
 
   const adicionar = () => {
-    const abertoCom = camposNovos({ data: diaDoNovo(mes, hoje), conta: conta ?? '' });
+    const abertoCom = camposNovos({ data: hoje, conta: conta ?? '' });
     abrir({ tipo: 'formulario', id: gravacao.novoId(), abertoCom });
   };
 
