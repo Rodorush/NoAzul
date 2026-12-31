@@ -79,12 +79,14 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 ## Próximo passo
 
 1. A partir de 01/01/2027, abrir o app antes da página, que não pode estar aberta na virada do dia, e conferir que ele gera o previsto de fevereiro da recorrência de transferência e da de semanas (https://trello.com/c/4znHXWki e https://trello.com/c/LFtcauZY). É a primeira vez que o app as grava no Firestore: o teste no celular só alcança o formulário.
-2. Pôr o uso diário de pé:
+2. Depois do passo 1, com o celular do usuário no cabo, instalar a v0.9.0, que só está na página, e testar a data sugerida (https://trello.com/c/JQV3Vktt), a ordem do mesmo dia (https://trello.com/c/uH6HE0TA) e as categorias em ordem alfabética (https://trello.com/c/C5LGlnnr). Refazer a `docs/screenshots/fluxo-de-caixa.png`, que mostra a ordem antiga na última linha.
+3. Decidir com o usuário o que fazer com o crédito que entra sem categoria (https://trello.com/c/zsyORd0M).
+4. Pôr o uso diário de pé:
    - o nome dos lugares que o aviso do banco não deixa claros;
    - o disponível do Mercado Pago comparado com o app do banco;
    - em 04/01/2027, o valor do banco nas faturas do Inter e do Nubank, que fecham no dia 3.
-3. Até 10/02/2027, conferir todas as contas uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
-4. Em 10/02/2027, decidir a aprovação. Depois dela, abrir o C4 ou o que mais incomodar no uso.
+5. Até 10/02/2027, conferir todas as contas uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
+6. Em 10/02/2027, decidir a aprovação. Depois dela, abrir o C4 ou o que mais incomodar no uso.
 
 ## Em aberto
 
