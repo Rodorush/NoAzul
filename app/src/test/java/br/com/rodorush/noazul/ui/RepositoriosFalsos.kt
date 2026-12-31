@@ -162,8 +162,12 @@ internal class CompraRepositoryFalso : CompraRepository {
     /** Os ids das salvas sem mexer no estorno do servidor. */
     val comOEstornoDoServidor = mutableListOf<String>()
     var recusar = false
+    var falharLeitura = false
 
-    override fun todas(hid: String): Flow<List<Compra>> = lista
+    override fun todas(hid: String): Flow<List<Compra>> = flow {
+        if (falharLeitura) throw IllegalStateException("leitura falhou")
+        lista.collect { emit(it) }
+    }
 
     override fun salvar(hid: String, compra: Compra, manterEstorno: Boolean, aoFalhar: () -> Unit) {
         if (recusar) return aoFalhar()

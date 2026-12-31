@@ -11,6 +11,7 @@ import { barra, botao, cabe, cabeNoPainel, desfazer, entrar, linha, linhas, pain
 
 const CASA = 'households/casa1';
 const DESFEITO = 'O aviso voltou para a caixa.';
+const VAZIA = 'Nada para ver. O aviso do banco que não vira lançamento sozinho e a receita sem categoria aparecem aqui.';
 const mercado = {
   data: '2026-12-10', descricao: 'Mercado', valorCentavos: -5000, status: 'realizado', natureza: 'despesa', origem: 'manual', conta: 'corrente',
 };
@@ -112,7 +113,7 @@ test.describe('a caixa', () => {
     await expect(itens(page).first()).toContainText('O aviso não achou a conta ou o cartão onde cair.');
     for (const id of ['chegou', 'estorno', 'semCartao']) await gravarAviso(id, { ...estorno, status: 'lancada' });
     await expect(itens(page)).toHaveCount(0);
-    await expect(painel(page)).toContainText('Nada para ver. O aviso do banco que não vira lançamento sozinho aparece aqui.');
+    await expect(painel(page)).toContainText(VAZIA);
     await botao(page, 'Fechar').click();
     await expect(paineis(page)).toHaveCount(0);
     await expect(linha(page, 'Mercado')).toBeVisible();
@@ -283,7 +284,7 @@ test.describe('lançar', () => {
 });
 
 test.describe('a receita sem categoria', () => {
-  const ESPERA = 'Receita sem categoria. Ela já está no saldo.';
+  const ESPERA = 'Receita sem categoria. Ela já está lançada.';
   const receita = { ...mercado, natureza: 'receita' };
   const pix = { ...receita, data: '2026-12-09', descricao: 'CARLA EXEMPLO', valorCentavos: 7000, origem: 'captura', captura: 'p2' };
   const venda = { ...receita, data: '2026-11-03', descricao: 'Venda da cadeira', valorCentavos: 15000 };
@@ -316,9 +317,9 @@ test.describe('a receita sem categoria', () => {
       'Loja te devolveu R$ 10,00', 'LOJA EXEMPLO', 'CARLA EXEMPLO', 'Venda da cadeira',
     ]);
     const [doPix, daVenda] = [naCaixa(page, 'CARLA EXEMPLO'), naCaixa(page, 'Venda da cadeira')];
-    await expect(doPix).toContainText(`Banco da Ana · 09/12CARLA EXEMPLO${reais(7000)}${ESPERA}`);
+    await expect(doPix).toContainText(`Banco da Ana · 09/12/2026CARLA EXEMPLO${reais(7000)}${ESPERA}`);
     await expect(doPix.getByRole('button')).toHaveText(['Vendas?', 'Escolher a categoria']);
-    await expect(daVenda).toContainText(`Banco da Ana · 03/11Venda da cadeira${reais(15000)}${ESPERA}`);
+    await expect(daVenda).toContainText(`Banco da Ana · 03/11/2026Venda da cadeira${reais(15000)}${ESPERA}`);
     await expect(daVenda.getByRole('button')).toHaveText(['Escolher a categoria']);
 
     await sugerida(page).dblclick();
@@ -349,11 +350,9 @@ test.describe('a receita sem categoria', () => {
     await preencher(page, { 'Nome do lugar': 'Carla' });
     await botao(page, 'Salvar').click();
     await expect(paineis(page)).toHaveCount(1);
-    await expect(naCaixa(page, 'Carla')).toContainText('Banco da Ana · 09/12 · push: CARLA EXEMPLO');
+    await expect(naCaixa(page, 'Carla')).toContainText('Banco da Ana · 09/12/2026 · push: CARLA EXEMPLO');
     await sugerida(page).click();
-    await expect(painel(page)).toContainText(
-      'Nada para ver. O aviso do banco que não vira lançamento sozinho e a receita sem categoria aparecem aqui.',
-    );
+    await expect(painel(page)).toContainText(VAZIA);
     await botao(page, 'Fechar').click();
     await expect(faixaDasReceitas(page)).toHaveCount(0);
   });

@@ -32,7 +32,7 @@ interface LancamentoRepository {
     fun previstos(hid: String): Flow<List<Lancamento>>
 
     /**
-     * Todos os lançamentos da casa [hid], em ordem de data, para os relatórios. Emite de novo a cada mudança.
+     * Todos os lançamentos da casa [hid], em ordem de data, para os relatórios e a caixa de entrada. Emite de novo a cada mudança.
      */
     fun todos(hid: String): Flow<List<Lancamento>>
 

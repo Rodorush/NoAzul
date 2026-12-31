@@ -60,7 +60,7 @@ import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.sugestao.MudancaDeNome
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
-import br.com.rodorush.noazul.ui.comum.FORMATO_DIA
+import br.com.rodorush.noazul.ui.comum.FORMATO_DATA
 import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
 import br.com.rodorush.noazul.ui.comum.Mensagem
 import br.com.rodorush.noazul.ui.comum.marcaDoPush
@@ -116,7 +116,7 @@ fun CaixaDeEntradaRota(onVoltar: () -> Unit, viewModel: CaixaDeEntradaViewModel 
  * título dele, ou se descarta, com desfazer. O que não achou a conta ou o cartão diz o que faltou e,
  * depois do cadastro, se lê de novo.
  *
- * Depois dos avisos, as receitas sem categoria, que já estão no saldo. Cada uma sai daqui quando ganha uma, pela
+ * Depois dos avisos, as receitas sem categoria, que já estão lançadas. Cada uma sai daqui quando ganha uma, pela
  * sugerida, num toque, ou pelo formulário dela.
  *
  * @param onLancar grava o lançamento que resolve o aviso e devolve o erro que impediu a gravação, ou `null`.
@@ -215,7 +215,9 @@ fun CaixaDeEntradaScreen(
 
     val id = lancando
     if (pronto != null && id != null) {
-        // A captura que saiu da caixa, lançada ou descartada em outro aparelho, fecha o formulário.
+        // A captura que saiu da caixa, lançada ou descartada em outro aparelho, fecha o formulário, e ele não reabre se ela voltar.
+        val saiu = pronto.pendentes.none { it.id == id }
+        LaunchedEffect(saiu) { if (saiu) lancando = null }
         pronto.pendentes.firstOrNull { it.id == id }?.let { pendente ->
             DialogoLancamento(
                 original = null,
@@ -235,7 +237,9 @@ fun CaixaDeEntradaScreen(
 
     val idDaReceita = editando
     if (pronto != null && idDaReceita != null) {
-        // A receita que saiu da caixa, por ganhar uma categoria ou por ser apagada em outro aparelho, fecha o formulário.
+        // Como na captura: a receita sai da caixa ao ganhar uma categoria ou ao ser apagada em outro aparelho.
+        val saiu = pronto.receitas.none { it.id == idDaReceita }
+        LaunchedEffect(saiu) { if (saiu) editando = null }
         pronto.receitas.firstOrNull { it.id == idDaReceita }?.let { receita ->
             DialogoLancamento(
                 original = receita,
@@ -314,7 +318,7 @@ private fun CartaoReceita(
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                listOfNotNull(conta, receita.data.format(FORMATO_DIA), nomeDado?.let { marcaDoPush(receita.descricao) }).joinToString(" · "),
+                listOfNotNull(conta, receita.data.format(FORMATO_DATA), nomeDado?.let { marcaDoPush(receita.descricao) }).joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

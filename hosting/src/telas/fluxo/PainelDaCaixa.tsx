@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { BANCOS, descricaoSugerida, type Pendente } from '../../regras/pendente.ts';
 import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
 import { Painel } from '../comum/Painel.tsx';
-import { corDoValor, diaEHora, diaEMes, reais } from '../formatos.ts';
+import { corDoValor, diaEHora, diaMesEAno, reais } from '../formatos.ts';
 import type { ReceitaNaTela, SugestaoNaTela } from './sugestoes.ts';
 import { textoDoMotivo } from './textos.ts';
 
@@ -23,7 +23,7 @@ type Props = {
 
 /**
  * Os avisos do banco que a Cloud Function não conseguiu lançar, o mais novo primeiro, cada um com o texto como
- * chegou e o que faltou nele. Depois deles, as receitas sem categoria, que já estão no saldo: cada uma sai daqui
+ * chegou e o que faltou nele. Depois deles, as receitas sem categoria, que já estão lançadas: cada uma sai daqui
  * quando ganha uma, pela sugerida, num toque, ou pelo formulário dela.
  */
 export function PainelDaCaixa(props: Props) {
@@ -62,10 +62,10 @@ export function PainelDaCaixa(props: Props) {
         })}
         {receitas.map(({ lancamento, dia, conta, descricao, push, valorCentavos, sugestao }) => (
           <li key={lancamento.id}>
-            <small>{[conta, diaEMes(dia), push].filter((parte) => parte !== null).join(' · ')}</small>
+            <small>{[conta, diaMesEAno(dia), push].filter((parte) => parte !== null).join(' · ')}</small>
             <h3>{descricao}</h3>
             <p className={corDoValor(valorCentavos)}>{reais(valorCentavos)}</p>
-            <p className="fraco">Receita sem categoria. Ela já está no saldo.</p>
+            <p className="fraco">Receita sem categoria. Ela já está lançada.</p>
             <div className="botoes">
               {sugestao && (
                 <BotaoDaSugestao nome={sugestao.nome} disabled={gravando.has(lancamento.id)} aoAceitar={() => aoAceitar(sugestao)} />

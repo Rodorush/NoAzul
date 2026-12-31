@@ -405,6 +405,18 @@ class CaixaDeEntradaViewModelTest {
         assertEquals(listOf("cap-p1"), pronto().receitas.map { it.id })
     }
 
+    @Test
+    fun `sem ler as compras, que so ensinam a sugestao, a caixa continua`() = runTest(despachante) {
+        compras.falharLeitura = true
+        cadastros.categorias.value = listOf(Categoria("vendas", "Vendas"))
+        repositorio.lista.value = listOf(naoEntendida)
+        lancamentos.lancamentos.value = listOf(anterior, pix)
+        observar()
+
+        assertEquals(listOf("c1"), pronto().pendentes.map { it.id })
+        assertEquals("vendas", pronto().sugestao.para(pronto().receitas.single()))
+    }
+
     private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {
         override val usuario = MutableStateFlow(inicial)
         override suspend fun entrarComGoogle(idToken: String) = Unit

@@ -54,7 +54,7 @@ sealed interface EstadoCaixaDeEntrada {
      * As capturas pendentes da casa [hid], a mais nova primeiro, com as contas, os cartões e as
      * categorias da casa, arquivados incluídos, para o formulário do lançamento.
      *
-     * @property receitas as que ainda não têm categoria ([receitasSemCategoria]). Elas já estão no saldo.
+     * @property receitas as que ainda não têm categoria ([receitasSemCategoria]). Elas já estão lançadas.
      * @property sugestao a categoria que o histórico da casa sugere para cada lugar. Só vale nas [receitas]: a captura
      * abre o formulário com o título do aviso, e não com o nome do lugar.
      */
@@ -244,8 +244,10 @@ class CaixaDeEntradaViewModel(
                 contas, cartoes, categorias, nomes ->
             Cadastros(contas = contas, cartoes = cartoes, categorias = categorias, nomes = nomes)
         }
+        // O repositório registra a falha. As compras só ensinam a sugestão: sem elas, a caixa continua.
+        val doCartao = compras.todas(hid).catch { emit(emptyList()) }
         emitAll(
-            combine(repositorio.pendentes(hid), lancamentos.todos(hid), compras.todas(hid), doCadastro) { pendentes, lista, naFatura, c ->
+            combine(repositorio.pendentes(hid), lancamentos.todos(hid), doCartao, doCadastro) { pendentes, lista, naFatura, c ->
                 uidDoPronto = uid
                 EstadoCaixaDeEntrada.Pronto(
                     hid = hid,
