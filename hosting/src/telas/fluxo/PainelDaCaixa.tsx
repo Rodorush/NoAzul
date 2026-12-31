@@ -1,16 +1,21 @@
 import type { ReactNode } from 'react';
 import { BANCOS, descricaoSugerida, type Pendente } from '../../regras/pendente.ts';
+import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
 import { Painel } from '../comum/Painel.tsx';
-import { diaEHora } from '../formatos.ts';
+import { corDoValor, diaEHora, diaEMes, reais } from '../formatos.ts';
+import type { ReceitaNaTela, SugestaoNaTela } from './sugestoes.ts';
 import { textoDoMotivo } from './textos.ts';
 
 type Props = {
   pendentes: readonly Pendente[];
-  /** Os avisos com um pedido a caminho do servidor. */
+  receitas: readonly ReceitaNaTela[];
+  /** Os avisos e as receitas com um pedido a caminho do servidor. */
   gravando: ReadonlySet<string>;
   aoLancar: (aviso: Pendente) => void;
   aoDescartar: (aviso: Pendente) => void;
   aoLerDeNovo: (aviso: Pendente) => void;
+  aoAceitar: (sugestao: SugestaoNaTela) => void;
+  aoAbrirReceita: (receita: ReceitaNaTela['lancamento']) => void;
   aoFechar: () => void;
   /** A barra de avisos, que por baixo do painel não seria vista. */
   children: ReactNode;
@@ -18,12 +23,16 @@ type Props = {
 
 /**
  * Os avisos do banco que a Cloud Function não conseguiu lançar, o mais novo primeiro, cada um com o texto como
- * chegou e o que faltou nele.
+ * chegou e o que faltou nele. Depois deles, as receitas sem categoria, que já estão no saldo: cada uma sai daqui
+ * quando ganha uma, pela sugerida, num toque, ou pelo formulário dela.
  */
-export function PainelDaCaixa({ pendentes, gravando, aoLancar, aoDescartar, aoLerDeNovo, aoFechar, children }: Props) {
+export function PainelDaCaixa(props: Props) {
+  const { pendentes, receitas, gravando, aoLancar, aoDescartar, aoLerDeNovo, aoAceitar, aoAbrirReceita, aoFechar, children } = props;
   return (
     <Painel titulo="Caixa de entrada" ocupado={false} foraFecha aoFechar={aoFechar}>
-      {pendentes.length === 0 && <p>Nada para ver. O aviso do banco que não vira lançamento sozinho aparece aqui.</p>}
+      {pendentes.length + receitas.length === 0 && (
+        <p>Nada para ver. O aviso do banco que não vira lançamento sozinho e a receita sem categoria aparecem aqui.</p>
+      )}
       <ul className="pendentes">
         {pendentes.map((aviso) => {
           const botao = (rotulo: string, aoClicar: (aviso: Pendente) => void) => (
@@ -51,6 +60,28 @@ export function PainelDaCaixa({ pendentes, gravando, aoLancar, aoDescartar, aoLe
             </li>
           );
         })}
+        {receitas.map(({ lancamento, dia, conta, descricao, push, valorCentavos, sugestao }) => (
+          <li key={lancamento.id}>
+            <small>{[conta, diaEMes(dia), push].filter((parte) => parte !== null).join(' · ')}</small>
+            <h3>{descricao}</h3>
+            <p className={corDoValor(valorCentavos)}>{reais(valorCentavos)}</p>
+            <p className="fraco">Receita sem categoria. Ela já está no saldo.</p>
+            <div className="botoes">
+              {sugestao && (
+                <BotaoDaSugestao nome={sugestao.nome} disabled={gravando.has(lancamento.id)} aoAceitar={() => aoAceitar(sugestao)} />
+              )}
+              <button
+                type="button"
+                className="discreto"
+                aria-label={`Escolher a categoria: ${descricao}`}
+                disabled={gravando.has(lancamento.id)}
+                onClick={() => aoAbrirReceita(lancamento)}
+              >
+                Escolher a categoria
+              </button>
+            </div>
+          </li>
+        ))}
       </ul>
       <footer className="acoes">
         <button type="button" className="discreto" onClick={aoFechar}>

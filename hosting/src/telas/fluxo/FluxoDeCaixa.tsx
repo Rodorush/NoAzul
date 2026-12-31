@@ -12,6 +12,7 @@ import type { Casa, Categoria, Compra, Conta, Lancamento } from '../../regras/mo
 import { descricaoSugerida, diaDoAviso, idDoLancamento, type Pendente } from '../../regras/pendente.ts';
 import { confirmado } from '../../regras/previsto.ts';
 import { realizado } from '../../regras/realizar.ts';
+import { receitasSemCategoria } from '../../regras/receitasSemCategoria.ts';
 import { sugestaoDe } from '../../regras/sugestaoDeCategoria.ts';
 import { validarLancamento } from '../../regras/validacao.ts';
 import { Formulario as FormularioDoCadastro } from '../cadastros/Formulario.tsx';
@@ -29,9 +30,9 @@ import { PainelDaCaixa } from './PainelDaCaixa.tsx';
 import { PainelDaConferencia } from './PainelDaConferencia.tsx';
 import { PainelDaFatura } from './PainelDaFatura.tsx';
 import { PainelDaMedia } from './PainelDaMedia.tsx';
-import { type SugestaoNaTela, sugestoesDaFatura, sugestoesDoMes } from './sugestoes.ts';
+import { receitasNaTela, type SugestaoNaTela, sugestoesDaFatura, sugestoesDoMes } from './sugestoes.ts';
 import { FaixaDeSugestoes, PainelDasSugestoes } from './Sugestoes.tsx';
-import { type LinhaNaTela, linhaNaTela, textoDosPendentes } from './textos.ts';
+import { type LinhaNaTela, linhaNaTela, textoDaCaixa } from './textos.ts';
 import type { Vista } from './useVista.ts';
 
 const DO_AVISO: Alvo = { parte: 'aviso' };
@@ -75,6 +76,9 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
   const sugestao = useMemo(() => sugestaoDe(casa), [casa]);
   const lugares = useMemo(() => lugaresConhecidos(casa, hoje, sugestao), [casa, hoje, sugestao]);
   const sugestoes = useMemo(() => sugestoesDoMes(fluxo, sugestao, nomes), [fluxo, sugestao, nomes]);
+
+  const semCategoria = useMemo(() => receitasNaTela(receitasSemCategoria(casa.lancamentos, casa.contas), sugestao, nomes), [casa, sugestao, nomes]);
+  const naCaixa = textoDaCaixa(pendentes.length, semCategoria.length);
 
   const baixas = useMemo(() => baixasDe(casa.lancamentos), [casa]);
 
@@ -209,9 +213,9 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
         aoAbrirFatura={(id) => abrir({ tipo: 'fatura', id })}
         aoConferir={abrirConferencia}
       />
-      {pendentes.length > 0 && (
+      {naCaixa !== null && (
         <button type="button" className="aviso daCaixa" aria-haspopup="dialog" onClick={() => abrir({ tipo: 'caixa' })}>
-          <span>{textoDosPendentes(pendentes.length)}</span>
+          <span>{naCaixa}</span>
           <span aria-hidden="true">›</span>
         </button>
       )}
@@ -271,10 +275,13 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
             <PainelDaCaixa
               key="caixa"
               pendentes={pendentes}
+              receitas={semCategoria}
               gravando={gravando}
               aoLancar={lancarAviso}
               aoDescartar={descartarAviso}
               aoLerDeNovo={lerAvisoDeNovo}
+              aoAceitar={(aceita) => aceitar([aceita])}
+              aoAbrirReceita={abrirLancamento}
               aoFechar={comuns.aoFechar}
             >
               <BarraDeAviso avisos={avisos} />

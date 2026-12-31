@@ -277,9 +277,13 @@ export function textoNoChequeEspecial(m: MenorSaldo, hoje: Dia, conferencia: Con
   return fora === 0 ? 'Cabe no cheque especial' : `Passa do cheque especial em ${reais(fora)}`;
 }
 
-/** Quantos avisos do banco esperam na caixa de entrada. */
-export function textoDosPendentes(quantos: number): string {
-  return `${quantos} ${quantos === 1 ? 'aviso' : 'avisos'} para ver na caixa de entrada`;
+/** Quantos avisos do banco e quantas receitas sem categoria esperam na caixa de entrada, ou `null` com ela vazia. */
+export function textoDaCaixa(avisos: number, receitas: number): string | null {
+  const partes = [
+    avisos > 0 && `${avisos} ${avisos === 1 ? 'aviso' : 'avisos'} para ver`,
+    receitas > 0 && `${receitas} ${receitas === 1 ? 'receita' : 'receitas'} sem categoria`,
+  ].filter((parte) => parte !== false);
+  return partes.length === 0 ? null : `${partes.join(' e ')} na caixa de entrada`;
 }
 
 const TEXTO_DO_MOTIVO: Record<Motivo, string> = {

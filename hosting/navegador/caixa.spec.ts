@@ -64,7 +64,8 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(() => trocarRegras());
 
-const faixa = (page: Page) => page.getByRole('button', { name: /para ver na caixa de entrada/ });
+const faixa = (page: Page) => page.getByRole('button', { name: /para ver .*na caixa de entrada/ });
+const faixaDasReceitas = (page: Page) => page.getByRole('button', { name: /^\d+ receitas? sem categoria na caixa de entrada/ });
 const itens = (page: Page) => painel(page).getByRole('listitem');
 const naCaixa = (page: Page, texto: string) => itens(page).filter({ hasText: texto });
 const acao = (page: Page, rotulo: string, titulo: string) => painel(page).getByRole('button', { name: `${rotulo}: ${titulo}` });
@@ -281,6 +282,115 @@ test.describe('lançar', () => {
   });
 });
 
+test.describe('a receita sem categoria', () => {
+  const ESPERA = 'Receita sem categoria. Ela já está no saldo.';
+  const receita = { ...mercado, natureza: 'receita' };
+  const pix = { ...receita, data: '2026-12-09', descricao: 'CARLA EXEMPLO', valorCentavos: 7000, origem: 'captura', captura: 'p2' };
+  const venda = { ...receita, data: '2026-11-03', descricao: 'Venda da cadeira', valorCentavos: 15000 };
+  const doTeste: Record<string, Record<string, Valor>> = {
+    'cap-p2': pix,
+    venda,
+    // O que ensina a sugestão, e o que a caixa não mostra.
+    'cap-p1': { ...pix, data: '2026-11-05', categoria: 'vendas', captura: 'p1' },
+    rende: { ...receita, descricao: 'Rendimento', valorCentavos: 47, conta: 'reserva' },
+    salario: { ...receita, data: '2026-12-20', descricao: 'Salário', valorCentavos: 300000, status: 'previsto' },
+  };
+  const sugerida = (page: Page) => itens(page).getByRole('button', { name: 'Aceitar a categoria sugerida: Vendas' });
+
+  test.beforeEach(async () => {
+    const reserva = { nome: 'Reserva', titular: 'p1', arquivada: false, tipo: 'investimento', fluxoDeCaixa: false };
+    await Promise.all([
+      gravar(`${CASA}/accounts/reserva`, reserva),
+      gravar(`${CASA}/categories/vendas`, { nome: 'Vendas', arquivada: false }),
+      ...Object.entries(doTeste).map(([id, campos]) => gravar(`${CASA}/transactions/${id}`, campos)),
+    ]);
+  });
+
+  test('aparece depois dos avisos, já no saldo, e a sugerida se aceita num clique', async ({ page, context }) => {
+    const envios = await contarEnvios(context);
+    await entrar(page, 'Ana');
+    await expect(faixa(page)).toHaveText(/^2 avisos para ver e 2 receitas sem categoria na caixa de entrada/);
+    await expect(noBanco(page)).toContainText(reais(102000));
+    await abrirCaixa(page);
+    await expect(itens(page).getByRole('heading')).toHaveText([
+      'Loja te devolveu R$ 10,00', 'LOJA EXEMPLO', 'CARLA EXEMPLO', 'Venda da cadeira',
+    ]);
+    const [doPix, daVenda] = [naCaixa(page, 'CARLA EXEMPLO'), naCaixa(page, 'Venda da cadeira')];
+    await expect(doPix).toContainText(`Banco da Ana · 09/12CARLA EXEMPLO${reais(7000)}${ESPERA}`);
+    await expect(doPix.getByRole('button')).toHaveText(['Vendas?', 'Escolher a categoria']);
+    await expect(daVenda).toContainText(`Banco da Ana · 03/11Venda da cadeira${reais(15000)}${ESPERA}`);
+    await expect(daVenda.getByRole('button')).toHaveText(['Escolher a categoria']);
+
+    await sugerida(page).dblclick();
+    await expect(itens(page)).toHaveCount(3);
+    await page.waitForTimeout(500);
+    expect(envios.quantos).toBe(1);
+    expect(await lancamentos()).toEqual({ mercado, ...doTeste, 'cap-p2': { ...pix, categoria: 'vendas' } });
+    await botao(page, 'Fechar').click();
+    await expect(faixa(page)).toHaveText(/^2 avisos para ver e 1 receita sem categoria na caixa de entrada/);
+    await expect(noBanco(page)).toContainText(reais(102000));
+  });
+
+  test('escolher abre o formulário por cima da caixa, e a última que ganha uma a esvazia', async ({ page }) => {
+    await Promise.all(['estorno', 'semCartao'].map((id) => apagar(`${CASA}/captures/${id}`)));
+    await entrar(page, 'Ana');
+    await expect(faixaDasReceitas(page)).toHaveText(/^2 receitas sem categoria na caixa de entrada/);
+    await faixaDasReceitas(page).click();
+    await acao(page, 'Escolher a categoria', 'Venda da cadeira').click();
+    await expect(painel(page).getByRole('heading', { level: 2 })).toHaveText('Venda da cadeira');
+    await preencher(page, { Categoria: 'Casa' });
+    await botao(page, 'Salvar').click();
+    await expect(paineis(page)).toHaveCount(1);
+    await expect(itens(page)).toHaveCount(1);
+    expect((await lancamentos()).venda).toEqual({ ...venda, categoria: 'casa' });
+
+    // No que veio do push, o nome do lugar também se dá aqui.
+    await acao(page, 'Escolher a categoria', 'CARLA EXEMPLO').click();
+    await preencher(page, { 'Nome do lugar': 'Carla' });
+    await botao(page, 'Salvar').click();
+    await expect(paineis(page)).toHaveCount(1);
+    await expect(naCaixa(page, 'Carla')).toContainText('Banco da Ana · 09/12 · push: CARLA EXEMPLO');
+    await sugerida(page).click();
+    await expect(painel(page)).toContainText(
+      'Nada para ver. O aviso do banco que não vira lançamento sozinho e a receita sem categoria aparecem aqui.',
+    );
+    await botao(page, 'Fechar').click();
+    await expect(faixaDasReceitas(page)).toHaveCount(0);
+  });
+
+  test('a receita que chega sem categoria aparece com a caixa aberta, e a apagada volta com o Desfazer', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await abrirCaixa(page);
+    // O que veio do push só volta com a captura dele na casa.
+    await gravarAviso('p3', { ...semCartao, status: 'lancada', lancamento: 'transactions/cap-p3' });
+    await gravar(`${CASA}/transactions/cap-p3`, { ...pix, data: '2026-12-10', descricao: 'PEDRO EXEMPLO', captura: 'p3' });
+    await expect(itens(page)).toHaveCount(5);
+    await expect(itens(page).nth(2)).toContainText('PEDRO EXEMPLO');
+    await acao(page, 'Escolher a categoria', 'PEDRO EXEMPLO').click();
+    await botao(page, 'Apagar').click();
+    await expect(barra(page)).toContainText('Lançamento apagado.');
+    await expect(itens(page)).toHaveCount(4);
+    await desfazer(page);
+    await expect(itens(page)).toHaveCount(5);
+  });
+
+  test('sem internet ou com a recusa do servidor, ela continua na caixa', async ({ page, context }) => {
+    await entrar(page, 'Ana');
+    await abrirCaixa(page);
+    await context.setOffline(true);
+    await sugerida(page).click();
+    await expect(barra(page)).toContainText('Sem conexão. Nada foi salvo.');
+    await expect(sugerida(page)).toBeEnabled();
+    await context.setOffline(false);
+    await barra(page).getByRole('button', { name: 'Fechar' }).click();
+    await trocarRegras(SO_LEITURA);
+    await sugerida(page).click();
+    await expect(barra(page)).toContainText('O servidor recusou. Nada foi salvo.');
+    await expect(itens(page)).toHaveCount(4);
+    expect(await lancamentos()).toEqual({ mercado, ...doTeste });
+  });
+});
+
 test.describe('descartar e ler de novo', () => {
   test('o descartado sai em 30 dias exatos, e o Desfazer o devolve à caixa na hora', async ({ page }) => {
     await entrar(page, 'Ana');
@@ -482,6 +592,11 @@ for (const largura of [1280, 360]) {
       await gravarAviso('comprido', {
         ...semCartao, titulo: comprido, texto: `${comprido}\n${comprido}`, postedAt: { instante: '2026-12-10T10:00:00Z' }, motivo: 'semContaDinheiro',
       });
+      // A receita sem categoria, com a sugerida, ocupa a faixa e a caixa com o que tem de mais longo.
+      const pix = { ...mercado, descricao: comprido, valorCentavos: 123456789, natureza: 'receita' };
+      await gravar(`${CASA}/categories/vendas`, { nome: 'Vendas de usados e de coisas da mudança', mae: 'casa', arquivada: false });
+      await gravar(`${CASA}/transactions/antes`, { ...pix, data: '2026-12-01', categoria: 'vendas' });
+      await gravar(`${CASA}/transactions/pix`, pix);
       const foto = (nome: string) => page.screenshot({ path: info.outputPath(`${nome}-${largura}-${tema}.png`) });
       await page.setViewportSize({ width: largura, height: 740 });
       await page.emulateMedia({ colorScheme: tema });
@@ -492,6 +607,8 @@ for (const largura of [1280, 360]) {
       await abrirCaixa(page);
       expect(await cabeNoPainel(page)).toBe(true);
       await foto('caixa');
+      await acao(page, 'Escolher a categoria', comprido).scrollIntoViewIfNeeded();
+      await foto('receita');
       await acao(page, 'Lançar', comprido).click();
       expect(await cabeNoPainel(page)).toBe(true);
       await foto('formulario');
