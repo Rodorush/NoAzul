@@ -150,8 +150,8 @@ export async function deixarNaCaixaDeEntrada(db: Firestore, hid: string, id: str
  *   pagar outra vez: o que o casal desfez no app não volta.
  * - O resto vira `naoEntendida`, também para a caixa de entrada.
  * - O aviso do banco lançado, `semCadastro` ou `naoEntendida` absorve a captura da Carteira que chegou
- *   antes dele e ficou sem par (`carteiraSemPar`): ela vira `duplicada` dele, na mesma transação. O Pix
- *   entre contas da casa que absorve o aviso do outro banco absorve também a Carteira dele.
+ *   antes dele e ficou sem par ou como reposta de outra (`carteiraSemPar`): ela vira `duplicada` dele, na mesma
+ *   transação. O Pix entre contas da casa que absorve o aviso do outro banco absorve também a Carteira dele.
  */
 export async function processar(db: Firestore, hid: string, id: string): Promise<Resultado | null> {
   const casa = db.collection('households').doc(hid);
@@ -183,7 +183,7 @@ export async function processar(db: Firestore, hid: string, id: string): Promise
       return { status: 'duplicada' };
     }
 
-    /** Marca como duplicada do [aviso] a captura da Carteira que chegou antes dele e ficou sem par. Vai depois das leituras. */
+    /** Marca como duplicada do [aviso] a captura da Carteira que chegou antes dele, se há (`carteiraSemPar`). Vai depois das leituras. */
     const absorverCarteira = (aviso: Vizinha = esta): { carteira?: string } => {
       const carteira = carteiraSemPar(aviso, vizinhas);
       if (!carteira) return {};

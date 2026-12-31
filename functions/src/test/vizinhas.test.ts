@@ -259,9 +259,10 @@ describe('Carteira sem par absorvida pelo aviso do banco', () => {
   });
 
   test('a que ficou como reposta de uma compra igual, lida antes do aviso do banco dela', () => {
+    const texto = 'R$\u00a04,20 com Nubank Mastercard Exemplo ••1234';
     const b1 = nubank('b1', -20 * 60);
-    const w1 = carteira('w1', -20 * 60 + 3, '4,20', { status: 'duplicada', duplicadaDe: 'b1' });
-    const w2 = carteira('w2', -30, '4,20', { status: 'duplicada', duplicadaDe: 'w1' });
+    const w1 = carteira('w1', -20 * 60 + 3, '4,20', { texto, status: 'duplicada', duplicadaDe: 'b1' });
+    const w2 = carteira('w2', -30, '4,20', { texto, status: 'duplicada', duplicadaDe: 'w1' });
     const b2 = nubank('b2', 0, '4,20', { status: 'nova' });
     assert.equal(carteiraSemPar(b2, [b1, w1, w2, b2])?.id, 'w2');
     // A primeira pode estar longe demais para ser vizinha.
@@ -272,10 +273,25 @@ describe('Carteira sem par absorvida pelo aviso do banco', () => {
     assert.equal(carteiraSemPar(b2, [naCaixa, { ...w2, duplicadaDe: 'w0' }, b2])?.id, 'w0');
   });
 
+  test('a reposta só vai para o banco que ela cita, e a de outro cartão, com o mesmo valor, acha o aviso livre', () => {
+    const reposta = carteira('w2', -30, '4,20', { texto: 'R$\u00a04,20 com Nubank Mastercard Exemplo ••1234', status: 'duplicada', duplicadaDe: 'w1' });
+    const doInter: Vizinha = {
+      id: 'b2', pacote: 'br.com.intermedium', titulo: 'Compra no crédito', postedAtMs: T0, status: 'nova',
+      texto: 'Olá, Fulana. Você acaba de comprar R$ 4,20 em PADARIA EXEMPLO. A compra foi no crédito nacional, com o cartão final 5678.',
+    };
+    assert.equal(valorDoAviso(doInter), 420);
+    assert.equal(carteiraSemPar(doInter, [reposta, doInter]), null);
+    const verdadeira = carteira('w3', 5, '4,20', { texto: 'R$\u00a04,20 com Inter Exemplo ••5678' });
+    assert.equal(parDaCarteira(verdadeira, [reposta, { ...doInter, status: 'lancada' }, verdadeira])?.id, 'b2');
+    // A que não diz de que banco é não se absorve depois de resolvida.
+    assert.equal(carteiraSemPar(nubank('b', 0), [{ ...reposta, texto: carteira('w', 0).texto }]), null);
+  });
+
   test('a repetição de até 10 s não conta como reposta', () => {
     const b = nubank('b', 0, '4,20', { status: 'nova' });
-    const lancada = carteira('w1', -5, '4,20', { status: 'lancada' });
-    assert.equal(carteiraSemPar(b, [lancada, carteira('w2', -4, '4,20', { status: 'duplicada', duplicadaDe: 'w1' }), b]), null);
+    const texto = 'R$\u00a04,20 com Nubank Mastercard Exemplo ••1234';
+    const lancada = carteira('w1', -5, '4,20', { texto, status: 'lancada' });
+    assert.equal(carteiraSemPar(b, [lancada, carteira('w2', -4, '4,20', { texto, status: 'duplicada', duplicadaDe: 'w1' }), b]), null);
   });
 
   test('a propaganda não absorve nada', () => {
