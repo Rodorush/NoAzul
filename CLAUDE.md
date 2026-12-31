@@ -23,6 +23,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - O casal dá nome ao lugar que veio do push, e o nome vale para tudo dele, na tela, na sugestão e no autocompletar. O texto do banco nunca muda: o estorno acha a compra por ele, e a tela o mostra no detalhe.
 4. **O previsto nasce sozinho**, das recorrências. Valor variável sai da média ou da mediana do histórico.
    - A recorrência cai num dia fixo do mês ou no N-ésimo dia útil, como o salário do quinto dia útil. Dia útil é de segunda a sexta, fora o calendário bancário da ANBIMA: os feriados nacionais, a segunda e a terça de Carnaval, a Sexta-feira Santa e Corpus Christi. Feriado municipal não entra.
+   - Receita, despesa e transferência se repetem. A transferência recorrente é a do lançamento: De e Para, uma delas no fluxo de caixa, sem categoria.
    - O previsto nasce até o fim do mês seguinte, só com data de hoje em diante.
    - O aviso do banco com o valor de um previsto da mesma conta, até 10 dias antes ou depois, paga o previsto em vez de lançar outro. Com o valor parecido e o previsto que pode mudar, o app e a página perguntam. Com dois previstos à mesma distância, também.
    - O previsto e a recorrência dizem se o valor está confirmado. Sem a marca, ele pode mudar. A fatura só se confirma com o valor do banco.

@@ -6,14 +6,14 @@ import type { Casa, Recorrencia } from '../../regras/modelos.ts';
 import { validarRecorrencia } from '../../regras/recorrencias.ts';
 import { CampoDaDescricao, CampoDeTexto, CampoDoValor, Escolha, Selecao, ValorConfirmado } from '../comum/campos.tsx';
 import { type Alvo, textoDoErroDaRecorrencia, textoSumiu } from '../comum/mensagens.ts';
-import { opcoesDeCategoria, opcoesDeConta } from '../comum/opcoes.ts';
+import { opcoesDeCategoria, opcoesDeConta, opcoesDeTransferencia } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
-import { type Campos, CAMPOS_NOVOS, camposDe, diaDigitado, podeSalvar, recorrenciaDe } from './formulario.ts';
+import { type Campos, CAMPOS_NOVOS, camposDe, comNatureza, diaDigitado, podeSalvar, recorrenciaDe } from './formulario.ts';
 import { TEXTO_DA_REGRA } from './textos.ts';
 
 const ALVO: Alvo = { parte: 'recorrencia' };
-const NATUREZAS = { despesa: 'Despesa', receita: 'Receita' };
+const NATUREZAS = { despesa: 'Despesa', receita: 'Receita', transferencia: 'Transferência' };
 
 type Props = {
   /** O id do documento. A nova já nasce com ele, para salvar de novo não criar outra. */
@@ -39,15 +39,16 @@ export function Formulario({ id, aoAbrir, casa, gravacao, avisar, aoFechar }: Pr
 
   const naCasa = casa.recorrencias.find((r) => r.id === id) ?? null;
   const sumiu = enviando === null && !novo && naCasa === null;
+  const pontas = aoAbrir ? camposDe(aoAbrir) : null;
   // O botão é o de quando o formulário abriu: tocar de novo, sem saber se valeu, não desfaz.
   const arquivar = !aoAbrir?.arquivada;
   const acao = arquivar ? 'arquivar' : 'reativar';
 
   const salvar = () => {
     if (sumiu || !podeSalvar(campos)) return;
-    const recorrencia = recorrenciaDe(campos, id);
+    const recorrencia = recorrenciaDe(campos, id, casa.contas);
     const erro = validarRecorrencia(recorrencia, casa, naCasa);
-    if (erro !== null) return recusar(textoDoErroDaRecorrencia(erro, campos.regra));
+    if (erro !== null) return recusar(textoDoErroDaRecorrencia(erro, campos));
     enviar('salvar', ALVO, () => gravacao.salvarRecorrencia(recorrencia, novo, hojeNoAparelho()));
   };
 
@@ -61,7 +62,7 @@ export function Formulario({ id, aoAbrir, casa, gravacao, avisar, aoFechar }: Pr
           : 'A mudança vale também para o previsto já nascido que ninguém editou, e arquivar o apaga.'}
       </p>
       <fieldset className="campos" disabled={enviando !== null}>
-        <Escolha rotulo="Tipo" valor={campos.natureza} opcoes={NATUREZAS} aoMudar={(natureza) => mudar({ natureza })} />
+        <Escolha rotulo="Tipo" valor={campos.natureza} opcoes={NATUREZAS} aoMudar={(natureza) => setCampos((c) => comNatureza(c, natureza))} />
         <CampoDoValor
           valor={campos.valor}
           foco={novo}
@@ -72,22 +73,43 @@ export function Formulario({ id, aoAbrir, casa, gravacao, avisar, aoFechar }: Pr
         <CampoDaDescricao valor={campos.descricao} aoMudar={(descricao) => mudar({ descricao })} />
         <Escolha rotulo="Repete" valor={campos.regra} opcoes={TEXTO_DA_REGRA} aoMudar={(regra) => mudar({ regra })} />
         <CampoDoDia campos={campos} aoMudar={(dia) => mudar({ dia })} />
-        <Selecao
-          rotulo="Conta"
-          valor={campos.conta}
-          opcoes={opcoesDeConta(casa.contas, aoAbrir?.conta ?? null)}
-          vazio="Sem conta"
-          opcional
-          aoMudar={(conta) => mudar({ conta })}
-        />
-        <Selecao
-          rotulo="Categoria"
-          valor={campos.categoria}
-          opcoes={opcoesDeCategoria(casa.categorias, aoAbrir?.categoria ?? null)}
-          vazio="Sem categoria"
-          opcional
-          aoMudar={(categoria) => mudar({ categoria })}
-        />
+        {campos.natureza === 'transferencia' ? (
+          <>
+            <Selecao
+              rotulo="De"
+              valor={campos.de}
+              opcoes={opcoesDeTransferencia(casa.contas, pontas?.de || null)}
+              vazio="Escolha a conta"
+              aoMudar={(de) => mudar({ de })}
+            />
+            <Selecao
+              rotulo="Para"
+              valor={campos.para}
+              opcoes={opcoesDeTransferencia(casa.contas, pontas?.para || null)}
+              vazio="Escolha a conta"
+              aoMudar={(para) => mudar({ para })}
+            />
+          </>
+        ) : (
+          <>
+            <Selecao
+              rotulo="Conta"
+              valor={campos.conta}
+              opcoes={opcoesDeConta(casa.contas, aoAbrir?.conta ?? null)}
+              vazio="Sem conta"
+              opcional
+              aoMudar={(conta) => mudar({ conta })}
+            />
+            <Selecao
+              rotulo="Categoria"
+              valor={campos.categoria}
+              opcoes={opcoesDeCategoria(casa.categorias, aoAbrir?.categoria ?? null)}
+              vazio="Sem categoria"
+              opcional
+              aoMudar={(categoria) => mudar({ categoria })}
+            />
+          </>
+        )}
       </fieldset>
       <p role="alert" className="erro">
         {sumiu ? textoSumiu(ALVO) : erro}
@@ -123,7 +145,7 @@ function CampoDoDia({ campos, aoMudar }: { campos: Campos; aoMudar: (dia: string
       inputMode="numeric"
       valor={dia}
       invalido={invalido}
-      dica={invalido ? textoDoErroDaRecorrencia('diaInvalido', regra) : DICA_DO_DIA[regra]}
+      dica={invalido ? textoDoErroDaRecorrencia('diaInvalido', campos) : DICA_DO_DIA[regra]}
       aoMudar={aoMudar}
     />
   );

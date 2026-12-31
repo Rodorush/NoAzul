@@ -45,6 +45,7 @@ object Recorrencias {
         natureza = r.natureza,
         origem = Origem.MANUAL,
         conta = r.conta,
+        contraConta = r.contraConta,
         categoria = r.categoria,
         recorrencia = r.id,
         valorConfirmado = r.valorConfirmado,

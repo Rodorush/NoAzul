@@ -101,6 +101,7 @@ class FirestoreRecorrenciaRepository(private val db: FirebaseFirestore) : Recorr
             geradoAte = geradoAte,
             arquivada = d.getBoolean(ARQUIVADA) ?: false,
             valorConfirmado = d.getBoolean(VALOR_CONFIRMADO) ?: false,
+            contraConta = d.getString(CONTRA_CONTA),
         )
     }
 
@@ -127,6 +128,7 @@ internal fun camposDaRecorrencia(r: Recorrencia): Map<String, Any> = buildMap {
     put(DIA, r.dia.toLong())
     put(ARQUIVADA, r.arquivada)
     r.conta?.let { put(CONTA, it) }
+    r.contraConta?.let { put(CONTRA_CONTA, it) }
     r.categoria?.let { put(CATEGORIA, it) }
     r.geradoAte?.let { put(GERADO_ATE, it.toString()) }
     if (r.valorConfirmado) put(VALOR_CONFIRMADO, true)
@@ -139,5 +141,6 @@ private const val REGRA = "regra"
 private const val DIA = "dia"
 private const val ARQUIVADA = "arquivada"
 private const val CONTA = "conta"
+private const val CONTRA_CONTA = "contraConta"
 private const val CATEGORIA = "categoria"
 private const val GERADO_ATE = "geradoAte"

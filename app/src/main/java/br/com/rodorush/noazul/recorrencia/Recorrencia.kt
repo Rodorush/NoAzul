@@ -18,15 +18,16 @@ enum class RegraDoDia(val valor: String, val diaMax: Int) {
 }
 
 /**
- * Lançamento que se repete todo mês, de onde o previsto nasce sozinho. Só receita e despesa
- * recorrem, com valor fixo. Ninguém apaga uma recorrência: ela é [arquivada], e o previsto que ela
- * gerou continua apontando para ela.
+ * Lançamento que se repete todo mês, de onde o previsto nasce sozinho. Receita, despesa e
+ * transferência se repetem, com valor fixo. Ninguém apaga uma recorrência: ela é [arquivada], e o
+ * previsto que ela gerou continua apontando para ela.
  *
  * @property id id do documento no Firestore. Vazio numa recorrência nova, que ganha o id ao ser salva.
  * @property valorCentavos valor com o sinal do lado do caixa, como no lançamento: a receita é positiva,
  * e a despesa, negativa.
  * @property dia o dia do mês ou o N do N-ésimo dia útil, conforme a [regra].
  * @property conta id da conta do fluxo de caixa, ou `null` para o caixa como um todo.
+ * @property contraConta id da outra conta própria, só na transferência, como no lançamento.
  * @property categoria id da categoria ou da subcategoria, ou `null` para "sem categoria".
  * @property geradoAte o último mês cujo previsto já nasceu, ou `null` antes da primeira geração. A
  * geração segue nos meses depois dele, e o previsto apagado de um mês já gerado não renasce.
@@ -44,4 +45,5 @@ data class Recorrencia(
     val geradoAte: YearMonth? = null,
     val arquivada: Boolean = false,
     val valorConfirmado: Boolean = false,
+    val contraConta: String? = null,
 )

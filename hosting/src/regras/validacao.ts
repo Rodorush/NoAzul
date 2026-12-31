@@ -125,7 +125,8 @@ export function erroDaDescricao(descricao: string): ErroDaDescricao | null {
   return descricao.length > DESCRICAO_MAX ? 'descricaoLonga' : null;
 }
 
-function sinalCerto({ natureza, valorCentavos }: Lancamento): boolean {
+/** Se o valor tem o sinal da natureza. O da transferência pode ter os dois. */
+export function sinalCerto({ natureza, valorCentavos }: Pick<Lancamento, 'natureza' | 'valorCentavos'>): boolean {
   switch (natureza) {
     case 'receita':
       return valorCentavos > 0;

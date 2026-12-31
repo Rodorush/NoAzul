@@ -36,6 +36,9 @@ object Transferencia {
      * o positivo entra na conta, vindo da contraConta. A conta `null` é o caixa todo, como na
      * transferência importada.
      */
-    fun deEPara(l: Lancamento): Pair<String?, String?> =
-        if (l.valorCentavos < 0) l.conta to l.contraConta else l.contraConta to l.conta
+    fun deEPara(l: Lancamento): Pair<String?, String?> = deEPara(l.conta, l.contraConta, l.valorCentavos)
+
+    /** De onde e para onde o dinheiro vai, como em [deEPara], na transferência que ainda não é um lançamento. */
+    fun deEPara(conta: String?, contraConta: String?, valorCentavos: Long): Pair<String?, String?> =
+        if (valorCentavos < 0) conta to contraConta else contraConta to conta
 }

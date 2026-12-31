@@ -36,12 +36,24 @@ class ValidacaoRecorrenciaTest {
     }
 
     @Test
-    fun `o valor tem o sinal da natureza, e so receita e despesa recorrem`() {
+    fun `o valor tem o sinal da natureza, e a fatura nao se repete`() {
         assertEquals(ErroRecorrencia.VALOR_INVALIDO, validar(aluguel.copy(valorCentavos = 0)))
         assertEquals(ErroRecorrencia.VALOR_INVALIDO, validar(aluguel.copy(valorCentavos = 150_000)))
         assertEquals(ErroRecorrencia.VALOR_INVALIDO, validar(aluguel.copy(natureza = Natureza.RECEITA)))
         assertEquals(ErroRecorrencia.NATUREZA_INVALIDA, validar(aluguel.copy(natureza = Natureza.FATURA)))
-        assertEquals(ErroRecorrencia.NATUREZA_INVALIDA, validar(aluguel.copy(natureza = Natureza.TRANSFERENCIA)))
+    }
+
+    @Test
+    fun `a transferencia tem as duas contas, diferentes, e so ela tem a outra conta`() {
+        val guardar = aluguel.copy(natureza = Natureza.TRANSFERENCIA, conta = "corrente", contraConta = "reserva")
+        assertNull(validar(guardar))
+        assertNull(validar(guardar.copy(valorCentavos = 150_000)))
+        assertEquals(ErroRecorrencia.VALOR_INVALIDO, validar(guardar.copy(valorCentavos = 0)))
+        assertEquals(ErroRecorrencia.CONTA_INVALIDA, validar(guardar.copy(conta = null)))
+        assertEquals(ErroRecorrencia.CONTA_INVALIDA, validar(guardar.copy(conta = "reserva", contraConta = "corrente")))
+        assertEquals(ErroRecorrencia.CONTRA_CONTA_INVALIDA, validar(guardar.copy(contraConta = "corrente")))
+        assertEquals(ErroRecorrencia.CONTRA_CONTA_INVALIDA, validar(guardar.copy(contraConta = null)))
+        assertEquals(ErroRecorrencia.NATUREZA_INVALIDA, validar(guardar.copy(natureza = Natureza.DESPESA)))
     }
 
     @Test

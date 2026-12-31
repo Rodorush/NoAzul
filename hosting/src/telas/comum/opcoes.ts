@@ -57,6 +57,14 @@ export function opcoesDeConta(contas: readonly Conta[], atual: string | null): O
     .map((c) => ({ id: c.id, nome: nomes.get(c.id) ?? c.nome }));
 }
 
+/** As contas ativas da casa, que são as pontas de uma transferência, mais a [atual] se foi arquivada. */
+export function opcoesDeTransferencia(contas: readonly Conta[], atual: string | null): Opcao[] {
+  const nomes = nomesDasContas(contas);
+  return contas
+    .filter((c) => c.id === atual || !c.arquivada)
+    .map(({ id, fluxoDeCaixa }) => ({ id, nome: fluxoDeCaixa ? `${nomes.get(id)}` : `${nomes.get(id)} (fora do fluxo)` }));
+}
+
 /** Cada categoria ativa seguida das subcategorias ativas dela, mais a [atual] se foi arquivada. */
 export function opcoesDeCategoria(categorias: readonly Categoria[], atual: string | null): Opcao[] {
   const nomes = nomesDasCategorias(categorias);

@@ -395,6 +395,57 @@
           }
         ]
       }
+    },
+    {
+      "nome": "a transferência nasce com a outra conta e o sinal do lado do fluxo de caixa",
+      "recorrencia": { "id": "guardar", "descricao": "Guardar", "valorCentavos": -150000, "natureza": "transferencia", "regra": "fixo", "dia": 1, "conta": "corrente", "contraConta": "paralela" },
+      "esperado": {
+        "previstoDaRecorrencia": [
+          { "com": {}, "mes": "2027-01", "id": "guardar-2027-01", "campos": { "data": "2027-01-01", "descricao": "Guardar", "valorCentavos": -150000, "status": "previsto", "natureza": "transferencia", "origem": "manual", "conta": "corrente", "contraConta": "paralela", "recorrencia": "guardar" } },
+          { "com": { "valorCentavos": 20000 }, "mes": "2027-01", "id": "guardar-2027-01", "campos": { "data": "2027-01-01", "descricao": "Guardar", "valorCentavos": 20000, "status": "previsto", "natureza": "transferencia", "origem": "manual", "conta": "corrente", "contraConta": "paralela", "recorrencia": "guardar" } }
+        ],
+        "gerar": [
+          { "com": {}, "nascem": [["guardar-2027-01", "2027-01-01"]], "geradoAte": "2027-01" },
+          { "com": { "contraConta": "caixinha" }, "nascem": [["guardar-2027-01", "2027-01-01"]], "geradoAte": "2027-01" },
+          { "com": { "conta": "paralela", "contraConta": "corrente" } }
+        ]
+      }
+    },
+    {
+      "nome": "mudar as contas da transferência, ou fazer dela uma despesa, leva junto o previsto que ninguém editou",
+      "recorrencia": { "id": "guardar", "descricao": "Guardar", "valorCentavos": -150000, "natureza": "transferencia", "regra": "fixo", "dia": 1, "conta": "corrente", "contraConta": "paralela" },
+      "lancamentos": [
+        { "id": "guardar-2027-01", "data": "2027-01-01", "descricao": "Guardar", "valorCentavos": -150000, "status": "previsto", "natureza": "transferencia", "origem": "manual", "conta": "corrente", "contraConta": "paralela", "recorrencia": "guardar" }
+      ],
+      "esperado": {
+        "salvarRecorrencia": [
+          {
+            "gravada": { "geradoAte": "2027-01" },
+            "com": { "contraConta": "caixinha", "valorCentavos": -200000 },
+            "grava": { "descricao": "Guardar", "valorCentavos": -200000, "natureza": "transferencia", "regra": "fixo", "dia": 1, "conta": "corrente", "contraConta": "caixinha", "arquivada": false, "geradoAte": "2027-01" },
+            "trocam": {
+              "guardar-2027-01": { "data": "2027-01-01", "descricao": "Guardar", "valorCentavos": -200000, "status": "previsto", "natureza": "transferencia", "origem": "manual", "conta": "corrente", "contraConta": "caixinha", "recorrencia": "guardar" }
+            },
+            "somem": []
+          },
+          {
+            "gravada": { "geradoAte": "2027-01" },
+            "com": { "natureza": "despesa", "contraConta": null },
+            "grava": { "descricao": "Guardar", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 1, "conta": "corrente", "arquivada": false, "geradoAte": "2027-01" },
+            "trocam": {
+              "guardar-2027-01": { "data": "2027-01-01", "descricao": "Guardar", "valorCentavos": -150000, "status": "previsto", "natureza": "despesa", "origem": "manual", "conta": "corrente", "recorrencia": "guardar" }
+            },
+            "somem": []
+          },
+          {
+            "gravada": { "contraConta": "caixinha", "geradoAte": "2027-01" },
+            "com": { "arquivada": true },
+            "grava": { "descricao": "Guardar", "valorCentavos": -150000, "natureza": "transferencia", "regra": "fixo", "dia": 1, "conta": "corrente", "contraConta": "paralela", "arquivada": true, "geradoAte": "2027-01" },
+            "trocam": {},
+            "somem": []
+          }
+        ]
+      }
     }
   ]
 }

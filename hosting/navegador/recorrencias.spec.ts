@@ -25,8 +25,9 @@ const RECORRENCIAS: Record<string, Campos> = {
   antiga: { ...aluguel, descricao: 'Internet antiga', valorCentavos: -9900, geradoAte: '2026-11', arquivada: true },
 };
 /** O previsto da recorrência [id] no dia [data], como o app o grava. */
-const previsto = (id: string, { descricao, valorCentavos, natureza, conta, categoria }: Campos, data: string): Campos => ({
-  data, descricao, valorCentavos, natureza, status: 'previsto', origem: 'manual', recorrencia: id, ...(conta && { conta }), ...(categoria && { categoria }),
+const previsto = (id: string, { descricao, valorCentavos, natureza, conta, contraConta, categoria }: Campos, data: string): Campos => ({
+  data, descricao, valorCentavos, natureza, status: 'previsto', origem: 'manual', recorrencia: id,
+  ...(conta && { conta }), ...(contraConta && { contraConta }), ...(categoria && { categoria }),
 });
 const mercado = { data: '2026-12-10', descricao: 'Mercado', valorCentavos: -5000, natureza: 'despesa', origem: 'manual', status: 'realizado', conta: 'corrente' };
 const LANCAMENTOS: Record<string, Campos> = {
@@ -173,6 +174,36 @@ test.describe('criar', () => {
     // O dia 1º é feriado, e os dois seguintes são o fim de semana.
     await expect.poll(lancamentos).toEqual({ ...LANCAMENTOS, [`${id}-2027-01`]: previsto(id, bolsa, '2027-01-04') });
     expect((await aNova()).campos).toEqual({ ...bolsa, regra: 'util', dia: 1, arquivada: false, geradoAte: '2027-01' });
+  });
+
+  test('a transferência vai de uma conta para outra, sem categoria, e o previsto nasce com o sinal da conta do fluxo', async ({ page }) => {
+    await abrirRecorrencias(page);
+    await abrir(page);
+    await preencher(page, { Valor: '200', Descrição: 'Guardar', 'Dia do mês': '20', Conta: 'Carteira', Categoria: 'Moradia' });
+    await campo(page, 'Transferência').check();
+    // A conta já escolhida vira a origem.
+    await expect(campo(page, 'De').getByRole('option', { selected: true })).toHaveText('Carteira');
+    await expect(campo(page, 'Categoria')).toHaveCount(0);
+    await expect(botao(page, 'Salvar')).toBeDisabled();
+    await preencher(page, { Para: 'Carteira' });
+    await expect(botao(page, 'Salvar')).toBeDisabled();
+    await preencher(page, { Para: 'Paralela (fora do fluxo)' });
+    await clicarEFechar(page, 'Salvar');
+    await expect(item(page, 'Guardar')).toHaveText(`Guardar${reais(-20000)}todo dia 20 · Carteira → Paralela`);
+    const { id } = await aNova();
+    const guardar = { descricao: 'Guardar', valorCentavos: -20000, natureza: 'transferencia', conta: 'carteira', contraConta: 'paralela' };
+    const doMes = { [`${id}-2026-12`]: previsto(id, guardar, '2026-12-20'), [`${id}-2027-01`]: previsto(id, guardar, '2027-01-20') };
+    await expect.poll(lancamentos).toEqual({ ...LANCAMENTOS, ...doMes });
+    expect((await aNova()).campos).toEqual({ ...guardar, regra: 'fixo', dia: 20, arquivada: false, geradoAte: '2027-01' });
+
+    // Invertida, ela entra na conta do fluxo, e o previsto que ninguém editou segue.
+    await abrir(page, 'Guardar');
+    await preencher(page, { De: 'Paralela (fora do fluxo)', Para: 'Carteira' });
+    await clicarEFechar(page, 'Salvar');
+    await expect(item(page, 'Guardar')).toHaveText(`Guardar${reais(20000)}todo dia 20 · Paralela → Carteira`);
+    const resgate = { ...guardar, valorCentavos: 20000 };
+    const invertidos = { [`${id}-2026-12`]: previsto(id, resgate, '2026-12-20'), [`${id}-2027-01`]: previsto(id, resgate, '2027-01-20') };
+    expect(await lancamentos()).toEqual({ ...LANCAMENTOS, ...invertidos });
   });
 });
 

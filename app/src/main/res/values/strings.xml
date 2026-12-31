@@ -404,7 +404,8 @@
     <string name="recorrencias_reativar">Reativar</string>
 
     <string name="recorrencias_erro_dia">O dia vai de 1 a %1$d.</string>
-    <string name="recorrencias_erro_natureza">Só receita e despesa se repetem.</string>
+    <string name="recorrencias_erro_natureza">Só receita, despesa e transferência se repetem.</string>
+    <string name="recorrencias_erro_contas">Uma das duas contas tem de ser do fluxo de caixa.</string>
     <string name="recorrencias_erro_indisponivel">As recorrências ainda não carregaram.</string>
 
     <string name="caixa_de_entrada_titulo">Caixa de entrada</string>

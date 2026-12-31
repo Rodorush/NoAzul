@@ -12,7 +12,7 @@ import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
 import { CampoDaDescricao, CampoDeData, CampoDeTexto, CampoDoValor, Escolha, Marca, Selecao, STATUS, ValorConfirmado } from '../comum/campos.tsx';
 import { dataValida } from '../comum/datas.ts';
 import { type Alvo, textoDoErro, textoDoErroDaCompra, textoSumiu } from '../comum/mensagens.ts';
-import { type Nomes, opcoesDeCategoria, opcoesDeConta } from '../comum/opcoes.ts';
+import { type Nomes, opcoesDeCategoria, opcoesDeConta, opcoesDeTransferencia } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
 import {
@@ -21,7 +21,6 @@ import {
   comTipo,
   itemDe,
   opcoesDeCartao,
-  opcoesDeTransferencia,
   parcelasDe,
   podeSalvar,
   soCategoria,

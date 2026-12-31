@@ -1,10 +1,11 @@
 import { centavosDe, paraEditar } from '../../regras/dinheiro.ts';
-import type { Recorrencia } from '../../regras/modelos.ts';
+import type { Conta, Recorrencia } from '../../regras/modelos.ts';
 import { diaValido } from '../../regras/recorrencias.ts';
+import { deEPara, transferencia } from '../../regras/transferencia.ts';
 
 /* O formulário da recorrência, sem a tela: o que cada campo guarda e o que sai dele. */
 
-/** Os campos como estão na tela. Os vazios são `''`. */
+/** Os campos como estão na tela. Os vazios são `''`. A transferência vai de uma conta para outra, sem categoria. */
 export type Campos = {
   natureza: Recorrencia['natureza'];
   valor: string;
@@ -13,6 +14,8 @@ export type Campos = {
   dia: string;
   conta: string;
   categoria: string;
+  de: string;
+  para: string;
   valorConfirmado: boolean;
 };
 
@@ -24,11 +27,14 @@ export const CAMPOS_NOVOS: Campos = {
   dia: '',
   conta: '',
   categoria: '',
+  de: '',
+  para: '',
   valorConfirmado: false,
 };
 
 /** Os campos de uma recorrência como está gravada. */
 export function camposDe(r: Recorrencia): Campos {
+  const pontas = r.natureza === 'transferencia' ? deEPara(r) : { de: null, para: null };
   return {
     natureza: r.natureza,
     valor: paraEditar(r.valorCentavos),
@@ -37,8 +43,15 @@ export function camposDe(r: Recorrencia): Campos {
     dia: String(r.dia),
     conta: r.conta ?? '',
     categoria: r.categoria ?? '',
+    de: pontas.de ?? '',
+    para: pontas.para ?? '',
     valorConfirmado: r.valorConfirmado,
   };
+}
+
+/** Troca o tipo. A conta já escolhida vira a origem da transferência. */
+export function comNatureza(campos: Campos, natureza: Campos['natureza']): Campos {
+  return { ...campos, natureza, de: natureza === 'transferencia' && campos.de === '' ? campos.conta : campos.de };
 }
 
 /** O dia digitado, ou `null` se não vale na regra escolhida. */
@@ -49,24 +62,33 @@ export function diaDigitado({ dia, regra }: Campos): number | null {
 
 /** Se os [campos] têm o que o Salvar precisa. O resto a validação confere ao salvar. */
 export function podeSalvar(campos: Campos): boolean {
-  return (centavosDe(campos.valor) ?? 0) > 0 && campos.descricao.trim() !== '' && diaDigitado(campos) !== null;
+  if ((centavosDe(campos.valor) ?? 0) === 0 || campos.descricao.trim() === '' || diaDigitado(campos) === null) return false;
+  return campos.natureza !== 'transferencia' || (campos.de !== '' && campos.para !== '' && campos.de !== campos.para);
 }
 
 /**
  * A recorrência que os [campos] gravam. Só vale com o [podeSalvar]. O último mês gerado e o arquivamento são os do
  * servidor, e a gravação os mantém.
  */
-export function recorrenciaDe(campos: Campos, id: string): Recorrencia {
+export function recorrenciaDe(campos: Campos, id: string, contas: readonly Conta[]): Recorrencia {
   const centavos = centavosDe(campos.valor) ?? 0;
+  const daNatureza =
+    campos.natureza === 'transferencia'
+      ? // A conta que saiu do fluxo de caixa dá lugar à outra ponta, se ela está nele, e o previsto volta a nascer.
+        { ...transferencia(campos.de, campos.para, centavos, contas, null), categoria: null }
+      : {
+          valorCentavos: campos.natureza === 'receita' ? centavos : 0 - centavos,
+          conta: campos.conta || null,
+          contraConta: null,
+          categoria: campos.categoria || null,
+        };
   return {
     id,
     descricao: campos.descricao.trim(),
-    valorCentavos: campos.natureza === 'receita' ? centavos : 0 - centavos,
+    ...daNatureza,
     natureza: campos.natureza,
     regra: campos.regra,
     dia: diaDigitado(campos) ?? 0,
-    conta: campos.conta || null,
-    categoria: campos.categoria || null,
     geradoAte: null,
     arquivada: false,
     valorConfirmado: campos.valorConfirmado,

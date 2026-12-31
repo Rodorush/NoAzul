@@ -1,7 +1,8 @@
 import { nomesDasContas } from '../../regras/cadastros.ts';
 import type { Casa, Recorrencia } from '../../regras/modelos.ts';
 import { contaNoFluxo } from '../../regras/recorrencias.ts';
-import { nomesDasCategorias } from '../comum/opcoes.ts';
+import { deEPara } from '../../regras/transferencia.ts';
+import { DESCONHECIDO, nomesDasCategorias } from '../comum/opcoes.ts';
 
 /* A lista das recorrências como a tela a mostra, com as palavras do app (`strings.xml`). */
 
@@ -20,6 +21,12 @@ export function linhasDe(
 ): LinhaDaRecorrencia[] {
   const nomes = nomesDasCategorias(categorias);
   const nomeDaConta = nomesDasContas(contas);
+  const conta = (id: string | null) => (id === null ? DESCONHECIDO : (nomeDaConta.get(id) ?? DESCONHECIDO));
+  const contasDe = (r: Recorrencia) => {
+    if (r.natureza !== 'transferencia') return r.conta !== null && nomeDaConta.get(r.conta);
+    const { de, para } = deEPara(r);
+    return `${conta(de)} → ${conta(para)}`;
+  };
   return recorrencias
     .filter((r) => comArquivadas || !r.arquivada)
     .map((r) => ({
@@ -28,7 +35,7 @@ export function linhasDe(
         r.arquivada && 'Arquivada',
         r.regra === 'fixo' ? `todo dia ${r.dia}` : `${r.dia}º dia útil`,
         r.valorConfirmado && 'valor confirmado',
-        r.conta !== null && nomeDaConta.get(r.conta),
+        contasDe(r),
         r.categoria !== null && nomes.get(r.categoria),
       ]
         .filter((parte) => parte)

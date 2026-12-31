@@ -16,6 +16,7 @@ const recorrencia = (id: string, resto: Partial<Recorrencia> = {}): Recorrencia 
   conta: null,
   categoria: null,
   geradoAte: null,
+  contraConta: null,
   arquivada: false,
   valorConfirmado: false,
   ...resto,

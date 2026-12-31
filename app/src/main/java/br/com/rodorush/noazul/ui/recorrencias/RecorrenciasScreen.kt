@@ -56,6 +56,7 @@ import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.recorrencia.ErroRecorrencia
 import br.com.rodorush.noazul.recorrencia.Recorrencia
@@ -71,6 +72,7 @@ import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.comum.opcoesDeCategoria
 import br.com.rodorush.noazul.ui.comum.opcoesDeConta
+import br.com.rodorush.noazul.ui.comum.opcoesDeTransferencia
 import br.com.rodorush.noazul.ui.comum.textoNatureza
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import org.koin.compose.viewmodel.koinViewModel
@@ -189,6 +191,8 @@ private fun ListaRecorrencias(
     val nomes = nomesDasCategorias(pronto.cadastros.categorias)
     val contas = pronto.cadastros.contas
     val nomeDaConta = nomesDasContas(contas)
+    val desconhecida = stringResource(R.string.lancamentos_desconhecido)
+    val dePara = stringResource(R.string.lancamentos_de_para)
     val visiveis = pronto.recorrencias.filter { mostrarArquivadas || !it.arquivada }
     // A margem de baixo deixa o último item livre do botão de adicionar.
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
@@ -221,7 +225,12 @@ private fun ListaRecorrencias(
                 arquivada.takeIf { r.arquivada },
                 textoDaRegra(r),
                 confirmado.takeIf { r.valorConfirmado },
-                r.conta?.let { nomeDaConta[it] },
+                if (r.natureza == Natureza.TRANSFERENCIA) {
+                    val (de, para) = Transferencia.deEPara(r.conta, r.contraConta, r.valorCentavos)
+                    dePara.format(nomeDaConta[de] ?: desconhecida, nomeDaConta[para] ?: desconhecida)
+                } else {
+                    r.conta?.let { nomeDaConta[it] }
+                },
                 r.categoria?.let { nomes[it] },
             ).joinToString(" · ")
             ListItem(
@@ -271,12 +280,18 @@ private fun DialogoRecorrencia(
     var dia by rememberSaveable { mutableStateOf(original?.dia?.toString().orEmpty()) }
     var conta by rememberSaveable { mutableStateOf(original?.conta.orEmpty()) }
     var categoria by rememberSaveable { mutableStateOf(original?.categoria.orEmpty()) }
+    val pontasOriginais = original?.takeIf { it.natureza == Natureza.TRANSFERENCIA }
+        ?.let { Transferencia.deEPara(it.conta, it.contraConta, it.valorCentavos) }
+    var de by rememberSaveable { mutableStateOf(pontasOriginais?.first.orEmpty()) }
+    var para by rememberSaveable { mutableStateOf(pontasOriginais?.second.orEmpty()) }
     var erro by remember { mutableStateOf<ErroRecorrencia?>(null) }
 
     val centavos = Dinheiro.centavosDe(valor)
     val valorInvalido = valor.isNotBlank() && centavos == null
     val numeroDoDia = dia.toIntOrNull()
     val diaInvalido = dia.isNotEmpty() && (numeroDoDia == null || numeroDoDia !in 1..regra.diaMax)
+    val transferencia = natureza == Natureza.TRANSFERENCIA
+    val contasEscolhidas = !transferencia || (de.isNotEmpty() && para.isNotEmpty() && de != para)
     val gravar = { r: Recorrencia -> erro = onSalvar(r).also { if (it == null) onFechar() } }
 
     AlertDialog(
@@ -288,10 +303,14 @@ private fun DialogoRecorrencia(
                 Rotulo(stringResource(if (original == null) R.string.recorrencias_como_nasce else R.string.recorrencias_mudanca))
                 Opcoes(
                     rotulo = stringResource(R.string.lancamentos_natureza),
-                    opcoes = listOf(Natureza.DESPESA, Natureza.RECEITA),
+                    opcoes = listOf(Natureza.DESPESA, Natureza.RECEITA, Natureza.TRANSFERENCIA),
                     escolhida = natureza,
                     texto = { textoNatureza(it) },
-                ) { natureza = it }
+                ) {
+                    natureza = it
+                    // A conta já escolhida vira a origem da transferência.
+                    if (it == Natureza.TRANSFERENCIA && de.isEmpty()) de = conta
+                }
                 OutlinedTextField(
                     value = valor,
                     onValueChange = { valor = it },
@@ -336,19 +355,32 @@ private fun DialogoRecorrencia(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Seletor(
-                    stringResource(R.string.lancamentos_conta),
-                    listOf("" to stringResource(R.string.lancamentos_sem_conta)) + opcoesDeConta(cadastros.contas, original?.conta),
-                    conta,
-                ) { conta = it }
-                Seletor(
-                    stringResource(R.string.lancamentos_categoria),
-                    listOf("" to stringResource(R.string.lancamentos_sem_categoria)) +
-                        opcoesDeCategoria(cadastros.categorias, original?.categoria),
-                    categoria,
-                ) { categoria = it }
+                if (transferencia) {
+                    Seletor(
+                        stringResource(R.string.lancamentos_de),
+                        opcoesDeTransferencia(cadastros.contas, pontasOriginais?.first),
+                        de,
+                    ) { de = it }
+                    Seletor(
+                        stringResource(R.string.lancamentos_para),
+                        opcoesDeTransferencia(cadastros.contas, pontasOriginais?.second),
+                        para,
+                    ) { para = it }
+                } else {
+                    Seletor(
+                        stringResource(R.string.lancamentos_conta),
+                        listOf("" to stringResource(R.string.lancamentos_sem_conta)) + opcoesDeConta(cadastros.contas, original?.conta),
+                        conta,
+                    ) { conta = it }
+                    Seletor(
+                        stringResource(R.string.lancamentos_categoria),
+                        listOf("" to stringResource(R.string.lancamentos_sem_categoria)) +
+                            opcoesDeCategoria(cadastros.categorias, original?.categoria),
+                        categoria,
+                    ) { categoria = it }
+                }
                 erro?.let {
-                    Text(mensagem(it, regra.diaMax), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Text(mensagem(it, natureza, regra.diaMax), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
@@ -356,23 +388,27 @@ private fun DialogoRecorrencia(
             TextButton(
                 onClick = {
                     val absoluto = centavos ?: 0
+                    // A conta que saiu do fluxo de caixa dá lugar à outra ponta, se ela está nele, e o previsto volta a nascer.
+                    val gravacao = if (transferencia) Transferencia.gravacao(de, para, absoluto, cadastros.contas, original = null) else null
                     gravar(
                         Recorrencia(
                             id = original?.id.orEmpty(),
                             descricao = descricao,
-                            valorCentavos = if (natureza == Natureza.RECEITA) absoluto else -absoluto,
+                            valorCentavos = gravacao?.valorCentavos ?: if (natureza == Natureza.RECEITA) absoluto else -absoluto,
                             natureza = natureza,
                             regra = regra,
                             dia = numeroDoDia ?: 0,
-                            conta = conta.ifEmpty { null },
-                            categoria = categoria.ifEmpty { null },
+                            conta = if (gravacao != null) gravacao.conta else conta.ifEmpty { null },
+                            contraConta = gravacao?.contraConta,
+                            categoria = if (transferencia) null else categoria.ifEmpty { null },
                             geradoAte = original?.geradoAte,
                             arquivada = original?.arquivada ?: false,
                             valorConfirmado = valorConfirmado,
                         ),
                     )
                 },
-                enabled = centavos != null && centavos > 0 && descricao.isNotBlank() && numeroDoDia != null && !diaInvalido,
+                enabled = centavos != null && centavos > 0 && descricao.isNotBlank() && numeroDoDia != null && !diaInvalido &&
+                    contasEscolhidas,
             ) { Text(stringResource(R.string.recorrencias_salvar)) }
         },
         dismissButton = {
@@ -388,16 +424,19 @@ private fun DialogoRecorrencia(
     )
 }
 
-/** O texto do [erro]. O do dia diz o intervalo da regra escolhida, que vai até [diaMax]. */
+/** O texto do [erro]. O do dia diz o intervalo da regra escolhida, que vai até [diaMax], e o da conta, se é de uma transferência. */
 @Composable
-private fun mensagem(erro: ErroRecorrencia, diaMax: Int): String = when (erro) {
+private fun mensagem(erro: ErroRecorrencia, natureza: Natureza, diaMax: Int): String = when (erro) {
     ErroRecorrencia.DESCRICAO_VAZIA -> stringResource(R.string.lancamentos_erro_descricao_vazia)
     ErroRecorrencia.DESCRICAO_LONGA ->
         stringResource(R.string.lancamentos_erro_descricao_longa, ValidacaoLancamento.DESCRICAO_MAX)
     ErroRecorrencia.VALOR_INVALIDO -> stringResource(R.string.lancamentos_erro_valor)
     ErroRecorrencia.NATUREZA_INVALIDA -> stringResource(R.string.recorrencias_erro_natureza)
     ErroRecorrencia.DIA_INVALIDO -> stringResource(R.string.recorrencias_erro_dia, diaMax)
-    ErroRecorrencia.CONTA_INVALIDA -> stringResource(R.string.lancamentos_erro_conta)
+    ErroRecorrencia.CONTA_INVALIDA -> stringResource(
+        if (natureza == Natureza.TRANSFERENCIA) R.string.recorrencias_erro_contas else R.string.lancamentos_erro_conta,
+    )
+    ErroRecorrencia.CONTRA_CONTA_INVALIDA -> stringResource(R.string.lancamentos_erro_contra_conta)
     ErroRecorrencia.CATEGORIA_INVALIDA -> stringResource(R.string.lancamentos_erro_categoria)
     ErroRecorrencia.INDISPONIVEL -> stringResource(R.string.recorrencias_erro_indisponivel)
 }

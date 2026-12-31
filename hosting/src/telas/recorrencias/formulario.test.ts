@@ -1,6 +1,20 @@
 import { expect, test } from 'vitest';
-import type { Recorrencia } from '../../regras/modelos.ts';
-import { type Campos, CAMPOS_NOVOS, camposDe, diaDigitado, podeSalvar, recorrenciaDe } from './formulario.ts';
+import type { Conta, Recorrencia } from '../../regras/modelos.ts';
+import { type Campos, CAMPOS_NOVOS, camposDe, comNatureza, diaDigitado, podeSalvar, recorrenciaDe } from './formulario.ts';
+
+const conta = (id: string, fluxoDeCaixa: boolean): Conta => ({
+  id,
+  nome: id,
+  tipo: 'caixa',
+  titular: 'ana',
+  banco: null,
+  arquivada: false,
+  fluxoDeCaixa,
+  mae: null,
+  recebeCashback: false,
+  chequeEspecialCentavos: null,
+});
+const CONTAS = [conta('c1', true), conta('fora', false)];
 
 const aluguel: Recorrencia = {
   id: 'r1',
@@ -10,6 +24,7 @@ const aluguel: Recorrencia = {
   regra: 'fixo',
   dia: 10,
   conta: 'c1',
+  contraConta: null,
   categoria: 'casa',
   geradoAte: null,
   arquivada: false,
@@ -25,21 +40,35 @@ const salario: Recorrencia = {
   conta: null,
   categoria: null,
 };
+const guardar: Recorrencia = { ...aluguel, descricao: 'Guardar', natureza: 'transferencia', contraConta: 'fora', categoria: null };
 const com = (campos: Partial<Campos>): Campos => ({ ...camposDe(aluguel), ...campos });
 
 test('salvar sem mudar nada devolve a recorrência como estava', () => {
-  for (const r of [aluguel, salario, { ...aluguel, valorConfirmado: true }]) {
+  for (const r of [aluguel, salario, { ...aluguel, valorConfirmado: true }, guardar, { ...guardar, valorCentavos: 2000 }]) {
     expect(podeSalvar(camposDe(r))).toBe(true);
-    expect(recorrenciaDe(camposDe(r), 'r1')).toEqual(r);
+    expect(recorrenciaDe(camposDe(r), 'r1', CONTAS)).toEqual(r);
   }
 });
 
 test('o sinal segue o tipo, e a descrição vai sem espaço nas pontas', () => {
-  expect(recorrenciaDe(com({ natureza: 'receita', valor: '1.234,56', descricao: '  Aluguel ' }), 'r1')).toMatchObject({
+  expect(recorrenciaDe(com({ natureza: 'receita', valor: '1.234,56', descricao: '  Aluguel ' }), 'r1', CONTAS)).toMatchObject({
     valorCentavos: 123456,
     natureza: 'receita',
     descricao: 'Aluguel',
   });
+});
+
+test('a transferência vai de uma conta para outra, sem categoria, e a conta é a do fluxo de caixa', () => {
+  const de = (de: string, para: string) => recorrenciaDe(com({ natureza: 'transferencia', valor: '20', de, para }), 'r1', CONTAS);
+  expect(de('c1', 'fora')).toMatchObject({ valorCentavos: -2000, conta: 'c1', contraConta: 'fora', categoria: null });
+  expect(de('fora', 'c1')).toMatchObject({ valorCentavos: 2000, conta: 'c1', contraConta: 'fora', categoria: null });
+});
+
+test('trocar o tipo põe a conta escolhida em De, e voltar não a perde', () => {
+  const transferencia = comNatureza(camposDe(aluguel), 'transferencia');
+  expect(transferencia).toMatchObject({ de: 'c1', para: '' });
+  expect(comNatureza({ ...transferencia, de: 'fora' }, 'transferencia').de).toBe('fora');
+  expect(recorrenciaDe(comNatureza(transferencia, 'despesa'), 'r1', CONTAS)).toEqual(aluguel);
 });
 
 test('o dia digitado vai até o da regra', () => {
@@ -58,6 +87,10 @@ test.each<[Partial<Campos>, boolean]>([
   [{ dia: '' }, false],
   [{ dia: '31' }, true],
   [{ dia: '31', regra: 'util' }, false],
+  [{ natureza: 'transferencia', de: 'c1', para: 'fora' }, true],
+  [{ natureza: 'transferencia', de: 'c1', para: '' }, false],
+  [{ natureza: 'transferencia', de: '', para: 'fora' }, false],
+  [{ natureza: 'transferencia', de: 'c1', para: 'c1' }, false],
 ])('com %j, dá para salvar: %s', (campos, pode) => {
   expect(podeSalvar(com(campos))).toBe(pode);
 });

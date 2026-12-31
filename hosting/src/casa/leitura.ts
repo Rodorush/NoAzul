@@ -146,6 +146,7 @@ export function recorrenciaDe(id: string, d: Campos): Recorrencia | null {
     regra,
     dia,
     conta: texto(d.conta),
+    contraConta: texto(d.contraConta),
     categoria: texto(d.categoria),
     geradoAte,
     arquivada: d.arquivada === true,

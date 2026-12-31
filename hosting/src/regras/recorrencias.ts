@@ -1,7 +1,7 @@
 import { type Dia, diaNoMes, horizonte, maisMeses, type Mes, mesDe, mesesDe } from './dias.ts';
 import { enesimoUtil } from './diasUteis.ts';
 import type { Casa, Conta, Lancamento, Recorrencia } from './modelos.ts';
-import { categoriaExiste, type ErroDaDescricao, erroDaDescricao, iguais } from './validacao.ts';
+import { categoriaExiste, type ErroDaDescricao, erroDaDescricao, iguais, sinalCerto } from './validacao.ts';
 
 /*
  * O previsto que nasce das recorrências. Ele nasce até o fim do mês seguinte ao de hoje, e só com data de hoje em
@@ -31,7 +31,7 @@ export function ocorrencia(r: Recorrencia, mes: Mes): Lancamento {
     origem: 'manual',
     conta: r.conta,
     categoria: r.categoria,
-    contraConta: null,
+    contraConta: r.contraConta,
     recorrencia: r.id,
     cartao: null,
     captura: null,
@@ -111,8 +111,10 @@ function antesDe(hoje: Dia, geradoAte: Mes | null): Mes | null {
  * O que impede uma recorrência de ser salva.
  *
  * - `valorInvalido`: zero, ou com o sinal contrário ao da natureza.
+ * - `naturezaInvalida`: a fatura não se repete, e só a transferência tem a outra conta.
  * - `diaInvalido`: fora de 1 a [DIA_MAX] da regra.
- * - `contaInvalida`: a conta não é do fluxo de caixa.
+ * - `contaInvalida`: a conta não é do fluxo de caixa, ou falta na transferência.
+ * - `contraContaInvalida`: a outra conta da transferência falta, é a mesma ou não é da casa.
  */
 export type ErroDaRecorrencia =
   | ErroDaDescricao
@@ -120,6 +122,7 @@ export type ErroDaRecorrencia =
   | 'naturezaInvalida'
   | 'diaInvalido'
   | 'contaInvalida'
+  | 'contraContaInvalida'
   | 'categoriaInvalida';
 
 /**
@@ -133,12 +136,17 @@ export function validarRecorrencia(
   base: Pick<Casa, 'contas' | 'categorias'>,
   original: Recorrencia | null,
 ): ErroDaRecorrencia | null {
-  if (r.natureza !== 'receita' && r.natureza !== 'despesa') return 'naturezaInvalida';
+  const daTransferencia = r.natureza === 'transferencia';
+  if (r.natureza === 'fatura' || (r.contraConta !== null && !daTransferencia)) return 'naturezaInvalida';
   const daDescricao = erroDaDescricao(r.descricao);
   if (daDescricao !== null) return daDescricao;
-  if (r.natureza === 'receita' ? r.valorCentavos <= 0 : r.valorCentavos >= 0) return 'valorInvalido';
+  if (!sinalCerto(r)) return 'valorInvalido';
   if (!diaValido(r.regra, r.dia)) return 'diaInvalido';
+  if (daTransferencia && r.conta === null) return 'contaInvalida';
   if (r.conta !== original?.conta && !contaNoFluxo(r, base.contas)) return 'contaInvalida';
+  if (daTransferencia && (r.contraConta === r.conta || !base.contas.some((c) => c.id === r.contraConta))) {
+    return 'contraContaInvalida';
+  }
   return categoriaExiste(r.categoria, base) ? null : 'categoriaInvalida';
 }
 

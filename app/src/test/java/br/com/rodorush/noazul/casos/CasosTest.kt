@@ -775,6 +775,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             geradoAte = json.textoOuNull("geradoAte")?.let(YearMonth::parse),
             arquivada = json.optBoolean("arquivada"),
             valorConfirmado = json.optBoolean("valorConfirmado"),
+            contraConta = json.textoOuNull("contraConta"),
         )
     }
 
@@ -957,7 +958,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
 
         private val CAMPOS_DA_RECORRENCIA = setOf(
             "id", "descricao", "valorCentavos", "natureza", "regra", "dia", "conta", "categoria", "geradoAte", "arquivada",
-            "valorConfirmado",
+            "valorConfirmado", "contraConta",
         )
 
         /** Cada caso com o arquivo dele no nome. O que o caso não traz vem da `casa` do arquivo. */

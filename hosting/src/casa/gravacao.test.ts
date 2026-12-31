@@ -526,6 +526,7 @@ describe('as recorrências', () => {
     conta: 'c1',
     categoria: null,
     geradoAte: null,
+    contraConta: null,
     arquivada: false,
     valorConfirmado: false,
   };

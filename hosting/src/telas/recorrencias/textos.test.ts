@@ -10,6 +10,7 @@ const recorrencia = (descricao: string, resto: Partial<Recorrencia> = {}): Recor
   regra: 'fixo',
   dia: 10,
   conta: null,
+  contraConta: null,
   categoria: null,
   geradoAte: null,
   arquivada: false,
@@ -39,6 +40,8 @@ const CASA = {
     recorrencia('Antiga', { conta: 'c2', arquivada: true }),
     recorrencia('Academia', { conta: 'c2' }),
     recorrencia('Salário', { regra: 'util', dia: 5, conta: 'c3' }),
+    recorrencia('Guardar', { natureza: 'transferencia', dia: 1, conta: 'c1', contraConta: 'c3' }),
+    recorrencia('Resgatar', { natureza: 'transferencia', dia: 2, valorCentavos: 100, conta: 'c1', contraConta: 'c2' }),
   ],
 };
 
@@ -50,6 +53,8 @@ test('a linha diz o dia, a conta e a categoria, e se a conta saiu do fluxo de ca
     'Aluguel: todo dia 10 · valor confirmado · Corrente · Moradia › Aluguel',
     'Academia: todo dia 10 · Paralela !',
     'Salário: 5º dia útil · Corrente › Cofre',
+    'Guardar: todo dia 1 · Corrente → Corrente › Cofre',
+    'Resgatar: todo dia 2 · Paralela → Corrente',
   ]);
 });
 

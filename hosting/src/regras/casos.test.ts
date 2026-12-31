@@ -130,6 +130,7 @@ const lancamentoDe = (l: Json) =>
 const recorrenciaDe = (r: Json) =>
   lido<Recorrencia>(r, ['id', 'descricao', 'valorCentavos', 'natureza', 'regra', 'dia'], {
     conta: null,
+    contraConta: null,
     categoria: null,
     geradoAte: null,
     arquivada: false,

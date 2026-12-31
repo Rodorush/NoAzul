@@ -1321,14 +1321,31 @@ describe('recorrências', () => {
     await assertSucceeds(updateDoc(doc(db('ana'), `${R}/aluguel`), { geradoAte: '2027-02' }));
   });
 
-  test('o valor é inteiro, com o sinal da natureza, e só receita e despesa recorrem', async () => {
+  test('o valor é inteiro, com o sinal da natureza, e a fatura não se repete', async () => {
     await assertFails(gravar('ana', `${R}/n1`, recorrencia({ valorCentavos: 0 })));
     await assertFails(gravar('ana', `${R}/n2`, recorrencia({ valorCentavos: -1500.5 })));
     await assertFails(gravar('ana', `${R}/n3`, recorrencia({ valorCentavos: '-150000' })));
     await assertFails(gravar('ana', `${R}/n4`, recorrencia({ valorCentavos: 150000 })));
     await assertFails(gravar('ana', `${R}/n5`, recorrencia({ natureza: 'receita' })));
     await assertFails(gravar('ana', `${R}/n6`, recorrencia({ natureza: 'fatura' })));
-    await assertFails(gravar('ana', `${R}/n7`, recorrencia({ natureza: 'transferencia' })));
+  });
+
+  test('a transferência tem as duas contas, diferentes, com a conta no fluxo de caixa, e só ela tem a outra', async () => {
+    const guardar = (extra) => recorrencia({ descricao: 'Guardar', natureza: 'transferencia', conta: 'corrente', contraConta: 'reserva', ...extra });
+    await assertSucceeds(gravar('ana', `${R}/t1`, guardar()));
+    await assertSucceeds(gravar('ana', `${R}/t2`, guardar({ valorCentavos: 150000 })));
+    await assertSucceeds(gravar('ana', `${R}/t3`, guardar({ contraConta: 'caixinha' })));
+    await assertFails(gravar('ana', `${R}/n1`, guardar({ valorCentavos: 0 })));
+    await assertFails(gravar('ana', `${R}/n2`, guardar({ contraConta: 'corrente' })));
+    await assertFails(gravar('ana', `${R}/n3`, guardar({ contraConta: 'nao-existe' })));
+    await assertFails(gravar('ana', `${R}/n4`, guardar({ contraConta: 'reserva/sub/falsa' })));
+    await assertFails(gravar('ana', `${R}/n5`, guardar({ conta: 'reserva', contraConta: 'corrente' })));
+    await assertFails(gravar('ana', `${R}/n6`, recorrencia({ natureza: 'transferencia', conta: 'corrente' })));
+    await assertFails(gravar('ana', `${R}/n7`, recorrencia({ natureza: 'transferencia', contraConta: 'reserva' })));
+    await assertFails(gravar('ana', `${R}/n8`, recorrencia({ conta: 'corrente', contraConta: 'reserva' })));
+    // O previsto que nasce dela é uma transferência com o vínculo.
+    const previsto = { natureza: 'transferencia', conta: 'corrente', contraConta: 'reserva', recorrencia: 't1' };
+    await assertSucceeds(gravar('ana', `${CASA}/transactions/t1-2027-02`, lancamento({ data: '2027-02-01', ...previsto })));
   });
 
   test('o dia fixo vai de 1 a 31, e o dia útil, de 1 a 23', async () => {
