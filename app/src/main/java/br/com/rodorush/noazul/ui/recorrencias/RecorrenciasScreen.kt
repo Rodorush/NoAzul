@@ -422,11 +422,8 @@ private fun DialogoRecorrencia(
             TextButton(
                 onClick = {
                     val absoluto = centavos ?: 0
-                    // A conta que saiu do fluxo de caixa dá lugar à outra ponta, se ela está nele, e o previsto volta a
-                    // nascer. Com as duas fora, a gravada fica, e a transferência não vira de lado.
-                    val algumaNoFluxo = cadastros.contas.any { it.fluxoDeCaixa && (it.id == de || it.id == para) }
                     val gravacao = if (transferencia) {
-                        Transferencia.gravacao(de, para, absoluto, cadastros.contas, original?.conta.takeUnless { algumaNoFluxo })
+                        Transferencia.gravacaoDaRecorrencia(de, para, absoluto, cadastros.contas, original?.conta)
                     } else {
                         null
                     }

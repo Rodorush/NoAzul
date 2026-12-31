@@ -32,6 +32,25 @@ object Transferencia {
     }
 
     /**
+     * Como gravar a transferência que se repete, de [de] para [para]. A conta que saiu do fluxo de
+     * caixa dá lugar à outra ponta, se ela está nele, e o previsto volta a nascer. Com as duas fora, a
+     * [contaOriginal] fica, e a transferência não vira de lado.
+     *
+     * @param valorCentavos o valor transferido, positivo.
+     * @param contaOriginal a conta como está gravada, ou `null` numa recorrência nova.
+     */
+    fun gravacaoDaRecorrencia(
+        de: String,
+        para: String,
+        valorCentavos: Long,
+        contas: List<Conta>,
+        contaOriginal: String?,
+    ): Gravacao {
+        val algumaNoFluxo = contas.any { it.fluxoDeCaixa && (it.id == de || it.id == para) }
+        return gravacao(de, para, valorCentavos, contas, contaOriginal.takeUnless { algumaNoFluxo })
+    }
+
+    /**
      * De onde e para onde o dinheiro vai em [l]: o valor negativo sai da conta para a contraConta, e
      * o positivo entra na conta, vindo da contraConta. A conta `null` é o caixa todo, como na
      * transferência importada.

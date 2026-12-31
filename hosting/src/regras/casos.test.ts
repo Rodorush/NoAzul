@@ -42,7 +42,7 @@ import { aGerar, aoSalvar, datasEm, ocorrencias, validarRecorrencia } from './re
 import { type Bloco, confirmadoDe, type ItemDoRelatorio, relatorioDoMes, type Soma } from './relatorio.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
 import { lugarDe, nomeDoLugar, sugerida, sugestaoDe } from './sugestaoDeCategoria.ts';
-import { deEPara, transferencia } from './transferencia.ts';
+import { deEPara, transferencia, transferenciaDaRecorrencia } from './transferencia.ts';
 import { validarCompra, validarLancamento } from './validacao.ts';
 
 /*
@@ -257,11 +257,9 @@ function resultado(caso: Json, esperado: Json): Json {
     valorDigitado: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, centavosDe(texto)])),
     valorParaEditar: (valores: Json) => Object.fromEntries(Object.keys(valores).map((v) => [v, paraEditar(Number(v))])),
     saldoParaEditar: (valores: Json) => Object.fromEntries(Object.keys(valores).map((v) => [v, paraEditarSaldo(Number(v))])),
-    transferencia: (perguntas: PerguntaDeTransferencia[]) =>
-      perguntas.map(({ grava: _, ...p }) => {
-        const g = transferencia(p.de, p.para, p.valor, casa.contas, p.gravada === undefined ? null : daGravada(p.gravada));
-        return { ...p, grava: [g.conta, g.contraConta, g.valorCentavos] };
-      }),
+    transferencia: (perguntas: PerguntaDeTransferencia[]) => perguntas.map((p) => transferir(p, casa.contas, transferencia)),
+    transferenciaDaRecorrencia: (perguntas: PerguntaDeTransferencia[]) =>
+      perguntas.map((p) => transferir(p, casa.contas, transferenciaDaRecorrencia)),
     deEPara: (perguntas: { gravada: Partes }[]) => perguntas.map(({ gravada }) => ({ gravada, ...deEPara(daGravada(gravada)) })),
     validarLancamento: (perguntas: PerguntaDeValidacao[]) =>
       perguntas.map((p) => {
@@ -534,6 +532,12 @@ function tocar({ ficam: _, ...pergunta }: PerguntaDeToque) {
 const semNulos = (json: Json) => Object.fromEntries(Object.entries(json).filter(([, valor]) => valor !== null));
 
 const daGravada = ([conta, contraConta, valorCentavos]: Partes) => ({ conta, contraConta, valorCentavos });
+
+/** A pergunta com o que a [regra], a do lançamento ou a da recorrência, grava. */
+function transferir({ grava: _, ...p }: PerguntaDeTransferencia, contas: readonly Conta[], regra: typeof transferencia) {
+  const g = regra(p.de, p.para, p.valor, contas, p.gravada === undefined ? null : daGravada(p.gravada));
+  return { ...p, grava: [g.conta, g.contraConta, g.valorCentavos] };
+}
 
 const validada = ({ com, gravado }: PerguntaDeValidacao, erro: string | null) => ({
   com,

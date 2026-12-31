@@ -1,7 +1,7 @@
 import { centavosDe, paraEditar } from '../../regras/dinheiro.ts';
 import type { Conta, Recorrencia } from '../../regras/modelos.ts';
 import { diaValido } from '../../regras/recorrencias.ts';
-import { deEPara, transferencia } from '../../regras/transferencia.ts';
+import { deEPara, transferenciaDaRecorrencia } from '../../regras/transferencia.ts';
 import { dataValida } from '../comum/datas.ts';
 
 /* O formulário da recorrência, sem a tela: o que cada campo guarda e o que sai dele. */
@@ -79,13 +79,9 @@ export function podeSalvar(campos: Campos): boolean {
  */
 export function recorrenciaDe(campos: Campos, id: string, contas: readonly Conta[], original: Recorrencia | null): Recorrencia {
   const centavos = centavosDe(campos.valor) ?? 0;
-  const { de, para } = campos;
-  const algumaNoFluxo = contas.some((c) => c.fluxoDeCaixa && (c.id === de || c.id === para));
   const daNatureza =
     campos.natureza === 'transferencia'
-      ? // A conta que saiu do fluxo de caixa dá lugar à outra ponta, se ela está nele, e o previsto volta a nascer. Com as
-        // duas fora, a gravada fica, e a transferência não vira de lado.
-        { ...transferencia(de, para, centavos, contas, algumaNoFluxo ? null : original), categoria: null }
+      ? { ...transferenciaDaRecorrencia(campos.de, campos.para, centavos, contas, original), categoria: null }
       : {
           valorCentavos: campos.natureza === 'receita' ? centavos : 0 - centavos,
           conta: campos.conta || null,

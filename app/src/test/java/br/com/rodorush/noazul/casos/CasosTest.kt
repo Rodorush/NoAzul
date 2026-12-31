@@ -159,7 +159,9 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "saldoParaEditar" -> JSONObject().apply {
             for (centavos in campos(esperado as JSONObject)) put(centavos, Dinheiro.paraEditarSaldo(centavos.toLong()))
         }
-        "transferencia" -> JSONArray(objetos(esperado as JSONArray).map(::transferencia))
+        "transferencia" -> JSONArray(objetos(esperado as JSONArray).map { transferencia(it, Transferencia::gravacao) })
+        "transferenciaDaRecorrencia" ->
+            JSONArray(objetos(esperado as JSONArray).map { transferencia(it, Transferencia::gravacaoDaRecorrencia) })
         "deEPara" -> JSONArray(objetos(esperado as JSONArray).map(::deEPara))
         "validarLancamento" -> JSONArray(objetos(esperado as JSONArray).map(::validarLancamento))
         "validarCompra" -> JSONArray(objetos(esperado as JSONArray).map(::validarCompra))
@@ -503,13 +505,16 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             .put("grava", novas?.let { lista -> JSONArray(lista.map { JSONArray(listOf(it.conta, "${it.data}", it.valorCentavos)) }) })
     }
 
-    private fun transferencia(pergunta: JSONObject): JSONObject {
-        val g = Transferencia.gravacao(
-            de = pergunta.getString("de"),
-            para = pergunta.getString("para"),
-            valorCentavos = pergunta.getLong("valor"),
-            contas = contas,
-            contaOriginal = pergunta.optJSONArray("gravada")?.let(::transferenciaGravada)?.conta,
+    private fun transferencia(
+        pergunta: JSONObject,
+        gravacao: (de: String, para: String, valorCentavos: Long, contas: List<Conta>, contaOriginal: String?) -> Transferencia.Gravacao,
+    ): JSONObject {
+        val g = gravacao(
+            pergunta.getString("de"),
+            pergunta.getString("para"),
+            pergunta.getLong("valor"),
+            contas,
+            pergunta.optJSONArray("gravada")?.let(::transferenciaGravada)?.conta,
         )
         return copia(pergunta, "de", "para", "valor", "gravada").put("grava", JSONArray(listOf(g.conta, g.contraConta, g.valorCentavos)))
     }
