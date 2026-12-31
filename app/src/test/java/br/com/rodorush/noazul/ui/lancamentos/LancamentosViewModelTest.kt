@@ -854,6 +854,34 @@ class LancamentosViewModelTest {
         val aviso = Pendente("c1", "com.exemplo.banco", "Aviso", "R$ 1,23", Instant.parse("2026-12-15T12:00:00Z"), StatusPendente.NAO_ENTENDIDA)
         caixa.lista.value = listOf(aviso, aviso.copy(id = "c2", status = StatusPendente.SEM_CADASTRO))
         assertEquals(2, pronto().pendentes)
+        assertEquals(0, pronto().semCategoria)
+    }
+
+    @Test
+    fun `conta as receitas sem categoria de qualquer mes, e a que ganha uma sai da conta`() = runTest(despachante) {
+        cadastros.contas.value = listOf(corrente)
+        val pix = mercado.copy(id = "cap-p1", valorCentavos = 12_000, natureza = Natureza.RECEITA, status = StatusLancamento.REALIZADO)
+        val antiga = pix.copy(id = "r2", data = LocalDate.of(2026, 3, 2))
+        repositorio.lancamentos.value = listOf(pix, antiga, pix.copy(id = "r3", categoria = "casa"), mercado)
+        observar()
+        assertEquals(2, pronto().semCategoria)
+        assertEquals(0, pronto().pendentes)
+
+        repositorio.lancamentos.value = listOf(pix.copy(categoria = "casa"), antiga)
+        assertEquals(1, pronto().semCategoria)
+    }
+
+    @Test
+    fun `a falha ao ler as receitas nao derruba o fluxo de caixa nem a contagem dos avisos`() = runTest(despachante) {
+        repositorio.falharReceitas = true
+        repositorio.lancamentos.value = listOf(mercado)
+        caixa.lista.value =
+            listOf(Pendente("c1", "com.exemplo.banco", "Aviso", "R$ 1,23", Instant.parse("2026-12-15T12:00:00Z"), StatusPendente.NAO_ENTENDIDA))
+        observar()
+
+        assertEquals(listOf("m1"), pronto().lancamentos.map { it.id })
+        assertEquals(1, pronto().pendentes)
+        assertEquals(0, pronto().semCategoria)
     }
 
     @Test

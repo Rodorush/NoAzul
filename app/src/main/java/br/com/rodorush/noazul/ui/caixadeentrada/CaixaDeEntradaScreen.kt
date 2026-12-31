@@ -3,6 +3,7 @@ package br.com.rodorush.noazul.ui.caixadeentrada
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -43,18 +46,30 @@ import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.NovaCategoria
+import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.caixadeentrada.MotivoSemCadastro
 import br.com.rodorush.noazul.caixadeentrada.Pendente
 import br.com.rodorush.noazul.caixadeentrada.StatusPendente
 import br.com.rodorush.noazul.captura.Allowlist
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
+import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.lancamento.Natureza
+import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.ui.comum.BotaoSugestao
+import br.com.rodorush.noazul.ui.comum.FORMATO_DIA
 import br.com.rodorush.noazul.ui.comum.LocalToqueDuplo
 import br.com.rodorush.noazul.ui.comum.Mensagem
+import br.com.rodorush.noazul.ui.comum.marcaDoPush
+import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
+import br.com.rodorush.noazul.ui.lancamentos.AvisoLancamentos
 import br.com.rodorush.noazul.ui.lancamentos.DialogoLancamento
+import br.com.rodorush.noazul.ui.lancamentos.MostrarAviso
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
+import br.com.rodorush.noazul.ui.theme.corDoValor
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -70,6 +85,7 @@ private val FORMATO_AVISO: DateTimeFormatter =
 fun CaixaDeEntradaRota(onVoltar: () -> Unit, viewModel: CaixaDeEntradaViewModel = koinViewModel()) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val aviso by viewModel.aviso.collectAsStateWithLifecycle()
+    val avisoDaReceita by viewModel.avisoDaReceita.collectAsStateWithLifecycle()
     val hoje by viewModel.dia.collectAsStateWithLifecycle()
     CaixaDeEntradaScreen(
         estado = estado,
@@ -84,6 +100,13 @@ fun CaixaDeEntradaRota(onVoltar: () -> Unit, viewModel: CaixaDeEntradaViewModel 
         onDesfazer = viewModel::desfazer,
         onTentarDeNovo = viewModel::tentarDeNovo,
         onAvisoVisto = viewModel::avisoVisto,
+        avisoDaReceita = avisoDaReceita,
+        onSalvarReceita = viewModel::salvarReceita,
+        onAceitarSugestao = viewModel::aceitarSugestao,
+        onApagarReceita = viewModel::apagarReceita,
+        onDarNome = viewModel::darNome,
+        onDesfazerReceita = viewModel::desfazerReceita,
+        onAvisoDaReceitaVisto = viewModel::avisoDaReceitaVisto,
     )
 }
 
@@ -93,9 +116,13 @@ fun CaixaDeEntradaRota(onVoltar: () -> Unit, viewModel: CaixaDeEntradaViewModel 
  * título dele, ou se descarta, com desfazer. O que não achou a conta ou o cartão diz o que faltou e,
  * depois do cadastro, se lê de novo.
  *
+ * Depois dos avisos, as receitas sem categoria, que já estão no saldo. Cada uma sai daqui quando ganha uma, pela
+ * sugerida, num toque, ou pelo formulário dela.
+ *
  * @param onLancar grava o lançamento que resolve o aviso e devolve o erro que impediu a gravação, ou `null`.
  * @param onLancarCompra grava a compra no cartão que resolve o aviso e devolve o erro, ou `null`.
  * @param onCadastrarCategoria grava a categoria cadastrada pelo formulário e devolve o id dela, ou o erro.
+ * @param onSalvarReceita grava a receita aberta no formulário e devolve o erro que impediu a gravação, ou `null`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,10 +139,20 @@ fun CaixaDeEntradaScreen(
     onDesfazer: () -> Unit,
     onTentarDeNovo: () -> Unit,
     onAvisoVisto: () -> Unit,
+    avisoDaReceita: AvisoLancamentos?,
+    onSalvarReceita: (Lancamento) -> ErroLancamento?,
+    onAceitarSugestao: (Lancamento) -> Unit,
+    onApagarReceita: (Lancamento) -> Unit,
+    onDarNome: (MudancaDeNome) -> Unit,
+    onDesfazerReceita: () -> Unit,
+    onAvisoDaReceitaVisto: () -> Unit,
 ) {
     // Id da captura aberta no formulário, ou null sem formulário.
     var lancando by rememberSaveable { mutableStateOf<String?>(null) }
+    // Id da receita aberta no formulário, ou null.
+    var editando by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
+    MostrarAviso(avisoDaReceita, snackbar, onDesfazerReceita, onAvisoDaReceitaVisto)
     val toque = LocalToqueDuplo.current
     val textoAviso = when (aviso) {
         AvisoCaixaDeEntrada.FalhaAoSalvar -> stringResource(R.string.caixa_de_entrada_falha_ao_salvar)
@@ -164,11 +201,13 @@ fun CaixaDeEntradaScreen(
                 }
                 EstadoCaixaDeEntrada.SemCasa -> Mensagem(stringResource(R.string.caixa_de_entrada_sem_casa), onTentarDeNovo)
                 EstadoCaixaDeEntrada.Erro -> Mensagem(stringResource(R.string.caixa_de_entrada_erro), onTentarDeNovo)
-                is EstadoCaixaDeEntrada.Pronto -> ListaPendentes(
-                    estado.pendentes,
+                is EstadoCaixaDeEntrada.Pronto -> ListaDaCaixa(
+                    estado,
                     onLancar = { lancando = it.id },
                     onDescartar = onDescartar,
                     onLerDeNovo = onLerDeNovo,
+                    onEscolherCategoria = { editando = it.id },
+                    onAceitarSugestao = onAceitarSugestao,
                 )
             }
         }
@@ -193,16 +232,37 @@ fun CaixaDeEntradaScreen(
             )
         }
     }
+
+    val idDaReceita = editando
+    if (pronto != null && idDaReceita != null) {
+        // A receita que saiu da caixa, por ganhar uma categoria ou por ser apagada em outro aparelho, fecha o formulário.
+        pronto.receitas.firstOrNull { it.id == idDaReceita }?.let { receita ->
+            DialogoLancamento(
+                original = receita,
+                cadastros = pronto.cadastros,
+                dataInicial = receita.data,
+                hoje = hoje,
+                onSalvar = onSalvarReceita,
+                onApagar = onApagarReceita,
+                onCadastrarCategoria = onCadastrarCategoria,
+                onFechar = { editando = null },
+                sugestao = pronto.sugestao,
+                onDarNome = onDarNome,
+            )
+        }
+    }
 }
 
 @Composable
-private fun ListaPendentes(
-    pendentes: List<Pendente>,
+private fun ListaDaCaixa(
+    pronto: EstadoCaixaDeEntrada.Pronto,
     onLancar: (Pendente) -> Unit,
     onDescartar: (Pendente) -> Unit,
     onLerDeNovo: (Pendente) -> Unit,
+    onEscolherCategoria: (Lancamento) -> Unit,
+    onAceitarSugestao: (Lancamento) -> Unit,
 ) {
-    if (pendentes.isEmpty()) {
+    if (pronto.pendentes.isEmpty() && pronto.receitas.isEmpty()) {
         Text(
             stringResource(R.string.caixa_de_entrada_vazio),
             Modifier.padding(16.dp),
@@ -211,13 +271,75 @@ private fun ListaPendentes(
         )
         return
     }
+    val contas = nomesDasContas(pronto.cadastros.contas)
+    val categorias = nomesDasCategorias(pronto.cadastros.categorias)
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(pendentes, key = { it.id }) { pendente ->
+        items(pronto.pendentes, key = { "aviso-${it.id}" }) { pendente ->
             CartaoPendente(pendente, onLancar, onDescartar, onLerDeNovo)
+        }
+        items(pronto.receitas, key = { "receita-${it.id}" }) { receita ->
+            CartaoReceita(
+                receita,
+                nomeDado = pronto.cadastros.nomes.dado(receita),
+                conta = receita.conta?.let(contas::get) ?: stringResource(R.string.lancamentos_sem_conta),
+                sugerida = pronto.sugestao.para(receita)?.let(categorias::get),
+                onEscolherCategoria = { onEscolherCategoria(receita) },
+                onAceitarSugestao = { onAceitarSugestao(receita) },
+            )
+        }
+    }
+}
+
+/**
+ * Uma receita sem categoria.
+ *
+ * @param nomeDado o nome que o casal deu ao lugar dela, ou `null` quando vale a descrição.
+ * @param sugerida o nome da categoria sugerida, ou `null` sem sugestão.
+ */
+@Composable
+private fun CartaoReceita(
+    receita: Lancamento,
+    nomeDado: String?,
+    conta: String,
+    sugerida: String?,
+    onEscolherCategoria: () -> Unit,
+    onAceitarSugestao: () -> Unit,
+) {
+    val descricao = nomeDado ?: receita.descricao
+    val rotulo = stringResource(R.string.caixa_de_entrada_escolher_categoria_de, descricao)
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                listOfNotNull(conta, receita.data.format(FORMATO_DIA), nomeDado?.let { marcaDoPush(receita.descricao) }).joinToString(" · "),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(descricao, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                Dinheiro.formatar(receita.valorCentavos),
+                style = MaterialTheme.typography.bodyMedium,
+                color = corDoValor(receita.valorCentavos),
+            )
+            Text(
+                stringResource(R.string.caixa_de_entrada_receita),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // A categoria e a subcategoria juntas podem ser longas: o que não cabe ao lado vai para a linha de baixo.
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                sugerida?.let { BotaoSugestao(it, onAceitarSugestao) }
+                TextButton(onClick = onEscolherCategoria, Modifier.semantics { contentDescription = rotulo }) {
+                    Text(stringResource(R.string.caixa_de_entrada_escolher_categoria))
+                }
+            }
         }
     }
 }
@@ -320,6 +442,16 @@ private fun CaixaDeEntradaScreenPreview() {
                     ),
                 ),
                 Cadastros(),
+                receitas = listOf(
+                    Lancamento(
+                        "c",
+                        LocalDate.of(2026, 12, 18),
+                        "Pix recebido de Carla",
+                        120_00,
+                        StatusLancamento.REALIZADO,
+                        Natureza.RECEITA,
+                    ),
+                ),
             ),
             aviso = null,
             hoje = LocalDate.of(2026, 12, 21),
@@ -332,6 +464,13 @@ private fun CaixaDeEntradaScreenPreview() {
             onDesfazer = {},
             onTentarDeNovo = {},
             onAvisoVisto = {},
+            avisoDaReceita = null,
+            onSalvarReceita = { null },
+            onAceitarSugestao = {},
+            onApagarReceita = {},
+            onDarNome = {},
+            onDesfazerReceita = {},
+            onAvisoDaReceitaVisto = {},
         )
     }
 }

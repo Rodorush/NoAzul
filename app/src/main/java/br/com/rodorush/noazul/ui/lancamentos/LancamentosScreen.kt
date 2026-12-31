@@ -299,7 +299,7 @@ fun LancamentosScreen(
                             estado.fluxo.conta,
                             onConferir = { conferindo = estado.fluxo.conta.orEmpty() },
                         )
-                        if (estado.pendentes > 0) FaixaCaixaDeEntrada(estado.pendentes, onCaixaDeEntrada)
+                        textoDaCaixa(estado.pendentes, estado.semCategoria)?.let { FaixaCaixaDeEntrada(it, onCaixaDeEntrada) }
                         estado.menorSaldo?.let { FaixaMenorSaldo(it, hoje, estado.conferencia, onAbrirNoDia) }
                         SeletorMes(estado.mes, onMesAnterior, onProximoMes)
                     }
@@ -642,9 +642,22 @@ private fun textoDoMenorSaldo(m: MenorSaldo, hoje: LocalDate, noBanco: Long?): S
 private fun textoDoDia(dia: LocalDate, hoje: LocalDate): String =
     if (dia == hoje) stringResource(R.string.menor_saldo_hoje) else stringResource(R.string.menor_saldo_no_dia, dia.format(FORMATO_DIA))
 
-/** Quantos avisos do push esperam na caixa de entrada, com o botão que leva a ela. */
+/** Quantos avisos do push e quantas receitas sem categoria esperam na caixa de entrada, ou `null` com ela vazia. */
 @Composable
-private fun FaixaCaixaDeEntrada(pendentes: Int, onAbrir: () -> Unit) {
+private fun textoDaCaixa(avisos: Int, receitas: Int): String? {
+    val dosAvisos = pluralStringResource(R.plurals.caixa_de_entrada_faixa, avisos, avisos)
+    val dasReceitas = pluralStringResource(R.plurals.caixa_de_entrada_faixa_sem_categoria, receitas, receitas)
+    return when {
+        avisos > 0 && receitas > 0 -> stringResource(R.string.caixa_de_entrada_faixa_os_dois, dosAvisos, dasReceitas)
+        avisos > 0 -> dosAvisos
+        receitas > 0 -> dasReceitas
+        else -> null
+    }
+}
+
+/** O [texto] do que espera na caixa de entrada, com o botão que leva a ela. */
+@Composable
+private fun FaixaCaixaDeEntrada(texto: String, onAbrir: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -652,7 +665,7 @@ private fun FaixaCaixaDeEntrada(pendentes: Int, onAbrir: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            pluralStringResource(R.plurals.caixa_de_entrada_faixa, pendentes, pendentes),
+            texto,
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary,

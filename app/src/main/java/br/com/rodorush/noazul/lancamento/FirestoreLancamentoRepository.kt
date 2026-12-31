@@ -51,6 +51,10 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
     override fun comCategoria(hid: String): Flow<List<Lancamento>> =
         ouvir("comCategoria", colecao(hid).whereGreaterThan(CATEGORIA, ""))
 
+    // Não há consulta pelo campo que falta: vêm todas, e quem lê separa as sem categoria.
+    override fun receitas(hid: String): Flow<List<Lancamento>> =
+        ouvir("receitas", colecao(hid).whereEqualTo(NATUREZA, Natureza.RECEITA.valor))
+
     /** Os lançamentos de [consulta], de novo a cada mudança. A falha fecha o fluxo, com [nome] no log. */
     private fun ouvir(nome: String, consulta: Query): Flow<List<Lancamento>> = callbackFlow {
         val registro = consulta.addSnapshotListener { snapshot, erro ->

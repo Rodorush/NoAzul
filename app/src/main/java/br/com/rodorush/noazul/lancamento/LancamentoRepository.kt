@@ -50,6 +50,12 @@ interface LancamentoRepository {
     fun comCategoria(hid: String): Flow<List<Lancamento>>
 
     /**
+     * As receitas da casa [hid], previstas e realizadas, de qualquer data e sem ordem certa: delas o fluxo de caixa
+     * conta as que ainda não têm categoria. Emite de novo a cada mudança.
+     */
+    fun receitas(hid: String): Flow<List<Lancamento>>
+
+    /**
      * Grava [lancamento] na casa [hid], criando um documento novo se o id estiver vazio. Do
      * importado grava só a categoria. O do push vai com merge, que troca só a categoria do que existe
      * e recria o apagado. Não espera o servidor: sem rede, a gravação fica no cache e já aparece na

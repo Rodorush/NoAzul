@@ -65,5 +65,5 @@ val appModule = module {
     viewModel { LancamentosViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { RelatoriosViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel { RecorrenciasViewModel(get(), get(), get(), get()) }
-    viewModel { CaixaDeEntradaViewModel(get(), get(), get(), get()) }
+    viewModel { CaixaDeEntradaViewModel(get(), get(), get(), get(), get(), get()) }
 }

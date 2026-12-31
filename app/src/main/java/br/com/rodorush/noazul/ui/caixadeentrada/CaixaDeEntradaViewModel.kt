@@ -12,15 +12,22 @@ import br.com.rodorush.noazul.cadastro.cadastrarCategoria
 import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
 import br.com.rodorush.noazul.caixadeentrada.Pendente
 import br.com.rodorush.noazul.caixadeentrada.StatusPendente
+import br.com.rodorush.noazul.caixadeentrada.receitasSemCategoria
 import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.fatura.Compra
+import br.com.rodorush.noazul.fatura.CompraRepository
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
+import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import br.com.rodorush.noazul.ui.comum.diaDeHoje
+import br.com.rodorush.noazul.ui.lancamentos.AvisoLancamentos
+import br.com.rodorush.noazul.ui.lancamentos.EdicaoDeLancamentos
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -46,8 +53,18 @@ sealed interface EstadoCaixaDeEntrada {
     /**
      * As capturas pendentes da casa [hid], a mais nova primeiro, com as contas, os cartões e as
      * categorias da casa, arquivados incluídos, para o formulário do lançamento.
+     *
+     * @property receitas as que ainda não têm categoria ([receitasSemCategoria]). Elas já estão no saldo.
+     * @property sugestao a categoria que o histórico da casa sugere para cada lugar. Só vale nas [receitas]: a captura
+     * abre o formulário com o título do aviso, e não com o nome do lugar.
      */
-    data class Pronto(val hid: String, val pendentes: List<Pendente>, val cadastros: Cadastros) : EstadoCaixaDeEntrada
+    data class Pronto(
+        val hid: String,
+        val pendentes: List<Pendente>,
+        val cadastros: Cadastros,
+        val receitas: List<Lancamento> = emptyList(),
+        val sugestao: SugestaoDeCategoria = SugestaoDeCategoria(),
+    ) : EstadoCaixaDeEntrada
 }
 
 /** Aviso que chega depois de uma ação na caixa de entrada. */
@@ -65,7 +82,11 @@ sealed interface AvisoCaixaDeEntrada {
 /**
  * A caixa de entrada da casa de quem está logado: as capturas que a Cloud Function não conseguiu
  * lançar, para o casal lançar à mão, descartar ou, depois de cadastrar o que faltava, mandar ler de
- * novo. As listas seguem a conta: o ViewModel sobrevive à troca de conta, e a casa é da conta.
+ * novo. Com elas, as receitas que ainda não têm categoria, que saem daqui quando ganham uma. As listas seguem a conta: o
+ * ViewModel sobrevive à troca de conta, e a casa é da conta.
+ *
+ * Lê todos os lançamentos da casa, como os relatórios, e só enquanto a tela está à vista: deles saem as receitas e a
+ * sugestão para elas.
  *
  * @param hoje o dia de hoje, trocado nos testes.
  */
@@ -75,6 +96,8 @@ class CaixaDeEntradaViewModel(
     private val casas: CasaRepository,
     private val cadastros: CadastroRepository,
     private val repositorio: CaixaDeEntradaRepository,
+    private val lancamentos: LancamentoRepository,
+    private val compras: CompraRepository,
     private val hoje: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
 
@@ -90,6 +113,11 @@ class CaixaDeEntradaViewModel(
 
     private val _aviso = MutableStateFlow<AvisoCaixaDeEntrada?>(null)
     val aviso: StateFlow<AvisoCaixaDeEntrada?> = _aviso.asStateFlow()
+
+    private val edicao = EdicaoDeLancamentos(lancamentos, compras, hoje)
+
+    /** O que falhou ao gravar ou apagar uma receita, ou a apagada, com o desfazer. O das capturas é o [aviso]. */
+    val avisoDaReceita: StateFlow<AvisoLancamentos?> = edicao.aviso
 
     /** A conta do último [EstadoCaixaDeEntrada.Pronto] emitido. */
     private var uidDoPronto: String? = null
@@ -163,6 +191,42 @@ class CaixaDeEntradaViewModel(
         _aviso.value = null
     }
 
+    /**
+     * Valida e grava a [receita] aberta no formulário, com a descrição sem espaço nas pontas. Com uma categoria, ela sai
+     * da caixa.
+     *
+     * @return o erro que impediu a gravação, ou `null` se ela foi feita. A recusa do servidor chega depois, em
+     * [avisoDaReceita].
+     */
+    fun salvarReceita(receita: Lancamento): ErroLancamento? {
+        val pronto = estado.value as? EstadoCaixaDeEntrada.Pronto ?: return ErroLancamento.INDISPONIVEL
+        val original = pronto.receitas.firstOrNull { it.id == receita.id } ?: return ErroLancamento.INDISPONIVEL
+        return edicao.salvar(pronto.hid, receita.copy(descricao = receita.descricao.trim()), pronto.cadastros, original)
+    }
+
+    /** Grava na [receita] a categoria que o app sugere para ela. Sem sugestão, nada muda. */
+    fun aceitarSugestao(receita: Lancamento) {
+        val categoria = (estado.value as? EstadoCaixaDeEntrada.Pronto)?.sugestao?.para(receita) ?: return
+        salvarReceita(receita.copy(categoria = categoria))
+    }
+
+    /** Apaga a [receita] e avisa com a opção de desfazer, em [avisoDaReceita]. */
+    fun apagarReceita(receita: Lancamento) {
+        val pronto = estado.value as? EstadoCaixaDeEntrada.Pronto ?: return
+        edicao.apagar(pronto.hid, receita)
+    }
+
+    /** Dá, troca ou tira o nome do lugar de uma receita do push. A recusa do servidor chega em [avisoDaReceita]. */
+    fun darNome(mudanca: MudancaDeNome) {
+        val pronto = estado.value as? EstadoCaixaDeEntrada.Pronto ?: return
+        cadastros.darNome(pronto.hid, mudanca) { edicao.avisar(AvisoLancamentos.FalhaAoSalvar) }
+    }
+
+    /** Devolve a última receita apagada, com o mesmo id. */
+    fun desfazerReceita() = edicao.desfazer()
+
+    fun avisoDaReceitaVisto() = edicao.avisoVisto()
+
     /** O estado pronto, se a [captura] ainda está na caixa. A que saiu dela não se lança nem se descarta. */
     private fun prontoCom(captura: Pendente): EstadoCaixaDeEntrada.Pronto? =
         (estado.value as? EstadoCaixaDeEntrada.Pronto)?.takeIf { p -> p.pendentes.any { it.id == captura.id } }
@@ -176,18 +240,19 @@ class CaixaDeEntradaViewModel(
             emit(EstadoCaixaDeEntrada.SemCasa)
             return@flow
         }
+        val doCadastro = combine(cadastros.contas(hid), cadastros.cartoes(hid), cadastros.categorias(hid), cadastros.nomesDosLugares(hid)) {
+                contas, cartoes, categorias, nomes ->
+            Cadastros(contas = contas, cartoes = cartoes, categorias = categorias, nomes = nomes)
+        }
         emitAll(
-            combine(
-                repositorio.pendentes(hid),
-                cadastros.contas(hid),
-                cadastros.cartoes(hid),
-                cadastros.categorias(hid),
-            ) { pendentes, contas, cartoes, categorias ->
+            combine(repositorio.pendentes(hid), lancamentos.todos(hid), compras.todas(hid), doCadastro) { pendentes, lista, naFatura, c ->
                 uidDoPronto = uid
                 EstadoCaixaDeEntrada.Pronto(
                     hid = hid,
                     pendentes = pendentes,
-                    cadastros = Cadastros(contas = contas, cartoes = cartoes, categorias = categorias),
+                    cadastros = c,
+                    receitas = receitasSemCategoria(lista, c.contas),
+                    sugestao = SugestaoDeCategoria.de(lista.filter { it.categoria != null }, naFatura, c.categorias, c.nomes),
                 )
             },
         )

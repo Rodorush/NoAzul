@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * O que o formulário do lançamento e da compra grava e apaga, com o [aviso] do que falhou depois e o desfazer do
- * último apagado ou da última baixa. O fluxo de caixa e os relatórios abrem o mesmo formulário.
+ * último apagado ou da última baixa. O fluxo de caixa, os relatórios e a caixa de entrada abrem o mesmo formulário.
  *
  * @param hoje o dia de hoje.
  */
