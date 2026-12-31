@@ -105,6 +105,7 @@ private class LancamentosDeDemonstracao(casa: CasaDeDemonstracao) : LancamentoRe
     override fun todos(hid: String) = filtrados { true }
     override fun faturas(hid: String) = filtrados { it.natureza == Natureza.FATURA && it.cartao != null }
     override fun comCategoria(hid: String) = filtrados { it.categoria != null }
+    override fun receitas(hid: String) = filtrados { it.natureza == Natureza.RECEITA }
 
     override fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit) {
         gravar(if (lancamento.id.isEmpty()) lancamento.copy(id = "novo-${++novos}") else lancamento)

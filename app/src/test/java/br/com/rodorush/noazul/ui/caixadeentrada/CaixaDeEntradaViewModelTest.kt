@@ -20,8 +20,14 @@ import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
+import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.sugestao.NomeDeLugar
+import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.ui.CadastroRepositoryFalso
+import br.com.rodorush.noazul.ui.CompraRepositoryFalso
+import br.com.rodorush.noazul.ui.LancamentoRepositoryFalso
 import br.com.rodorush.noazul.ui.comum.INTERVALO_DO_DIA_MS
+import br.com.rodorush.noazul.ui.lancamentos.AvisoLancamentos
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +58,9 @@ class CaixaDeEntradaViewModelTest {
     private val casas = CasaRepositoryFalso(mutableMapOf("ana" to "casa1", "bia" to "casa2"))
     private val cadastros = CadastroRepositoryFalso()
     private val repositorio = CaixaDeEntradaRepositoryFalso()
-    private val viewModel by lazy { CaixaDeEntradaViewModel(auth, casas, cadastros, repositorio) { hoje } }
+    private val lancamentos = LancamentoRepositoryFalso()
+    private val compras = CompraRepositoryFalso()
+    private val viewModel by lazy { CaixaDeEntradaViewModel(auth, casas, cadastros, repositorio, lancamentos, compras) { hoje } }
 
     private val naoEntendida = Pendente(
         id = "c1",
@@ -86,6 +94,19 @@ class CaixaDeEntradaViewModelTest {
         descricao = " LOJA EXEMPLO ",
         valorCentavos = -1234,
     )
+    private val pix = Lancamento(
+        id = "cap-p1",
+        data = LocalDate.of(2026, 12, 20),
+        descricao = "CARLA EXEMPLO",
+        valorCentavos = 12_000,
+        status = StatusLancamento.REALIZADO,
+        natureza = Natureza.RECEITA,
+        origem = Origem.CAPTURA,
+        conta = "corrente",
+        captura = "p1",
+    )
+    private val venda = pix.copy(id = "r1", data = LocalDate.of(2026, 11, 3), descricao = "Venda da cadeira", origem = Origem.MANUAL, captura = null)
+    private val anterior = pix.copy(id = "cap-p0", data = LocalDate.of(2026, 10, 5), categoria = "vendas", captura = "p0")
 
     @Before
     fun prepara() {
@@ -302,6 +323,98 @@ class CaixaDeEntradaViewModelTest {
 
         viewModel.lerDeNovo(semCadastro)
         assertEquals(AvisoCaixaDeEntrada.FalhaAoSalvar, viewModel.aviso.value)
+    }
+
+    @Test
+    fun `as receitas sem categoria esperam na caixa, e a sugerida se aceita num toque`() = runTest(despachante) {
+        cadastros.categorias.value = listOf(Categoria("vendas", "Vendas"))
+        lancamentos.lancamentos.value = listOf(anterior, venda, pix)
+        observar()
+        assertEquals(listOf("cap-p1", "r1"), pronto().receitas.map { it.id })
+        assertEquals(listOf("vendas", null), pronto().receitas.map(pronto().sugestao::para))
+
+        viewModel.aceitarSugestao(venda)
+        assertTrue(lancamentos.salvos.isEmpty())
+        viewModel.aceitarSugestao(pix)
+        assertEquals(listOf("casa1" to pix.copy(categoria = "vendas")), lancamentos.salvos)
+
+        lancamentos.lancamentos.value = listOf(anterior, venda, pix.copy(categoria = "vendas"))
+        assertEquals(listOf("r1"), pronto().receitas.map { it.id })
+        assertNull(viewModel.avisoDaReceita.value)
+    }
+
+    @Test
+    fun `a receita aberta no formulario se grava, e a que saiu da caixa nao`() = runTest(despachante) {
+        cadastros.categorias.value = listOf(Categoria("vendas", "Vendas"))
+        lancamentos.lancamentos.value = listOf(venda)
+        observar()
+
+        assertNull(viewModel.salvarReceita(venda.copy(descricao = " Venda da mesa ", categoria = "vendas")))
+        assertEquals(listOf("casa1" to venda.copy(descricao = "Venda da mesa", categoria = "vendas")), lancamentos.salvos)
+        assertEquals(ErroLancamento.CATEGORIA_INVALIDA, viewModel.salvarReceita(venda.copy(categoria = "outra")))
+        assertEquals(ErroLancamento.INDISPONIVEL, viewModel.salvarReceita(pix))
+        assertEquals(1, lancamentos.salvos.size)
+
+        lancamentos.recusar = true
+        assertNull(viewModel.salvarReceita(venda.copy(categoria = "vendas")))
+        assertEquals(AvisoLancamentos.FalhaAoSalvar, viewModel.avisoDaReceita.value)
+        viewModel.avisoDaReceitaVisto()
+        assertNull(viewModel.avisoDaReceita.value)
+        // O aviso das capturas é outro.
+        assertNull(viewModel.aviso.value)
+    }
+
+    @Test
+    fun `a receita apagada volta com o desfazer`() = runTest(despachante) {
+        lancamentos.lancamentos.value = listOf(pix)
+        observar()
+
+        viewModel.apagarReceita(pix)
+        assertEquals(listOf("casa1" to "cap-p1"), lancamentos.apagados)
+        assertEquals(AvisoLancamentos.Apagado(pix), viewModel.avisoDaReceita.value)
+        lancamentos.lancamentos.value = emptyList()
+        viewModel.desfazerReceita()
+        assertEquals(listOf("casa1" to pix), lancamentos.salvos)
+    }
+
+    @Test
+    fun `o nome do lugar vale na caixa, e a recusa dele avisa`() = runTest(despachante) {
+        cadastros.nomes.value = NomesDosLugares(listOf(NomeDeLugar("CARLA EXEMPLO", "Carla")))
+        lancamentos.lancamentos.value = listOf(pix)
+        observar()
+        assertEquals("Carla", pronto().cadastros.nomes.dado(pronto().receitas.single()))
+
+        val mudanca = MudancaDeNome("id", "CARLA EXEMPLO", "Carla da feira")
+        viewModel.darNome(mudanca)
+        assertEquals(listOf("casa1" to mudanca), cadastros.nomesDados)
+        assertNull(viewModel.avisoDaReceita.value)
+        cadastros.recusar = true
+        viewModel.darNome(mudanca.copy(nome = null))
+        assertEquals(AvisoLancamentos.FalhaAoSalvar, viewModel.avisoDaReceita.value)
+    }
+
+    @Test
+    fun `sem ler os lancamentos, a caixa diz que falhou em vez de parecer vazia`() = runTest(despachante) {
+        lancamentos.falharLeitura = true
+        observar()
+        assertEquals(EstadoCaixaDeEntrada.Erro, viewModel.estado.value)
+
+        lancamentos.falharLeitura = false
+        lancamentos.lancamentos.value = listOf(pix)
+        viewModel.tentarDeNovo()
+        assertEquals(listOf("cap-p1"), pronto().receitas.map { it.id })
+    }
+
+    @Test
+    fun `sem ler as compras, que so ensinam a sugestao, a caixa continua`() = runTest(despachante) {
+        compras.falharLeitura = true
+        cadastros.categorias.value = listOf(Categoria("vendas", "Vendas"))
+        repositorio.lista.value = listOf(naoEntendida)
+        lancamentos.lancamentos.value = listOf(anterior, pix)
+        observar()
+
+        assertEquals(listOf("c1"), pronto().pendentes.map { it.id })
+        assertEquals("vendas", pronto().sugestao.para(pronto().receitas.single()))
     }
 
     private class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {

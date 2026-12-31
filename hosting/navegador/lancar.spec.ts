@@ -859,6 +859,14 @@ test.describe('a fatura', () => {
     await botao(page, 'Cancelar').click();
     await expect(paineis(page)).toHaveCount(1);
     await expect(painel(page).getByRole('heading', { name: 'Fatura Azul' })).toBeVisible();
+    // Os dois que se fecharam saíram também do histórico: a compra volta a abrir, e cada Voltar fecha um painel.
+    await passarOToqueDuplo(page);
+    await painel(page).getByRole('button', { name: 'Loja', exact: true }).click();
+    await expect(paineis(page)).toHaveCount(2);
+    await page.goBack();
+    await expect(paineis(page)).toHaveCount(1);
+    await page.goBack();
+    await expect(paineis(page)).toHaveCount(0);
   });
 
   test('o crédito de estorno maior que as compras entra na conta do ao fechar com o sinal dele', async ({ page }) => {

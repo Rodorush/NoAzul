@@ -32,7 +32,7 @@ interface LancamentoRepository {
     fun previstos(hid: String): Flow<List<Lancamento>>
 
     /**
-     * Todos os lançamentos da casa [hid], em ordem de data, para os relatórios. Emite de novo a cada mudança.
+     * Todos os lançamentos da casa [hid], em ordem de data, para os relatórios e a caixa de entrada. Emite de novo a cada mudança.
      */
     fun todos(hid: String): Flow<List<Lancamento>>
 
@@ -48,6 +48,12 @@ interface LancamentoRepository {
      * app aprende a categoria de cada lugar. Emite de novo a cada mudança.
      */
     fun comCategoria(hid: String): Flow<List<Lancamento>>
+
+    /**
+     * As receitas da casa [hid], previstas e realizadas, de qualquer data e sem ordem certa: delas o fluxo de caixa
+     * conta as que ainda não têm categoria. Emite de novo a cada mudança.
+     */
+    fun receitas(hid: String): Flow<List<Lancamento>>
 
     /**
      * Grava [lancamento] na casa [hid], criando um documento novo se o id estiver vazio. Do

@@ -12,6 +12,7 @@ import br.com.rodorush.noazul.cadastro.ErroCadastro
 import br.com.rodorush.noazul.cadastro.NovaCategoria
 import br.com.rodorush.noazul.cadastro.cadastrarCategoria
 import br.com.rodorush.noazul.caixadeentrada.CaixaDeEntradaRepository
+import br.com.rodorush.noazul.caixadeentrada.receitasSemCategoria
 import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.CompraRepository
@@ -75,6 +76,7 @@ sealed interface EstadoLancamentos {
      * que está aberta hoje e nas próximas.
      * @property pendentes quantos avisos do push esperam na caixa de entrada. Fica em 0 se a leitura da
      * caixa falhar, e o fluxo de caixa continua.
+     * @property semCategoria quantas receitas esperam uma categoria na caixa de entrada, com a mesma saída na falha.
      * @property sugestao a categoria que o histórico da casa sugere para cada lugar. Fica só com o que as
      * [compras] ensinam se a leitura dos lançamentos com categoria falhar, e o fluxo de caixa continua.
      * @property menorSaldo o menor saldo do total, de hoje ao fim do mês seguinte, qualquer que seja o [mes] ou a
@@ -93,6 +95,7 @@ sealed interface EstadoLancamentos {
         val compras: List<Compra> = emptyList(),
         val faturas: List<Fatura> = emptyList(),
         val pendentes: Int = 0,
+        val semCategoria: Int = 0,
         val sugestao: SugestaoDeCategoria = SugestaoDeCategoria(),
         val menorSaldo: MenorSaldo? = null,
         val lugares: LugaresConhecidos = LugaresConhecidos(),
@@ -426,11 +429,12 @@ class LancamentosViewModel(
             .flatMapLatest { desde -> repositorio.depoisDe(hid, desde) }
         // O saldo do mês precisa também do previsto atrasado, de antes da âncora mais antiga.
         val lidas = combine(ancorasDaCasa, depois, repositorio.previstos(hid)) { a, d, p -> Lidas(a, d, p) }
-        // O repositório registra a falha. Sem a contagem, o fluxo de caixa continua.
-        val pendentes = caixa.pendentes(hid).map { it.size }.catch { emit(0) }
-        val escolha = combine(doCartao, contaEscolhida, pendentes) { d, escolhida, n -> Triple(d, escolhida, n) }
+        // O repositório registra a falha. Sem uma das contagens, o fluxo de caixa continua.
+        val naCaixa = combine(caixa.pendentes(hid).map { it.size }.catch { emit(0) }, repositorio.receitas(hid).catch { emit(emptyList()) }, ::Pair)
+        val escolha = combine(doCartao, contaEscolhida, naCaixa) { d, escolhida, c -> Triple(d, escolhida, c) }
         combine(contasDaCasa, categoriasDaCasa, doMes, lidas, escolha) {
-                contas, categorias, (m, lista), l, (d, escolhida, n) ->
+                contas, categorias, (m, lista), l, (d, escolhida, naCaixa) ->
+            val (avisos, receitas) = naCaixa
             uidDoPronto = uid
             conferenciaDoPronto = { dia -> Conferencia.de(l.ancoras, l.posteriores, contas, dia) }
             val ativas = contas.filter { it.fluxoDeCaixa && !it.arquivada }.map { it.id }
@@ -450,7 +454,8 @@ class LancamentosViewModel(
                 },
                 compras = d.compras,
                 faturas = d.faturas,
-                pendentes = n,
+                pendentes = avisos,
+                semCategoria = receitasSemCategoria(receitas, contas).size,
                 sugestao = d.sugestao,
                 menorSaldo = MenorSaldo.de(l.ancoras, todos, contas, hoje()),
                 lugares = d.lugares,

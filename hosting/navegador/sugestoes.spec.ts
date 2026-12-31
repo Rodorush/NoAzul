@@ -351,7 +351,7 @@ test.describe('no formulário', () => {
     await expect(painel(page).getByRole('button', { name: /^Aceitar a categoria/ })).toHaveCount(0);
     await botao(page, 'Cancelar').click();
 
-    await page.getByRole('button', { name: /para ver na caixa de entrada/ }).click();
+    await page.getByRole('button', { name: /para ver .*na caixa de entrada/ }).click();
     await painel(page).getByRole('button', { name: 'Lançar: Padaria' }).click();
     await expect(campo(page, 'Descrição')).toHaveValue('Padaria');
     await preencher(page, { Descrição: 'Padari' });
@@ -640,6 +640,8 @@ test.describe('no toque', () => {
     await expect(sugeridas(page)).toHaveCount(2);
     // Com uma só, a faixa some e a lista sobe. O teste põe a segunda sugestão no lugar da primeira.
     const [de, para] = [sugerida(page, 'CARONAS X4AB7'), sugerida(page, 'Caronas')];
+    // A faixa da caixa de entrada, pela receita sem categoria, empurra a lista para baixo da tela.
+    await de.scrollIntoViewIfNeeded();
     const lugar = await meio(de);
     await page.touchscreen.tap(...lugar);
     await expect(sugeridas(page)).toHaveCount(1);

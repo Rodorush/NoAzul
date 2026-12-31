@@ -10,6 +10,7 @@ import { nomesDe } from '../comum/opcoes.ts';
 import {
   linhaNaTela,
   nomeDaEstimativa,
+  textoDaCaixa,
   textoDaConferencia,
   textoDaDiferenca,
   textoDaDiferencaTotal,
@@ -22,7 +23,6 @@ import {
   textoDoLimite,
   textoDoMenorSaldo,
   textoDoMotivo,
-  textoDosPendentes,
   textoDoValor,
   textoNoChequeEspecial,
   textoSemConferencia,
@@ -438,8 +438,11 @@ test('a fatura com a projeção de um dia anterior não se confirma nem se paga 
 
 describe('a caixa de entrada', () => {
   test('a faixa conta os avisos', () => {
-    expect(textoDosPendentes(1)).toBe('1 aviso para ver na caixa de entrada');
-    expect(textoDosPendentes(12)).toBe('12 avisos para ver na caixa de entrada');
+    expect(textoDaCaixa(0, 0)).toBeNull();
+    expect(textoDaCaixa(1, 0)).toBe('1 aviso para ver na caixa de entrada');
+    expect(textoDaCaixa(12, 0)).toBe('12 avisos para ver na caixa de entrada');
+    expect(textoDaCaixa(0, 1)).toBe('1 receita sem categoria na caixa de entrada');
+    expect(textoDaCaixa(1, 14)).toBe('1 aviso para ver e 14 receitas sem categoria na caixa de entrada');
   });
 
   test('cada motivo diz o que fazer, e o que a página não conhece tem um texto geral', () => {

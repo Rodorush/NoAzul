@@ -15,6 +15,7 @@ import br.com.rodorush.noazul.cadastro.subcontasDepoisDaMae
 import br.com.rodorush.noazul.caixadeentrada.MotivoSemCadastro
 import br.com.rodorush.noazul.caixadeentrada.Pendente
 import br.com.rodorush.noazul.caixadeentrada.StatusPendente
+import br.com.rodorush.noazul.caixadeentrada.receitasSemCategoria
 import br.com.rodorush.noazul.captura.Allowlist
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.Fatura
@@ -186,6 +187,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         }
         "documento" -> JSONArray(objetos(esperado as JSONArray).map(::documento))
         "avisos" -> JSONArray(objetos(esperado as JSONArray).map(::aviso))
+        "receitasSemCategoria" -> JSONArray(receitasSemCategoria(lancamentos, contas).map { it.id })
         "statusPendentes" -> JSONArray(StatusPendente.entries.map { it.valor })
         "motivos" -> JSONArray(MotivoSemCadastro.entries.map { it.valor })
         "bancos" -> JSONObject(Allowlist.nomes)

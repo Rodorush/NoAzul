@@ -110,13 +110,16 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - Os bancos com parser são Nubank, Inter, Mercado Pago, Bradesco e XP, nos formatos dos avisos que já chegaram. O aviso que nenhum parser entende, o que não acha a conta ou o cartão, o estorno sem a compra, o Pix da casa sem a outra conta certa, o saque sem a conta Dinheiro, o da Carteira sem o do banco e que não reposta outro dela, e o que falhou na leitura por mais de 1 hora vão para a [Caixa de entrada](#caixa-de-entrada).
 
 ### Caixa de entrada
-- O aviso do push que não vira lançamento sozinho: o que nenhum parser reconhece (`naoEntendida`), o da Carteira do Google sem o aviso do banco e que não reposta outro dela, que também fica `naoEntendida`, e o reconhecido que não acha a conta, o cartão, a compra do estorno, a outra conta do Pix da casa ou a conta Dinheiro do saque (`semCadastro`). O que falhou na leitura por mais de 1 hora também fica `semCadastro`. O da Carteira e o do Pix da casa saem sozinhos quando o aviso do banco que faltava chega. Uma faixa no topo do fluxo de caixa diz quantos esperam e leva à caixa. Sem aviso à espera, a faixa não aparece.
+- O aviso do push que não vira lançamento sozinho: o que nenhum parser reconhece (`naoEntendida`), o da Carteira do Google sem o aviso do banco e que não reposta outro dela, que também fica `naoEntendida`, e o reconhecido que não acha a conta, o cartão, a compra do estorno, a outra conta do Pix da casa ou a conta Dinheiro do saque (`semCadastro`). O que falhou na leitura por mais de 1 hora também fica `semCadastro`. O da Carteira e o do Pix da casa saem sozinhos quando o aviso do banco que faltava chega. Uma faixa no topo do fluxo de caixa diz quantos esperam e leva à caixa. Com a caixa vazia, a faixa não aparece.
 - Cada aviso mostra o app, o dia e a hora, o título e o texto como chegaram e, no `semCadastro`, o que faltou, como "nenhum cartão ativo deste banco tem o final do aviso". O mais novo vem primeiro.
 - **Lançar:** abre o formulário do lançamento com o dia do aviso, o título como descrição e o texto no topo, para ler o valor. Vale receita, despesa, transferência ou compra no cartão, como no lançamento à mão. O lançamento e a saída do aviso da caixa sobem juntos. O lançamento fica manual e se edita e se apaga como os outros.
 - **Descartar:** para o aviso que não move dinheiro ou que já está lançado. O Desfazer o devolve à caixa na hora, como estava. O descartado se apaga em 30 dias.
 - **Ler de novo:** no aviso sem a conta ou o cartão, depois de cadastrar o que faltava, no estorno sem a compra, depois de lançá-la no fluxo de caixa, e no que falhou na leitura. A Cloud Function lê o aviso de novo e o lança, com a marca "push", ou marca a compra como estornada.
-- **No navegador:** a mesma caixa, com a mesma faixa e as mesmas três ações, num painel ao lado ou, na tela estreita, na tela toda. Lançado um aviso, a tela volta à caixa, para o próximo.
-  - Cada ação espera a resposta do servidor. Se ela falha, a tela diz por quê, e o aviso continua na caixa.
+- **Receita sem categoria:** depois dos avisos vêm as receitas realizadas que ainda não têm uma, como o Pix que chegou de alguém novo, a mais nova primeiro. Elas já estão lançadas e contam no saldo como as outras, e a faixa as conta à parte, como "2 avisos para ver e 1 receita sem categoria". Vale a de qualquer data, do push, lançada à mão ou da planilha (`caixadeentrada/ReceitasSemCategoria.kt` e, na página, `regras/receitasSemCategoria.ts`).
+  - Se o lugar já teve uma categoria, a [sugerida](#fluxo-de-caixa) vem num botão, e um toque a grava. "Escolher a categoria" abre o formulário da receita, onde se escolhe outra, se cadastra a que falta ou se dá nome ao lugar.
+  - Com uma categoria, ela sai da caixa. A que o fluxo de caixa não mostra, como o cashback numa subconta fora dele, e a prevista não entram.
+- **No navegador:** a mesma caixa, com a mesma faixa e as mesmas ações, num painel ao lado ou, na tela estreita, na tela toda. Lançado um aviso, a tela volta à caixa, para o próximo.
+  - Cada ação espera a resposta do servidor. Se ela falha, a tela diz por quê, e o aviso ou a receita continua na caixa.
   - Ler de novo tira o aviso da tela até a Cloud Function o ler. Ele volta se ainda faltar algo, e a página diz isso.
   - O aviso resolvido em outro aparelho com o formulário aberto não é lançado outra vez.
   - O que falta cadastrar se cadastra em [Cadastros](#cadastros), no menu do topo.
@@ -167,7 +170,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Previsto da recorrência:** nasce das [Recorrências](#recorrências), com a marca "recorrente", e se realiza, se edita e se apaga como o lançado à mão. O botão de repetir, na barra, leva às recorrências.
 - **Lançamento do push:** vem do aviso do banco ([Lançamento pelo push](#lançamento-pelo-push)), realizado, com a marca "push". Aqui mudam só o nome do lugar e a categoria: o valor e a data são os do aviso. Ele se apaga, com Desfazer.
 - **Nome do lugar:** o banco às vezes manda um nome que não lembra o lugar. No formulário do que veio do push, compra no cartão inclusive, o campo "Nome do lugar" dá outro, que vale para tudo o que já veio e o que ainda vier dele (`sugestao/NomesDosLugares.kt` e, na página, `regras/nomesDosLugares.ts`).
-  - O nome dado aparece no fluxo de caixa, na fatura, nas sugestões, na conferência e nos relatórios. O do banco continua gravado como chegou e aparece no detalhe, como "push: JOTASILVA", para conferir com o app do banco.
+  - O nome dado aparece no fluxo de caixa, na fatura, nas sugestões, na caixa de entrada, na conferência e nos relatórios. O do banco continua gravado como chegou e aparece no detalhe, como "push: JOTASILVA", para conferir com o app do banco.
   - O campo vazio, ou com o texto do banco, tira o nome. Ele tem até 60 caracteres.
   - O aviso sem o lugar tem um texto igual para todos, como a TED do Bradesco, que só diz o banco de origem. O nome dado a um deles vale para todos.
   - O lançado à mão, o importado, a transferência e a fatura ficam com a descrição deles.
@@ -176,7 +179,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - Valem os 5 usos mais recentes do lugar que têm categoria, somando os lançamentos e as compras no cartão. Se todos estão na mesma subcategoria, ela é a sugerida. Se estão em subcategorias diferentes da mesma categoria, só a categoria. Se estão em categorias diferentes, nada.
   - O que entra e o que sai aprendem separados. A categoria arquivada não é sugerida.
   - A transferência e a fatura ficam sem sugestão. O previsto da recorrência também, até ser realizado: a categoria dele vem da recorrência.
-- **Caixa de entrada:** com aviso do push à espera, uma faixa abaixo da conferência diz quantos são e leva à [Caixa de entrada](#caixa-de-entrada).
+- **Caixa de entrada:** com aviso do push ou receita sem categoria à espera, uma faixa abaixo da conferência diz quantos são e leva à [Caixa de entrada](#caixa-de-entrada).
 - **Lançamento da planilha:** vem do import ([Ler e importar a planilha](#4-ler-e-importar-a-planilha)), com a marca "planilha". Ele espelha a planilha. Aqui muda só a categoria. Data, valor e status se corrigem na planilha, e o import seguinte os traz. Ele não se apaga pelo app.
 - O valor fica em centavos, com o sinal do lado do caixa: a receita entra positiva, e a despesa e a fatura, negativas. A transferência é gravada na conta do lado do fluxo de caixa, com a outra em `contraConta`, e o valor leva o sinal dessa conta: o aporte é negativo, e o resgate, positivo (`lancamento/Transferencia.kt`).
 - Sem rede, o lançamento já aparece na lista e sobe quando a conexão volta.
@@ -687,7 +690,7 @@ O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar o
 
 ### Casos do app e da página
 
-O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a baixa no previsto pelo que veio do push, a categoria sugerida, o nome dos lugares, os lugares já usados, o que a caixa de entrada tira do aviso, o previsto das recorrências, as recusas delas e dos cadastros, o relatório, o fechamento do mês e o que forma cada valor dele existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
+O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a baixa no previsto pelo que veio do push, a categoria sugerida, o nome dos lugares, os lugares já usados, o que a caixa de entrada tira do aviso, a receita que espera nela uma categoria, o previsto das recorrências, as recusas delas e dos cadastros, o relatório, o fechamento do mês e o que forma cada valor dele existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
 
 Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso traz o `nome`, os dados que faltam ou trocam os da `casa` e o `esperado`:
 
@@ -732,6 +735,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `lugares`: para cada texto digitado, as linhas que aparecem. Sem a `natureza`, a linha é a compra no cartão.
   - `tocar`: o que fica nos campos do formulário depois de tocar em cada um dos lugares de `toques`, um depois do outro.
   - `avisos`: cada aviso da caixa de entrada como chegou, com o `dia`, a `descricao`, o `lancamento` que ele vira e o `expiraEm` do descartado.
+  - `receitasSemCategoria`: os ids das que esperam uma categoria na caixa de entrada, na ordem dela.
   - `finaisDigitados`: os finais que saem de cada texto digitado, ou nenhum quando ele não vale.
   - `nomesDasContas`: o nome que cada conta leva nas telas, na ordem delas, com o da mãe na subconta.
   - `resumos`: quantas contas e cartões ativos cada pessoa tem, e se ela já entrou no app.
@@ -836,11 +840,12 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O disponível do cartão conta só o que está no app: a parcelada de antes dele ainda não lançada deixa o número maior que o do banco. O app também não sabe do pagamento antecipado nem do limite que o banco divide com outro cartão.
 - O aviso do menor saldo só conhece o que está no app: sem o salário e as contas do mês nas recorrências, ele conta só as saídas já lançadas e as faturas.
 - A projeção não conhece a parcelada de antes do app até ela ser lançada com as parcelas que faltam. A média segue o gasto recente: uma compra grande ou um mês atípico a puxam até sair dos 60 dias, ou até o casal marcar a compra como fora da média.
-- O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje. Lê também todos os lançamentos com categoria, para sugerir a de cada lugar, e os dos últimos 90 dias, para completar a descrição.
+- O app lê todas as compras da casa, de qualquer data, porque a parcela de uma compra antiga ainda cai na fatura de hoje. Lê também todos os lançamentos com categoria, para sugerir a de cada lugar, as receitas, para contar as que estão sem, e os lançamentos dos últimos 90 dias, para completar a descrição. A caixa de entrada e os relatórios abertos leem todos.
 - O lugar que cada banco escreve de um jeito, fora os formatos já tratados, conta como lugares diferentes, e cada nome aprende a sua categoria. Dar o mesmo nome a eles os junta.
 - O nome que o casal dá ao lugar também se compara sem o código do fim: "Posto BR101" e "Posto BR116" contam como o mesmo lugar na sugestão e ao completar a descrição.
 - O estorno acha a compra pelo texto do banco. A compra lançada à mão com o nome que o casal deu não é achada, e o aviso do estorno espera na caixa de entrada: pôr na descrição dela o texto do banco e tocar em Ler de novo.
-- A caixa de entrada não sugere categoria nem completa a descrição: o formulário dela abre com o título do aviso, e não com o nome do lugar. O que sai dela recebe a sugestão no fluxo de caixa.
+- O aviso na caixa de entrada não sugere categoria nem completa a descrição: o formulário dele abre com o título do aviso, e não com o nome do lugar. O que sai dela recebe a sugestão no fluxo de caixa.
+- A receita sem categoria não se dispensa da caixa de entrada: a que não cabe em nenhuma pede uma categoria para ela, como "Outras receitas".
 - O Pix entre contas da casa avisado por um banco só supõe que o dinheiro saiu da conta corrente que a outra pessoa tem no app. Se ele saiu de uma conta fora do app, o saldo dela fica errado: apagar a transferência e lançar a receita à mão. O Nubank não avisa o Pix enviado, e o Bradesco avisa os dois lados.
 - O Pix da casa cujos dois avisos chegam com mais de 5 min entre eles pode contar duas vezes, quando cada pessoa tem uma conta corrente só. Com mais de uma, o segundo aviso vai para a caixa de entrada.
 - A recorrência tem valor fixo. O valor pela média e a detecção da recorrência no histórico ficam para depois de alguns meses de uso.

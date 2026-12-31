@@ -31,7 +31,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
-/* Os repositórios em memória dos testes do fluxo de caixa e dos relatórios. */
+/* Os repositórios em memória dos testes do fluxo de caixa, dos relatórios e da caixa de entrada. */
 
 internal class AuthRepositoryFalso(inicial: Usuario?) : AuthRepository {
     override val usuario = MutableStateFlow(inicial)
@@ -92,6 +92,7 @@ internal class LancamentoRepositoryFalso : LancamentoRepository {
     val respostasDasBaixas = mutableListOf<(FalhaNoPrevisto?) -> Unit>()
     var falharLeitura = false
     var falharHistorico = false
+    var falharReceitas = false
 
     /** O corte de [depoisDe] que falha, ou `null`. */
     var falharDesde: LocalDate? = null
@@ -125,6 +126,11 @@ internal class LancamentoRepositoryFalso : LancamentoRepository {
         lancamentos.map { lista -> lista.filter { it.categoria != null } }.collect { emit(it) }
     }
 
+    override fun receitas(hid: String): Flow<List<Lancamento>> = flow {
+        if (falharReceitas) throw IllegalStateException("leitura falhou")
+        lancamentos.map { lista -> lista.filter { it.natureza == Natureza.RECEITA } }.collect { emit(it) }
+    }
+
     override fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit) {
         if (recusar) aoFalhar() else salvos += hid to lancamento
     }
@@ -156,8 +162,12 @@ internal class CompraRepositoryFalso : CompraRepository {
     /** Os ids das salvas sem mexer no estorno do servidor. */
     val comOEstornoDoServidor = mutableListOf<String>()
     var recusar = false
+    var falharLeitura = false
 
-    override fun todas(hid: String): Flow<List<Compra>> = lista
+    override fun todas(hid: String): Flow<List<Compra>> = flow {
+        if (falharLeitura) throw IllegalStateException("leitura falhou")
+        lista.collect { emit(it) }
+    }
 
     override fun salvar(hid: String, compra: Compra, manterEstorno: Boolean, aoFalhar: () -> Unit) {
         if (recusar) return aoFalhar()

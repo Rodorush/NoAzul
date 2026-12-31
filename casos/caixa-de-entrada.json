@@ -1,5 +1,5 @@
 {
-  "sobre": "O aviso do push que espera na caixa de entrada: o dia dele em Brasília, a descrição com que o formulário abre, o id do lançamento que ele vira e até quando o descartado vive. E os valores que o app, a página e a Cloud Function escrevem igual.",
+  "sobre": "O aviso do push que espera na caixa de entrada: o dia dele em Brasília, a descrição com que o formulário abre, o id do lançamento que ele vira e até quando o descartado vive. A receita que espera uma categoria. E os valores que o app, a página e a Cloud Function escrevem igual.",
   "casos": [
     {
       "nome": "o dia é o de Brasília, e a virada do dia é às 3h da hora universal",
@@ -107,6 +107,67 @@
           }
         ]
       }
+    },
+    {
+      "nome": "a receita realizada sem categoria do fluxo de caixa, de qualquer data e origem, a mais nova primeiro",
+      "contas": [
+        { "id": "corrente", "tipo": "caixa" },
+        { "id": "caixinha", "tipo": "investimento", "mae": "corrente", "fluxoDeCaixa": true },
+        { "id": "cashback", "tipo": "investimento" }
+      ],
+      "categorias": [{ "id": "vendas" }, { "id": "bicos", "arquivada": true }],
+      "ancoras": [{ "conta": "corrente", "data": "2026-12-17", "valorCentavos": 100000 }],
+      "lancamentos": [
+        { "id": "da-planilha", "data": "2026-10-05", "valorCentavos": 7000, "status": "realizado", "origem": "import" },
+        { "id": "rende-b", "data": "2026-12-10", "valorCentavos": 300, "status": "realizado", "conta": "caixinha" },
+        { "id": "rende-a", "data": "2026-12-10", "valorCentavos": 200, "status": "realizado", "conta": "caixinha" },
+        {
+          "id": "cap-pix",
+          "data": "2026-12-18",
+          "valorCentavos": 12000,
+          "status": "realizado",
+          "conta": "corrente",
+          "origem": "captura",
+          "captura": "pix"
+        },
+        { "id": "vendida", "data": "2026-12-19", "valorCentavos": 5000, "status": "realizado", "conta": "corrente", "categoria": "vendas" },
+        { "id": "de-bicos", "data": "2026-12-19", "valorCentavos": 1000, "status": "realizado", "conta": "corrente", "categoria": "bicos" },
+        { "id": "a-receber", "data": "2026-12-20", "valorCentavos": 30000, "status": "previsto", "conta": "corrente" },
+        { "id": "de-fora", "data": "2026-12-18", "valorCentavos": 150, "status": "realizado", "conta": "cashback" },
+        { "id": "mercado", "data": "2026-12-18", "valorCentavos": -4000, "status": "realizado", "conta": "corrente" },
+        {
+          "id": "resgate",
+          "data": "2026-12-18",
+          "valorCentavos": 2000,
+          "status": "realizado",
+          "natureza": "transferencia",
+          "conta": "corrente",
+          "contraConta": "cashback"
+        }
+      ],
+      "esperado": {
+        "receitasSemCategoria": ["cap-pix", "rende-a", "rende-b", "da-planilha"],
+        "saldo": [
+          {
+            "inicio": "2026-12-18",
+            "fim": "2026-12-20",
+            "dias": 3,
+            "muda": { "2026-12-18": 110000, "2026-12-19": 116000, "2026-12-20": 146000 },
+            "menor": ["2026-12-18", 110000],
+            "final": 146000
+          }
+        ]
+      }
+    },
+    {
+      "nome": "com toda receita categorizada, ou sem nenhuma, nada espera",
+      "contas": [{ "id": "corrente", "tipo": "caixa" }],
+      "categorias": [{ "id": "vendas" }],
+      "lancamentos": [
+        { "id": "vendida", "data": "2026-12-19", "valorCentavos": 5000, "status": "realizado", "conta": "corrente", "categoria": "vendas" },
+        { "id": "mercado", "data": "2026-12-18", "valorCentavos": -4000, "status": "realizado", "conta": "corrente" }
+      ],
+      "esperado": { "receitasSemCategoria": [] }
     },
     {
       "nome": "o que espera na caixa e o que faltou, com os valores que a Cloud Function grava",

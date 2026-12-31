@@ -14,6 +14,11 @@ export const passoAtual = (): Passo => (window.history.state as Passo | null) ??
 
 let voltando = false;
 
+// Registrado com o módulo, antes de qualquer tela: no `window`, o navegador chama os ouvintes na ordem em que chegaram,
+// e quem ouve o mesmo `popstate` já pode pedir outro. O pedido recusado ali deixaria um painel fechado no histórico, e
+// nenhum outro abriria.
+window.addEventListener('popstate', () => (voltando = false));
+
 /**
  * Volta [passos] no histórico, um pedido por vez: dois seguidos poderiam voltar mais do que se quer e sair da página.
  * A tela muda quando o navegador chega lá, no `popstate`.
@@ -21,7 +26,5 @@ let voltando = false;
 export function voltar(passos: number): void {
   if (voltando || passos <= 0) return;
   voltando = true;
-  // Na captura, para quem ouve o mesmo `popstate` já poder pedir outro.
-  window.addEventListener('popstate', () => (voltando = false), { once: true, capture: true });
   window.history.go(-passos);
 }
