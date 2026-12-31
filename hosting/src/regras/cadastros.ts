@@ -133,16 +133,16 @@ export function resumoDaPessoa({ id, entrouNoApp }: Pessoa, { contas, cartoes }:
 export const ORDEM_DOS_NOMES = new Intl.Collator('pt-BR', { sensitivity: 'accent' });
 
 /**
- * As [categorias] em ordem alfabética, cada uma seguida das subcategorias dela, também em ordem. A subcategoria que não
- * acha a categoria fica no fim.
+ * As [categorias] em ordem alfabética, cada uma seguida das subcategorias dela, também em ordem. A que não está dentro
+ * de uma de primeiro nível fica no fim, para nenhuma sumir da tela.
  */
 export function categoriasNaOrdem(categorias: readonly Categoria[]): Categoria[] {
   const porNome = categorias.toSorted((a, b) => ORDEM_DOS_NOMES.compare(a.nome, b.nome));
-  const ids = new Set(categorias.map((c) => c.id));
   const maes = porNome.filter((c) => c.mae === null);
+  const idsDasMaes = new Set(maes.map((c) => c.id));
   return [
     ...maes.flatMap((mae) => [mae, ...porNome.filter((c) => c.mae === mae.id)]),
-    ...porNome.filter((c) => c.mae !== null && !ids.has(c.mae)),
+    ...porNome.filter((c) => c.mae !== null && !idsDasMaes.has(c.mae)),
   ];
 }
 

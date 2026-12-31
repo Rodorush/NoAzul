@@ -69,6 +69,7 @@ import br.com.rodorush.noazul.cadastro.ErroCadastro
 import br.com.rodorush.noazul.cadastro.Pessoa
 import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.cadastro.ValidacaoCadastro
+import br.com.rodorush.noazul.cadastro.categoriasNaOrdem
 import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.fluxo.ContaNaConferencia
 import br.com.rodorush.noazul.lancamento.Dinheiro
@@ -744,7 +745,7 @@ internal fun DialogoCategoria(
     onSalvar: (Categoria) -> ErroCadastro?,
     onFechar: () -> Unit,
 ) {
-    val maes = cadastros.categorias.filter {
+    val maes = categoriasNaOrdem(cadastros.categorias).filter {
         it.mae == null && it.id != original?.id && (!it.arquivada || it.id == original?.mae)
     }
     var nome by rememberSaveable { mutableStateOf(original?.nome.orEmpty()) }
