@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Retrato de 30/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
+Retrato de 31/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](https://trello.com/b/ph6OFop5), que é privado.
 
 ## O que existe
 
@@ -13,9 +13,9 @@ Retrato de 30/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - A Cloud Function `interpretarCaptura` está publicada em `southamerica-east1`. O Artifact Registry da região apaga as imagens com mais de 1 dia.
   - A casa do casal existe, com o usuário como único membro.
   - Os cadastros da casa têm os dados reais do casal, com as 4 caixinhas da Nubank como subcontas dela e a Cashback como subconta do Mercado Pago, que recebe o cashback. No fluxo de caixa estão as 6 contas correntes, com a Dinheiro, e 1 das 4 caixinhas, que o casal marcou no app (medido em 30/12/2026). A pessoa do usuário está ligada ao uid dele. A outra pessoa da casa não tem login, e os avisos de todos os bancos chegam pelo celular do usuário.
-  - A casa tem o histórico importado da planilha, com 302 lançamentos sem conta, 90 lançados à mão, 35 do push e 94 compras no cartão, 72 do push e 22 à mão. As 22 completam as faturas do Mercado Pago e do Inter que fecham em janeiro, conferidas com o banco, com as parceladas de antes do app. A do Nubank também bate com ele, só com as compras do push. Cada parcelada entrou só com as parcelas que faltavam, no primeiro dia da fatura, e a que estava na última, como compra à vista. As 14 recorrências têm categoria e conta. Das receitas, despesas e compras, 400 têm categoria e 68 não, quase todas Pix de e para pessoas. Há 16 categorias e 48 subcategorias ativas. 10 dos 17 previstos estão marcados como confirmados, e 3 recorrências. 7 compras do cartão do Mercado Pago e 4 do Inter estão fora da média. As 7 contas do fluxo de caixa e a Cashback têm conferência (medido em 30/12/2026).
+  - A casa tem o histórico importado da planilha, com 302 lançamentos sem conta, 94 lançados à mão, 37 do push e 96 compras no cartão, 74 do push e 22 à mão. As 22 completam as faturas do Mercado Pago e do Inter que fecham em janeiro, conferidas com o banco, com as parceladas de antes do app. A do Nubank também bate com ele, só com as compras do push. Cada parcelada entrou só com as parcelas que faltavam, no primeiro dia da fatura, e a que estava na última, como compra à vista. As 16 recorrências têm conta e, fora a da Reserva, que é transferência, categoria. Das receitas, despesas e compras, 408 têm categoria e 67 não, quase todas Pix de e para pessoas. Há 16 categorias e 48 subcategorias ativas. 10 dos 19 previstos estão marcados como confirmados, e 4 recorrências. 7 compras do cartão do Mercado Pago e 4 do Inter estão fora da média. As 7 contas do fluxo de caixa e a Cashback têm conferência (medido em 31/12/2026).
   - As 5 contas correntes de banco (Banco do Brasil, Bradesco, Inter, Mercado Pago e Nubank) e os 3 cartões (Inter, Mercado Pago e Nubank) têm o banco e os finais, e os cartões, também o limite. Só o Bradesco tem cheque especial.
-  - A casa tem 305 capturas reais, desde 13/12: 145 lançadas, 116 ignoradas, 44 duplicadas e nenhuma na caixa de entrada (medido em 30/12/2026).
+  - A casa tem 310 capturas reais, desde 13/12: 149 lançadas, 116 ignoradas, 45 duplicadas e nenhuma na caixa de entrada (medido em 31/12/2026).
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o texto e o canal, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
@@ -78,12 +78,13 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Pôr o uso diário de pé:
+1. Instalar a v0.8.0 no celular do usuário, que tem a v0.7.1, e testar nela a recorrência de transferência e a de semanas (https://trello.com/c/4znHXWki e https://trello.com/c/LFtcauZY). A página já é a v0.8.0.
+2. Pôr o uso diário de pé:
    - o nome dos lugares que o aviso do banco não deixa claros;
    - o disponível do Mercado Pago comparado com o app do banco;
    - em 04/01/2027, o valor do banco nas faturas do Inter e do Nubank, que fecham no dia 3.
-2. Até 10/02/2027, conferir todas as contas uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
-3. Em 10/02/2027, decidir a aprovação. Depois dela, abrir o C4 ou o que mais incomodar no uso.
+3. Até 10/02/2027, conferir todas as contas uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
+4. Em 10/02/2027, decidir a aprovação. Depois dela, abrir o C4 ou o que mais incomodar no uso.
 
 ## Em aberto
 
