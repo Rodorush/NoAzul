@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
-  CARTEIRA_ANTES_MS, CARTEIRA_ANTES_NO_MESMO_BANCO_MS, CARTEIRA_DEPOIS_MS, carteiraSemPar, parDaCarteira, repeticaoDe, valorDoAviso, type Vizinha,
+  CARTEIRA_ANTES_MS, CARTEIRA_ANTES_NO_MESMO_BANCO_MS, CARTEIRA_DEPOIS_MS, CARTEIRA_REPOSTA_MS, carteiraSemPar, parDaCarteira, repeticaoDe,
+  repostaDaCarteira, valorDoAviso, type Vizinha,
 } from '../vizinhas.js';
 
 const T0 = Date.UTC(2026, 11, 16, 12, 0, 0);
@@ -257,8 +258,106 @@ describe('Carteira sem par absorvida pelo aviso do banco', () => {
     assert.equal(carteiraSemPar(b, [carteira('w', -5, '4,20', { status: 'lancada' }), b]), null);
   });
 
+  test('a que ficou como reposta de uma compra igual, lida antes do aviso do banco dela', () => {
+    const texto = 'R$\u00a04,20 com Nubank Mastercard Exemplo ••1234';
+    const b1 = nubank('b1', -20 * 60);
+    const w1 = carteira('w1', -20 * 60 + 3, '4,20', { texto, status: 'duplicada', duplicadaDe: 'b1' });
+    const w2 = carteira('w2', -30, '4,20', { texto, status: 'duplicada', duplicadaDe: 'w1' });
+    const b2 = nubank('b2', 0, '4,20', { status: 'nova' });
+    assert.equal(carteiraSemPar(b2, [b1, w1, w2, b2])?.id, 'w2');
+    // A primeira pode estar longe demais para ser vizinha.
+    assert.equal(carteiraSemPar(b2, [w2, b2])?.id, 'w2');
+    // A que tem o aviso do banco fica com ele, e a que espera na caixa vem antes da reposta.
+    assert.equal(carteiraSemPar(b2, [b1, { ...w1, postedAtMs: w2.postedAtMs }, b2]), null);
+    const naCaixa = carteira('w0', -50, '4,20', { status: 'naoEntendida' });
+    assert.equal(carteiraSemPar(b2, [naCaixa, { ...w2, duplicadaDe: 'w0' }, b2])?.id, 'w0');
+  });
+
+  test('a reposta só vai para o banco que ela cita, e a de outro cartão, com o mesmo valor, acha o aviso livre', () => {
+    const reposta = carteira('w2', -30, '4,20', { texto: 'R$\u00a04,20 com Nubank Mastercard Exemplo ••1234', status: 'duplicada', duplicadaDe: 'w1' });
+    const doInter: Vizinha = {
+      id: 'b2', pacote: 'br.com.intermedium', titulo: 'Compra no crédito', postedAtMs: T0, status: 'nova',
+      texto: 'Olá, Fulana. Você acaba de comprar R$ 4,20 em PADARIA EXEMPLO. A compra foi no crédito nacional, com o cartão final 5678.',
+    };
+    assert.equal(valorDoAviso(doInter), 420);
+    assert.equal(carteiraSemPar(doInter, [reposta, doInter]), null);
+    const verdadeira = carteira('w3', 5, '4,20', { texto: 'R$\u00a04,20 com Inter Exemplo ••5678' });
+    assert.equal(parDaCarteira(verdadeira, [reposta, { ...doInter, status: 'lancada' }, verdadeira])?.id, 'b2');
+    // A que não diz de que banco é não se absorve depois de resolvida.
+    assert.equal(carteiraSemPar(nubank('b', 0), [{ ...reposta, texto: carteira('w', 0).texto }]), null);
+  });
+
+  test('a repetição de até 10 s não conta como reposta', () => {
+    const b = nubank('b', 0, '4,20', { status: 'nova' });
+    const texto = 'R$\u00a04,20 com Nubank Mastercard Exemplo ••1234';
+    const lancada = carteira('w1', -5, '4,20', { texto, status: 'lancada' });
+    assert.equal(carteiraSemPar(b, [lancada, carteira('w2', -4, '4,20', { texto, status: 'duplicada', duplicadaDe: 'w1' }), b]), null);
+  });
+
   test('a propaganda não absorve nada', () => {
     const p = nubank('p', 0, '4,20', { canal: 'NUBANK_NOTIFICATION_CHANNEL_PROMOTIONS', status: 'nova' });
     assert.equal(carteiraSemPar(p, [carteira('w', -5, '4,20', { status: 'naoEntendida' }), p]), null);
+  });
+});
+
+describe('Carteira que reposta o aviso de uma compra anterior', () => {
+  const primeira = carteira('w1', 0, '4,20', { status: 'duplicada', duplicadaDe: 'b1' });
+
+  test('é a repetição do aviso anterior, com o mesmo nome da loja ou com outro', () => {
+    const w = carteira('w2', 12 * 60);
+    assert.equal(repostaDaCarteira(w, [primeira, w])?.id, 'w1');
+    const comOutroNome = { ...w, titulo: 'Padaria Exemplo e Confeitaria' };
+    assert.equal(repostaDaCarteira(comOutroNome, [primeira, comOutroNome])?.id, 'w1');
+  });
+
+  test('a terceira também, e aponta para a mais próxima', () => {
+    const segunda = carteira('w2', 6 * 60, '4,20', { status: 'duplicada', duplicadaDe: 'w1' });
+    const w = carteira('w3', 12 * 60);
+    assert.equal(repostaDaCarteira(w, [primeira, segunda, w])?.id, 'w2');
+  });
+
+  test('só dentro da janela', () => {
+    const aos = (ms: number) => ({ ...carteira('w2', 0), postedAtMs: T0 + ms });
+    assert.equal(repostaDaCarteira(aos(CARTEIRA_REPOSTA_MS), [primeira])?.id, 'w1');
+    assert.equal(repostaDaCarteira(aos(CARTEIRA_REPOSTA_MS + 1), [primeira]), null);
+  });
+
+  test('outro cartão e outro valor são outra compra, também no Pix, que só diz o valor no título', () => {
+    const w = carteira('w2', 60);
+    assert.equal(repostaDaCarteira({ ...w, texto: 'R$\u00a04,20 com Outro Banco Visa ••5678' }, [primeira]), null);
+    assert.equal(repostaDaCarteira(carteira('w2', 60, '4,21'), [primeira]), null);
+    const pix = { ...pixDaCarteira('p1', 0, '48,00'), status: 'duplicada', duplicadaDe: 'b1' };
+    assert.equal(repostaDaCarteira(pixDaCarteira('p2', 60, '48,00'), [pix])?.id, 'p1');
+    assert.equal(repostaDaCarteira(pixDaCarteira('p2', 60, '15,00'), [pix]), null);
+  });
+
+  test('a que o casal descartou ou lançou à mão, e a que ainda espera na caixa, também são a primeira', () => {
+    const w = carteira('w2', 12 * 60);
+    for (const status of ['ignorada', 'lancada', 'naoEntendida', 'nova']) {
+      assert.equal(repostaDaCarteira(w, [carteira('w1', 0, '4,20', { status })])?.id, 'w1', status);
+    }
+  });
+
+  test('lida antes da primeira, ela fica com o par do banco, e a primeira vira a repetição', () => {
+    const w1 = carteira('w1', 0);
+    const comPar = carteira('w2', 12 * 60, '4,20', { status: 'duplicada', duplicadaDe: 'b1' });
+    assert.equal(repostaDaCarteira(w1, [w1, comPar])?.id, 'w2');
+    // Sem o par do banco, a de depois não tira a primeira da caixa.
+    assert.equal(repostaDaCarteira(w1, [w1, carteira('w2', 12 * 60, '4,20', { status: 'naoEntendida' })]), null);
+  });
+
+  test('duas nunca apontam uma para a outra: a primeira lida de novo continua na caixa', () => {
+    const w1 = carteira('w1', 0);
+    const w2 = carteira('w2', 6 * 60, '4,20', { status: 'duplicada', duplicadaDe: 'w1' });
+    const w3 = carteira('w3', 12 * 60, '4,20', { status: 'duplicada', duplicadaDe: 'w2' });
+    assert.equal(repostaDaCarteira(w1, [w1, w2, w3]), null);
+  });
+
+  test('o aviso do banco e a compra recusada não são a primeira', () => {
+    const w = carteira('w2', 60);
+    assert.equal(repostaDaCarteira(w, [nubank('b1', 0, '4,20', { texto: w.texto })]), null);
+    const recusada = carteira('w1', 0, '4,20', { texto: 'RECUSADA: R$\u00a04,20 com Banco Exemplo Mastercard ••1234', status: 'ignorada' });
+    assert.equal(repostaDaCarteira(w, [recusada]), null);
+    assert.equal(repostaDaCarteira(nubank('b2', 60), [primeira]), null);
   });
 });

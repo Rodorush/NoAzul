@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { CARTEIRA } from '../bancos.js';
 import { classificar } from '../classificar.js';
 import { JANELA_PIX_MS } from '../transferencia.js';
-import { contaOperacao, parDaCarteira, repeticaoDe, valorDoAviso, type Vizinha } from '../vizinhas.js';
+import { contaOperacao, parDaCarteira, repeticaoDe, repostaDaCarteira, valorDoAviso, type Vizinha } from '../vizinhas.js';
 
 const ARQUIVO = path.resolve(process.cwd(), '..', 'dados-reais', 'capturas.json');
 const SEM_ARQUIVO = !existsSync(ARQUIVO) && 'sem dados-reais/capturas.json';
@@ -56,6 +56,8 @@ test('nas capturas reais, o aviso da Carteira do Google acha o do banco, quando 
   let pares = 0;
   let repetidas = 0;
   let maiorIntervaloMs = 0;
+  const repostas: Vizinha[] = [];
+  let maiorRepostaMs = 0;
   const semPar: Vizinha[] = [];
   for (const w of vizinhas.filter((v) => v.pacote === CARTEIRA && classificar(v).status === 'carteira')) {
     if (repeticaoDe(w, vizinhas)) {
@@ -63,6 +65,13 @@ test('nas capturas reais, o aviso da Carteira do Google acha o do banco, quando 
       continue;
     }
     const par = parDaCarteira(w, vizinhas);
+    const reposta = par ? null : repostaDaCarteira(w, vizinhas);
+    if (reposta) {
+      repostas.push(w);
+      maiorRepostaMs = Math.max(maiorRepostaMs, Math.abs(reposta.postedAtMs - w.postedAtMs));
+      Object.assign(w, { status: 'duplicada', duplicadaDe: reposta.id });
+      continue;
+    }
     if (!par) {
       semPar.push(w);
       continue;
@@ -72,10 +81,11 @@ test('nas capturas reais, o aviso da Carteira do Google acha o do banco, quando 
     Object.assign(w, { status: 'duplicada', duplicadaDe: par.id });
   }
   console.log(`  Carteira: ${pares} com par, ${repetidas} repetidas, ${semPar.length} sem par, maior intervalo ${maiorIntervaloMs / 1000} s`);
+  console.log(`  Carteira: ${repostas.length} repostas, a mais distante da anterior a ${Math.round(maiorRepostaMs / 60_000)} min`);
   // Sem par nenhum, a Carteira avisou o que o banco não avisou, e ela fica para o casal ver. O erro é haver perto
-  // dela um aviso do banco com o mesmo valor que também ficou sem par.
+  // dela um aviso do banco com o mesmo valor que também ficou sem par. A reposta com um assim é outra compra.
   const comCarteira = new Set(vizinhas.filter((v) => v.pacote === CARTEIRA).map((v) => v.duplicadaDe));
-  const perdidas = semPar.filter((w) => {
+  const perdidas = [...semPar, ...repostas].filter((w) => {
     const r = classificar(w);
     return r.status === 'carteira' && vizinhas.some((b) =>
       contaOperacao(b, vizinhas) && !comCarteira.has(b.id) && valorDoAviso(b) === r.valorCentavos
