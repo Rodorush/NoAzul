@@ -4,6 +4,7 @@ import { baixas, comBaixa } from './baixa.ts';
 import {
   BANCOS_DO_CADASTRO,
   type Cadastro,
+  categoriasNaOrdem,
   finaisDigitados,
   NOME_DO_BANCO,
   nomesDasContas,
@@ -374,6 +375,7 @@ function resultado(caso: Json, esperado: Json): Json {
       const nomes = nomesDasContas(casa.contas);
       return subcontasDepoisDaMae(casa.contas).map(({ id }) => [id, nomes.get(id)]);
     },
+    categoriasNaOrdem: () => categoriasNaOrdem(casa.categorias).map((c) => c.id),
     bancosDoCadastro: () => BANCOS_DO_CADASTRO.map((banco) => [banco, NOME_DO_BANCO[banco]]),
   };
   soComOsCampos(esperado, Object.keys(partes));

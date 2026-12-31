@@ -1,4 +1,4 @@
-import { nomesDasContas } from '../../regras/cadastros.ts';
+import { categoriasNaOrdem, nomesDasContas } from '../../regras/cadastros.ts';
 import type { Casa, Categoria, Conta } from '../../regras/modelos.ts';
 import { type DoLugar, nomeDado, nomesPorLugar } from '../../regras/nomesDosLugares.ts';
 import type { Opcao } from './campos.tsx';
@@ -65,13 +65,10 @@ export function opcoesDeTransferencia(contas: readonly Conta[], atual: string | 
     .map(({ id, fluxoDeCaixa }) => ({ id, nome: fluxoDeCaixa ? `${nomes.get(id)}` : `${nomes.get(id)} (fora do fluxo)` }));
 }
 
-/** Cada categoria ativa seguida das subcategorias ativas dela, mais a [atual] se foi arquivada. */
+/** As categorias ativas em ordem alfabética, cada uma seguida das subcategorias ativas dela, mais a [atual] se foi arquivada. */
 export function opcoesDeCategoria(categorias: readonly Categoria[], atual: string | null): Opcao[] {
   const nomes = nomesDasCategorias(categorias);
-  const ids = new Set(categorias.map((c) => c.id));
-  const naOrdem = [
-    ...categorias.filter((c) => c.mae === null).flatMap((mae) => [mae, ...categorias.filter((c) => c.mae === mae.id)]),
-    ...categorias.filter((c) => c.mae !== null && !ids.has(c.mae)),
-  ];
-  return naOrdem.filter((c) => !c.arquivada || c.id === atual).map((c) => ({ id: c.id, nome: nomes.get(c.id) ?? c.nome }));
+  return categoriasNaOrdem(categorias)
+    .filter((c) => !c.arquivada || c.id === atual)
+    .map((c) => ({ id: c.id, nome: nomes.get(c.id) ?? c.nome }));
 }

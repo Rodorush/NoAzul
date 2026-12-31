@@ -33,6 +33,7 @@ import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cartao
 import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
+import br.com.rodorush.noazul.cadastro.categoriasNaOrdem
 import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
@@ -80,20 +81,11 @@ internal fun opcoesDeTransferencia(contas: List<Conta>, atual: String?): List<Pa
         .map { it.id to nomes.getValue(it.id).let { nome -> if (it.fluxoDeCaixa) nome else fora.format(nome) } }
 }
 
-/** Cada categoria ativa seguida das subcategorias ativas dela, mais a [atual] se foi arquivada. */
+/** As categorias ativas em ordem alfabética, cada uma seguida das subcategorias ativas dela, mais a [atual] se foi arquivada. */
 @Composable
 internal fun opcoesDeCategoria(categorias: List<Categoria>, atual: String?): List<Pair<String, String>> {
     val nomes = nomesDasCategorias(categorias)
-    val visivel = { c: Categoria -> !c.arquivada || c.id == atual }
-    val filhas = categorias.filter { it.mae != null }.groupBy { it.mae }
-    return buildList {
-        categorias.filter { it.mae == null }.forEach { mae ->
-            if (visivel(mae)) add(mae.id to mae.nome)
-            filhas[mae.id].orEmpty().filter(visivel).forEach { add(it.id to nomes.getValue(it.id)) }
-        }
-        val idsMaes = categorias.filter { it.mae == null }.map { it.id }.toSet()
-        filhas.filterKeys { it !in idsMaes }.values.flatten().filter(visivel).forEach { add(it.id to nomes.getValue(it.id)) }
-    }
+    return categoriasNaOrdem(categorias).filter { !it.arquivada || it.id == atual }.map { it.id to nomes.getValue(it.id) }
 }
 
 /** Escolha única entre poucas [opcoes], em botões de rádio, que passam à linha de baixo quando não cabem. */

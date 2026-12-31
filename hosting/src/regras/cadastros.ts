@@ -129,6 +129,23 @@ export function resumoDaPessoa({ id, entrouNoApp }: Pessoa, { contas, cartoes }:
   return { contas: contas.filter(dela).length, cartoes: cartoes.filter(dela).length, entrouNoApp };
 }
 
+/** A ordem alfabética dos nomes nas telas, sem diferença de maiúscula e com o acento no lugar da letra. */
+export const ORDEM_DOS_NOMES = new Intl.Collator('pt-BR', { sensitivity: 'accent' });
+
+/**
+ * As [categorias] em ordem alfabética, cada uma seguida das subcategorias dela, também em ordem. A subcategoria que não
+ * acha a categoria fica no fim.
+ */
+export function categoriasNaOrdem(categorias: readonly Categoria[]): Categoria[] {
+  const porNome = categorias.toSorted((a, b) => ORDEM_DOS_NOMES.compare(a.nome, b.nome));
+  const ids = new Set(categorias.map((c) => c.id));
+  const maes = porNome.filter((c) => c.mae === null);
+  return [
+    ...maes.flatMap((mae) => [mae, ...porNome.filter((c) => c.mae === mae.id)]),
+    ...porNome.filter((c) => c.mae !== null && !ids.has(c.mae)),
+  ];
+}
+
 /** Se a fatura de um cartão pode ser debitada na [conta]: a corrente, no fluxo de caixa. */
 export function debitaFatura({ tipo, fluxoDeCaixa }: Conta): boolean {
   return tipo === 'caixa' && fluxoDeCaixa;
