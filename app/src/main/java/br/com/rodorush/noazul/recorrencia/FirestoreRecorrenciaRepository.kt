@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.callbackFlow
 /**
  * [RecorrenciaRepository] em `households/{hid}/recurrences`, com os campos que `firestore.rules`
  * aceita. O último mês gerado vai como "AAAA-MM". O previsto gerado vai para `transactions`, com o id
- * fixo de [Recorrencias.ocorrencia].
+ * fixo de [Recorrencias.ocorrencias].
  */
 class FirestoreRecorrenciaRepository(private val db: FirebaseFirestore) : RecorrenciaRepository {
 
@@ -46,9 +46,9 @@ class FirestoreRecorrenciaRepository(private val db: FirebaseFirestore) : Recorr
             // Na transação, toda leitura vem antes da primeira escrita.
             val antiga = if (recorrencia.id.isEmpty()) null else ler(t.get(ref))
             val gerados = antiga?.let { a ->
-                Recorrencias.mesesGerados(a, hoje).mapNotNull { mes ->
-                    lancamentoDe(t.get(lancamentos.document(Recorrencias.ocorrencia(a, mes).id)))
-                }
+                Recorrencias.mesesGerados(a, hoje)
+                    .flatMap { mes -> Recorrencias.ocorrencias(a, mes) }
+                    .mapNotNull { lancamentoDe(t.get(lancamentos.document(it.id))) }
             }.orEmpty()
             val s = Recorrencias.aoSalvar(antiga, recorrencia.copy(id = ref.id), gerados, hoje)
             // Sem merge: o documento inteiro é trocado, e tirar a conta ou a categoria funciona.
@@ -82,20 +82,26 @@ class FirestoreRecorrenciaRepository(private val db: FirebaseFirestore) : Recorr
     /** A recorrência do documento, ou `null` se algum campo obrigatório falta ou não é reconhecido. */
     private fun ler(d: DocumentSnapshot): Recorrencia? {
         if (!d.exists()) return null
-        val geradoAte = d.getString(GERADO_ATE)?.let {
-            try {
-                YearMonth.parse(it)
-            } catch (_: DateTimeParseException) {
-                return null
-            }
+        val regra = RegraDoDia.de(d.getString(REGRA)) ?: return null
+        val dia = d.getLong(DIA)?.toInt() ?: return null
+        val inicio: LocalDate?
+        val geradoAte: YearMonth?
+        try {
+            inicio = d.getString(INICIO)?.let(LocalDate::parse)
+            geradoAte = d.getString(GERADO_ATE)?.let(YearMonth::parse)
+        } catch (_: DateTimeParseException) {
+            return null
         }
+        // Sem o começo ou o intervalo, a de semanas não tem dia nenhum.
+        if (regra == RegraDoDia.SEMANAS && (inicio == null || dia < 1)) return null
         return Recorrencia(
             id = d.id,
             descricao = d.getString(DESCRICAO) ?: return null,
             valorCentavos = d.getLong(VALOR) ?: return null,
             natureza = Natureza.de(d.getString(NATUREZA)) ?: return null,
-            regra = RegraDoDia.de(d.getString(REGRA)) ?: return null,
-            dia = d.getLong(DIA)?.toInt() ?: return null,
+            regra = regra,
+            dia = dia,
+            inicio = inicio,
             conta = d.getString(CONTA),
             categoria = d.getString(CATEGORIA),
             geradoAte = geradoAte,
@@ -126,6 +132,7 @@ internal fun camposDaRecorrencia(r: Recorrencia): Map<String, Any> = buildMap {
     put(NATUREZA, r.natureza.valor)
     put(REGRA, r.regra.valor)
     put(DIA, r.dia.toLong())
+    r.inicio?.let { put(INICIO, it.toString()) }
     put(ARQUIVADA, r.arquivada)
     r.conta?.let { put(CONTA, it) }
     r.contraConta?.let { put(CONTRA_CONTA, it) }
@@ -139,6 +146,7 @@ private const val VALOR = "valorCentavos"
 private const val NATUREZA = "natureza"
 private const val REGRA = "regra"
 private const val DIA = "dia"
+private const val INICIO = "inicio"
 private const val ARQUIVADA = "arquivada"
 private const val CONTA = "conta"
 private const val CONTRA_CONTA = "contraConta"

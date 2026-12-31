@@ -38,7 +38,7 @@ import { mudancaDeNome, nomeDado, nomeLongo, nomesPorLugar } from './nomesDosLug
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
 import { confirmado, podeConfirmar, podeMudar, podeRealizar } from './previsto.ts';
 import { realizado } from './realizar.ts';
-import { aGerar, aoSalvar, dataEm, ocorrencia, validarRecorrencia } from './recorrencias.ts';
+import { aGerar, aoSalvar, datasEm, ocorrencias, validarRecorrencia } from './recorrencias.ts';
 import { type Bloco, confirmadoDe, type ItemDoRelatorio, relatorioDoMes, type Soma } from './relatorio.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
 import { lugarDe, nomeDoLugar, sugerida, sugestaoDe } from './sugestaoDeCategoria.ts';
@@ -129,6 +129,7 @@ const lancamentoDe = (l: Json) =>
 
 const recorrenciaDe = (r: Json) =>
   lido<Recorrencia>(r, ['id', 'descricao', 'valorCentavos', 'natureza', 'regra', 'dia'], {
+    inicio: null,
     conta: null,
     contraConta: null,
     categoria: null,
@@ -337,16 +338,17 @@ function resultado(caso: Json, esperado: Json): Json {
     validarConta: validarNaCasa((com) => ({ parte: 'contas', valor: contaDe({ ...(caso.conta as Json), ...com }) })),
     validarCartao: validarNaCasa((com) => ({ parte: 'cartoes', valor: cartaoDe({ ...(caso.cartao as Json), ...com }) })),
     validarCategoria: validarNaCasa((com) => ({ parte: 'categorias', valor: categoriaDe({ ...(caso.categoria as Json), ...com }) })),
-    diasDaRecorrencia: (perguntas: { com: Json; dias: Record<Mes, Dia> }[]) =>
+    diasDaRecorrencia: (perguntas: { com: Json; dias: Record<Mes, Dia[]> }[]) =>
       perguntas.map(({ com, dias }) => ({
         com,
-        dias: Object.fromEntries(Object.keys(dias).map((mes) => [mes, dataEm(daRecorrencia(com), mes)])),
+        dias: Object.fromEntries(Object.keys(dias).map((mes) => [mes, datasEm(daRecorrencia(com), mes)])),
       })),
-    previstoDaRecorrencia: (perguntas: { com: Json; mes: Mes }[]) =>
-      perguntas.map(({ com, mes }) => {
-        const previsto = ocorrencia(daRecorrencia(com), mes);
-        return { com, mes, id: previsto.id, campos: documentoDoLancamento(previsto) };
-      }),
+    previstosDaRecorrencia: (perguntas: { com: Json; mes: Mes }[]) =>
+      perguntas.map(({ com, mes }) => ({
+        com,
+        mes,
+        previstos: Object.fromEntries(ocorrencias(daRecorrencia(com), mes).map((l) => [l.id, documentoDoLancamento(l)])),
+      })),
     gerar: (perguntas: { com: Json }[]) =>
       perguntas.map(({ com }) => {
         const geracao = aGerar(daRecorrencia(com), casa.contas, comHoje().hoje);

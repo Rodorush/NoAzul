@@ -41,6 +41,7 @@ test('arquivar fala do cadastro ou da recorrência, conforme o que se arquiva', 
 test('o dia da recorrência vai até o da regra escolhida', () => {
   expect(textoDoErroDaRecorrencia('diaInvalido', { natureza: 'despesa', regra: 'fixo' })).toBe('O dia vai de 1 a 31.');
   expect(textoDoErroDaRecorrencia('diaInvalido', { natureza: 'despesa', regra: 'util' })).toBe('O dia vai de 1 a 23.');
+  expect(textoDoErroDaRecorrencia('diaInvalido', { natureza: 'despesa', regra: 'semanas' })).toBe('De 1 a 4 semanas.');
 });
 
 test('na transferência, a conta inválida fala das duas pontas', () => {

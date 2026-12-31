@@ -14,6 +14,8 @@ const DIA_E_HORA = new Intl.DateTimeFormat('pt-BR', {
   minute: '2-digit',
 });
 
+const DIA_DA_SEMANA = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' });
+
 /** O valor em reais, com o sinal: "-R$ 1.234,56". Vai em texto para o formatador, sem virar fração. */
 export function reais(centavos: number): string {
   const digitos = String(Math.abs(centavos)).padStart(3, '0');
@@ -39,6 +41,11 @@ export function corDoValor(centavos: number): string | undefined {
 /** "05/12". */
 export function diaEMes(dia: Dia): string {
   return `${dia.slice(8)}/${dia.slice(5, 7)}`;
+}
+
+/** O dia da semana, sem o "-feira": "terça" ou "sábado". */
+export function diaDaSemana(dia: Dia): string {
+  return DIA_DA_SEMANA.format(Date.parse(dia)).split('-')[0];
 }
 
 /** "05/12/2026". */

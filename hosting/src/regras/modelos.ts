@@ -125,8 +125,9 @@ export type Categoria = { id: string; nome: string; mae: string | null; arquivad
  *
  * @property valorCentavos com o sinal do lado do caixa, como no lançamento.
  * @property natureza só receita, despesa e transferência se repetem.
- * @property regra `fixo` é um dia do mês, e `util`, o N-ésimo dia útil dele.
- * @property dia o dia do mês ou o N, conforme a [regra].
+ * @property regra `fixo` é um dia do mês, `util`, o N-ésimo dia útil dele, e `semanas`, um dia a cada tantas semanas.
+ * @property dia o dia do mês, o N ou o número de semanas, conforme a [regra].
+ * @property inicio o primeiro dia da de `semanas`, de onde se contam os outros. Só ela o tem.
  * @property conta id da conta do fluxo de caixa, ou `null` para o caixa como um todo.
  * @property contraConta id da outra conta própria, só na transferência, como no lançamento.
  * @property geradoAte o último mês cujo previsto já nasceu, ou `null` antes da primeira geração. O previsto apagado
@@ -138,8 +139,9 @@ export type Recorrencia = {
   descricao: string;
   valorCentavos: number;
   natureza: Lancamento['natureza'];
-  regra: 'fixo' | 'util';
+  regra: 'fixo' | 'util' | 'semanas';
   dia: number;
+  inicio: Dia | null;
   conta: string | null;
   contraConta: string | null;
   categoria: string | null;

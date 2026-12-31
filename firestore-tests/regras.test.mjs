@@ -1361,6 +1361,24 @@ describe('recorrências', () => {
     await assertFails(gravar('ana', `${R}/n10`, recorrencia({ regra: 'semanal' })));
   });
 
+  test('a de semanas vai de 1 a 4 e tem o começo, que só ela tem', async () => {
+    const faxina = (extra) => recorrencia({ descricao: 'Faxina', regra: 'semanas', dia: 2, inicio: '2027-01-05', ...extra });
+    await assertSucceeds(gravar('ana', `${R}/s1`, faxina()));
+    await assertSucceeds(gravar('ana', `${R}/s2`, faxina({ dia: 1, conta: 'corrente', categoria: 'uber', geradoAte: '2027-01' })));
+    await assertSucceeds(gravar('ana', `${R}/s3`, faxina({ dia: 4, natureza: 'transferencia', conta: 'corrente', contraConta: 'reserva' })));
+    await assertFails(gravar('ana', `${R}/n1`, faxina({ dia: 0 })));
+    await assertFails(gravar('ana', `${R}/n2`, faxina({ dia: 5 })));
+    for (const inicio of ['2027-01', '05/01/2027', '2027-13-01', 20270105, null]) {
+      await assertFails(gravar('ana', `${R}/n3`, faxina({ inicio })));
+    }
+    await assertFails(gravar('ana', `${R}/n4`, recorrencia({ regra: 'semanas', dia: 2 })));
+    await assertFails(gravar('ana', `${R}/n5`, recorrencia({ inicio: '2027-01-05' })));
+    await assertFails(gravar('ana', `${R}/n6`, recorrencia({ regra: 'util', dia: 5, inicio: '2027-01-05' })));
+    // De mês para semanas e de volta, o documento inteiro é trocado.
+    await assertSucceeds(gravar('ana', `${R}/aluguel`, faxina()));
+    await assertSucceeds(gravar('ana', `${R}/aluguel`, recorrencia()));
+  });
+
   test('a descrição tem de 1 a 200 caracteres, sem ser só espaço', async () => {
     await assertSucceeds(gravar('ana', `${R}/n1`, recorrencia({ descricao: 'ç'.repeat(200) })));
     await assertFails(gravar('ana', `${R}/n2`, recorrencia({ descricao: 'd'.repeat(201) })));
@@ -1433,6 +1451,29 @@ describe('recorrências', () => {
       }),
     );
     assert.equal((await getDoc(doc(ana, previsto))).exists(), false);
+  });
+
+  test('a de toda semana grava os 9 previstos de dois meses numa transação só, dentro do limite de consultas da regra', async () => {
+    const ana = db('ana');
+    const faxina = { descricao: 'Faxina', valorCentavos: -14000, conta: 'corrente', categoria: 'uber' };
+    const guardar = { descricao: 'Guardar', natureza: 'transferencia', valorCentavos: -14000, conta: 'corrente', contraConta: 'reserva' };
+    // As terças de 01/12/2026 a 26/01/2027.
+    const dias = Array.from({ length: 9 }, (_, i) => new Date(Date.UTC(2026, 11, 1 + 7 * i)).toISOString().slice(0, 10));
+    for (const [id, campos] of Object.entries({ faxina, guardar })) {
+      const semanal = (extra) => recorrencia({ ...campos, regra: 'semanas', dia: 1, inicio: dias[0], ...extra });
+      const gravarTudo = (r, previstos) =>
+        runTransaction(ana, async (t) => {
+          await t.get(doc(ana, `${R}/${id}`));
+          for (const dia of dias) await t.get(doc(ana, `${CASA}/transactions/${id}-${dia}`));
+          t.set(doc(ana, `${R}/${id}`), r);
+          for (const dia of dias) previstos(t, doc(ana, `${CASA}/transactions/${id}-${dia}`), dia);
+        });
+      await assertSucceeds(gravar('ana', `${R}/${id}`, semanal()));
+      const nasce = (extra) => (t, ref, data) => t.set(ref, lancamento({ ...campos, ...extra, data, recorrencia: id }));
+      await assertSucceeds(gravarTudo(semanal({ geradoAte: '2027-01' }), nasce({})));
+      await assertSucceeds(gravarTudo(semanal({ geradoAte: '2027-01', valorCentavos: -16000 }), nasce({ valorCentavos: -16000 })));
+      await assertSucceeds(gravarTudo(semanal({ dia: 2, geradoAte: '2026-11' }), (t, ref) => t.delete(ref)));
+    }
   });
 
   test('ninguém apaga a recorrência', async () => {

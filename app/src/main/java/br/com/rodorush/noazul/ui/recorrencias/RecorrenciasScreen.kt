@@ -62,6 +62,7 @@ import br.com.rodorush.noazul.recorrencia.ErroRecorrencia
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.Recorrencias
 import br.com.rodorush.noazul.recorrencia.RegraDoDia
+import br.com.rodorush.noazul.ui.comum.CampoData
 import br.com.rodorush.noazul.ui.comum.CampoDescricao
 import br.com.rodorush.noazul.ui.comum.Mensagem
 import br.com.rodorush.noazul.ui.comum.Opcoes
@@ -75,6 +76,10 @@ import br.com.rodorush.noazul.ui.comum.opcoesDeConta
 import br.com.rodorush.noazul.ui.comum.opcoesDeTransferencia
 import br.com.rodorush.noazul.ui.comum.textoNatureza
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import org.koin.compose.viewmodel.koinViewModel
 
 /** A tela de recorrências ligada ao [RecorrenciasViewModel]. */
@@ -252,11 +257,42 @@ private fun ListaRecorrencias(
     }
 }
 
-/** "todo dia 10" ou "5º dia útil". */
+/** "todo dia 10", "5º dia útil", "toda terça" ou "terça, a cada 2 semanas". */
 @Composable
 private fun textoDaRegra(r: Recorrencia): String = when (r.regra) {
     RegraDoDia.DIA_FIXO -> stringResource(R.string.recorrencias_todo_dia, r.dia)
     RegraDoDia.DIA_UTIL -> stringResource(R.string.recorrencias_enesimo_dia_util, r.dia)
+    RegraDoDia.SEMANAS -> r.inicio?.let { inicio ->
+        val fimDeSemana = inicio.dayOfWeek == DayOfWeek.SATURDAY || inicio.dayOfWeek == DayOfWeek.SUNDAY
+        when {
+            r.dia > 1 -> stringResource(R.string.recorrencias_a_cada, diaDaSemana(inicio), r.dia)
+            fimDeSemana -> stringResource(R.string.recorrencias_todo, diaDaSemana(inicio))
+            else -> stringResource(R.string.recorrencias_toda, diaDaSemana(inicio))
+        }
+    }.orEmpty()
+}
+
+private val FORMATO_DA_SEMANA: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE", Locale.forLanguageTag("pt-BR"))
+
+/** O dia da semana, sem o "-feira": "terça" ou "sábado". */
+private fun diaDaSemana(dia: LocalDate): String = dia.format(FORMATO_DA_SEMANA).substringBefore('-')
+
+/** O nome da [regra] na escolha do formulário. */
+@Composable
+private fun nomeDaRegra(regra: RegraDoDia): String = stringResource(
+    when (regra) {
+        RegraDoDia.DIA_FIXO -> R.string.recorrencias_dia_fixo
+        RegraDoDia.DIA_UTIL -> R.string.recorrencias_dia_util
+        RegraDoDia.SEMANAS -> R.string.recorrencias_semanas
+    },
+)
+
+/** O rótulo e a dica do campo do dia, ou do número de semanas, na [regra]. */
+@Composable
+private fun rotuloEDicaDoDia(regra: RegraDoDia): Pair<String, String> = when (regra) {
+    RegraDoDia.DIA_FIXO -> stringResource(R.string.recorrencias_dia) to stringResource(R.string.recorrencias_dica_dia_fixo)
+    RegraDoDia.DIA_UTIL -> stringResource(R.string.recorrencias_qual_dia_util) to stringResource(R.string.recorrencias_dica_dia_util)
+    RegraDoDia.SEMANAS -> stringResource(R.string.recorrencias_quantas_semanas) to stringResource(R.string.recorrencias_dica_semanas)
 }
 
 /**
@@ -278,6 +314,8 @@ private fun DialogoRecorrencia(
     var descricao by rememberSaveable { mutableStateOf(original?.descricao.orEmpty()) }
     var regra by rememberSaveable { mutableStateOf(original?.regra ?: RegraDoDia.DIA_FIXO) }
     var dia by rememberSaveable { mutableStateOf(original?.dia?.toString().orEmpty()) }
+    // A que passa a ser de semanas começa hoje, até o casal escolher outro dia.
+    var inicio by rememberSaveable { mutableStateOf(original?.inicio ?: LocalDate.now()) }
     var conta by rememberSaveable { mutableStateOf(original?.conta.orEmpty()) }
     var categoria by rememberSaveable { mutableStateOf(original?.categoria.orEmpty()) }
     val pontasOriginais = original?.takeIf { it.natureza == Natureza.TRANSFERENCIA }
@@ -331,30 +369,25 @@ private fun DialogoRecorrencia(
                     rotulo = stringResource(R.string.recorrencias_regra),
                     opcoes = RegraDoDia.entries,
                     escolhida = regra,
-                    texto = {
-                        stringResource(if (it == RegraDoDia.DIA_FIXO) R.string.recorrencias_dia_fixo else R.string.recorrencias_dia_util)
-                    },
+                    texto = { nomeDaRegra(it) },
                 ) { regra = it }
+                val (rotuloDoDia, dicaDoDia) = rotuloEDicaDoDia(regra)
                 OutlinedTextField(
                     value = dia,
                     onValueChange = { novo -> if (novo.length <= 2 && novo.all(Char::isDigit)) dia = novo },
-                    label = {
-                        Text(stringResource(if (regra == RegraDoDia.DIA_FIXO) R.string.recorrencias_dia else R.string.recorrencias_qual_dia_util))
-                    },
+                    label = { Text(rotuloDoDia) },
                     singleLine = true,
                     isError = diaInvalido,
-                    supportingText = {
-                        Text(
-                            when {
-                                diaInvalido -> stringResource(R.string.recorrencias_erro_dia, regra.diaMax)
-                                regra == RegraDoDia.DIA_FIXO -> stringResource(R.string.recorrencias_dica_dia_fixo)
-                                else -> stringResource(R.string.recorrencias_dica_dia_util)
-                            },
-                        )
-                    },
+                    supportingText = { Text(if (diaInvalido) erroDoDia(regra) else dicaDoDia) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (regra == RegraDoDia.SEMANAS) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        CampoData(inicio, rotulo = stringResource(R.string.recorrencias_a_partir_de)) { inicio = it }
+                        Rotulo(stringResource(R.string.recorrencias_dia_da_semana, diaDaSemana(inicio)))
+                    }
+                }
                 if (transferencia) {
                     Seletor(
                         stringResource(R.string.lancamentos_de),
@@ -380,7 +413,7 @@ private fun DialogoRecorrencia(
                     ) { categoria = it }
                 }
                 erro?.let {
-                    Text(mensagem(it, natureza, regra.diaMax), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Text(mensagem(it, natureza, regra), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
@@ -398,6 +431,7 @@ private fun DialogoRecorrencia(
                             natureza = natureza,
                             regra = regra,
                             dia = numeroDoDia ?: 0,
+                            inicio = inicio.takeIf { regra == RegraDoDia.SEMANAS },
                             conta = if (gravacao != null) gravacao.conta else conta.ifEmpty { null },
                             contraConta = gravacao?.contraConta,
                             categoria = if (transferencia) null else categoria.ifEmpty { null },
@@ -424,15 +458,21 @@ private fun DialogoRecorrencia(
     )
 }
 
-/** O texto do [erro]. O do dia diz o intervalo da regra escolhida, que vai até [diaMax], e o da conta, se é de uma transferência. */
+/** O intervalo do dia, ou do número de semanas, na [regra]. */
 @Composable
-private fun mensagem(erro: ErroRecorrencia, natureza: Natureza, diaMax: Int): String = when (erro) {
+private fun erroDoDia(regra: RegraDoDia): String =
+    stringResource(if (regra == RegraDoDia.SEMANAS) R.string.recorrencias_erro_semanas else R.string.recorrencias_erro_dia, regra.diaMax)
+
+/** O texto do [erro]. O do dia diz o intervalo da [regra] escolhida, e o da conta, se é de uma transferência. */
+@Composable
+private fun mensagem(erro: ErroRecorrencia, natureza: Natureza, regra: RegraDoDia): String = when (erro) {
     ErroRecorrencia.DESCRICAO_VAZIA -> stringResource(R.string.lancamentos_erro_descricao_vazia)
     ErroRecorrencia.DESCRICAO_LONGA ->
         stringResource(R.string.lancamentos_erro_descricao_longa, ValidacaoLancamento.DESCRICAO_MAX)
     ErroRecorrencia.VALOR_INVALIDO -> stringResource(R.string.lancamentos_erro_valor)
     ErroRecorrencia.NATUREZA_INVALIDA -> stringResource(R.string.recorrencias_erro_natureza)
-    ErroRecorrencia.DIA_INVALIDO -> stringResource(R.string.recorrencias_erro_dia, diaMax)
+    ErroRecorrencia.DIA_INVALIDO -> erroDoDia(regra)
+    ErroRecorrencia.INICIO_INVALIDO -> stringResource(R.string.recorrencias_erro_inicio)
     ErroRecorrencia.CONTA_INVALIDA -> stringResource(
         if (natureza == Natureza.TRANSFERENCIA) R.string.recorrencias_erro_contas else R.string.lancamentos_erro_conta,
     )
@@ -451,6 +491,7 @@ private fun RecorrenciasScreenPreview() {
     val recorrencias = listOf(
         Recorrencia("r1", "Aluguel", -150_000, Natureza.DESPESA, RegraDoDia.DIA_FIXO, 10, conta = "c1", categoria = "a"),
         Recorrencia("r2", "Salário", 500_000, Natureza.RECEITA, RegraDoDia.DIA_UTIL, 5, conta = "c1"),
+        Recorrencia("r3", "Faxina", -14_000, Natureza.DESPESA, RegraDoDia.SEMANAS, 2, inicio = LocalDate.of(2027, 1, 5)),
     )
     NoAzulTheme {
         RecorrenciasScreen(

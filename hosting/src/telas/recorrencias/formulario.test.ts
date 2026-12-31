@@ -23,6 +23,7 @@ const aluguel: Recorrencia = {
   natureza: 'despesa',
   regra: 'fixo',
   dia: 10,
+  inicio: null,
   conta: 'c1',
   contraConta: null,
   categoria: 'casa',
@@ -41,10 +42,11 @@ const salario: Recorrencia = {
   categoria: null,
 };
 const guardar: Recorrencia = { ...aluguel, descricao: 'Guardar', natureza: 'transferencia', contraConta: 'fora', categoria: null };
+const faxina: Recorrencia = { ...aluguel, descricao: 'Faxina', regra: 'semanas', dia: 2, inicio: '2027-01-05' };
 const com = (campos: Partial<Campos>): Campos => ({ ...camposDe(aluguel), ...campos });
 
 test('salvar sem mudar nada devolve a recorrência como estava', () => {
-  for (const r of [aluguel, salario, { ...aluguel, valorConfirmado: true }, guardar, { ...guardar, valorCentavos: 2000 }]) {
+  for (const r of [aluguel, salario, { ...aluguel, valorConfirmado: true }, guardar, { ...guardar, valorCentavos: 2000 }, faxina]) {
     expect(podeSalvar(camposDe(r))).toBe(true);
     expect(recorrenciaDe(camposDe(r), 'r1', CONTAS)).toEqual(r);
   }
@@ -75,6 +77,13 @@ test('o dia digitado vai até o da regra', () => {
   const dias = (regra: Campos['regra'], textos: string[]) => textos.map((dia) => diaDigitado(com({ regra, dia })));
   expect(dias('fixo', ['1', ' 03 ', '31', '32', '0', '', '1,5', '003', 'x'])).toEqual([1, 3, 31, null, null, null, null, null, null]);
   expect(dias('util', ['1', '23', '24'])).toEqual([1, 23, null]);
+  expect(dias('semanas', ['1', '4', '5'])).toEqual([1, 4, null]);
+});
+
+test('só a de semanas grava o começo, mesmo com ele escolhido', () => {
+  const campos = com({ dia: '2', inicio: '2027-01-05' });
+  expect(recorrenciaDe(campos, 'r1', CONTAS)).toMatchObject({ regra: 'fixo', inicio: null });
+  expect(recorrenciaDe({ ...campos, regra: 'semanas' }, 'r1', CONTAS)).toMatchObject({ regra: 'semanas', dia: 2, inicio: '2027-01-05' });
 });
 
 test.each<[Partial<Campos>, boolean]>([
@@ -87,6 +96,10 @@ test.each<[Partial<Campos>, boolean]>([
   [{ dia: '' }, false],
   [{ dia: '31' }, true],
   [{ dia: '31', regra: 'util' }, false],
+  [{ dia: '2', regra: 'semanas', inicio: '2027-01-05' }, true],
+  [{ dia: '5', regra: 'semanas', inicio: '2027-01-05' }, false],
+  [{ dia: '2', regra: 'semanas', inicio: '' }, false],
+  [{ dia: '2', regra: 'semanas', inicio: '0202-01-05' }, false],
   [{ natureza: 'transferencia', de: 'c1', para: 'fora' }, true],
   [{ natureza: 'transferencia', de: 'c1', para: '' }, false],
   [{ natureza: 'transferencia', de: '', para: 'fora' }, false],

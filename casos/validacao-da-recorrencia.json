@@ -91,6 +91,27 @@
       }
     },
     {
+      "nome": "a de semanas vai de 1 a 4 e tem o começo, que só ela tem",
+      "recorrencia": { "id": "nova", "descricao": "Faxina", "valorCentavos": -14000, "natureza": "despesa", "regra": "semanas", "dia": 2, "inicio": "2027-01-05" },
+      "esperado": {
+        "validarRecorrencia": [
+          { "com": {} },
+          { "com": { "dia": 1 } },
+          { "com": { "dia": 4 } },
+          { "com": { "inicio": "2020-02-29" } },
+          { "com": { "dia": 0 }, "erro": "diaInvalido" },
+          { "com": { "dia": 5 }, "erro": "diaInvalido" },
+          { "com": { "inicio": null }, "erro": "inicioInvalido" },
+          { "com": { "dia": 5, "inicio": null }, "erro": "diaInvalido" },
+          { "com": { "inicio": null, "conta": "nao-existe" }, "erro": "inicioInvalido" },
+          { "com": { "regra": "fixo" }, "erro": "inicioInvalido" },
+          { "com": { "regra": "util" }, "erro": "inicioInvalido" },
+          { "com": { "regra": "fixo", "inicio": null } },
+          { "com": { "natureza": "transferencia", "conta": "corrente", "contraConta": "reserva" } }
+        ]
+      }
+    },
+    {
       "nome": "a descrição tem de 1 a 200 caracteres",
       "recorrencia": { "id": "nova", "descricao": "Aluguel", "valorCentavos": -150000, "natureza": "despesa", "regra": "fixo", "dia": 10 },
       "esperado": {

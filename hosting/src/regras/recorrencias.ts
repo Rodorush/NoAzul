@@ -1,4 +1,4 @@
-import { type Dia, diaNoMes, horizonte, maisMeses, type Mes, mesDe, mesesDe } from './dias.ts';
+import { type Dia, diaNoMes, diasEntre, ehDia, fimDoMes, horizonte, maisDias, maisMeses, type Mes, mesDe, mesesDe } from './dias.ts';
 import { enesimoUtil } from './diasUteis.ts';
 import type { Casa, Conta, Lancamento, Recorrencia } from './modelos.ts';
 import { categoriaExiste, type ErroDaDescricao, erroDaDescricao, iguais, sinalCerto } from './validacao.ts';
@@ -8,22 +8,36 @@ import { categoriaExiste, type ErroDaDescricao, erroDaDescricao, iguais, sinalCe
  * diante: o que já passou está no saldo do banco.
  */
 
-/** O maior dia de cada regra. No mês mais curto, vale o último dia, ou o último dia útil, dele. */
-export const DIA_MAX: Record<Recorrencia['regra'], number> = { fixo: 31, util: 23 };
+/**
+ * O maior dia de cada regra, ou o maior intervalo da de semanas. No mês mais curto, vale o último dia, ou o último dia
+ * útil, dele.
+ */
+export const DIA_MAX: Record<Recorrencia['regra'], number> = { fixo: 31, util: 23, semanas: 4 };
 
-/** O dia da recorrência [r] no [mes]. */
-export function dataEm(r: Recorrencia, mes: Mes): Dia {
-  return r.regra === 'fixo' ? diaNoMes(mes, r.dia) : enesimoUtil(mes, r.dia);
+/** Os dias da recorrência [r] no [mes]. A de semanas tem nenhum, um ou mais, contados do começo dela, e as outras, um. */
+export function datasEm(r: Recorrencia, mes: Mes): Dia[] {
+  if (r.regra === 'fixo') return [diaNoMes(mes, r.dia)];
+  if (r.regra === 'util') return [enesimoUtil(mes, r.dia)];
+  if (r.inicio === null) return [];
+  const intervalo = 7 * r.dia;
+  const antes = Math.max(0, Math.ceil(diasEntre(r.inicio, `${mes}-01`) / intervalo));
+  const dias: Dia[] = [];
+  for (let dia = maisDias(r.inicio, antes * intervalo); dia <= fimDoMes(mes); dia = maisDias(dia, intervalo)) dias.push(dia);
+  return dias;
 }
 
 /**
- * O previsto que a recorrência [r] gera no [mes], sem olhar a data de hoje. O id é fixo, o da recorrência com o
- * mês, para o mesmo mês nunca nascer duas vezes.
+ * Os previstos que a recorrência [r] gera no [mes], sem olhar a data de hoje. O id é fixo, para o mesmo previsto nunca
+ * nascer duas vezes: o da recorrência com o mês ou, na de semanas, com o dia.
  */
-export function ocorrencia(r: Recorrencia, mes: Mes): Lancamento {
+export function ocorrencias(r: Recorrencia, mes: Mes): Lancamento[] {
+  return datasEm(r, mes).map((data) => ocorrencia(r, r.regra === 'semanas' ? data : mes, data));
+}
+
+function ocorrencia(r: Recorrencia, quando: Mes | Dia, data: Dia): Lancamento {
   return {
-    id: `${r.id}-${mes}`,
-    data: dataEm(r, mes),
+    id: `${r.id}-${quando}`,
+    data,
     descricao: r.descricao,
     valorCentavos: r.valorCentavos,
     status: 'previsto',
@@ -57,7 +71,7 @@ export function aGerar(r: Recorrencia, contas: readonly Conta[], hoje: Dia): Ger
   const ate = horizonte(hoje);
   const meses = mesesDe(r.geradoAte === null ? mesDe(hoje) : maisMeses(r.geradoAte, 1), ate);
   if (meses.length === 0) return null;
-  return { lancamentos: meses.map((mes) => ocorrencia(r, mes)).filter((l) => l.data >= hoje), geradoAte: ate };
+  return { lancamentos: meses.flatMap((mes) => ocorrencias(r, mes)).filter((l) => l.data >= hoje), geradoAte: ate };
 }
 
 /** Os meses já gerados da recorrência [r] cujo previsto pode seguir uma mudança: do mês de hoje ao último gerado. */
@@ -75,30 +89,40 @@ export type Salvamento = { recorrencia: Recorrencia; trocar: Lancamento[]; apaga
  *   anterior ao de hoje, para o previsto apagado no arquivamento renascer. A geração não troca o que existe, e o
  *   editado e o realizado ficam.
  * - O previsto que ninguém editou, igual ao que a [antiga] gera, de hoje em diante, segue a mudança: com a [nova]
- *   arquivada, ele é apagado; senão, vira o que a [nova] gera no mesmo mês. Se o dia novo já passou no mês, ele fica
+ *   arquivada, ele é apagado; senão, vira o que a [nova] gera no lugar dele. Se o dia novo já passou no mês, ele fica
  *   no dia dele e recebe o resto da mudança.
+ * - Com outro intervalo ou outro começo, ou na troca entre o mês e as semanas, os dias não se correspondem: o previsto
+ *   que ninguém editou é apagado, e o último mês gerado volta como na reativada, para o novo nascer.
  *
  * @param antiga a recorrência como está gravada, ou `null` numa nova.
  * @param previstos o previsto dos [mesesGerados] da [antiga] como está gravado, sozinho ou entre outros lançamentos.
  */
 export function aoSalvar(antiga: Recorrencia | null, nova: Recorrencia, previstos: readonly Lancamento[], hoje: Dia): Salvamento {
   if (antiga === null) return { recorrencia: { ...nova, geradoAte: null }, trocar: [], apagar: [] };
+  const outrosDias = !mesmosDias(antiga, nova);
   const trocar: Lancamento[] = [];
   const apagar: string[] = [];
   for (const mes of mesesGerados(antiga, hoje)) {
-    const gerado = ocorrencia(antiga, mes);
-    const atual = previstos.find((l) => l.id === gerado.id);
-    if (atual === undefined || !iguais(atual, gerado) || atual.data < hoje) continue;
-    if (nova.arquivada) {
-      apagar.push(atual.id);
-      continue;
+    const novos = ocorrencias(nova, mes);
+    for (const [i, gerado] of ocorrencias(antiga, mes).entries()) {
+      const atual = previstos.find((l) => l.id === gerado.id);
+      if (atual === undefined || !iguais(atual, gerado) || atual.data < hoje) continue;
+      if (nova.arquivada || outrosDias) {
+        apagar.push(atual.id);
+        continue;
+      }
+      const novo = novos[i].data < hoje ? { ...novos[i], data: atual.data } : novos[i];
+      if (!iguais(novo, atual)) trocar.push(novo);
     }
-    const doMes = ocorrencia(nova, mes);
-    const novo = doMes.data < hoje ? { ...doMes, data: atual.data } : doMes;
-    if (!iguais(novo, atual)) trocar.push(novo);
   }
-  const reativada = antiga.arquivada && !nova.arquivada;
-  return { recorrencia: { ...nova, geradoAte: reativada ? antesDe(hoje, antiga.geradoAte) : antiga.geradoAte }, trocar, apagar };
+  const renasce = outrosDias || (antiga.arquivada && !nova.arquivada);
+  return { recorrencia: { ...nova, geradoAte: renasce ? antesDe(hoje, antiga.geradoAte) : antiga.geradoAte }, trocar, apagar };
+}
+
+/** Se cada previsto da [antiga] tem um da [nova] no lugar dele. As do mês têm sempre um por mês, em qualquer dia. */
+function mesmosDias(antiga: Recorrencia, nova: Recorrencia): boolean {
+  if (antiga.regra !== 'semanas' && nova.regra !== 'semanas') return true;
+  return antiga.regra === nova.regra && antiga.dia === nova.dia && antiga.inicio === nova.inicio;
 }
 
 /** O [geradoAte], sem passar do mês anterior ao de [hoje]. */
@@ -113,6 +137,7 @@ function antesDe(hoje: Dia, geradoAte: Mes | null): Mes | null {
  * - `valorInvalido`: zero, ou com o sinal contrário ao da natureza.
  * - `naturezaInvalida`: a fatura não se repete, e só a transferência tem a outra conta.
  * - `diaInvalido`: fora de 1 a [DIA_MAX] da regra.
+ * - `inicioInvalido`: a de semanas sem o começo, ou outra com ele.
  * - `contaInvalida`: a conta não é do fluxo de caixa, ou falta na transferência.
  * - `contraContaInvalida`: a outra conta da transferência falta, é a mesma ou não é da casa.
  */
@@ -121,6 +146,7 @@ export type ErroDaRecorrencia =
   | 'valorInvalido'
   | 'naturezaInvalida'
   | 'diaInvalido'
+  | 'inicioInvalido'
   | 'contaInvalida'
   | 'contraContaInvalida'
   | 'categoriaInvalida';
@@ -142,6 +168,7 @@ export function validarRecorrencia(
   if (daDescricao !== null) return daDescricao;
   if (!sinalCerto(r)) return 'valorInvalido';
   if (!diaValido(r.regra, r.dia)) return 'diaInvalido';
+  if (r.regra === 'semanas' ? r.inicio === null || !ehDia(r.inicio) : r.inicio !== null) return 'inicioInvalido';
   if (daTransferencia && r.conta === null) return 'contaInvalida';
   if (r.conta !== original?.conta && !contaNoFluxo(r, base.contas)) return 'contaInvalida';
   if (daTransferencia && (r.contraConta === r.conta || !base.contas.some((c) => c.id === r.contraConta))) {

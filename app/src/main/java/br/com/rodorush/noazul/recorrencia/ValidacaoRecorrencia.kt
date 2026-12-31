@@ -19,6 +19,9 @@ enum class ErroRecorrencia {
     /** O dia fora do intervalo da regra. */
     DIA_INVALIDO,
 
+    /** A de semanas sem o começo, ou outra com ele. */
+    INICIO_INVALIDO,
+
     /** A conta não é do fluxo de caixa, ou falta na transferência. */
     CONTA_INVALIDA,
 
@@ -58,6 +61,7 @@ object ValidacaoRecorrencia {
                 ?: when {
                     !sinalCerto -> ErroRecorrencia.VALOR_INVALIDO
                     recorrencia.dia !in 1..recorrencia.regra.diaMax -> ErroRecorrencia.DIA_INVALIDO
+                    (recorrencia.regra == RegraDoDia.SEMANAS) != (recorrencia.inicio != null) -> ErroRecorrencia.INICIO_INVALIDO
                     daTransferencia && recorrencia.conta == null -> ErroRecorrencia.CONTA_INVALIDA
                     recorrencia.conta != null && recorrencia.conta != original?.conta &&
                         base.contas.none { it.id == recorrencia.conta && it.fluxoDeCaixa } -> ErroRecorrencia.CONTA_INVALIDA

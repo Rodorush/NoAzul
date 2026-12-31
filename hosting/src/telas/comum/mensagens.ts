@@ -36,6 +36,7 @@ const DA_COMPRA: Record<ErroDaCompra, string> = {
 const DA_RECORRENCIA: Record<Exclude<ErroDaRecorrencia, 'diaInvalido' | 'contaInvalida'>, string> = {
   ...COMUNS,
   naturezaInvalida: 'Só receita, despesa e transferência se repetem.',
+  inicioInvalido: 'Escolha a partir de quando ela se repete.',
   contraContaInvalida: DO_LANCAMENTO.contraContaInvalida,
 };
 
@@ -68,9 +69,9 @@ export function textoDoErroDaCompra(erro: ErroDaCompra): string {
   return DA_COMPRA[erro];
 }
 
-/** O texto do [erro], com a natureza e a regra do formulário: a conta da transferência tem o texto dela, e o maior dia é o da regra. */
+/** O texto do [erro], com a natureza e a regra do formulário: a conta da transferência tem o texto dela, e o dia, o limite da regra. */
 export function textoDoErroDaRecorrencia(erro: ErroDaRecorrencia, { natureza, regra }: Pick<Recorrencia, 'natureza' | 'regra'>): string {
-  if (erro === 'diaInvalido') return `O dia vai de 1 a ${DIA_MAX_DA_REGRA[regra]}.`;
+  if (erro === 'diaInvalido') return regra === 'semanas' ? `De 1 a ${DIA_MAX_DA_REGRA.semanas} semanas.` : `O dia vai de 1 a ${DIA_MAX_DA_REGRA[regra]}.`;
   return erro === 'contaInvalida' ? textoDoErro(erro, natureza) : DA_RECORRENCIA[erro];
 }
 

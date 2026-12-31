@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { corDoSaldo, corDoValor, diaEHora, diaEMes, diaMesEAno, mesCurto, mesPorExtenso, reais } from './formatos.ts';
+import { corDoSaldo, corDoValor, diaDaSemana, diaEHora, diaEMes, diaMesEAno, mesCurto, mesPorExtenso, reais } from './formatos.ts';
 
 test('os centavos viram reais sem passar por fração', () => {
   const comum = (centavos: number) => reais(centavos).replaceAll('\u00a0', ' ');
@@ -32,6 +32,7 @@ test('a hora do aviso é a de Brasília, com o dia dela', () => {
 test('os dias e os meses como no app', () => {
   expect(diaEMes('2027-01-05')).toBe('05/01');
   expect(diaMesEAno('2027-01-05')).toBe('05/01/2027');
+  expect(['2027-01-04', '2027-01-05', '2027-01-09', '2027-01-10'].map(diaDaSemana)).toEqual(['segunda', 'terça', 'sábado', 'domingo']);
   expect(mesPorExtenso('2027-01')).toBe('janeiro de 2027');
   expect(mesPorExtenso('2026-12')).toBe('dezembro de 2026');
   expect(['2026-12', '2027-01'].map(mesCurto)).toEqual(['dez', 'jan']);

@@ -202,7 +202,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "validarCartao" -> JSONArray(objetos(esperado as JSONArray).map { validarCadastro(it, cartao(com("cartao", it.getJSONObject("com")))) })
         "validarCategoria" -> JSONArray(objetos(esperado as JSONArray).map { validarCadastro(it, categoria(com("categoria", it.getJSONObject("com")))) })
         "diasDaRecorrencia" -> JSONArray(objetos(esperado as JSONArray).map(::diasDaRecorrencia))
-        "previstoDaRecorrencia" -> JSONArray(objetos(esperado as JSONArray).map(::previstoDaRecorrencia))
+        "previstosDaRecorrencia" -> JSONArray(objetos(esperado as JSONArray).map(::previstosDaRecorrencia))
         "gerar" -> JSONArray(objetos(esperado as JSONArray).map(::gerar))
         "salvarRecorrencia" -> JSONArray(objetos(esperado as JSONArray).map(::salvarRecorrencia))
         "validarRecorrencia" -> JSONArray(objetos(esperado as JSONArray).map(::validarRecorrencia))
@@ -776,6 +776,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             arquivada = json.optBoolean("arquivada"),
             valorConfirmado = json.optBoolean("valorConfirmado"),
             contraConta = json.textoOuNull("contraConta"),
+            inicio = json.textoOuNull("inicio")?.let(LocalDate::parse),
         )
     }
 
@@ -786,13 +787,18 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     private fun diasDaRecorrencia(pergunta: JSONObject): JSONObject {
         val r = recorrenciaDa(pergunta)
         val dias = JSONObject()
-        for (mes in campos(pergunta.getJSONObject("dias"))) dias.put(mes, "${Recorrencias.dataEm(r, YearMonth.parse(mes))}")
+        for (mes in campos(pergunta.getJSONObject("dias"))) {
+            dias.put(mes, JSONArray(Recorrencias.datasEm(r, YearMonth.parse(mes)).map { "$it" }))
+        }
         return copia(pergunta, "com").put("dias", dias)
     }
 
-    private fun previstoDaRecorrencia(pergunta: JSONObject): JSONObject {
-        val previsto = Recorrencias.ocorrencia(recorrenciaDa(pergunta), YearMonth.parse(pergunta.getString("mes")))
-        return copia(pergunta, "com", "mes").put("id", previsto.id).put("campos", JSONObject(camposDoLancamento(previsto)))
+    private fun previstosDaRecorrencia(pergunta: JSONObject): JSONObject {
+        val previstos = JSONObject()
+        for (l in Recorrencias.ocorrencias(recorrenciaDa(pergunta), YearMonth.parse(pergunta.getString("mes")))) {
+            previstos.put(l.id, JSONObject(camposDoLancamento(l)))
+        }
+        return copia(pergunta, "com", "mes").put("previstos", previstos)
     }
 
     private fun gerar(pergunta: JSONObject): JSONObject {
@@ -958,7 +964,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
 
         private val CAMPOS_DA_RECORRENCIA = setOf(
             "id", "descricao", "valorCentavos", "natureza", "regra", "dia", "conta", "categoria", "geradoAte", "arquivada",
-            "valorConfirmado", "contraConta",
+            "valorConfirmado", "contraConta", "inicio",
         )
 
         /** Cada caso com o arquivo dele no nome. O que o caso não traz vem da `casa` do arquivo. */

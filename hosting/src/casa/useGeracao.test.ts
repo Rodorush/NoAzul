@@ -13,6 +13,7 @@ const recorrencia = (id: string, resto: Partial<Recorrencia> = {}): Recorrencia 
   natureza: 'despesa',
   regra: 'fixo',
   dia: 25,
+  inicio: null,
   conta: null,
   categoria: null,
   geradoAte: null,

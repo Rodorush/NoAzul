@@ -207,6 +207,75 @@ test.describe('criar', () => {
   });
 });
 
+test.describe('a cada tantas semanas', () => {
+  const faxina = { descricao: 'Faxina', valorCentavos: -14000, natureza: 'despesa', conta: 'corrente' };
+  const nosDias = (id: string, campos: Campos, dias: string[]) =>
+    Object.fromEntries(dias.map((dia) => [`${id}-${dia}`, previsto(id, campos, dia)]));
+
+  test('nasce em cada dia do intervalo, e a mudança do valor leva todos junto', async ({ page }) => {
+    await abrirRecorrencias(page);
+    await abrir(page);
+    await expect(campo(page, 'A partir de')).toHaveCount(0);
+    await campo(page, 'Semanas').check();
+    // O começo já vem com o dia de hoje, uma quinta-feira.
+    await expect(campo(page, 'A partir de')).toHaveValue('2026-12-10');
+    await expect(painel(page)).toContainText('Sempre no mesmo dia da semana: quinta.');
+    await preencher(page, { Valor: '140', Descrição: 'Faxina', Conta: 'Banco da Ana', 'A cada quantas semanas': '5' });
+    await expect(painel(page)).toContainText('De 1 a 4 semanas.');
+    await expect(botao(page, 'Salvar')).toBeDisabled();
+    await preencher(page, { 'A cada quantas semanas': '2', 'A partir de': '' });
+    await expect(painel(page)).toContainText('Escolha um dia.');
+    await expect(botao(page, 'Salvar')).toBeDisabled();
+    await preencher(page, { 'A partir de': '2026-12-22' });
+    await expect(painel(page)).toContainText('Sempre no mesmo dia da semana: terça.');
+    await clicarEFechar(page, 'Salvar');
+    await expect(item(page, 'Faxina')).toHaveText(`Faxina${reais(-14000)}terça, a cada 2 semanas · Banco da Ana`);
+    const { id } = await aNova();
+    await expect.poll(lancamentos).toEqual({ ...LANCAMENTOS, ...nosDias(id, faxina, ['2026-12-22', '2027-01-05', '2027-01-19']) });
+    const doc = { ...faxina, regra: 'semanas', dia: 2, inicio: '2026-12-22', arquivada: false, geradoAte: '2027-01' };
+    expect((await aNova()).campos).toEqual(doc);
+
+    await abrir(page, 'Faxina');
+    await preencher(page, { Valor: '160' });
+    await clicarEFechar(page, 'Salvar');
+    const nova = { ...faxina, valorCentavos: -16000 };
+    expect(await lancamentos()).toEqual({ ...LANCAMENTOS, ...nosDias(id, nova, ['2026-12-22', '2027-01-05', '2027-01-19']) });
+    expect((await aNova()).campos).toEqual({ ...doc, valorCentavos: -16000 });
+
+    await menu(page, 'Fluxo de caixa').click();
+    await page.getByRole('button', { name: 'Próximo mês' }).click();
+    await expect(linha(page, 'Faxina')).toHaveCount(2);
+  });
+
+  test('trocar o intervalo ou passar para o mês refaz o previsto, menos o que foi editado', async ({ page }) => {
+    const semanal = { ...faxina, regra: 'semanas', dia: 1, inicio: '2026-12-22', arquivada: false, geradoAte: '2027-01' };
+    const editado = { ...previsto('faxina', faxina, '2026-12-22'), valorCentavos: -20000 };
+    await gravar(`${CASA}/recurrences/faxina`, semanal);
+    const doInicio = { ...nosDias('faxina', faxina, ['2026-12-29', '2027-01-05', '2027-01-12', '2027-01-19', '2027-01-26']), 'faxina-2026-12-22': editado };
+    for (const [id, campos] of Object.entries(doInicio)) await gravar(`${CASA}/transactions/${id}`, campos);
+    await abrirRecorrencias(page);
+    await expect(item(page, 'Faxina')).toContainText('toda terça');
+    await abrir(page, 'Faxina');
+    await preencher(page, { 'A cada quantas semanas': '3', 'A partir de': '2026-12-26' });
+    await clicarEFechar(page, 'Salvar');
+    await expect(item(page, 'Faxina')).toContainText('sábado, a cada 3 semanas');
+    const guardado = { ...LANCAMENTOS, 'faxina-2026-12-22': editado };
+    await expect.poll(lancamentos).toEqual({ ...guardado, ...nosDias('faxina', faxina, ['2026-12-26', '2027-01-16']) });
+
+    await abrir(page, 'Faxina');
+    await campo(page, 'Dia fixo').check();
+    await preencher(page, { 'Dia do mês': '20' });
+    await clicarEFechar(page, 'Salvar');
+    await expect.poll(lancamentos).toEqual({
+      ...guardado,
+      'faxina-2026-12': previsto('faxina', faxina, '2026-12-20'),
+      'faxina-2027-01': previsto('faxina', faxina, '2027-01-20'),
+    });
+    const { inicio: _, ...semInicio } = semanal;
+    expect((await recorrencias()).faxina).toEqual({ ...semInicio, regra: 'fixo', dia: 20 });
+  });
+});
+
 test.describe('editar', () => {
   test('o previsto que ninguém editou segue a mudança, e o resto fica como está', async ({ page }) => {
     // Cada previsto que não segue: o de valor corrigido, o já pago e o apagado à mão.
@@ -751,6 +820,10 @@ for (const largura of [1280, 360]) {
       await clicarEFechar(page, 'Cancelar');
       await abrir(page);
       await foto('nova');
+      await campo(page, 'Semanas').check();
+      await campo(page, 'Transferência').check();
+      expect(await cabeNoPainel(page)).toBe(true);
+      await foto('nova-de-semanas');
     });
   }
 }

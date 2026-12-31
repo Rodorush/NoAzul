@@ -202,7 +202,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
 
     /** O que as recorrências já trouxeram no mês passado e neste, pago no dia. */
     private fun doMesAnteriorAteHoje() = listOf(mes.minusMonths(1), mes)
-        .flatMap { m -> recorrencias.map { Recorrencias.ocorrencia(it, m) } }
+        .flatMap { m -> recorrencias.flatMap { Recorrencias.ocorrencias(it, m) } }
         .filter { it.data.isBefore(hoje) }
         .map { it.copy(status = StatusLancamento.REALIZADO, valorConfirmado = false) }
 

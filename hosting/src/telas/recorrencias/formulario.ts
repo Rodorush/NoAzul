@@ -2,6 +2,7 @@ import { centavosDe, paraEditar } from '../../regras/dinheiro.ts';
 import type { Conta, Recorrencia } from '../../regras/modelos.ts';
 import { diaValido } from '../../regras/recorrencias.ts';
 import { deEPara, transferencia } from '../../regras/transferencia.ts';
+import { dataValida } from '../comum/datas.ts';
 
 /* O formulário da recorrência, sem a tela: o que cada campo guarda e o que sai dele. */
 
@@ -12,6 +13,7 @@ export type Campos = {
   descricao: string;
   regra: Recorrencia['regra'];
   dia: string;
+  inicio: string;
   conta: string;
   categoria: string;
   de: string;
@@ -25,6 +27,7 @@ export const CAMPOS_NOVOS: Campos = {
   descricao: '',
   regra: 'fixo',
   dia: '',
+  inicio: '',
   conta: '',
   categoria: '',
   de: '',
@@ -41,6 +44,7 @@ export function camposDe(r: Recorrencia): Campos {
     descricao: r.descricao,
     regra: r.regra,
     dia: String(r.dia),
+    inicio: r.inicio ?? '',
     conta: r.conta ?? '',
     categoria: r.categoria ?? '',
     de: pontas.de ?? '',
@@ -54,7 +58,7 @@ export function comNatureza(campos: Campos, natureza: Campos['natureza']): Campo
   return { ...campos, natureza, de: natureza === 'transferencia' && campos.de === '' ? campos.conta : campos.de };
 }
 
-/** O dia digitado, ou `null` se não vale na regra escolhida. */
+/** O dia digitado, ou o número de semanas, ou `null` se não vale na regra escolhida. */
 export function diaDigitado({ dia, regra }: Campos): number | null {
   const limpo = dia.trim();
   return /^\d{1,2}$/.test(limpo) && diaValido(regra, Number(limpo)) ? Number(limpo) : null;
@@ -63,6 +67,7 @@ export function diaDigitado({ dia, regra }: Campos): number | null {
 /** Se os [campos] têm o que o Salvar precisa. O resto a validação confere ao salvar. */
 export function podeSalvar(campos: Campos): boolean {
   if ((centavosDe(campos.valor) ?? 0) === 0 || campos.descricao.trim() === '' || diaDigitado(campos) === null) return false;
+  if (campos.regra === 'semanas' && !dataValida(campos.inicio)) return false;
   return campos.natureza !== 'transferencia' || (campos.de !== '' && campos.para !== '' && campos.de !== campos.para);
 }
 
@@ -89,6 +94,7 @@ export function recorrenciaDe(campos: Campos, id: string, contas: readonly Conta
     natureza: campos.natureza,
     regra: campos.regra,
     dia: diaDigitado(campos) ?? 0,
+    inicio: campos.regra === 'semanas' ? campos.inicio : null,
     geradoAte: null,
     arquivada: false,
     valorConfirmado: campos.valorConfirmado,
