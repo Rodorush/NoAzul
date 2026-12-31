@@ -362,6 +362,16 @@ test.describe('editar', () => {
     });
   });
 
+  test('passar para transferência põe em De a conta que já tinha, mesmo arquivada', async ({ page }) => {
+    await gravar(`${CASA}/accounts/carteira`, { nome: 'Carteira', tipo: 'caixa', titular: 'ana', fluxoDeCaixa: true, arquivada: true });
+    await gravar(`${CASA}/recurrences/salario`, { ...RECORRENCIAS.salario, conta: 'carteira' });
+    await abrirRecorrencias(page);
+    await abrir(page, 'Salário');
+    await campo(page, 'Transferência').check();
+    await expect(campo(page, 'De').getByRole('option', { selected: true })).toHaveText('Carteira');
+    await expect(campo(page, 'Para').getByRole('option', { name: 'Carteira' })).toHaveCount(0);
+  });
+
   test('o que muda em outro aparelho com o formulário aberto: fica o digitado, com o previsto e o arquivamento de lá', async ({ page }) => {
     await abrirRecorrencias(page);
     await abrir(page, 'Aluguel');

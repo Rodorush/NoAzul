@@ -45,14 +45,15 @@ export function Formulario({ id, aoAbrir, casa, gravacao, avisar, aoFechar }: Pr
 
   const naCasa = casa.recorrencias.find((r) => r.id === id) ?? null;
   const sumiu = enviando === null && !novo && naCasa === null;
-  const pontas = aoAbrir ? camposDe(aoAbrir) : null;
+  // A conta da despesa e da receita vira a origem da transferência: arquivada, ela também continua entre as opções.
+  const pontas = aoAbrir ? comNatureza(camposDe(aoAbrir), 'transferencia') : null;
   // O botão é o de quando o formulário abriu: tocar de novo, sem saber se valeu, não desfaz.
   const arquivar = !aoAbrir?.arquivada;
   const acao = arquivar ? 'arquivar' : 'reativar';
 
   const salvar = () => {
     if (sumiu || !podeSalvar(campos)) return;
-    const recorrencia = recorrenciaDe(campos, id, casa.contas);
+    const recorrencia = recorrenciaDe(campos, id, casa.contas, naCasa);
     const erro = validarRecorrencia(recorrencia, casa, naCasa);
     if (erro !== null) return recusar(textoDoErroDaRecorrencia(erro, campos));
     enviar('salvar', ALVO, () => gravacao.salvarRecorrencia(recorrencia, novo, hojeNoAparelho()));

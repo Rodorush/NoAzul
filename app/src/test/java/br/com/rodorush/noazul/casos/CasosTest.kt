@@ -509,7 +509,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             para = pergunta.getString("para"),
             valorCentavos = pergunta.getLong("valor"),
             contas = contas,
-            original = pergunta.optJSONArray("gravada")?.let(::transferenciaGravada),
+            contaOriginal = pergunta.optJSONArray("gravada")?.let(::transferenciaGravada)?.conta,
         )
         return copia(pergunta, "de", "para", "valor", "gravada").put("grava", JSONArray(listOf(g.conta, g.contraConta, g.valorCentavos)))
     }

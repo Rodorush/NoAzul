@@ -74,13 +74,18 @@ export function podeSalvar(campos: Campos): boolean {
 /**
  * A recorrência que os [campos] gravam. Só vale com o [podeSalvar]. O último mês gerado e o arquivamento são os do
  * servidor, e a gravação os mantém.
+ *
+ * @param original a recorrência como está gravada, ou `null` numa nova.
  */
-export function recorrenciaDe(campos: Campos, id: string, contas: readonly Conta[]): Recorrencia {
+export function recorrenciaDe(campos: Campos, id: string, contas: readonly Conta[], original: Recorrencia | null): Recorrencia {
   const centavos = centavosDe(campos.valor) ?? 0;
+  const { de, para } = campos;
+  const algumaNoFluxo = contas.some((c) => c.fluxoDeCaixa && (c.id === de || c.id === para));
   const daNatureza =
     campos.natureza === 'transferencia'
-      ? // A conta que saiu do fluxo de caixa dá lugar à outra ponta, se ela está nele, e o previsto volta a nascer.
-        { ...transferencia(campos.de, campos.para, centavos, contas, null), categoria: null }
+      ? // A conta que saiu do fluxo de caixa dá lugar à outra ponta, se ela está nele, e o previsto volta a nascer. Com as
+        // duas fora, a gravada fica, e a transferência não vira de lado.
+        { ...transferencia(de, para, centavos, contas, algumaNoFluxo ? null : original), categoria: null }
       : {
           valorCentavos: campos.natureza === 'receita' ? centavos : 0 - centavos,
           conta: campos.conta || null,

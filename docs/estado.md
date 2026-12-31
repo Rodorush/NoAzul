@@ -96,6 +96,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
   - A Carteira sem nenhum aviso do banco fica na caixa de entrada. **[SUPOSIÇÃO]** É a tentativa que não seguiu. Conferir na fatura a única vista até aqui (detalhe no cartão `lJTaIBUO`): se a compra existe, o banco deixa de avisar algumas.
   - **[SUPOSIÇÃO]** O valor é o mesmo nos dois avisos. Numa compra em moeda estrangeira, ele pode diferir, e a Carteira vai para a caixa de entrada. Conferir na primeira compra assim.
 - **Baixa no previsto pelo aviso.** **[SUPOSIÇÃO]** Os 10 dias de distância e os 30% de diferença são uma escolha, sem medição, porque a casa ainda não teve um previsto pago com aviso. Conferir no salário e nas contas de janeiro: se o aviso certo não paga nem oferece a baixa, ou se oferece a errada, ajustar os três lados (`Baixa.kt`, `regras/baixa.ts` e `functions/src/baixa.ts`) e o caso.
+  - Na recorrência de toda semana, os 10 dias alcançam a semana vizinha: o aviso atrasado pode pagar o previsto da semana seguinte (https://trello.com/c/y5vfFbRZ). A única da casa é a cada 2 semanas e paga por Pix do Nubank, que não avisa.
 - **Pix entre contas da casa.**
   - **[SUPOSIÇÃO]** Os dois bancos avisam o mesmo Pix em até 5 min. O único par real tem menos de 1 s. O teste com o dado real imprime o maior intervalo a cada exportação.
   - **[SUPOSIÇÃO]** O Pix avisado por um banco só saiu da conta corrente que a outra pessoa tem no app. Para conferir, comparar o saldo do Nubank no app com o do banco nas primeiras conferências do uso diário.

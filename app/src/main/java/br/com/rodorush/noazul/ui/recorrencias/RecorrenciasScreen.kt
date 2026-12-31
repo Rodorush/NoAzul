@@ -391,7 +391,8 @@ private fun DialogoRecorrencia(
                 if (transferencia) {
                     Seletor(
                         stringResource(R.string.lancamentos_de),
-                        opcoesDeTransferencia(cadastros.contas, pontasOriginais?.first),
+                        // A conta da despesa e da receita vira a origem: arquivada, ela também continua entre as opções.
+                        opcoesDeTransferencia(cadastros.contas, if (pontasOriginais != null) pontasOriginais.first else original?.conta),
                         de,
                     ) { de = it }
                     Seletor(
@@ -421,8 +422,14 @@ private fun DialogoRecorrencia(
             TextButton(
                 onClick = {
                     val absoluto = centavos ?: 0
-                    // A conta que saiu do fluxo de caixa dá lugar à outra ponta, se ela está nele, e o previsto volta a nascer.
-                    val gravacao = if (transferencia) Transferencia.gravacao(de, para, absoluto, cadastros.contas, original = null) else null
+                    // A conta que saiu do fluxo de caixa dá lugar à outra ponta, se ela está nele, e o previsto volta a
+                    // nascer. Com as duas fora, a gravada fica, e a transferência não vira de lado.
+                    val algumaNoFluxo = cadastros.contas.any { it.fluxoDeCaixa && (it.id == de || it.id == para) }
+                    val gravacao = if (transferencia) {
+                        Transferencia.gravacao(de, para, absoluto, cadastros.contas, original?.conta.takeUnless { algumaNoFluxo })
+                    } else {
+                        null
+                    }
                     gravar(
                         Recorrencia(
                             id = original?.id.orEmpty(),

@@ -17,7 +17,7 @@ class TransferenciaTest {
     )
 
     private fun gravacao(de: String, para: String, original: Lancamento? = null) =
-        Transferencia.gravacao(de, para, 30_000, contas, original)
+        Transferencia.gravacao(de, para, 30_000, contas, original?.conta)
 
     private fun lancamento(g: Gravacao) = Lancamento(
         id = "t1",

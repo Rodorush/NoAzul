@@ -15,15 +15,15 @@ object Transferencia {
 
     /**
      * Como gravar a transferência de [de] para [para]. A conta do lançamento é o [de], se ele é do
-     * fluxo de caixa ou já era a conta do [original], e senão o [para]. Quando nenhum dos dois serve,
+     * fluxo de caixa ou já era a conta gravada, e senão o [para]. Quando nenhum dos dois serve,
      * fica o [de], e a validação recusa.
      *
      * @param valorCentavos o valor transferido, positivo.
-     * @param original o lançamento como está gravado, ou `null` numa transferência nova. A conta dele
-     * continua valendo depois de sair do fluxo de caixa, e a transferência não vira de lado ao ser editada.
+     * @param contaOriginal a conta como está gravada, ou `null` numa transferência nova. Ela continua
+     * valendo depois de sair do fluxo de caixa, e a transferência não vira de lado ao ser editada.
      */
-    fun gravacao(de: String, para: String, valorCentavos: Long, contas: List<Conta>, original: Lancamento?): Gravacao {
-        val serveDeConta = { id: String -> id == original?.conta || contas.any { it.id == id && it.fluxoDeCaixa } }
+    fun gravacao(de: String, para: String, valorCentavos: Long, contas: List<Conta>, contaOriginal: String?): Gravacao {
+        val serveDeConta = { id: String -> id == contaOriginal || contas.any { it.id == id && it.fluxoDeCaixa } }
         return if (serveDeConta(de) || !serveDeConta(para)) {
             Gravacao(de, para, -valorCentavos)
         } else {
