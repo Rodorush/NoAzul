@@ -39,6 +39,7 @@ import { mudancaDeNome, nomeDado, nomeLongo, nomesPorLugar } from './nomesDosLug
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
 import { confirmado, podeConfirmar, podeMudar, podeRealizar } from './previsto.ts';
 import { realizado } from './realizar.ts';
+import { receitasSemCategoria } from './receitasSemCategoria.ts';
 import { aGerar, aoSalvar, datasEm, ocorrencias, validarRecorrencia } from './recorrencias.ts';
 import { type Bloco, confirmadoDe, type ItemDoRelatorio, relatorioDoMes, type Soma } from './relatorio.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
@@ -311,6 +312,7 @@ function resultado(caso: Json, esperado: Json): Json {
           : { compra, campos: documentoDaCompra(compraDe({ ...(caso.compra as Json), ...compra })) },
       ),
     avisos: (perguntas: PerguntaDeAviso[]) => perguntas.map(aviso),
+    receitasSemCategoria: () => receitasSemCategoria(casa.lancamentos, casa.contas).map((l) => l.id),
     statusPendentes: () => [...STATUS_PENDENTES],
     motivos: () => [...MOTIVOS],
     bancos: () => ({ ...BANCOS }),
