@@ -1,5 +1,4 @@
 import type { Item } from '../../casa/gravacao.ts';
-import { nomesDasContas } from '../../regras/cadastros.ts';
 import { type Dia, type Mes, mesDe } from '../../regras/dias.ts';
 import { centavosDe, paraEditar } from '../../regras/dinheiro.ts';
 import type { Cartao, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
@@ -162,12 +161,4 @@ export function itemDe(campos: Campos, id: string, original: Item | null, contas
 /** Os cartões ativos da casa, mais o [atual] se ele foi arquivado. */
 export function opcoesDeCartao(cartoes: readonly Cartao[], atual: string | null): Opcao[] {
   return cartoes.filter((c) => c.id === atual || !c.arquivada);
-}
-
-/** As contas ativas da casa, que são as pontas de uma transferência, mais a [atual] se foi arquivada. */
-export function opcoesDeTransferencia(contas: readonly Conta[], atual: string | null): Opcao[] {
-  const nomes = nomesDasContas(contas);
-  return contas
-    .filter((c) => c.id === atual || !c.arquivada)
-    .map(({ id, fluxoDeCaixa }) => ({ id, nome: fluxoDeCaixa ? `${nomes.get(id)}` : `${nomes.get(id)} (fora do fluxo)` }));
 }

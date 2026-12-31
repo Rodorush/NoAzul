@@ -26,7 +26,7 @@ import type { Ancora, Compra, Conta, Lancamento, Recorrencia } from '../regras/m
 import type { MudancaDeNome } from '../regras/nomesDosLugares.ts';
 import { expiraEm, type Pendente, STATUS_PENDENTES } from '../regras/pendente.ts';
 import { confirmado } from '../regras/previsto.ts';
-import { aGerar, aoSalvar, mesesGerados, ocorrencia } from '../regras/recorrencias.ts';
+import { aGerar, aoSalvar, mesesGerados, ocorrencias } from '../regras/recorrencias.ts';
 import { codigoDoErro, registrarFalha } from '../registro.ts';
 import { comPrazo, FalhaDeRede } from '../sessao/rede.ts';
 import { lancamentoDe, recorrenciaDe } from './leitura.ts';
@@ -167,8 +167,8 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
       const antiga = recorrenciaNo(gravado);
       const nova = mudar(antiga, gravado.exists());
       if (nova === null) return 'sumiu';
-      const gerados = antiga === null ? [] : mesesGerados(antiga, hoje).map((mes) => refDoLancamento(ocorrencia(antiga, mes).id));
-      const lidos = await Promise.all(gerados.map(ler));
+      const gerados = antiga === null ? [] : mesesGerados(antiga, hoje).flatMap((mes) => ocorrencias(antiga, mes));
+      const lidos = await Promise.all(gerados.map((l) => ler(refDoLancamento(l.id))));
       const previstos = lidos.flatMap((lido) => (lido.exists() ? (lancamentoDe(lido.id, lido.data()) ?? []) : []));
       const { recorrencia, trocar, apagar } = aoSalvar(antiga, nova, previstos, hoje);
       t.set(gravado.ref, documentoDaRecorrencia(recorrencia));

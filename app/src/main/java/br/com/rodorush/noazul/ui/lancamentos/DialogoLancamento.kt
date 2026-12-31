@@ -393,7 +393,7 @@ internal fun DialogoLancamento(
                     val novo = when {
                         original != null && soCategoria -> original.copy(categoria = categoria.ifEmpty { null })
                         transferencia -> {
-                            val gravacao = Transferencia.gravacao(de, para, absoluto, cadastros.contas, original)
+                            val gravacao = Transferencia.gravacao(de, para, absoluto, cadastros.contas, original?.conta)
                             Lancamento(
                                 id = original?.id.orEmpty(),
                                 data = dia,

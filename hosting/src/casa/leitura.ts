@@ -132,10 +132,13 @@ export function recorrenciaDe(id: string, d: Campos): Recorrencia | null {
   const descricao = texto(d.descricao);
   const valorCentavos = inteiro(d.valorCentavos);
   const natureza = umDe(d.natureza, NATUREZAS);
-  const regra = umDe(d.regra, ['fixo', 'util']);
-  const dia = inteiro(d.dia);
+  const regra = umDe(d.regra, ['fixo', 'util', 'semanas']);
+  const vez = inteiro(d.dia);
+  const inicio = dia(d.inicio);
   const geradoAte = texto(d.geradoAte);
-  if (descricao === null || valorCentavos === null || natureza === null || regra === null || dia === null) return null;
+  if (descricao === null || valorCentavos === null || natureza === null || regra === null || vez === null) return null;
+  // Sem o começo ou o intervalo, a de semanas não tem dia nenhum.
+  if (regra === 'semanas' && (inicio === null || vez < 1)) return null;
   // Sem o último mês gerado, o previsto apagado renasceria. O que não se lê não pode passar por falta.
   if (d.geradoAte !== undefined && (geradoAte === null || !ehMes(geradoAte))) return null;
   return {
@@ -144,8 +147,10 @@ export function recorrenciaDe(id: string, d: Campos): Recorrencia | null {
     valorCentavos,
     natureza,
     regra,
-    dia,
+    dia: vez,
+    inicio,
     conta: texto(d.conta),
+    contraConta: texto(d.contraConta),
     categoria: texto(d.categoria),
     geradoAte,
     arquivada: d.arquivada === true,

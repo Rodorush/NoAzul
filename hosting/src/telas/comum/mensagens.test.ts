@@ -39,12 +39,16 @@ test('arquivar fala do cadastro ou da recorrência, conforme o que se arquiva', 
 });
 
 test('o dia da recorrência vai até o da regra escolhida', () => {
-  expect(textoDoErroDaRecorrencia('diaInvalido', 'fixo')).toBe('O dia vai de 1 a 31.');
-  expect(textoDoErroDaRecorrencia('diaInvalido', 'util')).toBe('O dia vai de 1 a 23.');
-  expect(textoDoErroDaRecorrencia('naturezaInvalida', 'util')).toBe('Só receita e despesa se repetem.');
+  expect(textoDoErroDaRecorrencia('diaInvalido', { natureza: 'despesa', regra: 'fixo' })).toBe('O dia vai de 1 a 31.');
+  expect(textoDoErroDaRecorrencia('diaInvalido', { natureza: 'despesa', regra: 'util' })).toBe('O dia vai de 1 a 23.');
+  expect(textoDoErroDaRecorrencia('diaInvalido', { natureza: 'despesa', regra: 'semanas' })).toBe('De 1 a 4 semanas.');
 });
 
 test('na transferência, a conta inválida fala das duas pontas', () => {
   expect(textoDoErro('contaInvalida')).toBe('Escolha uma conta do fluxo de caixa.');
   expect(textoDoErro('contaInvalida', 'transferencia')).toBe('Uma das duas contas tem de ser do fluxo de caixa.');
+  expect(textoDoErroDaRecorrencia('contaInvalida', { natureza: 'despesa', regra: 'fixo' })).toBe('Escolha uma conta do fluxo de caixa.');
+  expect(textoDoErroDaRecorrencia('contaInvalida', { natureza: 'transferencia', regra: 'fixo' })).toBe(
+    'Uma das duas contas tem de ser do fluxo de caixa.',
+  );
 });

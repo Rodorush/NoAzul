@@ -41,16 +41,16 @@ class RecorrenciasTest {
     @Test
     fun `o dia fixo cai no ultimo dia do mes mais curto`() {
         val dia31 = aluguel.copy(dia = 31)
-        assertEquals(dia("2026-12-31"), Recorrencias.dataEm(dia31, dezembro))
-        assertEquals(dia("2027-02-28"), Recorrencias.dataEm(dia31, YearMonth.of(2027, 2)))
-        assertEquals(dia("2028-02-29"), Recorrencias.dataEm(dia31, YearMonth.of(2028, 2)))
-        assertEquals(dia("2027-04-30"), Recorrencias.dataEm(dia31, YearMonth.of(2027, 4)))
+        assertEquals(dia("2026-12-31"), Recorrencias.datasEm(dia31, dezembro).single())
+        assertEquals(dia("2027-02-28"), Recorrencias.datasEm(dia31, YearMonth.of(2027, 2)).single())
+        assertEquals(dia("2028-02-29"), Recorrencias.datasEm(dia31, YearMonth.of(2028, 2)).single())
+        assertEquals(dia("2027-04-30"), Recorrencias.datasEm(dia31, YearMonth.of(2027, 4)).single())
     }
 
     @Test
     fun `o dia util cai no enesimo dia util do mes`() {
         val salario = aluguel.copy(regra = RegraDoDia.DIA_UTIL, dia = 5)
-        assertEquals(dia("2027-01-08"), Recorrencias.dataEm(salario, janeiro))
+        assertEquals(dia("2027-01-08"), Recorrencias.datasEm(salario, janeiro).single())
     }
 
     @Test
@@ -68,7 +68,7 @@ class RecorrenciasTest {
                 categoria = "moradia",
                 recorrencia = "aluguel",
             ),
-            Recorrencias.ocorrencia(aluguel, janeiro),
+            Recorrencias.ocorrencias(aluguel, janeiro).single(),
         )
     }
 
@@ -112,8 +112,8 @@ class RecorrenciasTest {
     }
 
     private val gerada = aluguel.copy(geradoAte = janeiro)
-    private val previstoDezembro = Recorrencias.ocorrencia(gerada, dezembro)
-    private val previstoJaneiro = Recorrencias.ocorrencia(gerada, janeiro)
+    private val previstoDezembro = Recorrencias.ocorrencias(gerada, dezembro).single()
+    private val previstoJaneiro = Recorrencias.ocorrencias(gerada, janeiro).single()
 
     @Test
     fun `a recorrencia nova nasce sem mes gerado e nao mexe em nada`() {
@@ -137,8 +137,8 @@ class RecorrenciasTest {
     @Test
     fun `o previsto editado, o realizado e o de data passada ficam como estao`() {
         val dia10 = gerada.copy(dia = 10)
-        val editado = Recorrencias.ocorrencia(dia10, janeiro).copy(valorCentavos = -155_000)
-        val atrasado = Recorrencias.ocorrencia(dia10, dezembro)
+        val editado = Recorrencias.ocorrencias(dia10, janeiro).single().copy(valorCentavos = -155_000)
+        val atrasado = Recorrencias.ocorrencias(dia10, dezembro).single()
         // O realizado não está entre os previstos.
         val salvamento = Recorrencias.aoSalvar(dia10, dia10.copy(descricao = "Aluguel novo"), listOf(atrasado, editado), hoje)
 

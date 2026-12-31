@@ -325,20 +325,31 @@ service cloud.firestore {
     }
 
     // Recorrência: a regra que gera o previsto todo mês, num dia fixo (1 a 31,
-    // e no mês mais curto o último dia) ou no N-ésimo dia útil (1 a 23). Só
-    // receita e despesa recorrem, com o sinal da natureza, como no lançamento.
-    // A conta, opcional, é do fluxo de caixa (contaDoFluxo). geradoAte,
+    // e no mês mais curto o último dia), no N-ésimo dia útil (1 a 23) ou a
+    // cada N semanas (1 a 4) a partir do dia inicio, que só essa regra tem.
+    // Receita, despesa e transferência se repetem, com o sinal da natureza,
+    // como no lançamento. A conta, opcional, é do fluxo de caixa
+    // (contaDoFluxo). A transferência, e só ela, tem a contraConta, a outra
+    // conta da casa, e nela a conta é obrigatória. geradoAte,
     // "AAAA-MM", é o último mês já gerado: o app gera só os meses depois dele.
     // O previsto dela nasce com o valorConfirmado dela.
     function recorrenciaValida(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['descricao', 'valorCentavos', 'natureza', 'regra', 'dia', 'arquivada'])
-        && d.keys().hasOnly(['descricao', 'valorCentavos', 'natureza', 'regra', 'dia', 'arquivada', 'conta', 'categoria', 'geradoAte', 'valorConfirmado'])
+        && d.keys().hasOnly(['descricao', 'valorCentavos', 'natureza', 'regra', 'dia', 'arquivada', 'conta', 'categoria', 'geradoAte', 'valorConfirmado', 'contraConta', 'inicio'])
         && descricaoValida(d.descricao)
         && d.valorCentavos is int
-        && ((d.natureza == 'receita' && d.valorCentavos > 0) || (d.natureza == 'despesa' && d.valorCentavos < 0))
+        && ((d.natureza == 'receita' && d.valorCentavos > 0)
+          || (d.natureza == 'despesa' && d.valorCentavos < 0)
+          || (d.natureza == 'transferencia' && d.valorCentavos != 0 && 'conta' in d && 'contraConta' in d && d.contraConta != d.conta))
+        && (!('contraConta' in d)
+          || (d.natureza == 'transferencia' && idValido(d.contraConta) && exists(doc(hid, 'accounts', d.contraConta))))
         && d.dia is int
-        && ((d.regra == 'fixo' && d.dia >= 1 && d.dia <= 31) || (d.regra == 'util' && d.dia >= 1 && d.dia <= 23))
+        && ((d.regra == 'fixo' && d.dia >= 1 && d.dia <= 31)
+          || (d.regra == 'util' && d.dia >= 1 && d.dia <= 23)
+          || (d.regra == 'semanas' && d.dia >= 1 && d.dia <= 4))
+        && (d.regra == 'semanas') == ('inicio' in d)
+        && (!('inicio' in d) || dataValida(d.inicio))
         && d.arquivada is bool
         && (!('valorConfirmado' in d) || d.valorConfirmado == true)
         && (!('geradoAte' in d) || (d.geradoAte is string && d.geradoAte.matches('[0-9]{4}-(0[1-9]|1[0-2])')))

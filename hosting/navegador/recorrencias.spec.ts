@@ -25,8 +25,9 @@ const RECORRENCIAS: Record<string, Campos> = {
   antiga: { ...aluguel, descricao: 'Internet antiga', valorCentavos: -9900, geradoAte: '2026-11', arquivada: true },
 };
 /** O previsto da recorrência [id] no dia [data], como o app o grava. */
-const previsto = (id: string, { descricao, valorCentavos, natureza, conta, categoria }: Campos, data: string): Campos => ({
-  data, descricao, valorCentavos, natureza, status: 'previsto', origem: 'manual', recorrencia: id, ...(conta && { conta }), ...(categoria && { categoria }),
+const previsto = (id: string, { descricao, valorCentavos, natureza, conta, contraConta, categoria }: Campos, data: string): Campos => ({
+  data, descricao, valorCentavos, natureza, status: 'previsto', origem: 'manual', recorrencia: id,
+  ...(conta && { conta }), ...(contraConta && { contraConta }), ...(categoria && { categoria }),
 });
 const mercado = { data: '2026-12-10', descricao: 'Mercado', valorCentavos: -5000, natureza: 'despesa', origem: 'manual', status: 'realizado', conta: 'corrente' };
 const LANCAMENTOS: Record<string, Campos> = {
@@ -174,6 +175,105 @@ test.describe('criar', () => {
     await expect.poll(lancamentos).toEqual({ ...LANCAMENTOS, [`${id}-2027-01`]: previsto(id, bolsa, '2027-01-04') });
     expect((await aNova()).campos).toEqual({ ...bolsa, regra: 'util', dia: 1, arquivada: false, geradoAte: '2027-01' });
   });
+
+  test('a transferência vai de uma conta para outra, sem categoria, e o previsto nasce com o sinal da conta do fluxo', async ({ page }) => {
+    await abrirRecorrencias(page);
+    await abrir(page);
+    await preencher(page, { Valor: '200', Descrição: 'Guardar', 'Dia do mês': '20', Conta: 'Carteira', Categoria: 'Moradia' });
+    await campo(page, 'Transferência').check();
+    // A conta já escolhida vira a origem.
+    await expect(campo(page, 'De').getByRole('option', { selected: true })).toHaveText('Carteira');
+    await expect(campo(page, 'Categoria')).toHaveCount(0);
+    await expect(botao(page, 'Salvar')).toBeDisabled();
+    await preencher(page, { Para: 'Carteira' });
+    await expect(botao(page, 'Salvar')).toBeDisabled();
+    await preencher(page, { Para: 'Paralela (fora do fluxo)' });
+    await clicarEFechar(page, 'Salvar');
+    await expect(item(page, 'Guardar')).toHaveText(`Guardar${reais(-20000)}todo dia 20 · Carteira → Paralela`);
+    const { id } = await aNova();
+    const guardar = { descricao: 'Guardar', valorCentavos: -20000, natureza: 'transferencia', conta: 'carteira', contraConta: 'paralela' };
+    const doMes = { [`${id}-2026-12`]: previsto(id, guardar, '2026-12-20'), [`${id}-2027-01`]: previsto(id, guardar, '2027-01-20') };
+    await expect.poll(lancamentos).toEqual({ ...LANCAMENTOS, ...doMes });
+    expect((await aNova()).campos).toEqual({ ...guardar, regra: 'fixo', dia: 20, arquivada: false, geradoAte: '2027-01' });
+
+    // Invertida, ela entra na conta do fluxo, e o previsto que ninguém editou segue.
+    await abrir(page, 'Guardar');
+    await preencher(page, { De: 'Paralela (fora do fluxo)', Para: 'Carteira' });
+    await clicarEFechar(page, 'Salvar');
+    await expect(item(page, 'Guardar')).toHaveText(`Guardar${reais(20000)}todo dia 20 · Paralela → Carteira`);
+    const resgate = { ...guardar, valorCentavos: 20000 };
+    const invertidos = { [`${id}-2026-12`]: previsto(id, resgate, '2026-12-20'), [`${id}-2027-01`]: previsto(id, resgate, '2027-01-20') };
+    expect(await lancamentos()).toEqual({ ...LANCAMENTOS, ...invertidos });
+  });
+});
+
+test.describe('a cada tantas semanas', () => {
+  const faxina = { descricao: 'Faxina', valorCentavos: -14000, natureza: 'despesa', conta: 'corrente' };
+  const nosDias = (id: string, campos: Campos, dias: string[]) =>
+    Object.fromEntries(dias.map((dia) => [`${id}-${dia}`, previsto(id, campos, dia)]));
+
+  test('nasce em cada dia do intervalo, e a mudança do valor leva todos junto', async ({ page }) => {
+    await abrirRecorrencias(page);
+    await abrir(page);
+    await expect(campo(page, 'A partir de')).toHaveCount(0);
+    await campo(page, 'Semanas').check();
+    // O começo já vem com o dia de hoje, uma quinta-feira.
+    await expect(campo(page, 'A partir de')).toHaveValue('2026-12-10');
+    await expect(painel(page)).toContainText('Sempre no mesmo dia da semana: quinta.');
+    await preencher(page, { Valor: '140', Descrição: 'Faxina', Conta: 'Banco da Ana', 'A cada quantas semanas': '5' });
+    await expect(painel(page)).toContainText('De 1 a 4 semanas.');
+    await expect(botao(page, 'Salvar')).toBeDisabled();
+    await preencher(page, { 'A cada quantas semanas': '2', 'A partir de': '' });
+    await expect(painel(page)).toContainText('Escolha um dia.');
+    await expect(botao(page, 'Salvar')).toBeDisabled();
+    await preencher(page, { 'A partir de': '2026-12-22' });
+    await expect(painel(page)).toContainText('Sempre no mesmo dia da semana: terça.');
+    await clicarEFechar(page, 'Salvar');
+    await expect(item(page, 'Faxina')).toHaveText(`Faxina${reais(-14000)}terça, a cada 2 semanas · Banco da Ana`);
+    const { id } = await aNova();
+    await expect.poll(lancamentos).toEqual({ ...LANCAMENTOS, ...nosDias(id, faxina, ['2026-12-22', '2027-01-05', '2027-01-19']) });
+    const doc = { ...faxina, regra: 'semanas', dia: 2, inicio: '2026-12-22', arquivada: false, geradoAte: '2027-01' };
+    expect((await aNova()).campos).toEqual(doc);
+
+    await abrir(page, 'Faxina');
+    await preencher(page, { Valor: '160' });
+    await clicarEFechar(page, 'Salvar');
+    const nova = { ...faxina, valorCentavos: -16000 };
+    expect(await lancamentos()).toEqual({ ...LANCAMENTOS, ...nosDias(id, nova, ['2026-12-22', '2027-01-05', '2027-01-19']) });
+    expect((await aNova()).campos).toEqual({ ...doc, valorCentavos: -16000 });
+
+    await menu(page, 'Fluxo de caixa').click();
+    await page.getByRole('button', { name: 'Próximo mês' }).click();
+    await expect(linha(page, 'Faxina')).toHaveCount(2);
+  });
+
+  test('trocar o intervalo ou passar para o mês refaz o previsto, menos o que foi editado', async ({ page }) => {
+    const semanal = { ...faxina, regra: 'semanas', dia: 1, inicio: '2026-12-22', arquivada: false, geradoAte: '2027-01' };
+    const editado = { ...previsto('faxina', faxina, '2026-12-22'), valorCentavos: -20000 };
+    await gravar(`${CASA}/recurrences/faxina`, semanal);
+    const doInicio = { ...nosDias('faxina', faxina, ['2026-12-29', '2027-01-05', '2027-01-12', '2027-01-19', '2027-01-26']), 'faxina-2026-12-22': editado };
+    for (const [id, campos] of Object.entries(doInicio)) await gravar(`${CASA}/transactions/${id}`, campos);
+    await abrirRecorrencias(page);
+    await expect(item(page, 'Faxina')).toContainText('toda terça');
+    await abrir(page, 'Faxina');
+    await preencher(page, { 'A cada quantas semanas': '3', 'A partir de': '2026-12-26' });
+    await clicarEFechar(page, 'Salvar');
+    await expect(item(page, 'Faxina')).toContainText('sábado, a cada 3 semanas');
+    const guardado = { ...LANCAMENTOS, 'faxina-2026-12-22': editado };
+    await expect.poll(lancamentos).toEqual({ ...guardado, ...nosDias('faxina', faxina, ['2026-12-26', '2027-01-16']) });
+
+    await abrir(page, 'Faxina');
+    await campo(page, 'Dia fixo').check();
+    await preencher(page, { 'Dia do mês': '20' });
+    await clicarEFechar(page, 'Salvar');
+    await expect.poll(lancamentos).toEqual({
+      ...guardado,
+      'faxina-2026-12': previsto('faxina', faxina, '2026-12-20'),
+      'faxina-2027-01': previsto('faxina', faxina, '2027-01-20'),
+    });
+    const { inicio: _, ...semInicio } = semanal;
+    expect((await recorrencias()).faxina).toEqual({ ...semInicio, regra: 'fixo', dia: 20 });
+  });
 });
 
 test.describe('editar', () => {
@@ -260,6 +360,16 @@ test.describe('editar', () => {
       'clube-2026-12': previsto('clube', clube, '2026-12-15'),
       'clube-2027-01': previsto('clube', clube, '2027-01-15'),
     });
+  });
+
+  test('passar para transferência põe em De a conta que já tinha, mesmo arquivada', async ({ page }) => {
+    await gravar(`${CASA}/accounts/carteira`, { nome: 'Carteira', tipo: 'caixa', titular: 'ana', fluxoDeCaixa: true, arquivada: true });
+    await gravar(`${CASA}/recurrences/salario`, { ...RECORRENCIAS.salario, conta: 'carteira' });
+    await abrirRecorrencias(page);
+    await abrir(page, 'Salário');
+    await campo(page, 'Transferência').check();
+    await expect(campo(page, 'De').getByRole('option', { selected: true })).toHaveText('Carteira');
+    await expect(campo(page, 'Para').getByRole('option', { name: 'Carteira' })).toHaveCount(0);
   });
 
   test('o que muda em outro aparelho com o formulário aberto: fica o digitado, com o previsto e o arquivamento de lá', async ({ page }) => {
@@ -720,6 +830,10 @@ for (const largura of [1280, 360]) {
       await clicarEFechar(page, 'Cancelar');
       await abrir(page);
       await foto('nova');
+      await campo(page, 'Semanas').check();
+      await campo(page, 'Transferência').check();
+      expect(await cabeNoPainel(page)).toBe(true);
+      await foto('nova-de-semanas');
     });
   }
 }

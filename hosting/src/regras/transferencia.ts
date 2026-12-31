@@ -32,6 +32,25 @@ export function transferencia(
 }
 
 /**
+ * Como gravar a transferência que se repete, de [de] para [para]. A conta que saiu do fluxo de caixa dá lugar à outra
+ * ponta, se ela está nele, e o previsto volta a nascer. Com as duas fora, a do [original] fica, e a transferência não
+ * vira de lado.
+ *
+ * @param valor o valor transferido, positivo.
+ * @param original a recorrência como está gravada, ou `null` numa nova.
+ */
+export function transferenciaDaRecorrencia(
+  de: string,
+  para: string,
+  valor: number,
+  contas: readonly Conta[],
+  original: Pick<Lancamento, 'conta'> | null,
+): Partes {
+  const algumaNoFluxo = contas.some((c) => c.fluxoDeCaixa && (c.id === de || c.id === para));
+  return transferencia(de, para, valor, contas, algumaNoFluxo ? null : original);
+}
+
+/**
  * De onde e para onde o dinheiro vai: o valor negativo sai da conta para a contraConta, e o positivo entra na
  * conta, vindo da contraConta. A conta `null` é o caixa todo, como na transferência importada.
  */

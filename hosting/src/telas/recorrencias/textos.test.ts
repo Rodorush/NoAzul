@@ -9,7 +9,9 @@ const recorrencia = (descricao: string, resto: Partial<Recorrencia> = {}): Recor
   natureza: 'despesa',
   regra: 'fixo',
   dia: 10,
+  inicio: null,
   conta: null,
+  contraConta: null,
   categoria: null,
   geradoAte: null,
   arquivada: false,
@@ -39,6 +41,12 @@ const CASA = {
     recorrencia('Antiga', { conta: 'c2', arquivada: true }),
     recorrencia('Academia', { conta: 'c2' }),
     recorrencia('Salário', { regra: 'util', dia: 5, conta: 'c3' }),
+    recorrencia('Guardar', { natureza: 'transferencia', dia: 1, conta: 'c1', contraConta: 'c3' }),
+    recorrencia('Resgatar', { natureza: 'transferencia', dia: 2, valorCentavos: 100, conta: 'c1', contraConta: 'c2' }),
+    recorrencia('Faxina', { regra: 'semanas', dia: 2, inicio: '2027-01-05' }),
+    recorrencia('Feira', { regra: 'semanas', dia: 1, inicio: '2027-01-05' }),
+    recorrencia('Padaria', { regra: 'semanas', dia: 1, inicio: '2027-01-09' }),
+    recorrencia('Almoço', { regra: 'semanas', dia: 1, inicio: '2027-01-10' }),
   ],
 };
 
@@ -50,6 +58,12 @@ test('a linha diz o dia, a conta e a categoria, e se a conta saiu do fluxo de ca
     'Aluguel: todo dia 10 · valor confirmado · Corrente · Moradia › Aluguel',
     'Academia: todo dia 10 · Paralela !',
     'Salário: 5º dia útil · Corrente › Cofre',
+    'Guardar: todo dia 1 · Corrente → Corrente › Cofre',
+    'Resgatar: todo dia 2 · Paralela → Corrente',
+    'Faxina: terça, a cada 2 semanas',
+    'Feira: toda terça',
+    'Padaria: todo sábado',
+    'Almoço: todo domingo',
   ]);
 });
 

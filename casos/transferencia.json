@@ -1,5 +1,5 @@
 {
-  "sobre": "A transferência do formulário, de uma conta para outra, como ela é gravada: [conta, contraConta, valor], com a conta do lado do fluxo de caixa. \"gravada\" é como ela estava antes de ser editada. E o De e o Para tirados da gravada.",
+  "sobre": "A transferência do formulário, de uma conta para outra, como ela é gravada: [conta, contraConta, valor], com a conta do lado do fluxo de caixa. \"gravada\" é como ela estava antes de ser editada. \"transferenciaDaRecorrencia\" é a mesma pergunta na recorrência. E o De e o Para tirados da gravada.",
   "casa": {
     "contas": [
       { "id": "corrente", "tipo": "caixa" },
@@ -54,6 +54,50 @@
             "gravada": ["paralela", "reserva", -30000],
             "grava": ["paralela", "reserva", -20000]
           }
+        ]
+      }
+    },
+    {
+      "nome": "na recorrência, a conta que saiu do fluxo dá lugar à outra ponta, se ela está nele",
+      "esperado": {
+        "transferenciaDaRecorrencia": [
+          {
+            "de": "paralela",
+            "para": "corrente",
+            "valor": 20000,
+            "gravada": ["paralela", "corrente", -30000],
+            "grava": ["corrente", "paralela", 20000]
+          },
+          {
+            "de": "corrente",
+            "para": "paralela",
+            "valor": 20000,
+            "gravada": ["paralela", "corrente", 30000],
+            "grava": ["corrente", "paralela", -20000]
+          },
+          { "de": "reserva", "para": "corrente", "valor": 30000, "grava": ["corrente", "reserva", 30000] }
+        ]
+      }
+    },
+    {
+      "nome": "na recorrência, com as duas contas fora do fluxo, a gravada fica",
+      "esperado": {
+        "transferenciaDaRecorrencia": [
+          {
+            "de": "reserva",
+            "para": "paralela",
+            "valor": 20000,
+            "gravada": ["paralela", "reserva", 30000],
+            "grava": ["paralela", "reserva", 20000]
+          },
+          {
+            "de": "paralela",
+            "para": "reserva",
+            "valor": 20000,
+            "gravada": ["paralela", "reserva", -30000],
+            "grava": ["paralela", "reserva", -20000]
+          },
+          { "de": "reserva", "para": "paralela", "valor": 30000, "grava": ["reserva", "paralela", -30000] }
         ]
       }
     },

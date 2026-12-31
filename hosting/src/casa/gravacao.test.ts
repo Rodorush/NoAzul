@@ -523,9 +523,11 @@ describe('as recorrências', () => {
     natureza: 'despesa',
     regra: 'fixo',
     dia: 25,
+    inicio: null,
     conta: 'c1',
     categoria: null,
     geradoAte: null,
+    contraConta: null,
     arquivada: false,
     valorConfirmado: false,
   };
@@ -604,6 +606,29 @@ describe('as recorrências', () => {
     // Reativar de novo, sem saber se valeu, não volta o mês gerado.
     expect(await gravacao.arquivarRecorrencia('r1', false, HOJE)).toBe('feito');
     expect(documentos.get(R1)).toEqual({ ...DOC_R1, geradoAte: '2027-01' });
+  });
+
+  test('trocar o intervalo apaga cada previsto intocado, e o novo nasce sem passar por cima do editado', async () => {
+    const semanal: Recorrencia = { ...aluguel, regra: 'semanas', dia: 1, inicio: '2026-12-29' };
+    const doDia = (dia: string) => `households/casa1/transactions/r1-${dia}`;
+    const dias = () => [...documentos.keys()].filter((caminho) => caminho !== R1).map((caminho) => caminho.slice(-10)).sort();
+    expect(await gravacao.salvarRecorrencia(semanal, true, HOJE)).toBe('feito');
+    expect(await gravacao.gerarPrevisto('r1', contas, HOJE)).toBe('feito');
+    expect(dias()).toEqual(['2026-12-29', '2027-01-05', '2027-01-12', '2027-01-19', '2027-01-26']);
+    const editado = previsto('2027-01-13', { valorCentavos: -155000 });
+    documentos.set(doDia('2027-01-12'), editado);
+    documentos.delete(doDia('2027-01-05'));
+    const quinzenal: Recorrencia = { ...semanal, dia: 2 };
+    expect(await gravacao.salvarRecorrencia(quinzenal, false, HOJE)).toBe('feito');
+    expect(dias()).toEqual(['2027-01-12']);
+    expect(documentos.get(R1)).toEqual({ ...DOC_R1, regra: 'semanas', dia: 2, inicio: '2026-12-29', geradoAte: '2026-11' });
+    expect(await gravacao.gerarPrevisto('r1', contas, HOJE)).toBe('feito');
+    expect(dias()).toEqual(['2026-12-29', '2027-01-12', '2027-01-26']);
+    expect(documentos.get(doDia('2027-01-12'))).toEqual(editado);
+    // Salvar de novo, sem saber se valeu, não volta o mês gerado.
+    expect(await gravacao.salvarRecorrencia(quinzenal, false, HOJE)).toBe('feito');
+    expect(documentos.get(R1)).toMatchObject({ geradoAte: '2027-01' });
+    expect(dias()).toEqual(['2026-12-29', '2027-01-12', '2027-01-26']);
   });
 
   test('a que não existe não é criada', async () => {

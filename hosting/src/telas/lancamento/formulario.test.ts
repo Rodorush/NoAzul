@@ -9,7 +9,6 @@ import {
   diaDoNovo,
   itemDe,
   opcoesDeCartao,
-  opcoesDeTransferencia,
   podeSalvar,
   statusDe,
 } from './formulario.ts';
@@ -179,13 +178,6 @@ describe('o Salvar', () => {
 
 describe('as opções', () => {
   const nomes = (opcoes: { nome: string }[]) => opcoes.map((o) => o.nome);
-
-  test('a transferência tem todas as ativas, e diz qual está fora do fluxo', () => {
-    expect(nomes(opcoesDeTransferencia(CONTAS, null))).toEqual(['banco', 'carteira', 'reserva (fora do fluxo)']);
-    expect(nomes(opcoesDeTransferencia(CONTAS, 'antiga'))).toContain('antiga');
-    const cofre = conta('cofre', { tipo: 'investimento', fluxoDeCaixa: false, mae: 'banco' });
-    expect(nomes(opcoesDeTransferencia([...CONTAS, cofre], null))).toContain('banco › cofre (fora do fluxo)');
-  });
 
   test('o cartão é ativo, ou o que a compra já tem', () => {
     const doBanco = { titular: 'p1', banco: null, finais: [], limiteCentavos: null, contaDebito: 'banco', diaFechamento: 20, diaVencimento: 28 };
