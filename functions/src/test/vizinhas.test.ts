@@ -35,6 +35,19 @@ function nubank(id: string, segundos: number, valor = '4,20', extra: Partial<Viz
   };
 }
 
+function mercadoPago(id: string, segundos: number, extra: Partial<Vizinha> = {}): Vizinha {
+  return {
+    id,
+    pacote: 'com.mercadopago.wallet',
+    titulo: 'Você pagou R$ 4,20 a PADARIA EXEMPLO',
+    texto: 'O valor vai entrar na próxima fatura do seu Cartão Mercado Pago.',
+    canal: '100',
+    postedAtMs: T0 + segundos * 1000,
+    status: 'lancada',
+    ...extra,
+  };
+}
+
 function pixDaCarteira(id: string, segundos: number, valor: string): Vizinha {
   return carteira(id, segundos, valor, { titulo: `Seu Pix de R$\u00a0${valor} foi concluído`, texto: 'Você pagou Fulana Exemplo', canal: 'wallet.updates' });
 }
@@ -148,6 +161,56 @@ describe('par da Carteira', () => {
     assert.equal(carteiraSemPar(doMercadoPago(85_000), [naCaixa, doMercadoPago(85_000)]), null);
     const noMercadoPago = { ...w, texto: 'R$\u00a04,20 com Cartão Mercado Pago ••5678' };
     assert.equal(parDaCarteira(noMercadoPago, [noMercadoPago, doMercadoPago(85_000)])?.id, 'mp');
+  });
+
+  test('a que cita o cartão de um banco não serve ao aviso de outro, nas duas ordens de leitura', () => {
+    const doNubank = (id: string, segundos: number, extra: Partial<Vizinha> = {}) =>
+      carteira(id, segundos, '4,20', { texto: 'R$\u00a04,20 com Nubank Mastercard Exemplo ••1234', ...extra });
+    const doMercadoPago = (id: string, segundos: number, extra: Partial<Vizinha> = {}) =>
+      carteira(id, segundos, '4,20', { texto: 'R$\u00a04,20 com Cartão Mercado Pago ••5678', ...extra });
+    // A mesma compra, no Nubank e 20 min depois no Mercado Pago. Na segunda, a Carteira reposta antes a da primeira.
+    const b1 = nubank('b1', 0);
+    const w1 = doNubank('w1', 3, { status: 'duplicada', duplicadaDe: 'b1' });
+    const b2 = mercadoPago('b2', 20 * 60);
+    const reposta = doNubank('r', 20 * 60 + 2);
+    const w2 = doMercadoPago('w2', 20 * 60 + 6);
+    assert.equal(parDaCarteira(reposta, [b1, w1, b2, reposta]), null);
+    assert.equal(repostaDaCarteira(reposta, [w1, reposta])?.id, 'w1');
+    const repostaLida = { ...reposta, status: 'duplicada', duplicadaDe: 'w1' };
+    assert.equal(parDaCarteira(w2, [b1, w1, b2, repostaLida, w2])?.id, 'b2');
+    // O aviso do banco lido por último: a reposta, ainda não lida ou na caixa, não é a dele, mesmo mais perto.
+    for (const status of ['nova', 'naoEntendida']) {
+      const naoLido = { ...b2, status: 'nova' };
+      const outra = { ...reposta, status };
+      assert.equal(carteiraSemPar(naoLido, [b1, w1, naoLido, outra, { ...w2, status }])?.id, 'w2');
+      assert.equal(carteiraSemPar(naoLido, [b1, w1, naoLido, outra]), null);
+    }
+  });
+
+  test('a tentativa num banco que não seguiu não toma o aviso do outro, mesmo paga em menos de 60 s', () => {
+    const tentativa = carteira('t', 0, '4,20', { texto: 'R$\u00a04,20 com Nubank Mastercard Exemplo ••1234' });
+    const paga = mercadoPago('mp', 40);
+    const w = carteira('w', 43, '4,20', { texto: 'R$\u00a04,20 com Cartão Mercado Pago ••5678' });
+    assert.equal(parDaCarteira(tentativa, [tentativa, paga, w]), null);
+    assert.equal(carteiraSemPar({ ...paga, status: 'nova' }, [{ ...tentativa, status: 'naoEntendida' }, paga]), null);
+    assert.equal(parDaCarteira(w, [{ ...tentativa, status: 'naoEntendida' }, paga, w])?.id, 'mp');
+  });
+
+  test('o cartão do Bradesco também se reconhece na Carteira', () => {
+    const debito = (ms: number): Vizinha => ({
+      id: 'b', pacote: 'com.bradesco', titulo: 'BRADESCO', texto: 'Você fez uma compra com seu cartão de débito final 9876, de R$ 4,20, em: PADARIA EXEMPLO.',
+      postedAtMs: T0 + ms, status: 'lancada',
+    });
+    const w = carteira('w', 0, '4,20', { texto: 'R$\u00a04,20 com Bradesco Elo Internacional' });
+    assert.equal(parDaCarteira(w, [w, debito(CARTEIRA_ANTES_NO_MESMO_BANCO_MS)])?.id, 'b');
+    assert.equal(parDaCarteira(w, [w, debito(CARTEIRA_ANTES_NO_MESMO_BANCO_MS + 1)]), null);
+    assert.equal(parDaCarteira(w, [w, nubank('n', 2)]), null);
+  });
+
+  test('a que cita um cartão ainda não visto serve ao aviso de qualquer banco', () => {
+    const w = carteira('w', 0, '4,20', { texto: 'R$\u00a04,20 com Inter Exemplo ••5678' });
+    assert.equal(parDaCarteira(w, [w, nubank('n', 2)])?.id, 'n');
+    assert.equal(parDaCarteira(w, [w, mercadoPago('mp', 2)])?.id, 'mp');
   });
 
   test('a atrasada, que chega 17 min depois do banco', () => {
