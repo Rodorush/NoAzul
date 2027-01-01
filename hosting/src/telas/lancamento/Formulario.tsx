@@ -110,7 +110,8 @@ export function Formulario(props: Props) {
     // Marcar e desmarcar é não ter mexido, a não ser que uma tentativa sem resposta possa ter gravado a marca.
     setEstornoVisto(incerto || mudanca.estornadaEm !== visto ? visto : undefined);
   };
-  const pontas = aoAbrir ? camposDe(aoAbrir) : null;
+  // A conta da despesa e da receita vira a origem da transferência: arquivada, ela também continua entre as opções.
+  const pontas = aoAbrir ? comTipo(camposDe(aoAbrir), 'transferencia') : null;
   // Só o importado chega sem conta: o caixa todo, como na planilha.
   const semPonta = importado ? 'Sem conta' : 'Escolha a conta';
   const categoriaSugerida = aviso ? null : sugeridaNos(campos, deLancamento?.recorrencia ?? null, hoje, sugestao);

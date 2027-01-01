@@ -203,6 +203,19 @@ test.describe('editar e apagar', () => {
     await expect(linha(page, 'Luz')).toContainText('Carteira');
   });
 
+  test('passar para transferência põe em De a conta que já tinha, mesmo arquivada', async ({ page }) => {
+    await gravar(`${CASA}/accounts/carteira`, { nome: 'Carteira', titular: 'p1', tipo: 'caixa', fluxoDeCaixa: true, arquivada: true });
+    await gravar(`${CASA}/transactions/mercado`, { ...mercado, conta: 'carteira' });
+    await entrar(page, 'Ana');
+    await abrir(page, 'Mercado');
+    await painel(page).getByLabel('Transferência').check();
+    await expect(painel(page).getByLabel('De', { exact: true }).getByRole('option', { selected: true })).toHaveText('Carteira');
+    await expect(painel(page).getByLabel('Para').getByRole('option', { name: 'Carteira' })).toHaveCount(0);
+    await preencher(page, { Para: 'Banco da Ana' });
+    await salvar(page);
+    expect((await lancamentos()).mercado).toEqual({ ...mercado, natureza: 'transferencia', conta: 'carteira', contraConta: 'corrente' });
+  });
+
   test('apagar tem Desfazer, que devolve o mesmo documento', async ({ page }) => {
     await entrar(page, 'Ana');
     await abrir(page, 'Mercado');

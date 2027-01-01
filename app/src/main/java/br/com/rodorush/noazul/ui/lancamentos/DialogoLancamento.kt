@@ -309,7 +309,11 @@ internal fun DialogoLancamento(
                     val semConta = if (importado) listOf("" to stringResource(R.string.lancamentos_sem_conta)) else emptyList()
                     Seletor(
                         stringResource(R.string.lancamentos_de),
-                        semConta + opcoesDeTransferencia(cadastros.contas, pontasOriginais?.first),
+                        // A conta da despesa e da receita vira a origem: arquivada, ela também continua entre as opções.
+                        semConta + opcoesDeTransferencia(
+                            cadastros.contas,
+                            if (pontasOriginais != null) pontasOriginais.first else original?.conta,
+                        ),
                         de,
                         enabled = editavel,
                     ) { de = it }
