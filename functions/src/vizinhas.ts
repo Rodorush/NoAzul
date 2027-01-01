@@ -94,15 +94,26 @@ export function valorDoAviso(c: Vizinha): number | null {
   return m ? centavos(m[1], m[2]) : null;
 }
 
-/** Se a captura da Carteira [carteira] cita o cartão do banco que avisou em [aviso]. */
-function citaOBanco(carteira: Vizinha, aviso: Vizinha): boolean {
-  return BANCOS[aviso.pacote]?.naCarteira?.test(carteira.texto) ?? false;
+/** O id do banco cujo cartão a captura da Carteira [carteira] cita, ou `null` se ela não cita um cartão conhecido. */
+function bancoCitado(carteira: Vizinha): string | null {
+  return Object.values(BANCOS).find((b) => b.naCarteira?.test(carteira.texto))?.banco ?? null;
 }
 
-/** Se a captura da Carteira [carteira] veio perto o bastante do aviso do banco [aviso] para ser da mesma operação. */
+/** Se a captura da Carteira [carteira] cita o cartão do banco que avisou em [aviso]. */
+function citaOBanco(carteira: Vizinha, aviso: Vizinha): boolean {
+  const citado = bancoCitado(carteira);
+  return citado !== null && citado === BANCOS[aviso.pacote]?.banco;
+}
+
+/**
+ * Se a captura da Carteira [carteira] pode ser da mesma operação do aviso do banco [aviso]: veio perto o bastante dele e
+ * não cita o cartão de outro banco. A que não cita um cartão conhecido serve ao aviso de qualquer um.
+ */
 function naJanela(carteira: Vizinha, aviso: Vizinha): boolean {
+  const doBanco = citaOBanco(carteira, aviso);
+  if (!doBanco && bancoCitado(carteira) !== null) return false;
   const atraso = carteira.postedAtMs - aviso.postedAtMs;
-  const adianto = citaOBanco(carteira, aviso) ? CARTEIRA_ANTES_NO_MESMO_BANCO_MS : CARTEIRA_ANTES_MS;
+  const adianto = doBanco ? CARTEIRA_ANTES_NO_MESMO_BANCO_MS : CARTEIRA_ANTES_MS;
   return atraso >= -adianto && atraso <= CARTEIRA_DEPOIS_MS;
 }
 

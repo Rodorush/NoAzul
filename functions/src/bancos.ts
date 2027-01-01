@@ -41,7 +41,7 @@ export const BANCOS: Record<string, Banco> = {
   'com.mercadopago.wallet': {
     banco: 'mercadopago', propaganda: ['500', '700'], naCarteira: / com Cartão Mercado Pago\b/, parser: mercadoPago,
   },
-  'com.bradesco': { banco: 'bradesco', propaganda: ['crm_notifications'], parser: bradesco },
+  'com.bradesco': { banco: 'bradesco', propaganda: ['crm_notifications'], naCarteira: / com Bradesco\b/, parser: bradesco },
   'br.com.xp.carteira': { banco: 'xp', propaganda: ['AJOPushChannel'], parser: xp },
   'br.com.bb.android': { banco: 'bb' },
   'com.itau': { banco: 'itau' },
