@@ -46,6 +46,7 @@ const lancamento = (id: string, data: string, valorCentavos: number, resto: Part
 const compra = (id: string, data: string, valorCentavos: number, resto: Partial<Compra> = {}): Compra => ({
   id,
   cartao: 'azul',
+  final: null,
   data,
   descricao: id,
   valorCentavos,

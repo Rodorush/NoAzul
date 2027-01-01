@@ -1177,6 +1177,29 @@ describe('compras', () => {
     await assertFails(gravar('caio', 'households/casa2/purchases/c1', compra()));
   });
 
+  test('o final do cartão são 4 dígitos, e o membro o põe, troca e tira na compra manual', async () => {
+    await assertSucceeds(gravar('ana', `${C}/c1`, compra({ final: '0123' })));
+    const ref = doc(db('bia'), `${C}/compra1`);
+    await assertSucceeds(updateDoc(ref, { final: '1111' }));
+    await assertSucceeds(updateDoc(ref, { final: '2222', categoria: 'lazer' }));
+    for (const final of ['', '123', '12345', '12a4', ' 1234', 1234, null, ['1234']]) {
+      await assertFails(updateDoc(ref, { final }));
+    }
+    await assertSucceeds(updateDoc(ref, { final: deleteField() }));
+  });
+
+  test('na compra do push, o final é o do aviso: o cliente não o põe, não o troca nem o tira', async () => {
+    const ref = doc(db('ana'), `${C}/cap-c0`);
+    await assertFails(updateDoc(ref, { final: '1111' }));
+    await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), `${C}/cap-c0`), { final: '1111' }));
+    await assertFails(updateDoc(ref, { final: '2222' }));
+    await assertFails(updateDoc(ref, { final: deleteField() }));
+    await assertSucceeds(updateDoc(ref, { categoria: 'lazer', estornadaEm: '2026-12-19', foraDaMedia: true }));
+    // O desfazer recria a compra com ele.
+    await assertSucceeds(deleteDoc(ref));
+    await assertSucceeds(gravar('bia', `${C}/cap-c0`, doPush({ final: '1111' })));
+  });
+
   test('a data vem como AAAA-MM-DD, e a descrição tem de 1 a 200 caracteres', async () => {
     await assertFails(gravar('ana', `${C}/c1`, compra({ data: '18/12/2026' })));
     await assertFails(gravar('ana', `${C}/c2`, compra({ data: '2026-12-32' })));

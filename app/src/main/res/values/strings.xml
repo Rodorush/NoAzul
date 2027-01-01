@@ -170,6 +170,10 @@
     <string name="lancamentos_fatura">Fatura</string>
     <string name="lancamentos_transferencia">Transferência</string>
     <string name="lancamentos_cartao">Cartão</string>
+    <string name="lancamentos_final">Final do cartão</string>
+    <string name="lancamentos_final_dica">Sem final é para o que não é de um deles, como o IOF e a anuidade.</string>
+    <!-- No lugar já usado, depois do nome do cartão: "final 1234". -->
+    <string name="lancamentos_do_final">final %1$s</string>
     <string name="lancamentos_parcelas">Parcelas</string>
     <string name="lancamentos_parcelas_dica">De 1 a %1$d.</string>
     <string name="lancamentos_compra_na_fatura">Entra na fatura que vence em %1$s.</string>
@@ -294,6 +298,9 @@
     <string name="faturas_valor_do_banco_dica">Confirma a fatura com esta soma, e a compra nova não a muda mais.</string>
     <string name="faturas_valor_gravado">Valor gravado: a compra nova e o estorno deste ciclo não mudam mais a fatura. As compras somam %1$s.</string>
     <string name="faturas_compras">Compras</string>
+    <!-- O nome das compras de um final do cartão dentro da fatura: "Final 1234". -->
+    <string name="faturas_final">Final %1$s</string>
+    <string name="faturas_sem_final">Sem final</string>
     <string name="faturas_sem_compras">Nenhuma compra lançada nesta fatura.</string>
     <string name="faturas_parcela">%1$s %2$d/%3$d</string>
     <!-- O detalhe da compra estornada, riscada ou não. -->
@@ -363,6 +370,7 @@
     <string name="lancamentos_erro_cartao">Esta fatura não bate com um cartão da casa.</string>
     <string name="compras_erro_parcelas">As parcelas vão de 1 a %1$d, com pelo menos um centavo cada.</string>
     <string name="compras_erro_cartao">Escolha um cartão ativo da casa.</string>
+    <string name="compras_erro_final">Escolha um dos finais deste cartão.</string>
     <string name="compras_erro_origem">Na compra que veio do aviso do banco, só a categoria, o estorno e a marca da média mudam.</string>
     <string name="compras_erro_estorno">O estorno não pode ser de antes da compra.</string>
     <string name="compras_fora_da_media">Não contar na média</string>
@@ -464,6 +472,7 @@
     <string name="relatorios_pergunta_das_receitas">Quanto ganhamos neste mês?</string>
     <string name="relatorios_pergunta_das_despesas">Quanto gastamos neste mês?</string>
     <string name="relatorios_pergunta_do_resultado">Quanto ganhamos a mais do que gastamos neste mês?</string>
+    <string name="relatorios_pergunta_por_saldo">O que deu lucro e o que deu prejuízo?</string>
     <string name="relatorios_pergunta_por_despesa">Em que gastamos?</string>
     <string name="relatorios_pergunta_por_receita">De onde veio o dinheiro?</string>
     <string name="relatorios_saldo_inicial">Saldo inicial</string>
@@ -503,6 +512,12 @@
     <string name="relatorios_media_de_meses">A média é de %1$d meses: de %2$s a %3$s.</string>
     <string name="relatorios_previsto_na_soma">O valor em destaque é o confirmado. O projetado e os valores por categoria somam também o que ainda pode mudar, com a estimativa das faturas abertas.</string>
     <string name="relatorios_mes_da_compra">A compra no cartão conta no mês em que a fatura dela é paga.</string>
+    <string name="relatorios_saldo_por_categoria">Saldo por categoria</string>
+    <!-- O título do saldo de uma categoria por dentro: "Transporte · Saldo". -->
+    <string name="relatorios_saldo_de">%1$s · Saldo</string>
+    <string name="relatorios_em_12_meses">12 meses %1$s</string>
+    <string name="relatorios_sobre_o_saldo_da_categoria">O que entrou menos o que saiu nesta categoria, com o previsto junto.</string>
+    <string name="relatorios_sem_os_dois_lados">Esta categoria não tem mais receita e despesa nos 12 meses.</string>
     <string name="relatorios_despesas_por_categoria">Despesas por categoria</string>
     <string name="relatorios_receitas_por_categoria">Receitas por categoria</string>
     <string name="relatorios_sem_despesa">Nenhuma despesa neste mês nem nos 12 anteriores.</string>

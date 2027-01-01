@@ -11,6 +11,8 @@
     ],
     "cartoes": [
       { "id": "visa", "nome": "Visa", "contaDebito": "nu", "diaFechamento": 20, "diaVencimento": 28 },
+      { "id": "duplo", "nome": "Duplo", "contaDebito": "nu", "diaFechamento": 20, "diaVencimento": 28, "finais": ["1111", "2222"] },
+      { "id": "unico", "nome": "Único", "contaDebito": "nu", "diaFechamento": 20, "diaVencimento": 28, "finais": ["3333"] },
       { "id": "antigo", "nome": "Antigo", "contaDebito": "nu", "diaFechamento": 20, "diaVencimento": 28, "arquivada": true }
     ],
     "categorias": [{ "id": "comida" }, { "id": "padaria", "mae": "comida" }, { "id": "antiga", "arquivada": true }]
@@ -294,6 +296,82 @@
             "contaInicial": "nu",
             "toques": [{ "nome": "Pix da casa", "natureza": "transferencia" }],
             "ficam": { "conta": "nu", "de": "nu" }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "no cartão com mais de um final, o lugar tem uma linha por final, e a sem final só aparece quando não há outra nesse cartão",
+      "compras": [
+        { "id": "c1", "cartao": "duplo", "descricao": "Padaria", "data": "2026-12-10", "valorCentavos": -1000, "final": "1111" },
+        { "id": "c2", "cartao": "duplo", "descricao": "Padaria", "data": "2026-12-12", "valorCentavos": -1000, "final": "2222" },
+        { "id": "c3", "cartao": "duplo", "descricao": "Padaria", "data": "2026-12-14", "valorCentavos": -1000 },
+        { "id": "c4", "cartao": "visa", "descricao": "Padaria", "data": "2026-12-09", "valorCentavos": -1000 },
+        { "id": "c5", "cartao": "duplo", "descricao": "Anuidade", "data": "2026-12-11", "valorCentavos": -1000 }
+      ],
+      "esperado": {
+        "lugares": {
+          "pad": [
+            { "nome": "Padaria", "cartao": "duplo", "final": "2222" },
+            { "nome": "Padaria", "cartao": "duplo", "final": "1111" },
+            { "nome": "Padaria", "cartao": "visa" }
+          ],
+          "anu": [{ "nome": "Anuidade", "cartao": "duplo" }]
+        }
+      }
+    },
+    {
+      "nome": "o final que saiu do cadastro, o único do cartão e o do cartão arquivado não aparecem",
+      "compras": [
+        { "id": "c1", "cartao": "duplo", "descricao": "Farmácia", "data": "2026-12-10", "valorCentavos": -1000, "final": "9999" },
+        { "id": "c2", "cartao": "unico", "descricao": "Farmácia", "data": "2026-12-09", "valorCentavos": -1000, "final": "3333" },
+        { "id": "c3", "cartao": "antigo", "descricao": "Mercado", "data": "2026-12-08", "valorCentavos": -1000, "final": "1111" }
+      ],
+      "esperado": {
+        "lugares": {
+          "far": [{ "nome": "Farmácia", "cartao": "duplo" }, { "nome": "Farmácia", "cartao": "unico" }],
+          "mer": [{ "nome": "Mercado" }]
+        }
+      }
+    },
+    {
+      "nome": "o toque preenche o final da linha, e o do cartão trocado não sobra",
+      "esperado": {
+        "tocar": [
+          {
+            "campos": {},
+            "toques": [{ "nome": "Padaria", "cartao": "duplo", "final": "1111" }],
+            "ficam": { "cartao": "duplo", "final": "1111" }
+          },
+          {
+            "campos": { "cartao": "duplo", "final": "2222" },
+            "toques": [{ "nome": "Padaria", "cartao": "duplo", "final": "1111" }],
+            "ficam": { "cartao": "duplo", "final": "1111" }
+          },
+          {
+            "campos": { "cartao": "duplo", "final": "2222" },
+            "toques": [{ "nome": "Anuidade", "cartao": "duplo" }],
+            "ficam": { "cartao": "duplo", "final": "2222" }
+          },
+          {
+            "campos": { "cartao": "duplo", "final": "2222" },
+            "toques": [{ "nome": "Mercado", "cartao": "visa" }],
+            "ficam": { "cartao": "visa" }
+          },
+          {
+            "campos": { "cartao": "duplo", "final": "2222" },
+            "toques": [{ "nome": "Feira", "natureza": "despesa", "conta": "nu" }],
+            "ficam": { "conta": "nu", "cartao": "duplo", "final": "2222" }
+          },
+          {
+            "campos": {},
+            "toques": [{ "nome": "Padaria", "cartao": "duplo", "final": "1111" }, { "nome": "Anuidade", "cartao": "duplo" }],
+            "ficam": { "cartao": "duplo" }
+          },
+          {
+            "campos": {},
+            "toques": [{ "nome": "Padaria", "cartao": "duplo", "final": "1111" }, { "nome": "Feira", "natureza": "despesa", "conta": "nu" }],
+            "ficam": { "conta": "nu" }
           }
         ]
       }

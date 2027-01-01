@@ -3,7 +3,7 @@ import { COLUNAS, type ColunaDoFechamento, type Fechamento, type FechamentoDoMes
 import type { Fatura } from '../../regras/faturas.ts';
 import type { ItemDoFechamento, LinhaDoFechamento } from '../../regras/itensDoFechamento.ts';
 import type { Categoria } from '../../regras/modelos.ts';
-import type { Grupo, ItemDoRelatorio, Relatorio, Soma } from '../../regras/relatorio.ts';
+import type { Grupo, ItemDoRelatorio, Relatorio, Saldo, Soma } from '../../regras/relatorio.ts';
 import { marcaDoPush, type Nomes } from '../comum/opcoes.ts';
 import { ATE_O_LIMITE, TEXTO_DA_CONFERENCIA, textoDaConta, textoDoItem } from '../fluxo/textos.ts';
 import { diaEMes, diaMesEAno, mesPorExtenso, reais } from '../formatos.ts';
@@ -14,12 +14,15 @@ export type Lado = 'receitas' | 'despesas';
 
 export const TITULO: Record<Lado | 'resultado', string> = { receitas: 'Receitas', despesas: 'Despesas', resultado: 'Resultado' };
 
+export const SALDO_POR_CATEGORIA = 'Saldo por categoria';
+
 /** A pergunta que cada parte do relatório responde, embaixo do título dela. */
 export const PERGUNTA = {
   fechamento: 'Quanto tínhamos, o que mudou e quanto fica no fim do mês?',
   receitas: 'Quanto ganhamos neste mês?',
   despesas: 'Quanto gastamos neste mês?',
   resultado: 'Quanto ganhamos a mais do que gastamos neste mês?',
+  saldoPorCategoria: 'O que deu lucro e o que deu prejuízo?',
   porDespesa: 'Em que gastamos?',
   porReceita: 'De onde veio o dinheiro?',
 };
@@ -127,6 +130,8 @@ export const SEM_NADA: Record<Lado, string> = {
   despesas: 'Nenhuma despesa neste mês nem nos 12 anteriores.',
 };
 
+export const SOBRE_O_SALDO_DA_CATEGORIA = 'O que entrou menos o que saiu nesta categoria, com o previsto junto.';
+
 /** O que há nas linhas que não são uma categoria. */
 export const SOBRE_O_GRUPO: Partial<Record<Grupo['tipo'], string>> = {
   semCompra:
@@ -147,8 +152,12 @@ export function nomeDoGrupo(id: string, categorias: readonly Categoria[]): strin
   return categorias.find((c) => c.id === id)?.nome ?? DOS_OUTROS.semCategoria;
 }
 
-/** O nome de uma parte da categoria: a subcategoria, ou o que foi posto direto na categoria. */
-export function nomeDaParte(id: string | null, categorias: readonly Categoria[]): string {
+/**
+ * O nome de uma das [partes] da categoria: a subcategoria, ou o que foi posto direto na categoria. Sem subcategoria
+ * nenhuma, a parte é a categoria toda, e o nome é `null`.
+ */
+export function nomeDaParte(id: string | null, partes: readonly unknown[], categorias: readonly Categoria[]): string | null {
+  if (id === null && partes.length === 1) return null;
   return categorias.find((c) => c.id === id)?.nome ?? 'Sem subcategoria';
 }
 
@@ -169,6 +178,9 @@ export function textoDaMedia({ mes, mesesDaMedia }: Relatorio, hoje: Dia): strin
 export function textoMedia(centavos: number | null): string | null {
   return centavos === null ? null : `média ${reais(centavos)}`;
 }
+
+/** "12 meses R$ 90,00", com o mês à vista entre eles. */
+export const textoEm12Meses = ({ em12MesesCentavos }: Saldo): string => `12 meses ${reais(em12MesesCentavos)}`;
 
 /** "projetado R$ 90,00", com o que ainda pode mudar, ou `null` quando ele é o próprio valor confirmado. */
 export function textoProjetado({ valorCentavos, podeMudarCentavos }: Soma): string | null {

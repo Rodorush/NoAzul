@@ -10,6 +10,7 @@ import { nomesDe } from '../comum/opcoes.ts';
 import {
   linhaNaTela,
   nomeDaEstimativa,
+  nomeDoFinal,
   textoDaCaixa,
   textoDaConferencia,
   textoDaDiferenca,
@@ -67,6 +68,7 @@ const lancamento = (id: string, valorCentavos: number, resto: Partial<Lancamento
 const compra = (id: string, data: string, valorCentavos: number, resto: Partial<Compra> = {}): Compra => ({
   id,
   cartao: 'azul',
+  final: null,
   data,
   descricao: id,
   valorCentavos,
@@ -455,4 +457,8 @@ describe('a caixa de entrada', () => {
     // Os cadastros que faltam se fazem aqui mesmo.
     expect(textos.some((t) => t.includes('no app'))).toBe(false);
   });
+});
+
+test('o nome das compras de cada final na fatura', () => {
+  expect(['1111', null].map(nomeDoFinal)).toEqual(['Final 1111', 'Sem final']);
 });

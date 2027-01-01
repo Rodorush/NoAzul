@@ -548,6 +548,11 @@ small {
   align-items: center;
 }
 
+/* O nome, o saldo do mês e o dos 12 meses. */
+.relatorios .linhas.semBarras {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
 /* O valor em azul, e a média num risco por cima. */
 .medida {
   position: relative;
@@ -600,13 +605,17 @@ small {
   text-align: right;
 }
 
-/* Uma subcategoria, com o valor e a média no alto e os lançamentos embaixo. */
+/* Uma subcategoria, com o valor e a média no alto e os lançamentos embaixo, ou um final do cartão, com as compras dele. */
 .daParte {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 12px;
   margin: 8px 0 4px;
   overflow-wrap: anywhere;
+}
+
+.daParte h4 {
+  margin: 0;
 }
 
 .daParte small {
@@ -969,6 +978,15 @@ tbody tr {
 
   .relatorios .linhas .medida {
     grid-area: 2 / 1;
+  }
+
+  /* O saldo dos 12 meses embaixo do saldo do mês. */
+  .relatorios .linhas.semBarras {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .relatorios .linhas.semBarras small {
+    grid-column: 1 / -1;
   }
 
   .contas {

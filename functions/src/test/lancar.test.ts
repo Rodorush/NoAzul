@@ -31,13 +31,26 @@ describe('compra no crédito', () => {
     assert.deepEqual(r, {
       colecao: 'purchases',
       id: 'cap-abc',
-      dados: { cartao: 'nu-gold', data: '2026-12-15', descricao: 'PADARIA', valorCentavos: -670, parcelas: 1, origem: 'captura', captura: 'abc' },
+      dados: { cartao: 'nu-gold', final: '5678', data: '2026-12-15', descricao: 'PADARIA', valorCentavos: -670, parcelas: 1, origem: 'captura', captura: 'abc' },
     });
   });
 
   test('sem final no aviso, cai no único cartão ativo do banco', () => {
     const r = lancar('abc', 'mercadopago', { tipo: 'credito', valorCentavos: 1000, estabelecimento: 'LOJA' }, QUANDO, contas, cartoes);
     assert.equal('dados' in r && r.dados.cartao, 'mp');
+  });
+
+  test('sem final no aviso, a compra leva o único do cartão, e nenhum quando há dois ou não há', () => {
+    const final = (finais: string[]) => {
+      const aviso = { tipo: 'credito' as const, valorCentavos: 1000, estabelecimento: 'LOJA' };
+      const r = lancar('abc', 'mercadopago', aviso, QUANDO, contas, [{ id: 'mp', banco: 'mercadopago', finais, arquivada: false }]);
+      assert.ok('dados' in r);
+      return r.dados;
+    };
+    assert.equal(final(['3333']).final, '3333');
+    // O campo não vai, em vez de ir vazio: o Firestore recusa o `undefined`.
+    assert.ok(!('final' in final(['1111', '2222'])));
+    assert.ok(!('final' in final([])));
   });
 
   test('sem cartão com o final, sem cartão ativo ou com dois, não cai em nenhum', () => {

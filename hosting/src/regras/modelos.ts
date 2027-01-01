@@ -91,6 +91,8 @@ export type Lancamento = {
 /**
  * Compra no cartão. Ela não é linha do fluxo de caixa: quem entra nele é a fatura.
  *
+ * @property final os 4 últimos dígitos do cartão em que ela foi feita, entre os [Cartao.finais], ou `null` quando não foi
+ * dito ou não há, como no IOF e na anuidade.
  * @property valorCentavos a compra inteira, negativa como a despesa, mesmo na parcelada.
  * @property estornadaEm o dia em que a loja devolveu a compra inteira, ou `null` se ela vale.
  * @property foraDaMedia se ela não se repete, e por isso não conta na média que estima a fatura aberta. Só na à vista.
@@ -98,6 +100,7 @@ export type Lancamento = {
 export type Compra = {
   id: string;
   cartao: string;
+  final: string | null;
   data: Dia;
   descricao: string;
   valorCentavos: number;

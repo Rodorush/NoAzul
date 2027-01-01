@@ -1,7 +1,8 @@
 import type { Item } from '../../casa/gravacao.ts';
 import type { Dia } from '../../regras/dias.ts';
 import { centavosDe, paraEditar } from '../../regras/dinheiro.ts';
-import type { Cartao, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
+import { faltaOFinal, finaisParaEscolher, finalDaCompra, SEM_FINAL } from '../../regras/finalDoCartao.ts';
+import type { Cartao, Casa, Compra, Lancamento } from '../../regras/modelos.ts';
 import { deEPara, transferencia } from '../../regras/transferencia.ts';
 import { parcelasValidas } from '../../regras/validacao.ts';
 import type { Opcao } from '../comum/campos.tsx';
@@ -15,6 +16,8 @@ export type Tipo = Lancamento['natureza'] | 'cartao';
 /**
  * Os campos como estão na tela. Os vazios são `''`.
  *
+ * @property final um dos finais do cartão, [SEM_FINAL] ou `''`, até ser escolhido. O campo só aparece se há o que escolher
+ * ([opcoesDeFinal]).
  * @property status `null` até ser escolhido: no lançamento novo, ele segue a data.
  * @property valorConfirmado só vale no previsto. Ele fica como foi escolhido se o status vai e volta.
  * @property foraDaMedia só vale na compra à vista, e também fica como foi escolhido se as parcelas vão e voltam.
@@ -30,6 +33,7 @@ export type Campos = {
   de: string;
   para: string;
   cartao: string;
+  final: string;
   parcelas: string;
   estornadaEm: string | null;
   foraDaMedia: boolean;
@@ -47,6 +51,7 @@ const VAZIOS: Campos = {
   de: '',
   para: '',
   cartao: '',
+  final: '',
   parcelas: '1',
   estornadaEm: null,
   foraDaMedia: false,
@@ -63,7 +68,7 @@ export function camposDe({ parte, valor: v }: Item): Campos {
   const comuns = { ...VAZIOS, valor: paraEditar(v.valorCentavos), data: v.data, descricao: v.descricao, categoria: v.categoria ?? '' };
   if (parte === 'compras') {
     const { cartao, parcelas, estornadaEm, foraDaMedia } = v;
-    return { ...comuns, tipo: 'cartao', cartao, parcelas: String(parcelas), estornadaEm, foraDaMedia };
+    return { ...comuns, tipo: 'cartao', cartao, final: v.final ?? SEM_FINAL, parcelas: String(parcelas), estornadaEm, foraDaMedia };
   }
   const pontas = v.natureza === 'transferencia' ? deEPara(v) : { de: null, para: null };
   const { natureza: tipo, status, valorConfirmado } = v;
@@ -91,13 +96,32 @@ export function parcelasDe({ parcelas }: Campos): number | null {
   return /^\d+$/.test(limpas) && parcelasValidas(Number(limpas)) ? Number(limpas) : null;
 }
 
+/** O final gravado na compra [original], ou [SEM_FINAL]. `null` na compra nova e fora do cartão dela. */
+function finalGravado({ cartao }: Campos, original: Item | null): string | null {
+  return original?.parte === 'compras' && original.valor.cartao === cartao ? (original.valor.final ?? SEM_FINAL) : null;
+}
+
+/**
+ * Os finais entre os quais o casal escolhe, e a opção de nenhum deles. Vazio quando o campo não aparece
+ * ([finaisParaEscolher]).
+ */
+export function opcoesDeFinal(campos: Campos, original: Item | null, cartoes: readonly Cartao[]): Opcao[] {
+  const cartao = cartoes.find((c) => c.id === campos.cartao);
+  const finais = cartao === undefined ? [] : finaisParaEscolher(cartao, finalGravado(campos, original));
+  return finais.length === 0 ? [] : [...finais.map((final) => ({ id: final, nome: final })), { id: SEM_FINAL, nome: 'Sem final' }];
+}
+
 /** Se os [campos] têm o que o Salvar precisa. O resto a validação confere ao salvar. */
-export function podeSalvar(campos: Campos, original: Item | null): boolean {
+export function podeSalvar(campos: Campos, original: Item | null, cartoes: readonly Cartao[]): boolean {
   if (campos.estornadaEm !== null && !dataValida(campos.estornadaEm)) return false;
   if (soCategoria(original)) return true;
   if ((centavosDe(campos.valor) ?? 0) === 0 || campos.descricao.trim() === '' || !dataValida(campos.data)) return false;
   if (campos.tipo === 'transferencia') return campos.de !== '' && campos.para !== '' && campos.de !== campos.para;
-  if (campos.tipo === 'cartao') return campos.cartao !== '' && parcelasDe(campos) !== null;
+  if (campos.tipo === 'cartao') {
+    const cartao = cartoes.find((c) => c.id === campos.cartao);
+    if (cartao && faltaOFinal(cartao, campos.final, finalGravado(campos, original))) return false;
+    return campos.cartao !== '' && parcelasDe(campos) !== null;
+  }
   return true;
 }
 
@@ -107,7 +131,7 @@ export function podeSalvar(campos: Campos, original: Item | null): boolean {
  * @param id o do documento, que o novo já tem antes de ser salvo.
  * @param original como o item está gravado, ou `null` no novo.
  */
-export function itemDe(campos: Campos, id: string, original: Item | null, contas: readonly Conta[], hoje: Dia): Item {
+export function itemDe(campos: Campos, id: string, original: Item | null, { contas, cartoes }: Pick<Casa, 'contas' | 'cartoes'>, hoje: Dia): Item {
   const categoria = campos.categoria || null;
   const { estornadaEm } = campos;
   const foraDaMedia = campos.foraDaMedia && parcelasDe(campos) === 1;
@@ -119,9 +143,11 @@ export function itemDe(campos: Campos, id: string, original: Item | null, contas
   const centavos = centavosDe(campos.valor) ?? 0;
   const comuns = { id, data: campos.data, descricao: campos.descricao.trim(), origem: 'manual', captura: null } as const;
   if (campos.tipo === 'cartao') {
+    const cartao = cartoes.find((c) => c.id === campos.cartao);
     const valor: Compra = {
       ...comuns,
       cartao: campos.cartao,
+      final: cartao === undefined ? null : finalDaCompra(cartao, campos.final, finalGravado(campos, original)),
       valorCentavos: 0 - centavos,
       parcelas: parcelasDe(campos) ?? 0,
       categoria,

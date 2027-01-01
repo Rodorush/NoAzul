@@ -74,9 +74,10 @@ export function contaDoCashback(banco: string, contas: Conta[]): Conta | SemCada
 
 /**
  * O documento que o [aviso] da captura [captura] vira, com os campos que a regra do Firestore aceita.
- * A compra no crédito vai para `purchases`, à vista, e o resto vai para `transactions`, realizado. O id
- * é `cap-{captura}`, para a mesma captura nunca gravar dois. O estorno não passa por aqui, porque marca a
- * compra que já existe (`estorno.ts`), nem o saque, que é transferência (`transferencia.ts`).
+ * A compra no crédito vai para `purchases`, à vista, com o final que o aviso diz ou, sem ele, o único do cartão. O
+ * resto vai para `transactions`, realizado. O id é `cap-{captura}`, para a mesma captura nunca gravar dois. O estorno
+ * não passa por aqui, porque marca a compra que já existe (`estorno.ts`), nem o saque, que é transferência
+ * (`transferencia.ts`).
  */
 export function lancar(
   captura: string,
@@ -91,11 +92,13 @@ export function lancar(
   if (aviso.tipo === 'credito') {
     const cartao = cartaoDo(banco, aviso.final, cartoes);
     if (typeof cartao === 'string') return { semCadastro: cartao };
+    const final = aviso.final ?? (cartao.finais.length === 1 ? cartao.finais[0] : undefined);
     return {
       colecao: 'purchases',
       id,
       dados: {
         cartao: cartao.id,
+        ...(final !== undefined && { final }),
         data,
         descricao: descricao(aviso.estabelecimento, 'Compra'),
         valorCentavos: -aviso.valorCentavos,

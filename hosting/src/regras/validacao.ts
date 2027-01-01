@@ -44,6 +44,7 @@ export type ErroDoLancamento =
  *
  * - `parcelasInvalidas`: fora de 1 a [PARCELAS_MAX], ou mais parcelas que centavos.
  * - `cartaoInvalido`: o cartão não é da casa, ou o cartão novo está arquivado.
+ * - `finalInvalido`: o final não é um dos do cartão, nem o que a compra já tinha nele.
  * - `origemInvalida`: à mão se cria só a compra manual. Na do push mudam só a categoria, o estorno e a marca da média.
  */
 export type ErroDaCompra =
@@ -51,6 +52,7 @@ export type ErroDaCompra =
   | 'valorInvalido'
   | 'parcelasInvalidas'
   | 'cartaoInvalido'
+  | 'finalInvalido'
   | 'categoriaInvalida'
   | 'origemInvalida'
   | 'estornoAntesDaCompra';
@@ -93,7 +95,8 @@ export function validarLancamento(l: Lancamento, base: Cadastros, original: Lanc
 
 /**
  * Primeiro erro da compra [c] diante dos cadastros da casa, ou `null` se ela pode ser salva. O cartão e a
- * categoria arquivados continuam valendo na compra que já apontava para eles.
+ * categoria arquivados continuam valendo na compra que já apontava para eles, e o final que saiu do cadastro, na que já
+ * o tinha.
  *
  * @param original a compra como está gravada, ou `null` numa compra nova.
  */
@@ -110,7 +113,10 @@ export function validarCompra(c: Compra, base: Cadastros, original: Compra | nul
   if (daDescricao !== null) return daDescricao;
   if (c.valorCentavos >= 0) return 'valorInvalido';
   if (!parcelasValidas(c.parcelas) || c.parcelas > -c.valorCentavos) return 'parcelasInvalidas';
-  if (!base.cartoes.some((k) => k.id === c.cartao && (!k.arquivada || k.id === original?.cartao))) return 'cartaoInvalido';
+  const cartao = base.cartoes.find((k) => k.id === c.cartao && (!k.arquivada || k.id === original?.cartao));
+  if (cartao === undefined) return 'cartaoInvalido';
+  const jaTinha = c.cartao === original?.cartao && c.final === original.final;
+  if (c.final !== null && !cartao.finais.includes(c.final) && !jaTinha) return 'finalInvalido';
   if (estornoInvalido) return 'estornoAntesDaCompra';
   return categoriaExiste(c.categoria, base) ? null : 'categoriaInvalida';
 }

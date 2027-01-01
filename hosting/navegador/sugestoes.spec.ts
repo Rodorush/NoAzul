@@ -381,6 +381,23 @@ test.describe('os lugares já usados', () => {
     expect(await lancamentos()).toEqual(LANCAMENTOS);
   });
 
+  test('o lugar usado em dois finais do cartão tem uma linha para cada, e o clique o preenche', async ({ page }) => {
+    const azul = { nome: 'Azul', titular: 'p1', arquivada: false, contaDebito: 'corrente', diaFechamento: 20, diaVencimento: 28 };
+    await gravar(`${CASA}/cards/azul`, { ...azul, finais: '1111,2222' });
+    await gravar(`${CASA}/purchases/livro`, { ...COMPRAS.livro, final: '1111' });
+    await gravar(`${CASA}/purchases/livro2`, { ...COMPRAS.livro, data: '2026-12-05', final: '2222' });
+    await entrar(page, 'Ana');
+    await adicionar(page);
+    await preencher(page, { Descrição: 'livr' });
+    await expect(lugares(page)).toHaveText(['LivrariaDespesa · Banco da Ana', 'LivrariaCartão · Azul · final 2222', 'LivrariaCartão · Azul · final 1111']);
+    await lugares(page).nth(2).click();
+    await expect(painel(page).getByRole('combobox', { name: 'Cartão', exact: true })).toHaveValue('azul');
+    await expect(campo(page, 'Final do cartão')).toHaveValue('1111');
+    await preencher(page, { Descrição: 'livr' });
+    await escolherLugar(page, 1);
+    await expect(campo(page, 'Final do cartão')).toHaveValue('2222');
+  });
+
   test('o clique preenche o que a linha mostra, e outro clique não deixa sobra', async ({ page }) => {
     await entrar(page, 'Ana');
     await adicionar(page);

@@ -396,8 +396,11 @@ for (const largura of [1280, 1050, 1049, 360]) {
       await gravar(`${CASA}/purchases/comprida`, {
         cartao: 'azul', data: '2026-12-09', descricao: comprido, valorCentavos: -1234567, parcelas: 1, origem: 'captura', estornadaEm: '2026-12-10',
       });
+      await gravar(`${CASA}/purchases/doFinal`, {
+        cartao: 'azul', final: '1111', data: '2026-12-09', descricao: comprido, valorCentavos: -123456789, parcelas: 1, origem: 'manual',
+      });
       const { id: _, ...azul } = casa.cartoes.find((c) => c.id === 'azul')!;
-      await gravar(`${CASA}/cards/azul`, { ...azul, titular: 'p1', arquivada: false, limiteCentavos: 1234567890 });
+      await gravar(`${CASA}/cards/azul`, { ...azul, titular: 'p1', arquivada: false, limiteCentavos: 1234567890, finais: '1111,2222' });
       await gravar(`${CASA}/accounts/outra`, { nome: 'Conta com um nome bem comprido, SemEspaçoNenhumNestaParteDele', tipo: 'caixa', titular: 'p1', arquivada: false, fluxoDeCaixa: true });
       const foto = (nome: string, fullPage: boolean) => page.screenshot({ path: info.outputPath(`${nome}-${largura}-${tema}.png`), fullPage });
       await page.setViewportSize({ width: largura, height: 740 });
@@ -420,6 +423,9 @@ for (const largura of [1280, 1050, 1049, 360]) {
       expect(await painel(page).evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
       await expect(painel(page)).toContainText('disponível');
       await foto('fatura', false);
+      await expect(painel(page).getByRole('group', { name: 'Final 1111' })).toContainText(reais(-123456789));
+      await painel(page).getByRole('heading', { name: 'Sem final' }).scrollIntoViewIfNeeded();
+      await foto('finais', false);
     });
   }
 }

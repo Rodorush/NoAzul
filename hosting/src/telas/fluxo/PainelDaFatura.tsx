@@ -2,7 +2,7 @@ import { type ReactNode, useState } from 'react';
 import type { Gravacao, Item } from '../../casa/gravacao.ts';
 import { type Dia, hojeNoAparelho } from '../../regras/dias.ts';
 import { centavosDe, paraEditar } from '../../regras/dinheiro.ts';
-import type { Fatura, UsoDoLimite, vizinhas } from '../../regras/faturas.ts';
+import { type Fatura, type ItemDaFatura, porFinal, type UsoDoLimite, type vizinhas } from '../../regras/faturas.ts';
 import type { Casa, Compra, Lancamento } from '../../regras/modelos.ts';
 import type { Sugestao } from '../../regras/sugestaoDeCategoria.ts';
 import { iguais, validarLancamento } from '../../regras/validacao.ts';
@@ -19,6 +19,7 @@ import { type SugestaoNaTela, sugestoesDaFatura } from './sugestoes.ts';
 import { FaixaDeSugestoes } from './Sugestoes.tsx';
 import {
   nomeDaEstimativa,
+  nomeDoFinal,
   SO_A_DATA_DA_FATURA,
   textoDaEstimativa,
   textoDasDatas,
@@ -60,10 +61,11 @@ type Props = {
 /**
  * A fatura de um cartão: o valor, a data, o status e as compras do ciclo, que se abrem por cima. Na projetada, a conta
  * do que ela já tem mais a estimativa até fechar vem no alto, e a estimativa é também a última linha das compras: a
- * lista soma o mesmo que o "ao fechar" do fluxo de caixa, que para no zero se o crédito de estorno passa de tudo. O
- * valor começa na soma das compras, e trocá-lo pelo do banco grava a fatura, que daí em diante fica com ele. Quando a
- * soma já é o valor do banco, a marca a confirma. Os campos seguem a fatura enquanto o casal não mexe neles: a compra
- * editada por cima muda o valor à vista.
+ * lista soma o mesmo que o "ao fechar" do fluxo de caixa, que para no zero se o crédito de estorno passa de tudo. As
+ * compras de mais de um final do cartão vêm separadas por ele, com a soma de cada um. O valor começa na soma das
+ * compras, e trocá-lo pelo do banco grava a fatura, que daí em diante fica com ele. Quando a soma já é o valor do banco,
+ * a marca a confirma. Os campos seguem a fatura enquanto o casal não mexe neles: a compra editada por cima muda o valor
+ * à vista.
  *
  * As setas levam à fatura anterior e à seguinte do cartão. Com uma mudança por salvar elas travam, para não a perder.
  */
@@ -88,6 +90,7 @@ export function PainelDaFatura(props: Props) {
   // O valor trocado já grava a fatura, e a gravada já tem o do banco.
   const confirma = gravada === null && status === 'previsto' && vale && 0 - centavos === atual.valorCentavos;
   const sugestoes = sugestoesDaFatura(fatura, sugestao, nomes);
+  const finais = porFinal(fatura);
   const porSalvar = valor !== paraEditar(atual.valorCentavos) || status !== atual.status || data !== atual.data || (confirma && doBanco);
 
   const trocar = (outra: Fatura | null) => {
@@ -130,6 +133,46 @@ export function PainelDaFatura(props: Props) {
     const item: Item = { parte: 'lancamentos', valor: gravada };
     enviar('voltar', item, () => gravacao.apagar(item), () => aoVoltar(item));
   };
+
+  const linhaDa = (item: ItemDaFatura) => {
+    const daCompra = item.situacao === 'credito' ? undefined : sugestoes.get(item.compra.id);
+    const { nome, detalhe } = textoDoItem(item, nomes);
+    const Risco = item.situacao === 'riscado' ? 's' : 'span';
+    return (
+      <li
+        key={`${item.compra.id}-${item.situacao}-${item.parcela}`}
+        onClick={() => enviando === null && aoAbrirCompra(item.compra)}
+      >
+        <div>
+          <button type="button" className="abrir" aria-haspopup="dialog">
+            <Risco>{nome}</Risco>
+          </button>
+          <small>{detalhe}</small>
+          {daCompra && (
+            <BotaoDaSugestao
+              nome={daCompra.nome}
+              disabled={enviando !== null || gravando.has(item.compra.id)}
+              aoAceitar={() => aoAceitar([daCompra])}
+            />
+          )}
+        </div>
+        <Risco className="numero">{reais(item.valorCentavos)}</Risco>
+      </li>
+    );
+  };
+  const estimativa = projecao && (
+    <li onClick={() => enviando === null && aoVerMedia()}>
+      <div>
+        <button type="button" className="abrir" aria-haspopup="dialog">
+          {nomeDaEstimativa(fatura)}
+        </button>
+        <small>{textoDaEstimativa(projecao)}</small>
+      </div>
+      <span className={`numero ${corDoSaldo(projecao.aEntrarCentavos, true) ?? ''}`}>
+        {reais(projecao.aEntrarCentavos)}
+      </span>
+    </li>
+  );
 
   return (
     <Painel
@@ -191,47 +234,25 @@ export function PainelDaFatura(props: Props) {
       <h3>Compras</h3>
       {fatura.itens.length === 0 && <p>Nenhuma compra lançada nesta fatura.</p>}
       <FaixaDeSugestoes sugestoes={sugestoes} gravando={gravando} disabled={enviando !== null} aoVer={aoVerSugestoes} />
-      <ul className="compras">
-        {fatura.itens.map((item) => {
-          const daCompra = item.situacao === 'credito' ? undefined : sugestoes.get(item.compra.id);
-          const { nome, detalhe } = textoDoItem(item, nomes);
-          const Risco = item.situacao === 'riscado' ? 's' : 'span';
-          return (
-            <li
-              key={`${item.compra.id}-${item.situacao}-${item.parcela}`}
-              onClick={() => enviando === null && aoAbrirCompra(item.compra)}
-            >
-              <div>
-                <button type="button" className="abrir" aria-haspopup="dialog">
-                  <Risco>{nome}</Risco>
-                </button>
-                <small>{detalhe}</small>
-                {daCompra && (
-                  <BotaoDaSugestao
-                    nome={daCompra.nome}
-                    disabled={enviando !== null || gravando.has(item.compra.id)}
-                    aoAceitar={() => aoAceitar([daCompra])}
-                  />
-                )}
+      {finais.length > 1 ? (
+        <>
+          {finais.map(({ final, itens, somaCentavos: doFinal }) => (
+            <div key={final ?? ''} role="group" aria-label={nomeDoFinal(final)}>
+              <div className="daParte">
+                <h4>{nomeDoFinal(final)}</h4>
+                <strong className="numero">{reais(doFinal)}</strong>
               </div>
-              <Risco className="numero">{reais(item.valorCentavos)}</Risco>
-            </li>
-          );
-        })}
-        {projecao && (
-          <li onClick={() => enviando === null && aoVerMedia()}>
-            <div>
-              <button type="button" className="abrir" aria-haspopup="dialog">
-                {nomeDaEstimativa(fatura)}
-              </button>
-              <small>{textoDaEstimativa(projecao)}</small>
+              <ul className="compras">{itens.map(linhaDa)}</ul>
             </div>
-            <span className={`numero ${corDoSaldo(projecao.aEntrarCentavos, true) ?? ''}`}>
-              {reais(projecao.aEntrarCentavos)}
-            </span>
-          </li>
-        )}
-      </ul>
+          ))}
+          {estimativa && <ul className="compras">{estimativa}</ul>}
+        </>
+      ) : (
+        <ul className="compras">
+          {fatura.itens.map(linhaDa)}
+          {estimativa}
+        </ul>
+      )}
       <Rodape erro={erro}>
         {gravada !== null && (
           <button type="button" className="discreto apagar" disabled={enviando !== null} onClick={voltarAsCompras}>

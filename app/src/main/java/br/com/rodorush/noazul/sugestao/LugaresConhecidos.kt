@@ -20,6 +20,8 @@ import java.time.LocalDate
  * lançamento sem conta e no da conta que não se escolhe mais.
  * @property para id da conta onde o dinheiro entra, só na transferência.
  * @property cartao id do cartão, só na compra. `null` se ele foi arquivado.
+ * @property final o do [cartao], só quando ele tem mais de um: o único entra sozinho. `null` também no que saiu do
+ * cadastro.
  * @property categoria id da categoria que o app sugere para o lugar ([SugestaoDeCategoria]), ou `null`.
  */
 data class LugarConhecido(
@@ -29,11 +31,13 @@ data class LugarConhecido(
     val para: String? = null,
     val cartao: String? = null,
     val categoria: String? = null,
+    val final: String? = null,
 )
 
 /**
  * Os lugares que o casal já usou, para completar a descrição do lançamento novo. O mesmo lugar tem uma
- * entrada por forma: a padaria no débito de uma conta e no crédito de um cartão são duas.
+ * entrada por forma: a padaria no débito de uma conta e no crédito de um cartão são duas, e a dos dois finais do mesmo
+ * cartão, também.
  *
  * @property lugares as entradas, da usada há menos tempo para a usada há mais.
  */
@@ -65,7 +69,8 @@ data class LugaresConhecidos(private val lugares: List<LugarConhecido> = emptyLi
          * ficam de fora, porque o app já os cria sozinho. A receita e a despesa de uma conta fora do fluxo de caixa
          * também: não se lança à mão nela.
          *
-         * A forma sem conta nem cartão só aparece quando o lugar não tem outra com o mesmo tipo.
+         * A forma sem conta nem cartão só aparece quando o lugar não tem outra com o mesmo tipo, e a sem final, quando
+         * não tem outra com o mesmo cartão.
          *
          * @param contas as contas da casa. A arquivada não se escolhe mais, e o lugar aparece sem ela.
          * @param cartoes os cartões da casa. O arquivado sai do lugar do mesmo jeito.
@@ -84,7 +89,7 @@ data class LugaresConhecidos(private val lugares: List<LugarConhecido> = emptyLi
             val ativas = contas.filter { !it.arquivada }.map { it.id }.toSet()
             val doFluxo = contas.filter { !it.arquivada && it.fluxoDeCaixa }.map { it.id }.toSet()
             val caixa = SaldoProjetado.contasDoFluxo(contas)
-            val cartoesAtivos = cartoes.filter { !it.arquivada }.map { it.id }.toSet()
+            val cartoesAtivos = cartoes.filter { !it.arquivada }.associateBy { it.id }
 
             val dosLancamentos = lancamentos
                 .filter { it.natureza != Natureza.FATURA && it.recorrencia == null }
@@ -105,11 +110,13 @@ data class LugaresConhecidos(private val lugares: List<LugarConhecido> = emptyLi
                     Uso(dados.lugarNomeado(l.descricao), l.data, l.id, lugar)
                 }
             val dasCompras = compras.map { c ->
+                val finais = cartoesAtivos[c.cartao]?.finais.orEmpty()
                 val lugar = LugarConhecido(
                     nomeDe(c.descricao),
                     natureza = null,
                     cartao = c.cartao.takeIf { it in cartoesAtivos },
                     categoria = sugestao.paraCompra(c.descricao),
+                    final = c.final.takeIf { finais.size > 1 && it in finais },
                 )
                 Uso(dados.lugarNomeado(c.descricao), c.data, c.id, lugar)
             }
@@ -117,9 +124,11 @@ data class LugaresConhecidos(private val lugares: List<LugarConhecido> = emptyLi
             val recentesPrimeiro = (dosLancamentos + dasCompras).sortedWith(compareByDescending<Uso> { it.data }.thenBy { it.id })
             val nomes = recentesPrimeiro.groupBy { it.chave }.mapValues { (_, usos) -> usos.first().lugar.nome }
             val comForma = recentesPrimeiro.filter { it.lugar.temForma }.map { it.chave to it.lugar.natureza }.toSet()
+            val comFinal = recentesPrimeiro.filter { it.lugar.final != null }.map { it.chave to it.lugar.cartao }.toSet()
             return LugaresConhecidos(
                 recentesPrimeiro
                     .filter { it.lugar.temForma || (it.chave to it.lugar.natureza) !in comForma }
+                    .filter { it.lugar.final != null || (it.chave to it.lugar.cartao) !in comFinal }
                     .map { it.lugar.copy(nome = nomes.getValue(it.chave)) }
                     .distinct(),
             )

@@ -15,6 +15,7 @@ import {
   notaDaLista,
   notasDoFechamento,
   textoDaMedia,
+  textoEm12Meses,
   textoMedia,
   textoProjetado,
 } from './textos.ts';
@@ -47,6 +48,7 @@ const lancamento = (resto: Partial<Lancamento>): Lancamento => ({
 const compra: Compra = {
   id: 'k1',
   cartao: 'azul',
+  final: null,
   data: '2027-02-25',
   descricao: 'Loja',
   valorCentavos: -9000,
@@ -193,7 +195,9 @@ test('o nome da linha e o da subcategoria', () => {
     'Fatura sem compra lançada',
     'Estimativa das faturas abertas',
   ]);
-  expect(['u', null].map((id) => nomeDaParte(id, categorias))).toEqual(['Uber', 'Sem subcategoria']);
+  expect(['u', null].map((id) => nomeDaParte(id, [1, 2], categorias))).toEqual(['Uber', 'Sem subcategoria']);
+  // Sozinha, a parte sem subcategoria é a categoria toda.
+  expect(['u', null].map((id) => nomeDaParte(id, [1], categorias))).toEqual(['Uber', null]);
 });
 
 test('de que meses é a média, em que mês conta a compra, e o que há do previsto no mês que não acabou', () => {
@@ -207,6 +211,10 @@ test('de que meses é a média, em que mês conta a compra, e o que há do previ
   expect(texto('2027-04', [])).toBe(
     `Sem média ainda: ela precisa de um mês inteiro antes deste, e o primeiro mês da casa não conta.${ressalva}`,
   );
+});
+
+test('o saldo dos 12 meses vai com o sinal', () => {
+  expect(comum(textoEm12Meses({ valorCentavos: 0, porMes: [0], em12MesesCentavos: -123456 }))).toBe('12 meses -R$ 1.234,56');
 });
 
 test('a média só aparece quando há, e o projetado, quando não é o confirmado', () => {

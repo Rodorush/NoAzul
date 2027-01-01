@@ -69,6 +69,7 @@ class FirestoreCompraRepository(private val db: FirebaseFirestore) : CompraRepos
 
 private const val ESTORNADA_EM = "estornadaEm"
 private const val FORA_DA_MEDIA = "foraDaMedia"
+private const val FINAL = "final"
 
 /** A compra do documento, ou `null` se ele não existe ou se algum campo obrigatório falta ou não é reconhecido. */
 internal fun compraDe(d: DocumentSnapshot): Compra? {
@@ -86,6 +87,7 @@ internal fun compraDe(d: DocumentSnapshot): Compra? {
         captura = d.getString("captura"),
         estornadaEm = diaDe(d.getString(ESTORNADA_EM)),
         foraDaMedia = d.getBoolean(FORA_DA_MEDIA) ?: false,
+        final = d.getString(FINAL),
     )
 }
 
@@ -97,7 +99,7 @@ private fun diaDe(texto: String?): LocalDate? = try {
 }
 
 /**
- * Os campos da compra, como `firestore.rules` aceita. Sem o id, que é o do documento, sem a categoria e
+ * Os campos da compra, como `firestore.rules` aceita. Sem o id, que é o do documento, sem a categoria, o final e
  * o estorno `null` e sem a marca da média `false`: gravado sem merge, o documento perde o que foi tirado.
  */
 internal fun camposDaCompra(c: Compra): Map<String, Any> = buildMap {
@@ -111,17 +113,19 @@ internal fun camposDaCompra(c: Compra): Map<String, Any> = buildMap {
     c.captura?.let { put("captura", it) }
     c.estornadaEm?.let { put(ESTORNADA_EM, it.toString()) }
     if (c.foraDaMedia) put(FORA_DA_MEDIA, true)
+    c.final?.let { put(FINAL, it) }
 }
 
 /**
  * Os campos da compra para gravar com merge: a categoria, o estorno e a marca da média que ela não tem saem do
- * documento.
+ * documento. O final que ela não tem também, só na lançada à mão: na do push ele é o do aviso, e a regra recusa a
+ * gravação que mexe nele.
  *
  * @param manterEstorno se o estorno fica de fora, e o do servidor continua como está.
  */
 internal fun camposParaJuntar(compra: Compra, manterEstorno: Boolean): Map<String, Any> {
     val campos = camposDaCompra(compra)
-    val opcionais = setOf("categoria", FORA_DA_MEDIA)
+    val opcionais = setOfNotNull("categoria", FORA_DA_MEDIA, FINAL.takeIf { compra.origem == Origem.MANUAL })
     return if (manterEstorno) camposDoPush(campos - ESTORNADA_EM, opcionais) else camposDoPush(campos, opcionais + ESTORNADA_EM)
 }
 

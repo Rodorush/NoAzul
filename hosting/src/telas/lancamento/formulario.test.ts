@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Item } from '../../casa/gravacao.ts';
-import type { Compra, Conta, Lancamento } from '../../regras/modelos.ts';
+import { SEM_FINAL } from '../../regras/finalDoCartao.ts';
+import type { Cartao, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
 import {
   type Campos,
   camposDe,
@@ -8,6 +9,7 @@ import {
   comTipo,
   itemDe,
   opcoesDeCartao,
+  opcoesDeFinal,
   podeSalvar,
   statusDe,
 } from './formulario.ts';
@@ -33,6 +35,19 @@ const CONTAS = [
   conta('reserva', { tipo: 'investimento', fluxoDeCaixa: false }),
   conta('antiga', { arquivada: true }),
 ];
+const cartao = (id: string, finais: string[] = [], arquivada = false): Cartao => ({
+  id,
+  nome: id,
+  titular: 'p1',
+  banco: null,
+  finais,
+  limiteCentavos: null,
+  contaDebito: 'banco',
+  diaFechamento: 20,
+  diaVencimento: 28,
+  arquivada,
+});
+const CASA = { contas: CONTAS, cartoes: [cartao('azul'), cartao('duplo', ['1111', '2222']), cartao('unico', ['3333'])] };
 
 const mercado: Lancamento = {
   id: 'm1',
@@ -53,6 +68,7 @@ const mercado: Lancamento = {
 const loja: Compra = {
   id: 'k1',
   cartao: 'azul',
+  final: null,
   data: '2026-12-08',
   descricao: 'Loja',
   valorCentavos: -9000,
@@ -67,7 +83,7 @@ const lancamento = (resto: Partial<Lancamento> = {}): Item => ({ parte: 'lancame
 const compra = (resto: Partial<Compra> = {}): Item => ({ parte: 'compras', valor: { ...loja, ...resto } });
 
 const novo = (campos: Partial<Campos>) => camposNovos({ data: HOJE, descricao: 'X', valor: '10', ...campos });
-const gravaria = (campos: Partial<Campos>) => itemDe(novo(campos), 'n1', null, CONTAS, HOJE);
+const gravaria = (campos: Partial<Campos>) => itemDe(novo(campos), 'n1', null, CASA, HOJE);
 
 test.each([
   ['despesa', lancamento()],
@@ -81,8 +97,13 @@ test.each([
   ['compra', compra()],
   ['compra do push', compra({ origem: 'captura', captura: 'x1', estornadaEm: null })],
   ['compra à vista fora da média', compra({ parcelas: 1, foraDaMedia: true })],
+  ['compra com o final', compra({ cartao: 'duplo', final: '2222' })],
+  ['compra sem final no cartão que tem mais de um', compra({ cartao: 'duplo' })],
+  ['compra sem final no cartão que ficou com um só', compra({ cartao: 'unico' })],
+  ['compra com o final que saiu do cadastro', compra({ cartao: 'duplo', final: '9999' })],
+  ['compra do push com o final que saiu do cadastro', compra({ cartao: 'unico', final: '9999', origem: 'captura', captura: 'x1' })],
 ])('abrir e salvar sem mexer grava o mesmo: %s', (_, item) => {
-  expect(itemDe(camposDe(item), item.valor.id, item, CONTAS, HOJE)).toEqual(item);
+  expect(itemDe(camposDe(item), item.valor.id, item, CASA, HOJE)).toEqual(item);
 });
 
 describe('o que o formulário grava', () => {
@@ -105,11 +126,28 @@ describe('o que o formulário grava', () => {
   test('no que veio do push e da planilha, só a categoria muda, e na compra também o estorno e a marca da média', () => {
     const campos = { valor: '1', descricao: 'Outra', data: HOJE, categoria: 'lazer' };
     const doPush = lancamento({ origem: 'captura' });
-    expect(itemDe({ ...camposDe(doPush), ...campos }, 'm1', doPush, CONTAS, HOJE)).toEqual(lancamento({ origem: 'captura', categoria: 'lazer' }));
+    expect(itemDe({ ...camposDe(doPush), ...campos }, 'm1', doPush, CASA, HOJE)).toEqual(lancamento({ origem: 'captura', categoria: 'lazer' }));
     const daLoja = compra({ origem: 'captura' });
-    expect(itemDe({ ...camposDe(daLoja), ...campos, estornadaEm: null }, 'k1', daLoja, CONTAS, HOJE)).toEqual(compra({ origem: 'captura', categoria: 'lazer', estornadaEm: null }));
+    expect(itemDe({ ...camposDe(daLoja), ...campos, estornadaEm: null }, 'k1', daLoja, CASA, HOJE)).toEqual(compra({ origem: 'captura', categoria: 'lazer', estornadaEm: null }));
     const aVista = compra({ origem: 'captura', parcelas: 1 });
-    expect(itemDe({ ...camposDe(aVista), ...campos, foraDaMedia: true }, 'k1', aVista, CONTAS, HOJE)).toEqual(compra({ origem: 'captura', parcelas: 1, categoria: 'lazer', foraDaMedia: true }));
+    expect(itemDe({ ...camposDe(aVista), ...campos, foraDaMedia: true }, 'k1', aVista, CASA, HOJE)).toEqual(compra({ origem: 'captura', parcelas: 1, categoria: 'lazer', foraDaMedia: true }));
+  });
+
+  test('o final é o escolhido ou o único do cartão, e o da compra do push não muda', () => {
+    const comFinal = (campos: Partial<Campos>) => gravaria({ tipo: 'cartao', ...campos }).valor;
+    expect(comFinal({ cartao: 'duplo', final: '2222' })).toMatchObject({ final: '2222' });
+    expect(comFinal({ cartao: 'duplo', final: SEM_FINAL })).toMatchObject({ final: null });
+    expect(comFinal({ cartao: 'unico' })).toMatchObject({ final: '3333' });
+    expect(comFinal({ cartao: 'azul' })).toMatchObject({ final: null });
+    const doPush = compra({ cartao: 'duplo', final: '1111', origem: 'captura', captura: 'x1' });
+    expect(itemDe({ ...camposDe(doPush), final: '2222' }, 'k1', doPush, CASA, HOJE).valor).toMatchObject({ final: '1111' });
+  });
+
+  test('o final que saiu do cadastro não passa para outro cartão', () => {
+    const antiga = compra({ cartao: 'duplo', final: '9999' });
+    const noOutro = { ...camposDe(antiga), cartao: 'azul' };
+    expect(itemDe(noOutro, 'k1', antiga, CASA, HOJE).valor).toMatchObject({ cartao: 'azul', final: null });
+    expect(opcoesDeFinal(noOutro, antiga, CASA.cartoes)).toEqual([]);
   });
 
   test('a marca da média só vai na compra à vista', () => {
@@ -121,7 +159,7 @@ describe('o que o formulário grava', () => {
 
 test('o valor confirmado só vai no previsto', () => {
   const item = lancamento({ status: 'previsto', valorConfirmado: true });
-  const gravado = (campos: Partial<Campos>) => itemDe({ ...camposDe(item), ...campos }, item.valor.id, item, CONTAS, HOJE)?.valor;
+  const gravado = (campos: Partial<Campos>) => itemDe({ ...camposDe(item), ...campos }, item.valor.id, item, CASA, HOJE)?.valor;
   expect(gravado({})).toMatchObject({ status: 'previsto', valorConfirmado: true });
   expect(gravado({ status: 'realizado' })).toMatchObject({ status: 'realizado', valorConfirmado: false });
   expect(gravado({ valorConfirmado: false })).toMatchObject({ status: 'previsto', valorConfirmado: false });
@@ -154,18 +192,22 @@ describe('o Salvar', () => {
     ['transferência', { tipo: 'transferencia', de: 'banco', para: 'reserva' }, true],
     ['compra sem cartão', { tipo: 'cartao' }, false],
     ['compra', { tipo: 'cartao', cartao: 'azul' }, true],
+    ['compra sem dizer o final', { tipo: 'cartao', cartao: 'duplo' }, false],
+    ['compra com o final', { tipo: 'cartao', cartao: 'duplo', final: '1111' }, true],
+    ['compra sem final nenhum', { tipo: 'cartao', cartao: 'duplo', final: SEM_FINAL }, true],
+    ['compra no cartão de um final só', { tipo: 'cartao', cartao: 'unico' }, true],
     ['compra com parcelas demais', { tipo: 'cartao', cartao: 'azul', parcelas: '49' }, false],
     ['compra com parcelas em fração', { tipo: 'cartao', cartao: 'azul', parcelas: '1,5' }, false],
     ['compra com o dia do estorno vazio', { tipo: 'cartao', cartao: 'azul', estornadaEm: '' }, false],
   ])('%s', (_, campos, vale) => {
-    expect(podeSalvar(novo(campos), null)).toBe(vale);
+    expect(podeSalvar(novo(campos), null, CASA.cartoes)).toBe(vale);
   });
 
   test('no que só muda a categoria, sempre', () => {
     const antiga = lancamento({ origem: 'import', descricao: '' });
-    expect(podeSalvar(camposDe(antiga), antiga)).toBe(true);
+    expect(podeSalvar(camposDe(antiga), antiga, CASA.cartoes)).toBe(true);
     const doPush = compra({ origem: 'captura' });
-    expect(podeSalvar({ ...camposDe(doPush), estornadaEm: '' }, doPush)).toBe(false);
+    expect(podeSalvar({ ...camposDe(doPush), estornadaEm: '' }, doPush, CASA.cartoes)).toBe(false);
   });
 });
 
@@ -173,10 +215,19 @@ describe('as opções', () => {
   const nomes = (opcoes: { nome: string }[]) => opcoes.map((o) => o.nome);
 
   test('o cartão é ativo, ou o que a compra já tem', () => {
-    const doBanco = { titular: 'p1', banco: null, finais: [], limiteCentavos: null, contaDebito: 'banco', diaFechamento: 20, diaVencimento: 28 };
-    const cartao = (id: string, arquivada: boolean) => ({ id, nome: id, ...doBanco, arquivada });
-    const cartoes = [cartao('azul', false), cartao('velho', true)];
+    const cartoes = [cartao('azul'), cartao('velho', [], true)];
     expect(nomes(opcoesDeCartao(cartoes, null))).toEqual(['azul']);
     expect(nomes(opcoesDeCartao(cartoes, 'velho'))).toEqual(['azul', 'velho']);
+  });
+
+  test('o final se escolhe no cartão com mais de um e, na compra já gravada, também no que só tem um', () => {
+    const finais = (original: Item | null, campos = {}) => nomes(opcoesDeFinal(novo({ tipo: 'cartao', ...campos }), original, CASA.cartoes));
+    expect(finais(null)).toEqual([]);
+    expect(finais(null, { cartao: 'unico' })).toEqual([]);
+    expect(finais(null, { cartao: 'duplo' })).toEqual(['1111', '2222', 'Sem final']);
+    expect(finais(compra({ cartao: 'unico', final: '9999' }), { cartao: 'unico' })).toEqual(['3333', '9999', 'Sem final']);
+    // A gravada sem final pode ganhar o único do cartão, e a que o tem, voltar a ficar sem ele.
+    expect(finais(compra({ cartao: 'unico' }), { cartao: 'unico' })).toEqual(['3333', 'Sem final']);
+    expect(finais(compra({ cartao: 'unico', final: '3333' }), { cartao: 'unico' })).toEqual(['3333', 'Sem final']);
   });
 });

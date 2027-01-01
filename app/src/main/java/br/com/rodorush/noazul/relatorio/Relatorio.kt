@@ -118,12 +118,36 @@ data class Grupo(val id: String, val partes: List<Parte>, val soma: Soma) {
 data class Bloco(val grupos: List<Grupo>, val soma: Soma)
 
 /**
+ * O que entrou menos o que saiu: positivo no lucro, negativo no prejuízo.
+ *
+ * @property porMes o saldo projetado, com tudo o que é previsto, em cada um dos 12 meses até o à vista, do mais novo para
+ * o mais antigo.
+ */
+data class Saldo(val porMes: List<Long>) {
+
+    /** O do mês à vista. */
+    val valorCentavos: Long get() = porMes.first()
+
+    val em12MesesCentavos: Long get() = porMes.sum()
+}
+
+/** Um [item] do mês à vista com o que ele faz no saldo: a despesa diminui. */
+data class ItemDoSaldo(val item: ItemDoRelatorio, val valorCentavos: Long)
+
+/** O saldo de uma subcategoria ou, com a [categoria] `null`, do que foi posto direto na categoria. */
+data class ParteDoSaldo(val categoria: String?, val itens: List<ItemDoSaldo>, val saldo: Saldo)
+
+/** O saldo da categoria [id], que tem receita e despesa nos 12 meses. As [partes] somam o que ela soma. */
+data class SaldoDaCategoria(val id: String, val partes: List<ParteDoSaldo>, val saldo: Saldo)
+
+/**
  * As receitas e as despesas de um mês, por categoria, ao lado dos meses anteriores.
  *
  * @property meses o [mes] e os 12 anteriores, do mais novo para o mais antigo.
  * @property mesesDaMedia os que entram na média: os 12 últimos já encerrados, menos o primeiro da casa, que começou no
  * meio. No mês à frente, são os mesmos do mês de hoje, e podem não estar em [meses].
  * @property resultado as receitas menos as despesas.
+ * @property saldos o saldo de cada categoria que tem os dois lados, do maior para o menor.
  */
 data class Relatorio(
     val mes: YearMonth,
@@ -132,6 +156,7 @@ data class Relatorio(
     val receitas: Bloco,
     val despesas: Bloco,
     val resultado: Soma,
+    val saldos: List<SaldoDaCategoria>,
 ) {
     companion object {
 
@@ -176,7 +201,7 @@ data class Relatorio(
             val receitas = somas.bloco(deReceita)
             val despesas = somas.bloco(deDespesa)
             val resultado = somas.somados(itens) { if (ehReceita(it)) it.valorCentavos else -it.valorCentavos }
-            return Relatorio(mes, meses, mesesDaMedia, receitas, despesas, resultado)
+            return Relatorio(mes, meses, mesesDaMedia, receitas, despesas, resultado, somas.saldos(receitas, despesas))
         }
 
         /**
@@ -249,6 +274,34 @@ private class Contas(
     }
 
     /**
+     * O saldo de cada categoria que tem receita e despesa nos 12 meses até o à vista. A que só tem um dos lados já está
+     * inteira no bloco dele.
+     */
+    fun saldos(receitas: Bloco, despesas: Bloco): List<SaldoDaCategoria> {
+        val gastos = despesas.grupos.associateBy { it.id }
+        val saldos = receitas.grupos.mapNotNull { ganho ->
+            val gasto = gastos[ganho.id]
+            if (ganho.id !in categorias || gasto == null || !temValor(ganho.soma) || !temValor(gasto.soma)) return@mapNotNull null
+            val partes = (ganho.partes + gasto.partes).map { it.categoria }.distinct().map { categoria ->
+                val entrou = ganho.partes.find { it.categoria == categoria }
+                val saiu = gasto.partes.find { it.categoria == categoria }
+                val itens = entrou?.itens.orEmpty().map { ItemDoSaldo(it, it.valorCentavos) } +
+                    saiu?.itens.orEmpty().map { ItemDoSaldo(it, -it.valorCentavos) }
+                ParteDoSaldo(categoria, itens.sortedBy { it.item.data }, saldoEntre(entrou?.soma, saiu?.soma))
+            }
+            val comValor = partes.filter { p -> p.itens.isNotEmpty() || p.saldo.porMes.any { it != 0L } }
+            SaldoDaCategoria(ganho.id, comValor.sortedWith(ordemDoSaldo({ it.saldo }, { it.categoria })), saldoEntre(ganho.soma, gasto.soma))
+        }
+        return saldos.sortedWith(ordemDoSaldo({ it.saldo }, { it.id }))
+    }
+
+    private fun temValor(soma: Soma) = soma.porMes.take(MESES_DO_SALDO).any { it != 0L }
+
+    /** O que [entrou] menos o que [saiu]. O lado que não existe é zero. */
+    private fun saldoEntre(entrou: Soma?, saiu: Soma?) =
+        Saldo(List(MESES_DO_SALDO) { (entrou?.porMes?.get(it) ?: 0) - (saiu?.porMes?.get(it) ?: 0) })
+
+    /**
      * O grupo do [item] e a parte dentro dele. A categoria arquivada continua com o que já tem. A que não existe
      * mais é como não ter nenhuma, e a subcategoria cuja categoria não existe mais vira um grupo.
      */
@@ -272,4 +325,16 @@ private class Contas(
         compareByDescending<T> { somaDe(it).valorCentavos }
             .thenByDescending { somaDe(it).mediaCentavos ?: 0 }
             .thenBy(nullsLast(nomes::compare)) { categorias[idDe(it)]?.nome }
+
+    /** Do maior saldo do mês para o menor e, no mesmo saldo, do maior nos 12 meses para o menor e pelo nome. */
+    private fun <T> ordemDoSaldo(saldoDe: (T) -> Saldo, idDe: (T) -> String?): Comparator<T> =
+        compareByDescending<T> { saldoDe(it).valorCentavos }
+            .thenByDescending { saldoDe(it).em12MesesCentavos }
+            .thenBy(nullsLast(nomes::compare)) { categorias[idDe(it)]?.nome }
+
+    private companion object {
+
+        /** Quantos meses o saldo por categoria junta, com o que está à vista. */
+        const val MESES_DO_SALDO = 12
+    }
 }

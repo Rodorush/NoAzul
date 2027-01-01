@@ -40,4 +40,17 @@ class CamposParaJuntarTest {
             assertEquals(FieldValue.delete(), camposParaJuntar(compra, manter)["foraDaMedia"])
         }
     }
+
+    @Test
+    fun `o final tirado sai da compra a mao, e na do push o campo fica como o aviso o gravou`() {
+        val manual = compra.copy(origem = Origem.MANUAL, captura = null)
+        for (manter in listOf(true, false)) {
+            assertEquals("1111", camposParaJuntar(manual.copy(final = "1111"), manter)["final"])
+            assertEquals(FieldValue.delete(), camposParaJuntar(manual, manter)["final"])
+            // A regra do Firestore recusa a gravação que mexe no final do push, até para apagar o que não há.
+            assertFalse("final" in camposParaJuntar(compra, manter))
+            // O desfazer recria a compra com ele.
+            assertEquals("1111", camposParaJuntar(compra.copy(final = "1111"), manter)["final"])
+        }
+    }
 }

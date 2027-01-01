@@ -1,5 +1,5 @@
 {
-  "sobre": "O relatório de um mês, por categoria, com o valor projetado, a parte dele que ainda pode mudar e a média. A compra no cartão conta no mês em que a fatura dela é paga, e quem lê confere também que o resultado é igual às entradas menos as saídas do fluxo de caixa do mês, sem as transferências, e que as receitas e as despesas são as do fechamento do mês. Hoje é 10/03/2027. O cartão fecha no dia 20 e vence no 28 do mesmo mês.",
+  "sobre": "O relatório de um mês, por categoria, com o valor projetado, a parte dele que ainda pode mudar e a média. A compra no cartão conta no mês em que a fatura dela é paga, e quem lê confere também que o resultado é igual às entradas menos as saídas do fluxo de caixa do mês, sem as transferências, e que as receitas e as despesas são as do fechamento do mês. Em \"saldos\", as categorias com receita e despesa nos 12 meses até o do relatório, com o que entrou menos o que saiu no mês, em cada um dos 12 e na soma deles: quem lê confere também que esse saldo é o das receitas menos o das despesas. Hoje é 10/03/2027. O cartão fecha no dia 20 e vence no 28 do mesmo mês.",
   "casa": {
     "hoje": "2027-03-10",
     "contas": [{ "id": "corrente", "tipo": "caixa" }, { "id": "reserva", "tipo": "investimento" }],
@@ -704,6 +704,117 @@
           { "mes": "2027-03", "mesesDaMedia": ["2027-02", "2027-01", "2026-12", "2026-11"], "despesas": { "media": 750 } }
         ]
       }
+    },
+    {
+      "nome": "o saldo por categoria é das que têm receita e despesa nos 12 meses, com o de cada subcategoria",
+      "categorias": [
+        { "id": "salario" },
+        { "id": "mercado" },
+        { "id": "bazar" },
+        { "id": "doces", "mae": "bazar" },
+        { "id": "hobby" },
+        { "id": "antigo" }
+      ],
+      "lancamentos": [
+        { "id": "salario-3", "data": "2027-03-05", "valorCentavos": 500000, "status": "realizado", "categoria": "salario" },
+        { "id": "feira", "data": "2027-03-08", "valorCentavos": -9000, "status": "realizado", "categoria": "mercado" },
+        { "id": "venda 2", "data": "2027-02-03", "valorCentavos": 10000, "status": "realizado", "categoria": "doces" },
+        { "id": "venda 3", "data": "2027-03-03", "valorCentavos": 30000, "status": "realizado", "categoria": "doces" },
+        { "id": "farinha", "data": "2027-03-04", "valorCentavos": -12000, "status": "realizado", "categoria": "doces" },
+        { "id": "taxa", "data": "2027-03-20", "valorCentavos": -2000, "status": "previsto", "categoria": "bazar" },
+        { "id": "prêmio", "data": "2026-04-10", "valorCentavos": 5000, "status": "realizado", "categoria": "hobby" },
+        { "id": "ingresso", "data": "2027-03-06", "valorCentavos": -8000, "status": "realizado", "categoria": "hobby" },
+        { "id": "venda antiga", "data": "2026-03-15", "valorCentavos": 7000, "status": "realizado", "categoria": "antigo" },
+        { "id": "gasto novo", "data": "2027-03-07", "valorCentavos": -1000, "status": "realizado", "categoria": "antigo" },
+        { "id": "entrada sem categoria", "data": "2027-03-09", "valorCentavos": 100, "status": "realizado" },
+        { "id": "saída sem categoria", "data": "2027-03-09", "valorCentavos": -50, "status": "realizado" }
+      ],
+      "compras": [
+        { "id": "caixas", "cartao": "azul", "data": "2027-01-05", "valorCentavos": -1500, "categoria": "doces" },
+        { "id": "forminhas", "cartao": "azul", "data": "2027-03-02", "valorCentavos": -3000, "categoria": "doces" }
+      ],
+      "esperado": {
+        "relatorio": [
+          {
+            "mes": "2027-03",
+            "saldos": [
+              {
+                "id": "bazar", "valor": 13000, "em12Meses": 21500, "porMes": [13000, 10000, -1500, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                "partes": [
+                  {
+                    "categoria": "doces", "valor": 15000, "em12Meses": 23500, "porMes": [15000, 10000, -1500, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                    "itens": [{ "id": "forminhas", "valor": -3000 }, { "id": "venda 3", "valor": 30000 }, { "id": "farinha", "valor": -12000 }]
+                  },
+                  { "categoria": null, "valor": -2000, "em12Meses": -2000, "porMes": [-2000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "itens": [{ "id": "taxa", "valor": -2000 }] }
+                ]
+              },
+              {
+                "id": "hobby", "valor": -8000, "em12Meses": -3000, "porMes": [-8000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5000],
+                "partes": [
+                  { "categoria": null, "valor": -8000, "em12Meses": -3000, "porMes": [-8000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5000], "itens": [{ "id": "ingresso", "valor": -8000 }] }
+                ]
+              }
+            ]
+          },
+          {
+            "mes": "2027-02",
+            "saldos": [
+              {
+                "id": "bazar", "valor": 10000, "em12Meses": 8500, "porMes": [10000, -1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                "partes": [
+                  { "categoria": "doces", "valor": 10000, "em12Meses": 8500, "porMes": [10000, -1500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "itens": [{ "id": "venda 2", "valor": 10000 }] }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "nome": "no mesmo saldo do mês, vale o dos 12 meses e depois o nome, e o crédito do estorno soma no saldo",
+      "categorias": [{ "id": "brechó" }, { "id": "arte" }, { "id": "feira" }, { "id": "molde", "mae": "feira" }],
+      "lancamentos": [
+        { "id": "venda de roupa", "data": "2026-11-05", "valorCentavos": 1000, "status": "realizado", "categoria": "brechó" },
+        { "id": "lavanderia", "data": "2026-11-06", "valorCentavos": -400, "status": "realizado", "categoria": "brechó" },
+        { "id": "quadro", "data": "2026-12-05", "valorCentavos": 1000, "status": "realizado", "categoria": "arte" },
+        { "id": "tinta", "data": "2026-12-06", "valorCentavos": -400, "status": "realizado", "categoria": "arte" },
+        { "id": "barraca", "data": "2027-01-09", "valorCentavos": 2000, "status": "realizado", "categoria": "feira" }
+      ],
+      "compras": [
+        { "id": "forma", "cartao": "azul", "data": "2026-12-10", "valorCentavos": -800, "categoria": "molde", "estornadaEm": "2026-12-22" }
+      ],
+      "esperado": {
+        "relatorio": [
+          {
+            "mes": "2027-01",
+            "saldos": [
+              {
+                "id": "feira", "valor": 2800, "em12Meses": 2000, "porMes": [2800, -800, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                "partes": [
+                  { "categoria": null, "valor": 2000, "em12Meses": 2000, "porMes": [2000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "itens": [{ "id": "barraca", "valor": 2000 }] },
+                  { "categoria": "molde", "valor": 800, "em12Meses": 0, "porMes": [800, -800, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "itens": [{ "id": "forma", "valor": 800, "credito": true }] }
+                ]
+              },
+              {
+                "id": "arte", "valor": 0, "em12Meses": 600, "porMes": [0, 600, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                "partes": [{ "categoria": null, "valor": 0, "em12Meses": 600, "porMes": [0, 600, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "itens": [] }]
+              },
+              {
+                "id": "brechó", "valor": 0, "em12Meses": 600, "porMes": [0, 0, 600, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                "partes": [{ "categoria": null, "valor": 0, "em12Meses": 600, "porMes": [0, 0, 600, 0, 0, 0, 0, 0, 0, 0, 0, 0], "itens": [] }]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a casa em que nenhuma categoria tem os dois lados não tem saldo por categoria",
+      "lancamentos": [
+        { "id": "salario-3", "data": "2027-03-05", "valorCentavos": 500000, "status": "realizado", "categoria": "salario" },
+        { "id": "aluguel-3", "data": "2027-03-06", "valorCentavos": -150000, "status": "realizado", "categoria": "aluguel" }
+      ],
+      "esperado": { "relatorio": [{ "mes": "2027-03", "saldos": [] }] }
     }
   ]
 }
