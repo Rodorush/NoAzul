@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -69,7 +70,8 @@ internal fun DialogoConferenciaDaConta(
 
     AlertDialog(
         onDismissRequest = onFechar,
-        modifier = Modifier.ignorarToqueNoQueMudou(),
+        modifier = Modifier.safeDrawingPadding().ignorarToqueNoQueMudou(),
+        properties = AcimaDoTeclado,
         title = { Text(stringResource(R.string.conferencia_titulo_conta, nome)) },
         text = {
             Column(
