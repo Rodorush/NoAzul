@@ -15,7 +15,7 @@ Retrato de 31/12/2026. Andamento, pontos e horas ficam no [quadro do Trello](htt
   - Os cadastros da casa têm os dados reais do casal, com as 4 caixinhas da Nubank como subcontas dela e a Cashback como subconta do Mercado Pago, que recebe o cashback. No fluxo de caixa estão as 6 contas correntes, com a Dinheiro, e 1 das 4 caixinhas, que o casal marcou no app (medido em 30/12/2026). A pessoa do usuário está ligada ao uid dele. A outra pessoa da casa não tem login, e os avisos de todos os bancos chegam pelo celular do usuário.
   - A casa tem o histórico importado da planilha, com 302 lançamentos sem conta, 96 lançados à mão, 40 do push e 100 compras no cartão, 78 do push e 22 à mão. As 22 completam as faturas do Mercado Pago e do Inter que fecham em janeiro, conferidas com o banco, com as parceladas de antes do app. A do Nubank também bate com ele, só com as compras do push. Cada parcelada entrou só com as parcelas que faltavam, no primeiro dia da fatura, e a que estava na última, como compra à vista. As 16 recorrências têm conta e, fora a da Reserva, que é transferência, categoria. Das receitas, despesas e compras, 412 têm categoria e 71 não, quase todas Pix de e para pessoas e cashback. Há 18 categorias e 46 subcategorias ativas. 10 dos 19 previstos estão marcados como confirmados, e 4 recorrências. 7 compras do cartão do Mercado Pago e 4 do Inter estão fora da média. As 7 contas do fluxo de caixa e a Cashback têm conferência (medido em 31/12/2026).
   - As 5 contas correntes de banco (Banco do Brasil, Bradesco, Inter, Mercado Pago e Nubank) e os 3 cartões (Inter, Mercado Pago e Nubank) têm o banco e os finais, e os cartões, também o limite. Só o Bradesco tem cheque especial.
-  - A casa tem 326 capturas reais, desde 13/12: 156 lançadas, 121 ignoradas, 48 duplicadas e 1 na caixa de entrada, uma propaganda do Mercado Pago (medido em 31/12/2026).
+  - A casa tem 336 capturas reais, desde 13/12: 161 lançadas, 124 ignoradas e 51 duplicadas, com nenhuma na caixa de entrada (medido em 01/01/2027).
 - **App Android:** em Kotlin, Compose e Material 3, com Koin e CustomLogs, na `main`.
   - Faz o login com Google pelo Credential Manager.
   - Coleta as notificações da allowlist em `households/{hid}/captures`, com o texto e o canal, com o cache offline do Firestore. A tela inicial mostra o que falta liberar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
@@ -78,14 +78,13 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. A partir de 01/01/2027, abrir o app antes da página, que não pode estar aberta na virada do dia, e conferir que ele gera o previsto de fevereiro da recorrência de transferência e da de semanas (https://trello.com/c/4znHXWki e https://trello.com/c/LFtcauZY). É a primeira vez que o app as grava no Firestore: o teste no celular só alcança o formulário.
-2. Depois do passo 1, com o celular do usuário no cabo, instalar a v0.10.0, que só está na página, e testar a data sugerida (https://trello.com/c/JQV3Vktt), a ordem do mesmo dia (https://trello.com/c/uH6HE0TA), as categorias em ordem alfabética (https://trello.com/c/C5LGlnnr) e a receita sem categoria na caixa de entrada (https://trello.com/c/zsyORd0M). Refazer a `docs/screenshots/fluxo-de-caixa.png`, que mostra a ordem antiga na última linha e a faixa antiga, e a `docs/screenshots/caixa-de-entrada.png`, sem a receita.
-3. Pôr o uso diário de pé:
+1. Com o OnePlus de teste no cabo, refazer a `docs/screenshots/fluxo-de-caixa.png`, que mostra a ordem antiga na última linha e a faixa antiga, e a `docs/screenshots/caixa-de-entrada.png`, sem a receita. As capturas do README têm o tamanho da tela dele.
+2. Pôr o uso diário de pé:
    - o nome dos lugares que o aviso do banco não deixa claros, e a categoria das receitas que a caixa de entrada mostra;
    - o disponível do Mercado Pago comparado com o app do banco;
    - em 04/01/2027, o valor do banco nas faturas do Inter e do Nubank, que fecham no dia 3.
-4. Até 10/02/2027, conferir todas as contas uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
-5. Em 10/02/2027, decidir a aprovação. Depois dela, abrir o C4 ou o que mais incomodar no uso.
+3. Até 10/02/2027, conferir todas as contas uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
+4. Em 10/02/2027, decidir a aprovação. Depois dela, abrir o C4 ou o que mais incomodar no uso.
 
 ## Em aberto
 
