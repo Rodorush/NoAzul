@@ -97,7 +97,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         recorrencia("academia", "Academia", -250_00, RegraDoDia.DIA_FIXO, 25, PICPAY, "saude"),
     )
 
-    /** As sem categoria são de um lugar que já teve uma, para a fatura mostrar as sugeridas. */
+    /** As sem categoria são de um lugar que já teve uma, para a fatura mostrar as sugeridas. Só a anuidade não tem nem ela nem final. */
     val compras = listOf(
         compra("padaria", 1, "Padaria do Bairro", -32_50, "alimentacao"),
         compra("posto", 2, "Posto Avenida", -180_00, categoria = null),
