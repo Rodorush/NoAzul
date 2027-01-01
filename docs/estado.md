@@ -78,13 +78,12 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 ## Próximo passo
 
-1. Com o OnePlus de teste no cabo, refazer a `docs/screenshots/fluxo-de-caixa.png`, que mostra a ordem antiga na última linha e a faixa antiga, e a `docs/screenshots/caixa-de-entrada.png`, sem a receita. As capturas do README têm o tamanho da tela dele.
-2. Pôr o uso diário de pé:
+1. Pôr o uso diário de pé:
    - o nome dos lugares que o aviso do banco não deixa claros, e a categoria das receitas que a caixa de entrada mostra;
    - o disponível do Mercado Pago comparado com o app do banco;
    - em 04/01/2027, o valor do banco nas faturas do Inter e do Nubank, que fecham no dia 3.
-3. Até 10/02/2027, conferir todas as contas uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
-4. Em 10/02/2027, decidir a aprovação. Depois dela, abrir o C4 ou o que mais incomodar no uso.
+2. Até 10/02/2027, conferir todas as contas uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
+3. Em 10/02/2027, decidir a aprovação. Depois dela, abrir o C4 ou o que mais incomodar no uso.
 
 ## Em aberto
 
