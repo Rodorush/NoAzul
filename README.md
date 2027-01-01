@@ -889,11 +889,11 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 | C2 MVP Android | Fluxo de caixa sólido no app, conta a conta, com as categorias |
 | C3 Sugestões e projeção | A categoria vem sugerida, a fatura aberta é projetada, e o app avisa o menor saldo do período |
 | C5 Web | O No Azul inteiro no navegador, menos a coleta dos avisos, e o MVP fica completo |
-| C4 Open Finance | O Meu Pluggy confere e completa o que o push captou |
 | C6 Investimentos | O patrimônio soma todas as contas, dentro e fora do fluxo de caixa |
+| C4 Open Finance | O Meu Pluggy confere e completa o que o push captou |
 | C7 Aprovação | O No Azul é aprovado em uso diário, conferido com a planilha, e a planilha sai de cena |
 
-A tabela está na ordem de execução. O uso diário começa com o MVP completo, depois do C5. O ciclo em andamento está em [`docs/estado.md`](docs/estado.md).
+A tabela está na ordem de execução. O uso diário do C7 começa com o MVP completo, depois do C5, e corre junto com o C6 e o C4. O ciclo em andamento está em [`docs/estado.md`](docs/estado.md).
 
 ---
 

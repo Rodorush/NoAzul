@@ -63,7 +63,7 @@ Retrato de 01/01/2027. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-O C7, da aprovação em uso diário, está aberto. O C0, o C1, o C2, o C3 e o C5 estão fechados, e o MVP está completo. O C4 vem depois da aprovação.
+O C7, da aprovação em uso diário, está aberto. O C0, o C1, o C2, o C3 e o C5 estão fechados, e o MVP está completo. O Backlog não espera a aprovação: a fila está em [Próximo passo](#próximo-passo).
 
 O uso diário vai de 28/12/2026 a 10/02/2027. O No Azul está aprovado se, até lá:
 
@@ -83,7 +83,12 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
    - o valor do banco nas faturas de janeiro, depois que ele as fechar: a do Nubank em 03/01/2027 e a do Inter em 04/01/2027;
    - o ✓ da receita que cai num banco que não avisou até aqui: quando o dinheiro passa para outra conta da casa, o aviso é de transferência e não dá baixa no previsto.
 2. Até 10/02/2027, conferir todas as contas uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
-3. Em 10/02/2027, decidir a aprovação. Depois dela, abrir o C4 ou o que mais incomodar no uso.
+3. Conferir no holerite os salários que vêm depois das férias: o previsto deles é o do mês cheio, e o desconto das férias pode baixá-los.
+4. Seguir a fila do Backlog, um plano por vez:
+   - o C6, com a tela de patrimônio (https://trello.com/c/EFv0SMuV) e as contas de investimento (https://trello.com/c/DWA3rZ64), e junto a pesquisa do Meu Pluggy (https://trello.com/c/tZDrxMzA);
+   - o previsto pela média ou pela mediana do histórico (https://trello.com/c/o57r5IAb);
+   - a sincronização e a conciliação do Meu Pluggy (https://trello.com/c/Lo7gtyKL e https://trello.com/c/YshDbFkO), se a pesquisa mostrar que ele traz o que o push não avisa.
+5. Em 10/02/2027, decidir a aprovação.
 
 ## Em aberto
 
