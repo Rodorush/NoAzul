@@ -10,7 +10,7 @@ const PIX_RECEBIDO = /^O valor que (.+?) te transferiu via Pix(?=\s|\.|$)/;
 // No canal Gerais, o Mercado Pago mistura transação e propaganda, que às vezes traz valor.
 const PROPAGANDA = /empréstimo|prêmio|Promoção|raspe|cofrinho|parcelar em até|retrospectiva|A partir de R\$|Concorra a R\$|número\(s\) da sorte|Financie o seu/i;
 // As ofertas de parcelar, pelo começo do texto delas: um aviso de dinheiro ainda sem parser pode citar o Mercado Parcelado.
-const OFERTA_DE_PARCELAR = /^(?:[^,]+, você tem \d+ compras elegíveis somando R\$|Aproveite o Mercado Parcelado para comprar|Aproveite e parcele suas compras)/;
+const OFERTA_DE_PARCELAR = /^(?:[^,]+, você tem \d+ compras elegíveis somando R\$|Aproveite o Mercado Parcelado para comprar|Aproveite e parcele suas compras|Aproveite antes que expire, use já para comprar)/;
 
 /**
  * Os avisos do Mercado Pago vistos nas capturas reais: a compra no cartão de crédito, que vem sem o
