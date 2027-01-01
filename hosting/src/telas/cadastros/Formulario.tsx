@@ -7,6 +7,7 @@ import {
   type Cadastros,
   DIA_MAX,
   DIA_MIN,
+  fechaEmDiaUtil,
   finaisDigitados,
   NOME_COMPLETO_MAX,
   NOME_DO_BANCO,
@@ -33,7 +34,7 @@ import {
   limiteValido,
   maes,
   maeEscolhida,
-  mudaOsDias,
+  mudaAFatura,
   noFluxo,
   type Parte,
   podeSalvar,
@@ -239,14 +240,14 @@ function CamposDoCartao({ campos, casa, aoAbrir, naCasa, mudar }: PropsDaParte &
       />
       <CampoDoDia rotulo="Dia do fechamento" valor={campos.diaFechamento} aoMudar={(diaFechamento) => mudar({ diaFechamento })} />
       <CampoDoDia rotulo="Dia do vencimento" valor={campos.diaVencimento} aoMudar={(diaVencimento) => mudar({ diaVencimento })} />
-      {/* A fatura de cada compra sai dos dias de agora do cartão, e não dos que valiam no dia dela. */}
-      {mudaOsDias(campos, naCasa) && (
+      {/* A fatura de cada compra sai dos dias e do banco de agora do cartão, e não dos que valiam no dia dela. */}
+      {mudaAFatura(campos, naCasa) && (
         <p className="negativo">
-          Com os dias novos, as compras antigas deste cartão também mudam de fatura, e uma fatura já paga pode ser descontada de
+          Com essa mudança, as compras antigas deste cartão também mudam de fatura, e uma fatura já paga pode ser descontada de
           novo. Depois de salvar, confira as faturas no fluxo de caixa.
         </p>
       )}
-      <SelecaoDoBanco campos={campos} casa={casa} mudar={mudar} />
+      <SelecaoDoBanco campos={campos} casa={casa} mudar={mudar} doCartao />
       <CampoDeTexto
         rotulo="Finais do cartão"
         // O teclado de números do iPhone só tem a vírgula neste modo.
@@ -301,16 +302,19 @@ function Titular({ campos, casa, aoAbrir, mudar }: PropsDoCampo & { aoAbrir: Cad
 
 const BANCOS = BANCOS_DO_CADASTRO.map((id) => ({ id, nome: NOME_DO_BANCO[id] }));
 
-function SelecaoDoBanco({ campos, casa, mudar }: PropsDoCampo) {
+/** O banco da conta ou do cartão. No cartão, a dica diz também quando a fatura dele só fecha em dia útil. */
+function SelecaoDoBanco({ campos, casa, mudar, doCartao = false }: PropsDoCampo & { doCartao?: boolean }) {
+  const banco = bancoDos(campos, casa);
+  const diaUtil = doCartao && fechaEmDiaUtil(banco || null);
   return (
     <Selecao
       rotulo="Banco"
-      valor={bancoDos(campos, casa)}
+      valor={banco}
       opcoes={BANCOS}
       vazio="Nenhum"
       opcional
-      dica="É por ele que o aviso do banco acha onde cair."
-      aoMudar={(banco) => mudar({ banco: banco as Banco | '' })}
+      dica={`É por ele que o aviso do banco acha onde cair.${diaUtil ? ' A fatura deste banco só fecha em dia útil.' : ''}`}
+      aoMudar={(escolhido) => mudar({ banco: escolhido as Banco | '' })}
     />
   );
 }

@@ -105,10 +105,11 @@
     <string name="cadastros_conta_debito">Débito da fatura</string>
     <string name="cadastros_dia_fechamento">Dia do fechamento</string>
     <string name="cadastros_dia_vencimento">Dia do vencimento</string>
-    <string name="cadastros_dias_aviso">Com os dias novos, as compras antigas deste cartão também mudam de fatura, e uma fatura já paga pode ser descontada de novo. Depois de salvar, confira as faturas no fluxo de caixa.</string>
+    <string name="cadastros_fatura_aviso">Com essa mudança, as compras antigas deste cartão também mudam de fatura, e uma fatura já paga pode ser descontada de novo. Depois de salvar, confira as faturas no fluxo de caixa.</string>
     <string name="cadastros_banco">Banco</string>
     <string name="cadastros_banco_nenhum">Nenhum</string>
     <string name="cadastros_banco_dica">É por ele que o aviso do banco acha onde cair.</string>
+    <string name="cadastros_banco_dica_dia_util">É por ele que o aviso do banco acha onde cair. A fatura deste banco só fecha em dia útil.</string>
     <string name="cadastros_finais">Finais do cartão</string>
     <string name="cadastros_finais_exemplo">0001, 5678</string>
     <string name="cadastros_finais_dica">Os 4 últimos dígitos de cada cartão desta fatura, como o físico e o virtual.</string>

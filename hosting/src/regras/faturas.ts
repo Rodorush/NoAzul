@@ -1,4 +1,4 @@
-import { FECHAM_EM_DIA_UTIL } from './cadastros.ts';
+import { fechaEmDiaUtil } from './cadastros.ts';
 import { dividir, somar } from './centavos.ts';
 import { type Dia, diaNoMes, maisMeses, type Mes, mesDe } from './dias.ts';
 import { proximoUtil, utilMaisProximo } from './diasUteis.ts';
@@ -74,7 +74,7 @@ export function mesDaCompra(cartao: Cartao, data: Dia): Mes {
  */
 export function fechamento(cartao: Cartao, mes: Mes): Dia {
   const dia = diaNoMes(venceNoMesDoFechamento(cartao) ? mes : maisMeses(mes, -1), cartao.diaFechamento);
-  return cartao.banco !== null && FECHAM_EM_DIA_UTIL.includes(cartao.banco) ? utilMaisProximo(dia) : dia;
+  return fechaEmDiaUtil(cartao.banco) ? utilMaisProximo(dia) : dia;
 }
 
 /** O dia em que vence a fatura do [cartao] do [mes]: o dia do cartão, ou o dia útil seguinte. */

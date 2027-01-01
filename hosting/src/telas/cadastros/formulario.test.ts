@@ -12,7 +12,7 @@ import {
   contasMaes,
   diaDigitado,
   maes,
-  mudaOsDias,
+  mudaAFatura,
   noFluxo,
   podeSalvar,
   titulares,
@@ -172,14 +172,26 @@ describe('o que falta para salvar', () => {
   });
 });
 
-test('o aviso dos dias só vale no cartão gravado, com os dois dias válidos e um diferente', () => {
+test('o aviso da troca de fatura só vale no cartão gravado, com os dois dias válidos e um diferente', () => {
   const gravado: Cadastro = { parte: 'cartoes', valor: azul };
   const iguais = camposDe(gravado);
-  expect(mudaOsDias(iguais, gravado)).toBe(false);
-  expect(mudaOsDias({ ...iguais, diaFechamento: '5' }, gravado)).toBe(true);
-  expect(mudaOsDias({ ...iguais, diaVencimento: '5' }, gravado)).toBe(true);
-  expect(mudaOsDias({ ...iguais, diaVencimento: '' }, gravado)).toBe(false);
-  expect(mudaOsDias({ ...iguais, diaFechamento: '5' }, null)).toBe(false);
+  expect(mudaAFatura(iguais, gravado)).toBe(false);
+  expect(mudaAFatura({ ...iguais, diaFechamento: '5' }, gravado)).toBe(true);
+  expect(mudaAFatura({ ...iguais, diaVencimento: '5' }, gravado)).toBe(true);
+  expect(mudaAFatura({ ...iguais, diaVencimento: '' }, gravado)).toBe(false);
+  expect(mudaAFatura({ ...iguais, diaFechamento: '5' }, null)).toBe(false);
+});
+
+test('o banco do cartão só muda a fatura quando muda o dia em que ela fecha', () => {
+  const de = (banco: Cartao['banco']): Cadastro => ({ parte: 'cartoes', valor: { ...azul, banco } });
+  const troca = (antes: Cartao['banco'], depois: Cartao['banco']) =>
+    mudaAFatura({ ...camposDe(de(antes)), banco: depois ?? '' }, de(antes));
+  expect(troca(null, 'inter')).toBe(true);
+  expect(troca('inter', null)).toBe(true);
+  expect(troca('inter', 'nubank')).toBe(true);
+  expect(troca('inter', 'inter')).toBe(false);
+  expect(troca(null, 'nubank')).toBe(false);
+  expect(troca('nubank', 'mercadopago')).toBe(false);
 });
 
 test('as opções são só do que está ativo, mais o que já estava escolhido', () => {

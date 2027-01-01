@@ -5,6 +5,7 @@ import {
   debitaFatura,
   diaDoCartaoValido,
   erroDoNome,
+  fechaEmDiaUtil,
   finaisDigitados,
   NOME_COMPLETO_MAX,
 } from '../../regras/cadastros.ts';
@@ -197,12 +198,19 @@ export function cadastroDe(parte: Parte, campos: Campos, id: string, gravado: Ca
   }
 }
 
-/** Se os dias digitados são outros que os do cartão [gravado]: as compras antigas dele mudam de fatura. */
-export function mudaOsDias(campos: Campos, gravado: Cadastro | null): boolean {
+/**
+ * Se os campos mudam o dia em que a fatura do cartão [gravado] fecha ou vence: as compras antigas dele mudam de fatura.
+ * O banco também muda, quando só um dos dois, o escolhido ou o gravado, fecha só em dia útil.
+ */
+export function mudaAFatura(campos: Campos, gravado: Cadastro | null): boolean {
   if (gravado?.parte !== 'cartoes') return false;
   const [fechamento, vencimento] = [diaDigitado(campos.diaFechamento), diaDigitado(campos.diaVencimento)];
   if (fechamento === null || vencimento === null) return false;
-  return fechamento !== gravado.valor.diaFechamento || vencimento !== gravado.valor.diaVencimento;
+  return (
+    fechamento !== gravado.valor.diaFechamento ||
+    vencimento !== gravado.valor.diaVencimento ||
+    fechaEmDiaUtil(campos.banco || null) !== fechaEmDiaUtil(gravado.valor.banco)
+  );
 }
 
 /** O cadastro do [id], ou `null` se a casa não o tem. */

@@ -36,6 +36,11 @@ export const BANCOS_DO_CADASTRO = Object.keys(NOME_DO_BANCO) as Banco[];
  */
 export const FECHAM_EM_DIA_UTIL: readonly Banco[] = ['inter'];
 
+/** Se a fatura do cartão do [banco] só fecha em dia útil. O cartão sem banco fecha no dia dele. */
+export function fechaEmDiaUtil(banco: Banco | null): boolean {
+  return banco !== null && FECHAM_EM_DIA_UTIL.includes(banco);
+}
+
 /** Tamanho máximo do nome, em caracteres. */
 export const NOME_MAX = 60;
 

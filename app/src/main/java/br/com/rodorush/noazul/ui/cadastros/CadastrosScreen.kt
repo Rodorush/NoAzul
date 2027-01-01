@@ -679,17 +679,23 @@ private fun DialogoCartao(
         }
         CampoDia(stringResource(R.string.cadastros_dia_fechamento), fechamento) { fechamento = it }
         CampoDia(stringResource(R.string.cadastros_dia_vencimento), vencimento) { vencimento = it }
-        // A fatura de cada compra sai dos dias de agora do cartão, e não dos que valiam no dia dela.
-        val mudouOsDias = original != null && diaValido(fechamento) && diaValido(vencimento) &&
-            (fechamento.toInt() != original.diaFechamento || vencimento.toInt() != original.diaVencimento)
-        if (mudouOsDias) {
+        // A fatura de cada compra sai dos dias e do banco de agora do cartão, e não dos que valiam no dia dela.
+        val fechaEmDiaUtil = Banco.de(banco)?.fechaEmDiaUtil == true
+        val mudaAFatura = original != null && diaValido(fechamento) && diaValido(vencimento) &&
+            (
+                fechamento.toInt() != original.diaFechamento || vencimento.toInt() != original.diaVencimento ||
+                    fechaEmDiaUtil != (original.banco?.fechaEmDiaUtil == true)
+                )
+        if (mudaAFatura) {
             Text(
-                stringResource(R.string.cadastros_dias_aviso),
+                stringResource(R.string.cadastros_fatura_aviso),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        SeletorBanco(banco) { bancoEscolhido = it }
+        SeletorBanco(banco, if (fechaEmDiaUtil) R.string.cadastros_banco_dica_dia_util else R.string.cadastros_banco_dica) {
+            bancoEscolhido = it
+        }
         CampoFinais(finais, invalido = listaDeFinais == null) { finais = it }
         CampoLimite(stringResource(R.string.cadastros_limite), stringResource(R.string.cadastros_limite_dica), limite) { limite = it }
     }
@@ -697,7 +703,7 @@ private fun DialogoCartao(
 
 /** O banco da conta ou do cartão, com "Nenhum" no id vazio. */
 @Composable
-private fun SeletorBanco(banco: String, onBanco: (String) -> Unit) {
+private fun SeletorBanco(banco: String, @StringRes dica: Int = R.string.cadastros_banco_dica, onBanco: (String) -> Unit) {
     Column {
         Seletor(
             stringResource(R.string.cadastros_banco),
@@ -705,7 +711,7 @@ private fun SeletorBanco(banco: String, onBanco: (String) -> Unit) {
             banco,
             onEscolher = onBanco,
         )
-        Rotulo(stringResource(R.string.cadastros_banco_dica))
+        Rotulo(stringResource(dica))
     }
 }
 
