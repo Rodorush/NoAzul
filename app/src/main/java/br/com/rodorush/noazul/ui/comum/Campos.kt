@@ -66,8 +66,8 @@ internal fun Seletor(
 }
 
 /**
- * As propriedades do diálogo que grava. Com o `Modifier.safeDrawingPadding()`, ele fica acima do teclado, que senão
- * cobre a recusa, os botões e a lista de lugares.
+ * As propriedades do diálogo de formulário longo. Com o `Modifier.safeDrawingPadding()`, ele encolhe e fica acima do
+ * teclado, que senão cobre a recusa, os botões e a lista de lugares.
  */
 internal val AcimaDoTeclado = DialogProperties(decorFitsSystemWindows = false)
 
