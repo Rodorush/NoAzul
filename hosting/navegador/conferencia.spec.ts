@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { reais } from '../src/telas/formatos.ts';
 import { apagar, criarContaGoogle, gravar, lerColecao, SO_LEITURA, trocarRegras, type Valor } from './emuladores.ts';
-import { botao, cabe, cabeNoPainel, desfazer, entrar, paineis, painel, preencher, prender, test } from './pagina.ts';
+import { botao, cabe, cabeNoPainel, desfazer, entrar, paineis, painel, preencher, prender, recusaAVista, test } from './pagina.ts';
 
 /*
  * A conferência dos saldos, com as âncoras que ela grava lidas de volta do servidor, com as regras do
@@ -388,6 +388,14 @@ test.describe('quando a gravação falha', () => {
     await trocarRegras(SO_LEITURA);
     await digitarESalvar(page);
     await nadaSalvo(page, 'O servidor recusou.');
+  });
+
+  test('na tela baixa, com o painel no topo, ela aparece sem rolar', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await abrirConferencia(page);
+    await preencher(page, { 'Banco da Ana': '940', Carteira: '13' });
+    await trocarRegras(SO_LEITURA);
+    await recusaAVista(page, 'O servidor recusou. Nada foi salvo.');
   });
 
   test('a conexão que trava não grava, nem depois do prazo', async ({ page, context }) => {

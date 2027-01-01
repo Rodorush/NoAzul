@@ -1,7 +1,7 @@
 import { type BrowserContext, expect, type Page } from '@playwright/test';
 import { mesPorExtenso, reais } from '../src/telas/formatos.ts';
 import { criarContaGoogle, gravar, lerColecao, SO_LEITURA, trocarRegras, type Valor } from './emuladores.ts';
-import { barra, botao, cabe, cabeNoPainel, entrar, linha, paineis, painel, passarOToqueDuplo, preencher, prender, test } from './pagina.ts';
+import { barra, botao, cabe, cabeNoPainel, entrar, linha, paineis, painel, passarOToqueDuplo, preencher, prender, recusaAVista, test } from './pagina.ts';
 
 /*
  * Os cadastros da casa e a troca de tela pelo menu, com os documentos lidos de volta do servidor, com as regras do
@@ -526,6 +526,13 @@ test.describe('a recusa diz o motivo, e nada é enviado', () => {
     }
     expect(enviadas).toEqual([]);
     expect(await ler()).toEqual(antes());
+  });
+
+  test('na tela baixa, com o formulário no topo, a recusa aparece sem rolar', async ({ page }) => {
+    await abrirCadastros(page);
+    await abrir(page, 'Contas', 'Banco da Ana');
+    await painel(page).getByLabel('Fluxo de caixa').uncheck();
+    await recusaAVista(page, 'Esta conta debita a fatura de um cartão ativo e não sai do fluxo de caixa.');
   });
 
   test('ao salvar e ao restaurar', async ({ page, context }) => {

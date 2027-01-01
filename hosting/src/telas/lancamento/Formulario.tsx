@@ -14,6 +14,7 @@ import { dataValida } from '../comum/datas.ts';
 import { type Alvo, textoDoErro, textoDoErroDaCompra, textoSumiu } from '../comum/mensagens.ts';
 import { type Nomes, opcoesDeCategoria, opcoesDeConta, opcoesDeTransferencia } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
+import { Rodape } from '../comum/Rodape.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
 import {
   type Campos,
@@ -109,7 +110,8 @@ export function Formulario(props: Props) {
     // Marcar e desmarcar é não ter mexido, a não ser que uma tentativa sem resposta possa ter gravado a marca.
     setEstornoVisto(incerto || mudanca.estornadaEm !== visto ? visto : undefined);
   };
-  const pontas = aoAbrir ? camposDe(aoAbrir) : null;
+  // A conta da despesa e da receita vira a origem da transferência: arquivada, ela também continua entre as opções.
+  const pontas = aoAbrir ? comTipo(camposDe(aoAbrir), 'transferencia') : null;
   // Só o importado chega sem conta: o caixa todo, como na planilha.
   const semPonta = importado ? 'Sem conta' : 'Escolha a conta';
   const categoriaSugerida = aviso ? null : sugeridaNos(campos, deLancamento?.recorrencia ?? null, hoje, sugestao);
@@ -292,10 +294,7 @@ export function Formulario(props: Props) {
           />
         )}
       </fieldset>
-      <p role="alert" className="erro">
-        {sumiu ? textoSumiu(alvo) : erro}
-      </p>
-      <footer className="acoes">
+      <Rodape erro={sumiu ? textoSumiu(alvo) : erro}>
         {!novo && !importado && !sumiu && (
           <button type="button" className="discreto apagar" disabled={enviando !== null} onClick={apagar}>
             {enviando === 'apagar' ? 'Apagando…' : 'Apagar'}
@@ -307,7 +306,7 @@ export function Formulario(props: Props) {
         <button type="submit" disabled={enviando !== null || sumiu || !pode}>
           {enviando === 'salvar' ? 'Salvando…' : 'Salvar'}
         </button>
-      </footer>
+      </Rodape>
     </Painel>
   );
 }

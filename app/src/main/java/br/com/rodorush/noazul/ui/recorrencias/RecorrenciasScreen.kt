@@ -9,12 +9,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,8 +61,10 @@ import br.com.rodorush.noazul.recorrencia.ErroRecorrencia
 import br.com.rodorush.noazul.recorrencia.Recorrencia
 import br.com.rodorush.noazul.recorrencia.Recorrencias
 import br.com.rodorush.noazul.recorrencia.RegraDoDia
+import br.com.rodorush.noazul.ui.comum.AcimaDoTeclado
 import br.com.rodorush.noazul.ui.comum.CampoData
 import br.com.rodorush.noazul.ui.comum.CampoDescricao
+import br.com.rodorush.noazul.ui.comum.CorpoDoFormulario
 import br.com.rodorush.noazul.ui.comum.Mensagem
 import br.com.rodorush.noazul.ui.comum.Opcoes
 import br.com.rodorush.noazul.ui.comum.OpcoesValorConfirmado
@@ -334,10 +335,11 @@ private fun DialogoRecorrencia(
 
     AlertDialog(
         onDismissRequest = onFechar,
-        modifier = Modifier.ignorarToqueNoQueMudou(),
+        modifier = Modifier.safeDrawingPadding().ignorarToqueNoQueMudou(),
+        properties = AcimaDoTeclado,
         title = { Text(original?.descricao ?: stringResource(R.string.recorrencias_nova)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CorpoDoFormulario(erro?.let { mensagem(it, natureza, regra) }) {
                 Rotulo(stringResource(if (original == null) R.string.recorrencias_como_nasce else R.string.recorrencias_mudanca))
                 Opcoes(
                     rotulo = stringResource(R.string.lancamentos_natureza),
@@ -412,9 +414,6 @@ private fun DialogoRecorrencia(
                             opcoesDeCategoria(cadastros.categorias, original?.categoria),
                         categoria,
                     ) { categoria = it }
-                }
-                erro?.let {
-                    Text(mensagem(it, natureza, regra), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },

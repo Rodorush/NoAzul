@@ -1,13 +1,17 @@
 package br.com.rodorush.noazul.ui.comum
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import br.com.rodorush.noazul.R
 
 /**
@@ -57,6 +62,36 @@ internal fun Seletor(
                 }
             }
         }
+    }
+}
+
+/**
+ * As propriedades do diálogo de formulário longo. Com o `Modifier.safeDrawingPadding()`, ele encolhe e fica acima do
+ * teclado, que senão cobre a recusa, os botões e a lista de lugares.
+ */
+internal val AcimaDoTeclado = DialogProperties(decorFitsSystemWindows = false)
+
+/**
+ * O corpo do diálogo que grava: os [campos] rolam, e a [recusa] fica embaixo deles, logo acima dos botões e sempre à
+ * vista, qualquer que seja a rolagem.
+ *
+ * @param recusa o que impediu a última gravação, ou `null`.
+ * @param alturaToda ocupa a altura que houver, mesmo com poucos campos, para o diálogo não mudar de tamanho.
+ */
+@Composable
+internal fun CorpoDoFormulario(
+    recusa: String?,
+    rolagem: ScrollState = rememberScrollState(),
+    alturaToda: Boolean = false,
+    campos: @Composable ColumnScope.() -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.weight(1f, fill = alturaToda).verticalScroll(rolagem),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = campos,
+        )
+        recusa?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }
 

@@ -16,6 +16,7 @@ import { CampoDeTexto } from '../comum/campos.tsx';
 import { type Alvo, textoSumiu } from '../comum/mensagens.ts';
 import { marcaDoPush, type Nomes } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
+import { Rodape } from '../comum/Rodape.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
 import { diaEMes, reais } from '../formatos.ts';
 import { textoDaDiferenca, textoDaDiferencaTotal } from './textos.ts';
@@ -126,17 +127,14 @@ export function PainelDaConferencia({ conta, conferencia, nomes, conferirEm, gra
           </p>
         </>
       )}
-      <p role="alert" className="erro">
-        {sumiu ? textoSumiu(DO_SALDO) : erro}
-      </p>
-      <footer className="acoes">
+      <Rodape erro={sumiu ? textoSumiu(DO_SALDO) : erro}>
         <button type="button" className="discreto" disabled={enviando !== null} onClick={aoFechar}>
           Cancelar
         </button>
         <button type="submit" disabled={enviando !== null || !completo}>
           {enviando === 'salvar' ? 'Salvando…' : 'Salvar'}
         </button>
-      </footer>
+      </Rodape>
       {children}
     </Painel>
   );

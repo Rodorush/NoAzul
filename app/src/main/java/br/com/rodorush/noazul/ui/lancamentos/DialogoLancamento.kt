@@ -1,13 +1,10 @@
 package br.com.rodorush.noazul.ui.lancamentos
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -26,7 +23,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.Categoria
@@ -48,8 +44,10 @@ import br.com.rodorush.noazul.sugestao.MudancaDeNome
 import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
 import br.com.rodorush.noazul.ui.cadastros.DialogoCategoria
+import br.com.rodorush.noazul.ui.comum.AcimaDoTeclado
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.CampoData
+import br.com.rodorush.noazul.ui.comum.CorpoDoFormulario
 import br.com.rodorush.noazul.ui.comum.DescricaoComLugares
 import br.com.rodorush.noazul.ui.comum.Opcoes
 import br.com.rodorush.noazul.ui.comum.OpcoesValorConfirmado
@@ -181,15 +179,19 @@ internal fun DialogoLancamento(
 
     AlertDialog(
         onDismissRequest = onFechar,
-        // O formulário fica acima do teclado, que senão cobre a lista de lugares.
         modifier = Modifier.safeDrawingPadding().ignorarToqueNoQueMudou(),
-        properties = DialogProperties(decorFitsSystemWindows = false),
+        properties = AcimaDoTeclado,
         title = { Text(nomeDado ?: original?.descricao ?: compraOriginal?.descricao ?: stringResource(R.string.lancamentos_novo)) },
         text = {
             // O do formulário: o de fora é o da tela de trás, e não fecharia o teclado.
             val foco = LocalFocusManager.current
             val rolagem = rememberScrollState()
-            Column(Modifier.verticalScroll(rolagem), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val recusa = when {
+                naCompra -> erroCompra?.let { mensagemCompra(it) }
+                transferencia && erro == ErroLancamento.CONTA_INVALIDA -> stringResource(R.string.lancamentos_erro_conta_transferencia)
+                else -> erro?.let { mensagem(it) }
+            }
+            CorpoDoFormulario(recusa, rolagem) {
                 if (importado) Rotulo(stringResource(R.string.lancamentos_importado))
                 if (doPush) {
                     Rotulo(
@@ -307,7 +309,11 @@ internal fun DialogoLancamento(
                     val semConta = if (importado) listOf("" to stringResource(R.string.lancamentos_sem_conta)) else emptyList()
                     Seletor(
                         stringResource(R.string.lancamentos_de),
-                        semConta + opcoesDeTransferencia(cadastros.contas, pontasOriginais?.first),
+                        // A conta da despesa e da receita vira a origem: arquivada, ela também continua entre as opções.
+                        semConta + opcoesDeTransferencia(
+                            cadastros.contas,
+                            if (pontasOriginais != null) pontasOriginais.first else original?.conta,
+                        ),
                         de,
                         enabled = editavel,
                     ) { de = it }
@@ -346,12 +352,6 @@ internal fun DialogoLancamento(
                     ) { categoria = it }
                     TextButton(onClick = { cadastrando = true }) { Text(stringResource(R.string.cadastros_nova_categoria)) }
                 }
-                val texto = when {
-                    naCompra -> erroCompra?.let { mensagemCompra(it) }
-                    transferencia && erro == ErroLancamento.CONTA_INVALIDA -> stringResource(R.string.lancamentos_erro_conta_transferencia)
-                    else -> erro?.let { mensagem(it) }
-                }
-                texto?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {

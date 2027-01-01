@@ -17,6 +17,7 @@ import type { ContaNaConferencia } from '../../regras/conferencia.ts';
 import { CampoDeTexto, Escolha, Marca, Selecao } from '../comum/campos.tsx';
 import { type Alvo, textoDoErroDoCadastro, textoSumiu } from '../comum/mensagens.ts';
 import { Painel } from '../comum/Painel.tsx';
+import { Rodape } from '../comum/Rodape.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
 import { reais } from '../formatos.ts';
 import {
@@ -132,10 +133,7 @@ export function Formulario({ parte, id, aoAbrir, casa, saldo, gravacao, avisar, 
           </div>
         )}
       </fieldset>
-      <p role="alert" className="erro">
-        {sumiu ? textoSumiu(ALVO) : erro}
-      </p>
-      <footer className="acoes">
+      <Rodape erro={sumiu ? textoSumiu(ALVO) : erro}>
         {!novo && !sumiu && (
           <button type="button" className="discreto apagar" disabled={enviando !== null} onClick={trocarArquivamento}>
             {enviando === acao ? (arquivar ? 'Arquivando…' : 'Restaurando…') : arquivar ? 'Arquivar' : 'Restaurar'}
@@ -147,7 +145,7 @@ export function Formulario({ parte, id, aoAbrir, casa, saldo, gravacao, avisar, 
         <button type="submit" disabled={enviando !== null || sumiu || !podeSalvar(parte, campos)}>
           {enviando === 'salvar' ? 'Salvando…' : 'Salvar'}
         </button>
-      </footer>
+      </Rodape>
     </Painel>
   );
 }

@@ -185,6 +185,7 @@ describe('Mercado Pago', () => {
     assert.equal(mercadoPago('Parcele suas compras feitas à vista', 'Fulano de Tal, você tem 3 compras elegíveis somando R$ 450 para parcelar. Veja agora.'), 'informativo');
     assert.equal(mercadoPago('Aproveite seus R$ 1.500 disponivell! 🤑', 'Aproveite o Mercado Parcelado para comprar agora e pagar em até 12x 🛍️✨'), 'informativo');
     assert.equal(mercadoPago('Você tem R$ 1.500 disponíveis⚡', 'Aproveite e parcele suas compras como quiser — fácil, rápido e no seu tempo.'), 'informativo');
+    assert.equal(mercadoPago('R$ 1.500 para usar com Mercado Parcelado 💳', 'Aproveite antes que expire, use já para comprar o que quiser!'), 'informativo');
   });
 
   test('o pagamento sem a fatura do cartão não é reconhecido', () => {
@@ -198,6 +199,8 @@ describe('Mercado Pago', () => {
     assert.equal(mercadoPago('Parcela paga', 'Você pagou R$ 11,00 do Mercado Parcelado.'), null);
     assert.equal(mercadoPago('Pix enviado', 'Você enviou R$ 11,00 para Fulano de Tal. Aproveite o Mercado Parcelado.'), null);
     assert.equal(mercadoPago('Dinheiro de volta', 'Você recebeu R$ 11,00 pelas suas compras elegíveis.'), null);
+    assert.equal(mercadoPago('Você recebeu R$ 11,00', 'Aproveite: o dinheiro já está rendendo.'), null);
+    assert.equal(mercadoPago('Você pagou R$ 11,00 com Mercado Parcelado', 'Aproveite antes que expire o prazo para antecipar parcelas.'), null);
     assert.deepEqual(mercadoPago('Você pagou R$ 11,00 a LOTERIA DA SORTE', 'O valor vai entrar na próxima fatura do seu Cartão Mercado Pago.'), {
       tipo: 'credito',
       valorCentavos: 1100,
