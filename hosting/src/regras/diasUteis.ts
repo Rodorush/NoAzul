@@ -43,6 +43,14 @@ export function proximoUtil(dia: Dia): Dia {
   return util;
 }
 
+/** O [dia], se ele é dia útil, ou o dia útil mais perto dele, antes ou depois. Na mesma distância, o de antes. */
+export function utilMaisProximo(dia: Dia): Dia {
+  for (let n = 0; ; n++) {
+    const util = [maisDias(dia, -n), maisDias(dia, n)].find(ehDiaUtil);
+    if (util !== undefined) return util;
+  }
+}
+
 /** O [n]-ésimo dia útil do [mes], a partir de 1. Se o mês tem menos, vale o último dele. */
 export function enesimoUtil(mes: Mes, n: number): Dia {
   const uteis: Dia[] = [];

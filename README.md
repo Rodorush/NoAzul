@@ -197,6 +197,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 ### Faturas do cartão
 - **Compra no cartão:** o botão de adicionar tem o tipo "Cartão", com cartão, valor, data, descrição, parcelas e categoria opcional. A compra não vira linha do fluxo de caixa: a linha é a fatura do cartão.
 - **A fatura da compra:** a que fecha depois dela. A compra do dia do fechamento já vai para a fatura seguinte. O formulário mostra o vencimento da fatura em que a compra entra.
+- **Fechamento em fim de semana ou feriado:** a fatura fecha no dia do cartão assim mesmo, como no Nubank e no Mercado Pago. No Inter, que só fecha em dia útil, o fechamento passa para o dia útil mais perto: o do sábado vai para a sexta, e o do domingo, para a segunda. Quem diz é o banco escolhido no cadastro do cartão.
 - **Vencimento:** no dia do cartão, no mês do fechamento se o vencimento vem depois dele, e no mês seguinte se não. O dia 31 cai no último dia do mês mais curto. O vencimento fora de dia útil passa para o dia útil seguinte, pelo mesmo calendário das recorrências.
 - **Parcelas:** a compra parcelada põe uma parcela em cada fatura seguida, com o resto dos centavos na primeira. A parcelada que já corria antes do app entra com as parcelas que faltam e a data de hoje.
 - **A linha da fatura:** "Fatura" e o nome do cartão, no vencimento, na conta de débito do cartão, prevista, com "fecha em" ou "fechada em". O valor é a soma das parcelas do ciclo e muda sozinho com a compra nova. O ✓ marca a fatura já fechada como paga, como os outros previstos.
@@ -287,7 +288,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **Cashback:** a chave "Recebe o cashback" da subconta diz que é nela que entra o cashback avisado pelo banco da conta corrente dela. Só uma subconta ativa de cada conta corrente a tem. Com duas contas correntes do mesmo banco, cada uma com a sua, vale a da que está no fluxo de caixa. Sem nenhuma, o cashback entra na conta corrente.
 - **Cheque especial:** opcional, só na conta corrente, é até quanto o banco cobre a conta negativa. É crédito, e não dinheiro da casa: não entra no saldo nem na projeção. Ele diz quanto há disponível na conta e se o saldo no vermelho cabe nele.
 - **Cartão** tem titular, dia de fechamento e de vencimento, e a conta corrente do fluxo de caixa onde a fatura é debitada.
-- **Banco e finais:** a conta e o cartão dizem o banco, opcional, e o cartão diz os finais, os 4 últimos dígitos de cada cartão da mesma fatura, como o físico e o virtual. São eles que ligam o aviso do banco à conta e ao cartão. O mesmo final não se repete em dois cartões ativos do mesmo banco. O banco do cartão novo vem do da conta de débito até ser escolhido.
+- **Banco e finais:** a conta e o cartão dizem o banco, opcional, e o cartão diz os finais, os 4 últimos dígitos de cada cartão da mesma fatura, como o físico e o virtual. São eles que ligam o aviso do banco à conta e ao cartão. O banco do cartão também diz se a [fatura](#faturas-do-cartão) só fecha em dia útil. O mesmo final não se repete em dois cartões ativos do mesmo banco. O banco do cartão novo vem do da conta de débito até ser escolhido.
 - **Limite do cartão:** opcional, é o limite total que o banco dá. Com ele, a [fatura](#faturas-do-cartão) diz quanto resta.
 - **Categoria** tem dois níveis: a subcategoria fica sob uma categoria de primeiro nível. Em "Dentro de", a categoria vira subcategoria de outra, e a subcategoria troca de categoria ou volta a ser uma. O que já aponta para ela vai junto, e os relatórios dos meses passados também. A que tem subcategorias, mesmo arquivadas, só entra em outra depois que elas saírem, porque não há terceiro nível.
   - Duas categorias ativas do mesmo nível não têm o mesmo nome, sem diferença de acento, maiúscula ou espaço: o relatório dividiria o gasto entre as duas. O mesmo nome vale em categorias diferentes, como "Manutenção" em Casa e em Transporte. Arquivar uma nunca é recusado.
@@ -712,7 +713,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `foraDoFluxo`: o mesmo `[conta, saldo, dia]`, em cada conta fora do fluxo de caixa.
   - `aConferir`: a parte do total que não está em conta nenhuma, em `semConta`, e os `lancamentos` sem conta que a última conferência de todas não cobriu.
   - `conferir`: para os `saldos` digitados, as `diferencas`, a `diferencaTotal` e as âncoras que se gravam, em `[conta, data, valor]`. Com `conta`, só a dela.
-  - `feriados`, `proximoUtil` e `enesimoUtil`, o dia em que cai cada N-ésimo dia útil do mês.
+  - `feriados`, `proximoUtil`, `utilMaisProximo` e `enesimoUtil`, o dia em que cai cada N-ésimo dia útil do mês.
   - `valorDigitado`, o texto do campo em centavos, e `valorParaEditar`, o caminho de volta. `saldoDigitado` aceita o sinal, `saldoParaEditar` o traz de volta, e `trocarSinal` é o botão "+/−".
   - `transferencia`, a conta, a contraConta e o valor gravados para um De e um Para, e `deEPara`, o caminho de volta.
   - `validarLancamento`, `validarCompra`, `validarPessoa`, `validarConta`, `validarCartao`, `validarCategoria` e `validarRecorrencia`: em cada pergunta, `com` tem os campos trocados, `gravado`, o que já existia, e `erro`, o que impede de salvar.
@@ -739,7 +740,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `finaisDigitados`: os finais que saem de cada texto digitado, ou nenhum quando ele não vale.
   - `nomesDasContas`: o nome que cada conta leva nas telas, na ordem delas, com o da mãe na subconta.
   - `resumos`: quantas contas e cartões ativos cada pessoa tem, e se ela já entrou no app.
-  - `statusPendentes`, `motivos`, `bancos` e `bancosDoCadastro`: as listas inteiras, iguais nos dois lados.
+  - `statusPendentes`, `motivos`, `bancos`, `bancosDoCadastro` e `fechamEmDiaUtil`: as listas inteiras, iguais nos dois lados.
 
 O saldo, o fluxo e o menor saldo já contam com as faturas que nascem das compras do caso. Pasta sem casos e campo desconhecido reprovam. O valor esperado se calcula à parte, nunca se copia do que o código respondeu.
 
@@ -834,7 +835,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - O lançamento que veio da planilha muda só pela planilha. No app, só a categoria dele se edita.
 - A primeira fatura de cada cartão tem só as compras lançadas no app. A diferença para o banco se corrige no valor da fatura.
 - Só o Mercado Pago tem o aviso de estorno lido. O dos outros bancos, que ainda não chegou, vai para a caixa de entrada, e a compra se marca como estornada à mão.
-- A fatura de cada compra sai dos dias de fechamento e vencimento que o cartão tem agora. Mudar um deles leva as compras antigas para outras faturas, e uma fatura já paga pode ser descontada de novo. O formulário do cartão avisa antes de salvar.
+- A fatura de cada compra sai dos dias de fechamento e vencimento e do banco que o cartão tem agora. Mudar um dos dias, ou trocar entre um banco que só fecha em dia útil e outro, leva as compras antigas para outras faturas, e uma fatura já paga pode ser descontada de novo. O formulário do cartão avisa antes de salvar.
 - O estorno de uma parte do valor não tem marca na compra: ele se corrige no valor da fatura.
 - O crédito de estorno que passa das compras da fatura não vai para a seguinte: a fatura fica em zero. No limite usado, ele abate as outras faturas só até ela fechar.
 - O disponível do cartão conta só o que está no app: a parcelada de antes dele ainda não lançada deixa o número maior que o do banco. O app também não sabe do pagamento antecipado nem do limite que o banco divide com outro cartão.

@@ -68,7 +68,7 @@ O C7, da aprovação em uso diário, está aberto. O C0, o C1, o C2, o C3 e o C5
 O uso diário vai de 28/12/2026 a 10/02/2027. O No Azul está aprovado se, até lá:
 
 - em cada conferência semanal, toda diferença se explica por algo que faltou lançar;
-- cada fatura de ciclo completo fecha com o valor do banco, ou com a diferença explicada. São a do Mercado Pago que fecha em 15/01 e as do Inter e do Nubank que fecham em 03/02. As que os dois fecham em 03/01 não contam, porque a captura começou no meio do ciclo delas.
+- cada fatura de ciclo completo fecha com o valor do banco, ou com a diferença explicada. São a do Mercado Pago que fecha em 15/01 e as do Inter e do Nubank que fecham em 03/02. As de janeiro dos dois não contam, porque a captura começou no meio do ciclo delas.
 
 O projeto fecha só com o uso do usuário. A entrada do outro membro da casa é a ideia https://trello.com/c/ZTIy05Lr, e nenhum ciclo depende dela.
 
@@ -80,8 +80,7 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
 
 1. Pôr o uso diário de pé:
    - o nome dos lugares que o aviso do banco não deixa claros;
-   - o disponível do Mercado Pago comparado com o app do banco;
-   - em 04/01/2027, o valor do banco nas faturas do Inter e do Nubank, que fecham no dia 3.
+   - o valor do banco nas faturas de janeiro, depois que ele as fechar: a do Nubank em 03/01/2027 e a do Inter em 04/01/2027.
 2. Até 10/02/2027, conferir todas as contas uma vez por semana, para achar logo o lançamento que causou a diferença. O Nubank não avisa o Pix enviado, que se lança à mão.
 3. Em 10/02/2027, decidir a aprovação. Depois dela, abrir o C4 ou o que mais incomodar no uso.
 
@@ -107,8 +106,8 @@ Os registros dos ciclos fechados estão em [`docs/sprints/`](sprints/).
   - **[SUPOSIÇÃO]** Na compra parcelada, o banco devolve de uma vez as parcelas já cobradas e cancela as outras. Conferir no primeiro estorno de compra parcelada.
 - **Código da cobrança no nome do lugar.** A categoria sugerida tira a palavra de 5 ou 6 letras e números do fim do nome, vista nos avisos de dois lugares. **[SUPOSIÇÃO]** Ela muda a cada cobrança: só há um aviso real de cada lugar. Conferir na próxima cobrança dos dois. A regra tem um custo: dois lugares que só diferem nessa última palavra, como duas lojas com um código de 5 letras e números no fim do nome, contam como um.
 - **Projeção da fatura.** A do Mercado Pago está na ordem das faturas da planilha. **[SUPOSIÇÃO]** Ela acerta com a média de poucos dias, que começa em 15/12/2026. Para conferir, comparar o "ao fechar" de agora com o valor do banco em 15/01/2027.
-- **Fechamento no fim de semana.** O cartão fecha no app sempre no mesmo dia, e o Inter mostra 04/01/2027 para a fatura do dia 3, que cai num domingo. **[SUPOSIÇÃO]** O banco passa o fechamento para o dia útil seguinte, e a compra do domingo entra na fatura que o app já fechou. Para conferir, ver em que fatura do banco cai a compra de 03/01/2027.
+- **Fechamento do Inter em dia não útil.** Nas faturas antigas dele, o dia 3 que caiu no sábado ou na Sexta-feira Santa fechou no dia útil de antes, ao contrário do que diz o [blog](https://blog.inter.co/fatura-inter). O do domingo 03/01/2027, o app dele põe na segunda. **[SUPOSIÇÃO]** A compra feita no domingo entra na fatura que fecha na segunda: nenhuma fatura antiga tem uma. Para conferir, ver em que fatura do banco cai a compra de 03/01/2027.
+  - **[SUPOSIÇÃO]** No feriado do começo da semana, também vale o dia útil mais perto, e na mesma distância, o de antes. No Carnaval de 2025, o único caso, as compras se dividiram entre as duas faturas. Conferir se o dia 3 cair num feriado assim.
 - **Cashback do Mercado Pago.** A Function o lança como receita na subconta, no dia do aviso. **[SUPOSIÇÃO]** Ele entra no saldo do banco nesse dia, e o saldo inicial da subconta já tinha os avisados até a conferência. Comparar com o app do Mercado Pago depois do próximo cashback. Se diferir, "Conferir saldo", em Cadastros, acerta.
-- **Limite usado do cartão.** O app conta a compra parcelada inteira, com as parcelas dos meses seguintes. O Inter faz igual: o usado e o disponível do app são os do banco (conferido em 30/12/2026). O Nubank também, e ele recusa a compra maior que o disponível, segundo o [texto dele](https://blog.nubank.com.br/o-que-acontece-se-estourar-o-limite-do-cartao-nubank/). **[SUPOSIÇÃO]** O Mercado Pago faz igual. Para conferir, comparar o disponível com o app dele.
 - **Resto da parcela.** A compra parcelada põe o resto dos centavos na primeira parcela. **[SUPOSIÇÃO]** Os bancos fazem igual. No Inter, a conta bate quando o resto é de 1 centavo. Com resto maior, a lista dele sugere 1 centavo em cada uma das primeiras parcelas. Para conferir, comparar a primeira e a segunda parcela de uma compra assim nas faturas do banco.
 - **[SUPOSIÇÃO]** O plano gratuito do Meu Pluggy é para uso pessoal, mas os limites não foram confirmados. Confirmar ao abrir o C4.

@@ -68,6 +68,11 @@ object DiasUteis {
     /** O [dia], se ele é dia útil, ou o primeiro dia útil depois dele. */
     fun proximoUtil(dia: LocalDate): LocalDate = generateSequence(dia) { it.plusDays(1) }.first(::ehDiaUtil)
 
+    /** O [dia], se ele é dia útil, ou o dia útil mais perto dele, antes ou depois. Na mesma distância, o de antes. */
+    fun utilMaisProximo(dia: LocalDate): LocalDate = generateSequence(0L) { it + 1 }.firstNotNullOf { n ->
+        listOf(dia.minusDays(n), dia.plusDays(n)).firstOrNull(::ehDiaUtil)
+    }
+
     /**
      * O [n]-ésimo dia útil do [mes], a partir de 1. Se o mês tem menos de [n] dias úteis, vale o
      * último dele.

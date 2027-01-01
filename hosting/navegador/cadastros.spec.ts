@@ -314,9 +314,19 @@ test.describe('editar', () => {
 
     await abrir(page, 'Cartões', 'Azul');
     await expect(painel(page).getByLabel('Finais do cartão')).toHaveValue('0001, 5678');
-    await expect(painel(page)).not.toContainText('Com os dias novos');
+    const mudam = 'Com essa mudança, as compras antigas deste cartão também mudam de fatura';
+    await expect(painel(page)).not.toContainText(mudam);
+    // O Inter só fecha em dia útil: sair dele muda o dia do fechamento, como os dias do cartão, e voltar desfaz.
+    const diaUtil = 'A fatura deste banco só fecha em dia útil.';
+    await expect(painel(page)).toContainText(diaUtil);
+    await preencher(page, { Banco: 'Bradesco' });
+    await expect(painel(page)).not.toContainText(diaUtil);
+    await expect(painel(page)).toContainText(mudam);
+    await preencher(page, { Banco: 'Inter' });
+    await expect(painel(page)).toContainText(diaUtil);
+    await expect(painel(page)).not.toContainText(mudam);
     await preencher(page, { 'Dia do fechamento': '21', 'Finais do cartão': '', Banco: 'Nenhum', 'Débito da fatura': 'Carteira' });
-    await expect(painel(page)).toContainText('Com os dias novos, as compras antigas deste cartão também mudam de fatura');
+    await expect(painel(page)).toContainText(mudam);
     await clicarEFechar(page, 'Salvar');
 
     await abrir(page, 'Categorias', 'Transporte');
