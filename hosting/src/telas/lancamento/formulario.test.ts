@@ -99,6 +99,7 @@ test.each([
   ['compra à vista fora da média', compra({ parcelas: 1, foraDaMedia: true })],
   ['compra com o final', compra({ cartao: 'duplo', final: '2222' })],
   ['compra sem final no cartão que tem mais de um', compra({ cartao: 'duplo' })],
+  ['compra sem final no cartão que ficou com um só', compra({ cartao: 'unico' })],
   ['compra com o final que saiu do cadastro', compra({ cartao: 'duplo', final: '9999' })],
   ['compra do push com o final que saiu do cadastro', compra({ cartao: 'unico', final: '9999', origem: 'captura', captura: 'x1' })],
 ])('abrir e salvar sem mexer grava o mesmo: %s', (_, item) => {

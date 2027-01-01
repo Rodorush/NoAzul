@@ -11,13 +11,14 @@ export function finaisPossiveis(cartao: Cartao, atual: string | null): string[] 
 }
 
 /**
- * O final que a compra grava: o [escolhido] ou, no cartão que só tem um, esse. `null` com a compra sem final, e também
- * enquanto falta escolher.
+ * O final que a compra grava: o [escolhido] ou, sem escolha no cartão que só tem um, esse. `null` com a compra sem final,
+ * também a que foi gravada assim antes de o cartão ficar com um só, e enquanto falta escolher.
  *
  * @param escolhido o do campo: um final, [SEM_FINAL] ou `''`, sem escolha.
  */
 export function finalDaCompra(cartao: Cartao, escolhido: string, atual: string | null): string | null {
   const finais = finaisPossiveis(cartao, atual);
+  if (escolhido === SEM_FINAL) return null;
   if (finais.length <= 1) return finais[0] ?? null;
   return finais.includes(escolhido) ? escolhido : null;
 }

@@ -12,14 +12,18 @@ object FinalDoCartao {
     fun possiveis(cartao: Cartao, atual: String?): List<String> = (cartao.finais + listOfNotNull(atual)).distinct()
 
     /**
-     * O final que a compra grava: o [escolhido] ou, no cartão que só tem um, esse. `null` com a compra sem final, e
-     * também enquanto falta escolher.
+     * O final que a compra grava: o [escolhido] ou, sem escolha no cartão que só tem um, esse. `null` com a compra sem
+     * final, também a que foi gravada assim antes de o cartão ficar com um só, e enquanto falta escolher.
      *
      * @param escolhido o do campo: um final, [SEM_FINAL] ou vazio, sem escolha.
      */
     fun daCompra(cartao: Cartao, escolhido: String, atual: String?): String? {
         val finais = possiveis(cartao, atual)
-        return if (finais.size <= 1) finais.firstOrNull() else escolhido.takeIf { it in finais }
+        return when {
+            escolhido == SEM_FINAL -> null
+            finais.size <= 1 -> finais.firstOrNull()
+            else -> escolhido.takeIf { it in finais }
+        }
     }
 
     /** Se o [cartao] tem mais de um final e o casal ainda não disse de qual deles é a compra, nem que é de nenhum. */

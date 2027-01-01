@@ -198,7 +198,7 @@
           { "cartao": "duplo", "escolhido": "semFinal", "oferece": ["1111", "2222"], "grava": null },
           { "cartao": "duplo", "escolhido": "3333", "oferece": ["1111", "2222"], "grava": null, "falta": true },
           { "cartao": "unico", "oferece": ["3333"], "grava": "3333" },
-          { "cartao": "unico", "escolhido": "semFinal", "oferece": ["3333"], "grava": "3333" },
+          { "cartao": "unico", "escolhido": "semFinal", "oferece": ["3333"], "grava": null },
           { "cartao": "azul", "oferece": [], "grava": null }
         ]
       }
