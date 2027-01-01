@@ -8,6 +8,9 @@ import { contasDoFluxo, mexeNoFluxo } from './saldoProjetado.ts';
 /** Quantos meses antes do que está à vista o relatório mostra, e no máximo quantos a média junta. */
 const MESES_ANTES = 12;
 
+/** Quantos meses o saldo por categoria junta, com o que está à vista. */
+const MESES_DO_SALDO = 12;
+
 /**
  * O que põe valor no relatório.
  *
@@ -57,14 +60,41 @@ export type Grupo = Soma & { id: string; tipo: 'categoria' | 'semCategoria' | 's
 export type Bloco = Soma & { grupos: Grupo[] };
 
 /**
+ * O que entrou menos o que saiu: positivo no lucro, negativo no prejuízo.
+ *
+ * @property valorCentavos o saldo do mês à vista, projetado, com tudo o que é previsto.
+ * @property porMes o de cada um dos 12 meses até o à vista, do mais novo para o mais antigo.
+ * @property em12MesesCentavos a soma de [porMes].
+ */
+export type Saldo = { valorCentavos: number; porMes: number[]; em12MesesCentavos: number };
+
+/** Um [item] do mês à vista com o que ele faz no saldo: a despesa diminui. */
+export type ItemDoSaldo = { item: ItemDoRelatorio; valorCentavos: number };
+
+/** O saldo de uma subcategoria ou, com a [categoria] `null`, do que foi posto direto na categoria. */
+export type ParteDoSaldo = Saldo & { categoria: string | null; itens: ItemDoSaldo[] };
+
+/** O saldo da categoria [id], que tem receita e despesa nos 12 meses. As [partes] somam o que ela soma. */
+export type SaldoDaCategoria = Saldo & { id: string; partes: ParteDoSaldo[] };
+
+/**
  * As receitas e as despesas de um mês, por categoria, ao lado dos meses anteriores.
  *
  * @property meses o [mes] e os 12 anteriores, do mais novo para o mais antigo.
  * @property mesesDaMedia os que entram na média: os 12 últimos já encerrados, menos o primeiro da casa, que começou no
  * meio. No mês à frente, são os mesmos do mês de hoje, e podem não estar em [meses].
  * @property resultado as receitas menos as despesas.
+ * @property saldos o saldo de cada categoria que tem os dois lados, do maior para o menor.
  */
-export type Relatorio = { mes: Mes; meses: Mes[]; mesesDaMedia: Mes[]; receitas: Bloco; despesas: Bloco; resultado: Soma };
+export type Relatorio = {
+  mes: Mes;
+  meses: Mes[];
+  mesesDaMedia: Mes[];
+  receitas: Bloco;
+  despesas: Bloco;
+  resultado: Soma;
+  saldos: SaldoDaCategoria[];
+};
 
 /**
  * O relatório do [mes], com o previsto junto, e quanto dele ainda pode mudar. Cada coisa conta uma vez:
@@ -106,7 +136,7 @@ export function relatorioDoMes(casa: Casa, faturas: readonly Fatura[], mes: Mes,
     const grupos = [...porGrupo].map(([id, doGrupo]): Grupo => {
       const porParte = agrupar(doGrupo, (i) => lugarDoItem(i, categorias).parte);
       const partes = [...porParte].map(([categoria, daParte]): Parte => {
-        const doMes = daParte.filter((i) => i.mes === mes).sort((a, b) => (a.data === b.data ? 0 : a.data < b.data ? -1 : 1));
+        const doMes = daParte.filter((i) => i.mes === mes).sort(porData);
         return { categoria, itens: doMes, ...somados(daParte) };
       });
       const tipo = id === 'semCategoria' || id === 'semCompra' || id === 'estimativa' ? id : 'categoria';
@@ -120,8 +150,43 @@ export function relatorioDoMes(casa: Casa, faturas: readonly Fatura[], mes: Mes,
   const receitas = bloco(itens.filter(ehReceita));
   const despesas = bloco(itens.filter((i) => !ehReceita(i)));
   const resultado = somados(itens, (i) => (ehReceita(i) ? i.valorCentavos : 0 - i.valorCentavos));
-  return { mes, meses, mesesDaMedia, receitas, despesas, resultado };
+  return { mes, meses, mesesDaMedia, receitas, despesas, resultado, saldos: saldosDe(receitas, despesas, categorias) };
 }
+
+/**
+ * O saldo de cada categoria que tem receita e despesa nos 12 meses até o à vista. A que só tem um dos lados já está
+ * inteira no bloco dele.
+ */
+function saldosDe(receitas: Bloco, despesas: Bloco, categorias: ReadonlyMap<string, Categoria>): SaldoDaCategoria[] {
+  const dosDois = receitas.grupos.flatMap((ganho) => {
+    const gasto = despesas.grupos.find((g) => g.id === ganho.id);
+    return ganho.tipo === 'categoria' && gasto !== undefined && temValor(ganho) && temValor(gasto) ? [{ ganho, gasto }] : [];
+  });
+  const saldos = dosDois.map(({ ganho, gasto }): SaldoDaCategoria => {
+    const ids = new Set([...ganho.partes, ...gasto.partes].map((p) => p.categoria));
+    const partes = [...ids].map((categoria): ParteDoSaldo => {
+      const [entrou, saiu] = [ganho, gasto].map((g) => g.partes.find((p) => p.categoria === categoria));
+      const itens = [
+        ...(entrou?.itens ?? []).map((item) => ({ item, valorCentavos: item.valorCentavos })),
+        ...(saiu?.itens ?? []).map((item) => ({ item, valorCentavos: 0 - item.valorCentavos })),
+      ];
+      return { categoria, itens: itens.sort((a, b) => porData(a.item, b.item)), ...saldoEntre(entrou, saiu) };
+    });
+    const comValor = partes.filter((p) => p.itens.length > 0 || p.porMes.some((valor) => valor !== 0));
+    return { id: ganho.id, partes: doMaiorSaldo(comValor, (p) => p.categoria, categorias), ...saldoEntre(ganho, gasto) };
+  });
+  return doMaiorSaldo(saldos, (s) => s.id, categorias);
+}
+
+const temValor = ({ porMes }: Soma) => porMes.slice(0, MESES_DO_SALDO).some((valor) => valor !== 0);
+
+/** O que [entrou] menos o que [saiu]. O lado que não existe é zero. */
+function saldoEntre(entrou: Soma | undefined, saiu: Soma | undefined): Saldo {
+  const porMes = Array.from({ length: MESES_DO_SALDO }, (_, i) => (entrou?.porMes[i] ?? 0) - (saiu?.porMes[i] ?? 0));
+  return { valorCentavos: porMes[0], porMes, em12MesesCentavos: somar(porMes) };
+}
+
+const porData = (a: ItemDoRelatorio, b: ItemDoRelatorio) => (a.data === b.data ? 0 : a.data < b.data ? -1 : 1);
 
 function agrupar<C>(itens: readonly ItemDoRelatorio[], chaveDe: (item: ItemDoRelatorio) => C): Map<C, ItemDoRelatorio[]> {
   const grupos = new Map<C, ItemDoRelatorio[]>();
@@ -204,14 +269,27 @@ function naOrdem<T extends Soma>(
   idDe: (linha: T) => string | null,
   categorias: ReadonlyMap<string, Categoria>,
 ): T[] {
-  const nome = (l: T) => categorias.get(idDe(l) ?? '')?.nome ?? null;
-  return linhas.toSorted((a, b) => {
-    if (a.valorCentavos !== b.valorCentavos) return b.valorCentavos - a.valorCentavos;
-    const daMedia = (b.mediaCentavos ?? 0) - (a.mediaCentavos ?? 0);
-    if (daMedia !== 0) return daMedia;
-    const [deA, deB] = [nome(a), nome(b)];
-    // O que não é categoria vem depois.
-    if (deA === null || deB === null) return Number(deA === null) - Number(deB === null);
-    return deA.localeCompare(deB, 'pt-BR');
-  });
+  return linhas.toSorted(
+    (a, b) =>
+      b.valorCentavos - a.valorCentavos || (b.mediaCentavos ?? 0) - (a.mediaCentavos ?? 0) || peloNome(idDe(a), idDe(b), categorias),
+  );
+}
+
+/** As [linhas] do maior saldo do mês para o menor e, no mesmo saldo, do maior nos 12 meses para o menor e pelo nome. */
+function doMaiorSaldo<T extends Saldo>(
+  linhas: readonly T[],
+  idDe: (linha: T) => string | null,
+  categorias: ReadonlyMap<string, Categoria>,
+): T[] {
+  return linhas.toSorted(
+    (a, b) =>
+      b.valorCentavos - a.valorCentavos || b.em12MesesCentavos - a.em12MesesCentavos || peloNome(idDe(a), idDe(b), categorias),
+  );
+}
+
+/** A ordem de duas categorias pelo nome. O que não é categoria vem depois. */
+function peloNome(a: string | null, b: string | null, categorias: ReadonlyMap<string, Categoria>): number {
+  const [deA, deB] = [a, b].map((id) => categorias.get(id ?? '')?.nome);
+  if (deA === undefined || deB === undefined) return Number(deA === undefined) - Number(deB === undefined);
+  return deA.localeCompare(deB, 'pt-BR');
 }

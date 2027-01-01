@@ -6,7 +6,7 @@ import { mesDe } from '../../regras/dias.ts';
 import { COLUNAS, type ColunaDoFechamento, type FechamentoDoMes, fechamentoDoMes } from '../../regras/fechamentoDoMes.ts';
 import { type ItensDoFechamento, itensDoFechamento, type LinhaDoFechamento } from '../../regras/itensDoFechamento.ts';
 import type { Casa, Categoria } from '../../regras/modelos.ts';
-import { type Bloco, confirmadoDe, relatorioDoMes, type Soma } from '../../regras/relatorio.ts';
+import { type Bloco, confirmadoDe, relatorioDoMes, type SaldoDaCategoria, type Soma } from '../../regras/relatorio.ts';
 import { sugestaoDe } from '../../regras/sugestaoDeCategoria.ts';
 import { Formulario as FormularioDoCadastro } from '../cadastros/Formulario.tsx';
 import { type Avisos, BarraDeAviso } from '../comum/BarraDeAviso.tsx';
@@ -21,6 +21,7 @@ import { Medida } from './Medida.tsx';
 import { MesAMes } from './MesAMes.tsx';
 import { PainelDoFechamento } from './PainelDoFechamento.tsx';
 import { PainelDoGrupo } from './PainelDoGrupo.tsx';
+import { PainelDoSaldo } from './PainelDoSaldo.tsx';
 import {
   type Lado,
   linhasDoFechamento,
@@ -28,9 +29,11 @@ import {
   nomeDoGrupo,
   notasDoFechamento,
   PERGUNTA,
+  SALDO_POR_CATEGORIA,
   SEM_NADA,
   SEM_SALDO,
   textoDaMedia,
+  textoEm12Meses,
   textoMedia,
   textoProjetado,
   TITULO,
@@ -40,12 +43,13 @@ import { useFormaQueCabe } from './useFormaQueCabe.ts';
 type Props = { casa: Casa; gravacao: Gravacao; avisos: Avisos; vista: Vista };
 
 /**
- * Um total mês a mês, um valor do quadro ou uma linha do relatório por dentro, ou o formulário de um item, como estava ao
+ * Um total mês a mês, um valor do quadro, o saldo de uma categoria ou uma linha do relatório por dentro, ou o formulário de um item, como estava ao
  * abrir. Por cima do formulário, o cadastro da categoria nova, que ele recebe pelo `aoSalva`.
  */
 type PainelAberto =
   | { tipo: 'total'; qual: keyof typeof TITULO }
   | { tipo: 'fechamento'; linha: LinhaDoFechamento; coluna: ColunaDoFechamento }
+  | { tipo: 'saldo'; id: string }
   | { tipo: 'grupo'; lado: Lado; id: string }
   | { tipo: 'formulario'; aoAbrir: Item }
   | { tipo: 'categoria'; id: string; aoSalva: (nova: Categoria) => void };
@@ -78,6 +82,7 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
         ))}
       </div>
       <p className="fraco">{textoDaMedia(relatorio, hoje)}</p>
+      <SaldoPorCategoria saldos={relatorio.saldos} encerrado={mes < mesDe(hoje)} casa={casa} aoAbrir={(id) => abrir({ tipo: 'saldo', id })} />
       {(['despesas', 'receitas'] as const).map((lado) => (
         <PorCategoria
           key={lado}
@@ -140,6 +145,24 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
             >
               <BarraDeAviso avisos={avisos} />
             </PainelDoFechamento>
+          );
+        }
+        if (painel.tipo === 'saldo') {
+          const { id } = painel;
+          return (
+            <PainelDoSaldo
+              key={`saldo-${id}`}
+              id={id}
+              relatorio={relatorio}
+              saldo={relatorio.saldos.find((s) => s.id === id)}
+              casa={casa}
+              nomes={nomes}
+              mesDeHoje={mesDe(hoje)}
+              aoAbrirItem={abrirItem}
+              aoFechar={aoFechar}
+            >
+              <BarraDeAviso avisos={avisos} />
+            </PainelDoSaldo>
           );
         }
         if (painel.tipo === 'grupo') {
@@ -276,6 +299,33 @@ function Total({ qual, soma, encerrado, aoAbrir }: { qual: keyof typeof TITULO; 
         <small key={texto}>{texto}</small>
       ))}
     </button>
+  );
+}
+
+type PropsDoSaldo = { saldos: SaldoDaCategoria[]; encerrado: boolean; casa: Casa; aoAbrir: (id: string) => void };
+
+/** Uma linha por categoria que tem receita e despesa, do maior saldo para o menor. Sem nenhuma, nada aparece. */
+function SaldoPorCategoria({ saldos, encerrado, casa, aoAbrir }: PropsDoSaldo) {
+  if (saldos.length === 0) return null;
+  const cor = (centavos: number) => `numero ${corDoSaldo(centavos, !encerrado) ?? ''}`;
+  return (
+    <>
+      <hgroup>
+        <h3>{SALDO_POR_CATEGORIA}</h3>
+        <p className="fraco">{PERGUNTA.saldoPorCategoria}</p>
+      </hgroup>
+      <ul aria-label={SALDO_POR_CATEGORIA} className="quadro linhas semBarras">
+        {saldos.map((s) => (
+          <li key={s.id}>
+            <button type="button" aria-haspopup="dialog" onClick={() => aoAbrir(s.id)}>
+              <span>{nomeDoGrupo(s.id, casa.categorias)}</span>
+              <span className={cor(s.valorCentavos)}>{reais(s.valorCentavos)}</span>
+              <small className={cor(s.em12MesesCentavos)}>{textoEm12Meses(s)}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

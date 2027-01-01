@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import type { Casa } from '../../regras/modelos.ts';
-import type { Grupo, Parte, Relatorio } from '../../regras/relatorio.ts';
+import type { Grupo, Relatorio } from '../../regras/relatorio.ts';
 import type { Nomes } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { mesPorExtenso, reais } from '../formatos.ts';
-import { ListaDeItens } from './ListaDeItens.tsx';
 import { MesAMes } from './MesAMes.tsx';
+import { ParteDaLista } from './ParteDaLista.tsx';
 import { itemNaTela, nomeDaParte, nomeDoGrupo, SOBRE_O_GRUPO, textoMedia } from './textos.ts';
 
 type Props = {
@@ -36,12 +36,12 @@ export function PainelDoGrupo({ id, relatorio, grupo, casa, nomes, aoAbrirItem, 
           <MesAMes relatorio={relatorio} soma={grupo} />
           {podeMudar !== 0 && <p className="fraco">{`Em ${mesPorExtenso(relatorio.mes)}, ${reais(podeMudar)} ainda pode mudar.`}</p>}
           {grupo.partes.map((parte) => (
-            <DaParte
+            <ParteDaLista
               key={parte.categoria ?? 'direto'}
-              parte={parte}
-              // Sem subcategoria nenhuma, a parte é o grupo todo, e o valor dela já está em cima.
-              nome={grupo.partes.length === 1 && parte.categoria === null ? null : nomeDaParte(parte.categoria, casa.categorias)}
-              nomes={nomes}
+              nome={nomeDaParte(parte.categoria, grupo.partes, casa.categorias)}
+              valorCentavos={parte.valorCentavos}
+              detalhe={textoMedia(parte.mediaCentavos)}
+              itens={parte.itens.map((item) => itemNaTela(item, nomes))}
               aoAbrirItem={aoAbrirItem}
             />
           ))}
@@ -54,22 +54,5 @@ export function PainelDoGrupo({ id, relatorio, grupo, casa, nomes, aoAbrirItem, 
       </footer>
       {children}
     </Painel>
-  );
-}
-
-type PropsDaParte = { parte: Parte; nome: string | null; nomes: Nomes; aoAbrirItem: (id: string) => void };
-
-function DaParte({ parte, nome, nomes, aoAbrirItem }: PropsDaParte) {
-  const media = textoMedia(parte.mediaCentavos);
-  return (
-    <div role="group" aria-label={nome ?? 'Lançamentos'} className="parte">
-      <div className="daParte">
-        <h3>{nome ?? 'Lançamentos'}</h3>
-        {nome !== null && <strong className="numero">{reais(parte.valorCentavos)}</strong>}
-        {nome !== null && media && <small>{media}</small>}
-      </div>
-      {parte.itens.length === 0 && <p className="fraco">Nada neste mês.</p>}
-      <ListaDeItens itens={parte.itens.map((item) => itemNaTela(item, nomes))} aoAbrirItem={aoAbrirItem} />
-    </div>
   );
 }

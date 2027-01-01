@@ -276,6 +276,47 @@ test('a categoria se abre no mês a mês, nas subcategorias e nos lançamentos d
   await expect(paineis(page)).toHaveCount(1);
 });
 
+test('a categoria com receita e despesa tem o saldo do mês e o dos 12 meses, que se abre por dentro', async ({ page }) => {
+  await gravar(`${CASA}/categories/plano`, { nome: 'Plano', mae: 'saude', arquivada: false });
+  await gravar(`${CASA}/transactions/reembolso`, lancamento('2027-03-09', 'Reembolso', 12000, { categoria: 'plano' }));
+  await gravar(`${CASA}/purchases/farmacia`, { ...farmacia, categoria: 'saude' });
+  await abrirRelatorios(page);
+  const saldos = page.getByRole('list', { name: 'Saldo por categoria' }).getByRole('button');
+  await expect(page.getByText('O que deu lucro e o que deu prejuízo?')).toBeVisible();
+  // Em março, 120 de reembolso menos 80 da farmácia, que conta com a fatura do dia 28. Em janeiro, os 300 do dentista.
+  await expect(saldos).toHaveText([`Saúde${reais(4000)}12 meses ${reais(-26000)}`]);
+  await expect(saldos.getByText(reais(4000))).toHaveClass(/noAzul/);
+  await expect(saldos.getByText(reais(-26000))).toHaveClass(/noLaranja/);
+
+  await saldos.click();
+  await expect(painel(page).getByRole('heading', { level: 2 })).toHaveText('Saúde · Saldo');
+  await expect(meses(page)).toHaveText([
+    `março de 2027${reais(4000)}`,
+    `fevereiro de 2027${reais(0)}`,
+    `janeiro de 2027${reais(-30000)}`,
+    ...mesesDe('2026-04', '2026-12').reverse().map((mes) => mesPorExtenso(mes) + reais(0)),
+  ]);
+  await expect(painel(page).getByRole('list', { name: 'Mês a mês' }).getByText(reais(-30000))).toHaveClass(/negativo/);
+  await expect(painel(page)).toContainText(`12 meses ${reais(-26000)}`);
+  const parte = (nome: string) => painel(page).getByRole('group', { name: nome });
+  await expect(parte('Plano')).toContainText(`Plano${reais(12000)}12 meses ${reais(12000)}`);
+  await expect(itens(page, 'Plano')).toHaveText([`Reembolso09/03/2027 · Banco da Ana${reais(12000)}`]);
+  await expect(parte('Sem subcategoria')).toContainText(`Sem subcategoria${reais(-8000)}12 meses ${reais(-38000)}`);
+  await expect(itens(page, 'Sem subcategoria')).toHaveText([new RegExp(`^Farmácia02/03/2027 .*${reais(-8000).replace('$', '\\$')}$`)]);
+
+  // O lançamento se abre ali, e sem a receita a categoria deixa de ter os dois lados.
+  await itens(page, 'Plano').getByRole('button').click();
+  await expect(paineis(page)).toHaveCount(2);
+  await preencher(page, { Categoria: 'Salário' });
+  await botao(page, 'Salvar').click();
+  await expect(paineis(page)).toHaveCount(1);
+  await expect(painel(page)).toContainText('Esta categoria não tem mais receita e despesa nos 12 meses.');
+  await passarOToqueDuplo(page);
+  await botao(page, 'Fechar').click();
+  await expect(paineis(page)).toHaveCount(0);
+  await expect(page.getByText('Saldo por categoria')).toHaveCount(0);
+});
+
 test('cada total se abre mês a mês', async ({ page }) => {
   await abrirRelatorios(page);
   const primeiros = { Receitas: [500000, 500000, 400000], Despesas: [188000, 162500, 180000], Resultado: [312000, 337500, 220000] };
@@ -453,6 +494,10 @@ for (const largura of [1280, 1050, 1049, 800, 600, 360]) {
       await gravar(`${CASA}/categories/sub`, { nome: `Sub${comprido}`, mae: 'comprida', arquivada: false });
       await gravar(`${CASA}/transactions/caro`, lancamento('2027-03-09', comprido, -123456789, { categoria: 'sub' }));
       await gravar(`${CASA}/transactions/caro2`, lancamento('2027-02-09', comprido, -98765432, { categoria: 'sub' }));
+      // Com os dois lados, para o saldo por categoria.
+      await gravar(`${CASA}/categories/dosDois`, { nome: `Saldo de ${comprido}`, arquivada: false });
+      await gravar(`${CASA}/transactions/ganho`, lancamento('2027-03-09', comprido, 98765432, { categoria: 'dosDois' }));
+      await gravar(`${CASA}/transactions/gasto`, lancamento('2027-02-09', comprido, -87654321, { categoria: 'dosDois' }));
       const foto = (nome: string, fullPage: boolean) => page.screenshot({ path: info.outputPath(`${nome}-${largura}-${tema}.png`), fullPage });
       await page.setViewportSize({ width: largura, height: 740 });
       await page.emulateMedia({ colorScheme: tema });
@@ -480,6 +525,12 @@ for (const largura of [1280, 1050, 1049, 800, 600, 360]) {
       await totais(page).last().click();
       expect(await cabeNoPainel(page)).toBe(true);
       await foto('resultado', false);
+      await page.keyboard.press('Escape');
+      await expect(paineis(page)).toHaveCount(0);
+      await page.getByRole('list', { name: 'Saldo por categoria' }).getByRole('button').click();
+      await expect(painel(page).getByRole('group', { name: 'Lançamentos' })).toContainText(reais(98765432));
+      expect(await cabeNoPainel(page)).toBe(true);
+      await foto('saldo', false);
     });
   }
 }

@@ -70,8 +70,9 @@ import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.relatorio.Bloco
 import br.com.rodorush.noazul.relatorio.Grupo
 import br.com.rodorush.noazul.relatorio.ItemDoRelatorio
-import br.com.rodorush.noazul.relatorio.Parte
 import br.com.rodorush.noazul.relatorio.Relatorio
+import br.com.rodorush.noazul.relatorio.Saldo
+import br.com.rodorush.noazul.relatorio.SaldoDaCategoria
 import br.com.rodorush.noazul.relatorio.Soma
 import br.com.rodorush.noazul.sugestao.MudancaDeNome
 import br.com.rodorush.noazul.sugestao.NomesDosLugares
@@ -136,7 +137,7 @@ fun RelatoriosRota(onVoltar: () -> Unit, viewModel: RelatoriosViewModel = koinVi
 
 /**
  * Como um mês fecha, do saldo inicial ao final, e as receitas e as despesas dele por categoria, com a média dos meses
- * anteriores ao lado. Tocar num valor do fechamento mostra o que o forma. Tocar num total mostra ele mês a mês, e numa
+ * anteriores ao lado. A categoria com receita e despesa mostra também o saldo dela. Tocar num valor do fechamento mostra o que o forma. Tocar num total mostra ele mês a mês, e numa
  * categoria, também as subcategorias e o que cada uma tem no mês. Tocar num lançamento ou numa compra abre o formulário,
  * para pôr a categoria ali mesmo.
  *
@@ -164,8 +165,10 @@ fun RelatoriosScreen(
     onTentarDeNovo: () -> Unit,
     onAvisoVisto: () -> Unit,
 ) {
-    // O que está aberto no lugar da visão geral: um valor do quadro, um total inteiro ou, com o id, uma linha dele.
+    // O que está aberto no lugar da visão geral: um valor do quadro, o saldo de uma categoria, um total inteiro ou, com o
+    // id, uma linha dele.
     var doQuadro by rememberSaveable { mutableStateOf<ValorDoQuadro?>(null) }
+    var saldoDe by rememberSaveable { mutableStateOf<String?>(null) }
     var total by rememberSaveable { mutableStateOf<Total?>(null) }
     var idDoGrupo by rememberSaveable { mutableStateOf<String?>(null) }
     // O id do lançamento ou da compra no formulário.
@@ -180,13 +183,14 @@ fun RelatoriosScreen(
         total = qual
         idDoGrupo = id
     }
-    val visaoGeral = total == null && doQuadro == null
+    val visaoGeral = total == null && doQuadro == null && saldoDe == null
     val voltar = {
         if (visaoGeral) {
             onVoltar()
         } else {
             toque.mudou()
             doQuadro = null
+            saldoDe = null
             total = null
             idDoGrupo = null
         }
@@ -196,12 +200,15 @@ fun RelatoriosScreen(
     Scaffold(
         topBar = {
             val valor = doQuadro
+            val doSaldo = saldoDe
             val aberto = total
             val id = idDoGrupo
             TopAppBar(
                 title = {
                     val titulo = when {
                         valor != null -> "${stringResource(valor.linha.nome)} · ${stringResource(valor.coluna.nome)}"
+                        doSaldo != null ->
+                            stringResource(R.string.relatorios_saldo_de, nomeDoGrupo(doSaldo, pronto?.cadastros?.categorias.orEmpty()))
                         aberto == null -> stringResource(R.string.relatorios_titulo)
                         id == null -> stringResource(aberto.nome)
                         else -> nomeDoGrupo(id, pronto?.cadastros?.categorias.orEmpty())
@@ -234,8 +241,11 @@ fun RelatoriosScreen(
                     val rolagem = rememberSaveable(r.mes, saver = LazyListState.Saver) { LazyListState() }
                     val aberto = total
                     val valor = doQuadro
+                    val doSaldo = saldoDe
                     if (valor != null) {
                         ListaDoValor(estado, valor, onAbrir = { editando = it })
+                    } else if (doSaldo != null) {
+                        DetalheDoSaldo(estado, hoje, doSaldo, onAbrir = { editando = it })
                     } else if (aberto != null) {
                         Detalhe(estado, hoje, aberto, idDoGrupo, onAbrir = { editando = it })
                     } else {
@@ -247,6 +257,10 @@ fun RelatoriosScreen(
                             onAbrirValor = {
                                 toque.mudou()
                                 doQuadro = it
+                            },
+                            onAbrirSaldo = {
+                                toque.mudou()
+                                saldoDe = it
                             },
                             onAbrir = abrir,
                         )
@@ -283,20 +297,22 @@ fun RelatoriosScreen(
     }
 }
 
-/** Como o mês fecha, os três totais e uma linha por categoria. */
+/** Como o mês fecha, os três totais, o saldo das categorias que têm os dois lados e uma linha por categoria. */
 @Composable
 private fun VisaoGeral(
     pronto: EstadoRelatorios.Pronto,
     hoje: LocalDate,
     rolagem: LazyListState,
     onAbrirValor: (ValorDoQuadro) -> Unit,
+    onAbrirSaldo: (String) -> Unit,
     onAbrir: (Total, String?) -> Unit,
 ) {
     val r = pronto.relatorio
+    val encerrado = r.mes < YearMonth.from(hoje)
     LazyColumn(Modifier.fillMaxSize(), rolagem, contentPadding = PaddingValues(bottom = 24.dp)) {
         item { ComoFecha(pronto.fechamento, pronto.itens, onAbrirValor) }
         item { Titulo(stringResource(R.string.relatorios_no_mes)) }
-        items(Total.entries) { qual -> LinhaDoTotal(qual, r.soma(qual), encerrado = r.mes < YearMonth.from(hoje)) { onAbrir(qual, null) } }
+        items(Total.entries) { qual -> LinhaDoTotal(qual, r.soma(qual), encerrado) { onAbrir(qual, null) } }
         item {
             Text(
                 textoDaMedia(r, hoje),
@@ -305,6 +321,10 @@ private fun VisaoGeral(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (r.saldos.isNotEmpty()) {
+            item { Titulo(stringResource(R.string.relatorios_saldo_por_categoria), stringResource(R.string.relatorios_pergunta_por_saldo)) }
+        }
+        items(r.saldos) { LinhaDoSaldo(it, pronto.cadastros, encerrado) { onAbrirSaldo(it.id) } }
         porCategoria(
             r.despesas,
             R.string.relatorios_despesas_por_categoria,
@@ -346,6 +366,24 @@ private fun LinhaDoTotal(qual: Total, soma: Soma, encerrado: Boolean, onAbrir: (
             }
         },
         trailingContent = { Text(Dinheiro.formatar(valor), style = MaterialTheme.typography.titleMedium, color = cor) },
+        modifier = Modifier.clickable(onClick = onAbrir),
+    )
+}
+
+/** O saldo de uma categoria no mês à vista e, embaixo, nos 12 meses. */
+@Composable
+private fun LinhaDoSaldo(daCategoria: SaldoDaCategoria, cadastros: Cadastros, encerrado: Boolean, onAbrir: () -> Unit) {
+    val saldo = daCategoria.saldo
+    ListItem(
+        headlineContent = { Text(nomeDoGrupo(daCategoria.id, cadastros.categorias)) },
+        supportingContent = { Text(textoEm12Meses(saldo), color = corDoSaldo(saldo.em12MesesCentavos, projecao = !encerrado)) },
+        trailingContent = {
+            Text(
+                Dinheiro.formatar(saldo.valorCentavos),
+                style = MaterialTheme.typography.titleMedium,
+                color = corDoSaldo(saldo.valorCentavos, projecao = !encerrado),
+            )
+        },
         modifier = Modifier.clickable(onClick = onAbrir),
     )
 }
@@ -399,7 +437,7 @@ private fun Detalhe(pronto: EstadoRelatorios.Pronto, hoje: LocalDate, total: Tot
             return@LazyColumn
         }
         val soma = grupo?.soma ?: r.soma(total)
-        item { MesAMes(r, soma, saldoDesde = YearMonth.from(hoje).takeIf { total == Total.RESULTADO }) }
+        item { MesAMes(r.meses, soma.porMes, soma.mediaCentavos, r.mesesDaMedia, YearMonth.from(hoje).takeIf { total == Total.RESULTADO }) }
         if (soma.podeMudarCentavos != 0L) {
             item {
                 Text(
@@ -411,25 +449,90 @@ private fun Detalhe(pronto: EstadoRelatorios.Pronto, hoje: LocalDate, total: Tot
             }
         }
         grupo?.partes?.forEach { parte ->
-            // Sem subcategoria nenhuma, a parte é o grupo todo, e o valor dela já está em cima.
-            daParte(parte, sozinha = grupo.partes.size == 1 && parte.categoria == null, pronto.cadastros, onAbrir)
+            daParte(
+                parte.categoria,
+                sozinha = grupo.partes.size == 1,
+                parte.soma.valorCentavos,
+                parte.itens.map { it to it.valorCentavos },
+                pronto.cadastros,
+                onAbrir,
+            ) { textoMedia(parte.soma.mediaCentavos) }
         }
     }
 }
 
-private fun LazyListScope.daParte(parte: Parte, sozinha: Boolean, cadastros: Cadastros, onAbrir: (String) -> Unit) {
+/** O saldo da categoria [id] por dentro: o mês a mês, e as subcategorias com o que entrou e o que saiu no mês à vista. */
+@Composable
+private fun DetalheDoSaldo(pronto: EstadoRelatorios.Pronto, hoje: LocalDate, id: String, onAbrir: (String) -> Unit) {
+    val r = pronto.relatorio
+    val mesDeHoje = YearMonth.from(hoje)
+    val projecao = r.mes >= mesDeHoje
+    val daCategoria = r.saldos.firstOrNull { it.id == id }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        if (daCategoria == null) {
+            // Um dos lados saiu, como o último lançamento que mudou de categoria.
+            item { Text(stringResource(R.string.relatorios_sem_os_dois_lados), Modifier.padding(16.dp)) }
+            return@LazyColumn
+        }
+        val saldo = daCategoria.saldo
+        item {
+            Text(
+                stringResource(R.string.relatorios_sobre_o_saldo_da_categoria),
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            MesAMes(r.meses.take(saldo.porMes.size), saldo.porMes, mediaCentavos = null, mesesDaMedia = emptyList(), saldoDesde = mesDeHoje)
+            Text(
+                textoEm12Meses(saldo),
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.titleSmall,
+                color = corDoSaldo(saldo.em12MesesCentavos, projecao),
+            )
+        }
+        daCategoria.partes.forEach { parte ->
+            daParte(
+                parte.categoria,
+                sozinha = daCategoria.partes.size == 1,
+                parte.saldo.valorCentavos,
+                parte.itens.map { it.item to it.valorCentavos },
+                pronto.cadastros,
+                onAbrir,
+                cor = { corDoSaldo(parte.saldo.valorCentavos, projecao) },
+            ) { textoEm12Meses(parte.saldo) }
+        }
+    }
+}
+
+/**
+ * Uma subcategoria por dentro, com o que ela tem no mês à vista.
+ *
+ * @param sozinha se é a única parte da categoria. Sem subcategoria, ela é então a categoria toda, e o valor dela já está
+ * em cima.
+ * @param itens cada um com o valor dele na lista.
+ * @param detalhe o que vem embaixo do valor, como a média, ou `null`.
+ */
+private fun LazyListScope.daParte(
+    categoria: String?,
+    sozinha: Boolean,
+    centavos: Long,
+    itens: List<Pair<ItemDoRelatorio, Long>>,
+    cadastros: Cadastros,
+    onAbrir: (String) -> Unit,
+    cor: @Composable () -> Color = { Color.Unspecified },
+    detalhe: @Composable () -> String?,
+) {
     item {
         HorizontalDivider(Modifier.padding(top = 8.dp))
-        if (sozinha) {
+        if (sozinha && categoria == null) {
             Titulo(stringResource(R.string.relatorios_lancamentos))
         } else {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                val nome = cadastros.categorias.firstOrNull { it.id == parte.categoria }?.nome
-                NomeEValor(nome ?: stringResource(R.string.relatorios_sem_subcategoria), parte.soma.valorCentavos, FontWeight.Medium)
-                textoMedia(parte.soma.mediaCentavos)?.let { Rotulo(it) }
+                val nome = cadastros.categorias.firstOrNull { it.id == categoria }?.nome
+                NomeEValor(nome ?: stringResource(R.string.relatorios_sem_subcategoria), centavos, FontWeight.Medium, cor())
+                detalhe()?.let { Rotulo(it) }
             }
         }
-        if (parte.itens.isEmpty()) {
+        if (itens.isEmpty()) {
             Text(
                 stringResource(R.string.relatorios_nada_no_mes),
                 Modifier.padding(horizontal = 16.dp),
@@ -438,7 +541,7 @@ private fun LazyListScope.daParte(parte: Parte, sozinha: Boolean, cadastros: Cad
             )
         }
     }
-    items(parte.itens) { Item(it, it.valorCentavos, cadastros, onAbrir) }
+    items(itens) { (item, valor) -> Item(item, valor, cadastros, onAbrir) }
 }
 
 /**
@@ -468,18 +571,26 @@ internal fun LinhaDoItem(nome: String, detalhe: String, centavos: Long, onAbrir:
 }
 
 /**
- * Quanto a [soma] foi no mês à vista e em cada um dos anteriores, com a média.
+ * O valor de cada um dos [meses], do à vista para trás, com a média.
  *
- * @param saldoDesde o mês de hoje, no resultado, que é um saldo: real no mês encerrado e projeção nos outros. Ele vai sem
- * as barras. `null` nas outras somas.
+ * @param porMes o valor de cada mês, na ordem deles.
+ * @param mediaCentavos `null` sem média.
+ * @param saldoDesde o mês de hoje, no que é um saldo, como o resultado: real no mês encerrado e projeção nos outros. Ele
+ * vai sem as barras. `null` nas outras somas.
  */
 @Composable
-private fun MesAMes(r: Relatorio, soma: Soma, saldoDesde: YearMonth?) {
-    val maximo = maxOf(soma.porMes.max(), soma.mediaCentavos ?: 0)
+private fun MesAMes(
+    meses: List<YearMonth>,
+    porMes: List<Long>,
+    mediaCentavos: Long?,
+    mesesDaMedia: List<YearMonth>,
+    saldoDesde: YearMonth?,
+) {
+    val maximo = maxOf(porMes.max(), mediaCentavos ?: 0)
     Titulo(stringResource(R.string.relatorios_mes_a_mes))
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        r.meses.forEachIndexed { i, mes ->
-            val valor = soma.porMes[i]
+        meses.forEachIndexed { i, mes ->
+            val valor = porMes[i]
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -493,12 +604,12 @@ private fun MesAMes(r: Relatorio, soma: Soma, saldoDesde: YearMonth?) {
                 }
                 NomeEValor(mes.format(FORMATO_MES), valor, if (i == 0) FontWeight.Bold else null, cor)
                 if (saldoDesde == null) Medida(valor, null, maximo)
-                if (i > 0 && valor != 0L && r.mesesDaMedia.isNotEmpty() && mes !in r.mesesDaMedia) {
+                if (i > 0 && valor != 0L && mesesDaMedia.isNotEmpty() && mes !in mesesDaMedia) {
                     Rotulo(stringResource(R.string.relatorios_fora_da_media))
                 }
             }
         }
-        textoMedia(soma.mediaCentavos)?.let { Rotulo(it) }
+        textoMedia(mediaCentavos)?.let { Rotulo(it) }
     }
 }
 
@@ -647,6 +758,10 @@ private fun textoProjetado(soma: Soma): String? =
 /** "média R$ 90,00", ou `null` quando nenhum mês conta nela. */
 @Composable
 private fun textoMedia(centavos: Long?): String? = centavos?.let { stringResource(R.string.relatorios_media, Dinheiro.formatar(it)) }
+
+/** "12 meses R$ 90,00", com o mês à vista entre eles. */
+@Composable
+private fun textoEm12Meses(saldo: Saldo): String = stringResource(R.string.relatorios_em_12_meses, Dinheiro.formatar(saldo.em12MesesCentavos))
 
 /** De que meses a média é, em que mês conta a compra no cartão e, num mês que ainda não acabou, o que há do previsto. */
 @Composable

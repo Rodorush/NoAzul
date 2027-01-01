@@ -472,6 +472,7 @@
     <string name="relatorios_pergunta_das_receitas">Quanto ganhamos neste mês?</string>
     <string name="relatorios_pergunta_das_despesas">Quanto gastamos neste mês?</string>
     <string name="relatorios_pergunta_do_resultado">Quanto ganhamos a mais do que gastamos neste mês?</string>
+    <string name="relatorios_pergunta_por_saldo">O que deu lucro e o que deu prejuízo?</string>
     <string name="relatorios_pergunta_por_despesa">Em que gastamos?</string>
     <string name="relatorios_pergunta_por_receita">De onde veio o dinheiro?</string>
     <string name="relatorios_saldo_inicial">Saldo inicial</string>
@@ -511,6 +512,12 @@
     <string name="relatorios_media_de_meses">A média é de %1$d meses: de %2$s a %3$s.</string>
     <string name="relatorios_previsto_na_soma">O valor em destaque é o confirmado. O projetado e os valores por categoria somam também o que ainda pode mudar, com a estimativa das faturas abertas.</string>
     <string name="relatorios_mes_da_compra">A compra no cartão conta no mês em que a fatura dela é paga.</string>
+    <string name="relatorios_saldo_por_categoria">Saldo por categoria</string>
+    <!-- O título do saldo de uma categoria por dentro: "Transporte · Saldo". -->
+    <string name="relatorios_saldo_de">%1$s · Saldo</string>
+    <string name="relatorios_em_12_meses">12 meses %1$s</string>
+    <string name="relatorios_sobre_o_saldo_da_categoria">O que entrou menos o que saiu nesta categoria, com o previsto junto.</string>
+    <string name="relatorios_sem_os_dois_lados">Esta categoria não tem mais receita e despesa nos 12 meses.</string>
     <string name="relatorios_despesas_por_categoria">Despesas por categoria</string>
     <string name="relatorios_receitas_por_categoria">Receitas por categoria</string>
     <string name="relatorios_sem_despesa">Nenhuma despesa neste mês nem nos 12 anteriores.</string>

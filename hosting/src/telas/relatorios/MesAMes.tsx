@@ -5,9 +5,9 @@ import { Medida } from './Medida.tsx';
 import { textoMedia } from './textos.ts';
 
 type Props = {
-  relatorio: Relatorio;
-  soma: Soma;
-  /** O mês de hoje, no resultado, que é um saldo: real no mês encerrado e projeção nos outros. Ele vai sem as barras. */
+  relatorio: Pick<Relatorio, 'meses' | 'mesesDaMedia'>;
+  soma: Pick<Soma, 'porMes' | 'mediaCentavos'>;
+  /** O mês de hoje, no que é um saldo, como o resultado: real no mês encerrado e projeção nos outros. Ele vai sem as barras. */
   saldoDesde?: Mes;
 };
 

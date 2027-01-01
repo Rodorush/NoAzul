@@ -43,7 +43,7 @@ import { confirmado, podeConfirmar, podeMudar, podeRealizar } from './previsto.t
 import { realizado } from './realizar.ts';
 import { receitasSemCategoria } from './receitasSemCategoria.ts';
 import { aGerar, aoSalvar, datasEm, ocorrencias, validarRecorrencia } from './recorrencias.ts';
-import { type Bloco, confirmadoDe, type ItemDoRelatorio, relatorioDoMes, type Soma } from './relatorio.ts';
+import { type Bloco, confirmadoDe, type ItemDoRelatorio, type Relatorio, relatorioDoMes, type SaldoDaCategoria, type Soma } from './relatorio.ts';
 import { type Movimento, projetar } from './saldoProjetado.ts';
 import { lugarDe, nomeDoLugar, sugerida, sugestaoDe } from './sugestaoDeCategoria.ts';
 import { deEPara, transferencia, transferenciaDaRecorrencia } from './transferencia.ts';
@@ -392,7 +392,7 @@ function resultado(caso: Json, esperado: Json): Json {
 }
 
 /** O que o caso confere do relatório: de cada bloco, só o que ele pede, com a `ordem` das linhas no lugar delas. */
-type PerguntaDeRelatorio = { mes: Mes; mesesDaMedia?: Mes[]; receitas?: Json; despesas?: Json; resultado?: Json };
+type PerguntaDeRelatorio = { mes: Mes; mesesDaMedia?: Mes[]; receitas?: Json; despesas?: Json; resultado?: Json; saldos?: Json[] };
 
 /** Em todo caso com o fechamento, a soma do que se abre em cada valor do quadro tem de ser o valor. */
 function conferirItens(casa: Casa, noDia: Pick<CasaNoDia, 'faturas' | 'movimento'>, mes: Mes): ItensDoFechamento {
@@ -447,6 +447,7 @@ function relatorio(casa: Casa, noDia: CasaNoDia, hoje: Dia, pergunta: PerguntaDe
   const { receitas, despesas } = r;
   const f = fechamentoDoMes(noDia, r.mes);
   conferirItens(casa, noDia, r.mes);
+  conferirSaldos(r);
   expect(f, 'a casa tem uma conferência do caixa todo antes de tudo').not.toBeNull();
   const totais = (lado?: Fechamento) => [lado?.receitasCentavos, lado?.despesasCentavos, lado?.semLancamentoCentavos, lado?.foraDoSaldoCentavos];
   expect(totais(f?.projetado), 'o fechamento tem os totais').toEqual([receitas.valorCentavos, despesas.valorCentavos, 0, 0]);
@@ -458,14 +459,32 @@ function relatorio(casa: Casa, noDia: CasaNoDia, hoje: Dia, pergunta: PerguntaDe
   ]);
   const [ganho, gasto] = totais(f?.realizado);
   expect(ganho! - gasto!, 'o fechamento realizado tem o realizado do fluxo').toBe(doFluxo.realizada);
-  const tudo = { ...r, receitas: bloco(r.receitas), despesas: bloco(r.despesas), resultado: soma(r.resultado) };
+  const tudo = { ...r, receitas: bloco(r.receitas), despesas: bloco(r.despesas), resultado: soma(r.resultado), saldos: r.saldos.map(saldoDaCategoria) };
   return Object.fromEntries(
     Object.entries(pergunta).map(([parte, pedido]) => {
       const obtido = tudo[parte as keyof PerguntaDeRelatorio] as Json;
-      if (parte === 'mes' || parte === 'mesesDaMedia') return [parte, obtido];
+      if (parte === 'mes' || parte === 'mesesDaMedia' || parte === 'saldos') return [parte, obtido];
       return [parte, Object.fromEntries(Object.keys(pedido).map((campo) => [campo, obtido[campo]]))];
     }),
   );
+}
+
+/**
+ * Em todo caso, há um saldo para cada categoria com receita e despesa nos 12 meses, e só para elas. Ele é o das receitas
+ * menos o das despesas, e as subcategorias e os itens dele somam o mesmo.
+ */
+function conferirSaldos({ receitas, despesas, saldos }: Relatorio): void {
+  const em12 = ({ porMes }: Soma) => porMes.slice(0, 12);
+  const comValor = (b: Bloco) => b.grupos.filter((g) => g.tipo === 'categoria' && em12(g).some((v) => v !== 0)).map((g) => g.id);
+  const gastas = comValor(despesas);
+  expect(saldos.map((s) => s.id).sort(), 'as categorias com os dois lados').toEqual(comValor(receitas).filter((id) => gastas.includes(id)).sort());
+  const somaPorMes = (linhas: { porMes: number[] }[]) => Array.from({ length: 12 }, (_, i) => somar(linhas.map((l) => l.porMes[i])));
+  for (const s of saldos) {
+    const [entrou, saiu] = [receitas, despesas].map((b) => em12(b.grupos.find((g) => g.id === s.id)!));
+    expect(s.porMes, 'as receitas menos as despesas').toEqual(entrou.map((valor, i) => valor - saiu[i]));
+    expect(somaPorMes(s.partes), 'as subcategorias somam a categoria').toEqual(s.porMes);
+    for (const parte of s.partes) expect(somar(parte.itens.map((i) => i.valorCentavos)), 'os itens da subcategoria').toBe(parte.valorCentavos);
+  }
 }
 
 /** As entradas menos as saídas do fluxo de caixa do [mes], sem as transferências: com tudo, só com o confirmado e só com o que aconteceu. */
@@ -489,12 +508,30 @@ const bloco = (b: Bloco) => ({
   })),
 });
 
+const saldo12 = (s: Pick<SaldoDaCategoria, 'valorCentavos' | 'em12MesesCentavos' | 'porMes'>) => ({
+  valor: s.valorCentavos,
+  em12Meses: s.em12MesesCentavos,
+  porMes: s.porMes,
+});
+
+const saldoDaCategoria = (s: SaldoDaCategoria) => ({
+  id: s.id,
+  ...saldo12(s),
+  partes: s.partes.map((p) => ({
+    categoria: p.categoria,
+    ...saldo12(p),
+    itens: p.itens.map(({ item, valorCentavos }) => ({ id: itemDoRelatorio(item).id, valor: valorCentavos, ...(ehCredito(item) && { credito: true }) })),
+  })),
+});
+
+const ehCredito = (i: ItemDoRelatorio) => i.tipo === 'compra' && i.item.situacao === 'credito';
+
 const itemDoRelatorio = (i: ItemDoRelatorio) => ({
   id: i.tipo === 'lancamento' ? i.lancamento.id : i.tipo === 'compra' ? i.item.compra.id : i.fatura.id,
   valor: i.valorCentavos,
   ...(i.previsto && { previsto: true }),
   ...(i.podeMudar && { podeMudar: true }),
-  ...(i.tipo === 'compra' && i.item.situacao === 'credito' && { credito: true }),
+  ...(ehCredito(i) && { credito: true }),
   ...(i.tipo === 'compra' && i.item.situacao === 'cobrado' && i.item.compra.parcelas > 1 && { parcela: i.item.parcela }),
   ...(i.tipo === 'fatura' && { compras: i.comprasCentavos }),
 });

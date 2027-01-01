@@ -63,6 +63,8 @@ import br.com.rodorush.noazul.relatorio.ItemDoRelatorio
 import br.com.rodorush.noazul.relatorio.ItensDoFechamento
 import br.com.rodorush.noazul.relatorio.LinhaDoFechamento
 import br.com.rodorush.noazul.relatorio.Relatorio
+import br.com.rodorush.noazul.relatorio.Saldo
+import br.com.rodorush.noazul.relatorio.SaldoDaCategoria
 import br.com.rodorush.noazul.relatorio.Soma
 import br.com.rodorush.noazul.sugestao.CamposDoLugar
 import br.com.rodorush.noazul.sugestao.LugarConhecido
@@ -738,11 +740,16 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             resultadoDoFluxo(r.mes) { it.status == StatusLancamento.REALIZADO },
             f.realizado.run { receitasCentavos - despesasCentavos },
         )
+        conferirSaldos(r)
         val obtido = copia(pergunta, "mes")
         for (parte in campos(pergunta) - "mes") {
             val tudo = when (parte) {
                 "mesesDaMedia" -> {
                     obtido.put(parte, JSONArray(r.mesesDaMedia.map { "$it" }))
+                    continue
+                }
+                "saldos" -> {
+                    obtido.put(parte, JSONArray(r.saldos.map(::saldoDaCategoria)))
                     continue
                 }
                 "receitas" -> bloco(r.receitas)
@@ -754,6 +761,40 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         }
         return obtido
     }
+
+    /**
+     * Em todo caso, há um saldo para cada categoria com receita e despesa nos 12 meses, e só para elas. Ele é o das
+     * receitas menos o das despesas, e as subcategorias e os itens dele somam o mesmo.
+     */
+    private fun conferirSaldos(r: Relatorio) {
+        val em12 = { b: Bloco -> b.grupos.filter { it.id in categorias.map { c -> c.id } }.associate { it.id to it.soma.porMes.take(12) } }
+        val (entrou, saiu) = listOf(r.receitas, r.despesas).map { b -> em12(b).filterValues { meses -> meses.any { it != 0L } } }
+        assertEquals("as categorias com os dois lados", entrou.keys intersect saiu.keys, r.saldos.map { it.id }.toSet())
+        assertEquals("cada categoria uma vez", r.saldos.size, r.saldos.distinctBy { it.id }.size)
+        for (s in r.saldos) {
+            val diferenca = entrou.getValue(s.id).zip(saiu.getValue(s.id)) { ganho, gasto -> ganho - gasto }
+            assertEquals("as receitas menos as despesas", diferenca, s.saldo.porMes)
+            assertEquals("as subcategorias somam a categoria", s.saldo.porMes, List(12) { i -> s.partes.sumOf { it.saldo.porMes[i] } })
+            for (parte in s.partes) assertEquals("os itens da subcategoria", parte.saldo.valorCentavos, parte.itens.sumOf { it.valorCentavos })
+        }
+    }
+
+    private fun saldo12(s: Saldo) =
+        JSONObject().put("valor", s.valorCentavos).put("em12Meses", s.em12MesesCentavos).put("porMes", JSONArray(s.porMes))
+
+    private fun saldoDaCategoria(s: SaldoDaCategoria) = saldo12(s.saldo)
+        .put("id", s.id)
+        .put(
+            "partes",
+            JSONArray(
+                s.partes.map { p ->
+                    val itens = p.itens.map { (item, valor) ->
+                        JSONObject(itemDoRelatorio(item), arrayOf("id", "credito")).put("valor", valor)
+                    }
+                    saldo12(p.saldo).put("categoria", p.categoria ?: JSONObject.NULL).put("itens", JSONArray(itens))
+                },
+            ),
+        )
 
     /** As entradas menos as saídas do fluxo de caixa do [mes], sem as transferências, só com o que [conta]. */
     private fun resultadoDoFluxo(mes: YearMonth, conta: (Lancamento) -> Boolean = { true }): Long =

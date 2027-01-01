@@ -75,6 +75,10 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
             Categoria("educacao", "Educação"),
             Categoria("saude", "Saúde"),
             Categoria("salario", "Salário"),
+            // Com os dois lados, para o saldo por categoria.
+            Categoria("bazar", "Bazar"),
+            Categoria("tecidos", "Tecidos", mae = "bazar"),
+            Categoria("vendas-bazar", "Vendas do bazar", mae = "bazar"),
         ),
         nomes = NomesDosLugares(listOf(NomeDeLugar(lugarDe("JOTASILVA"), "Lava Rápido do Jota"))),
     )
@@ -102,6 +106,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         compra("lavagem", 5, "JOTASILVA", -70_00, "transporte"),
         compra("livraria", 6, "Livraria Página Um", -89_90, "educacao").copy(estornadaEm = hoje.minusDays(3)),
         compra("farmacia", 9, "Farmácia da Praça", -64_30, "saude", doPush = false, final = "5678"),
+        compra("tecido", 3, "Casa dos Tecidos", -84_60, "tecidos", doPush = false),
         compra("anuidade", 8, "Anuidade do cartão", -32_00, categoria = null, doPush = false, final = null),
         compra("mercado-anterior", 32, "Supermercado Boa Compra", -438_20, "mercado", final = "5678"),
         compra("posto-anterior", 33, "MP *Posto Avenida", -165_00, "combustivel"),
@@ -120,7 +125,8 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
     /** As faturas como o fluxo de caixa as vê: pagas, a pagar e, na aberta, projetada até o fechamento. */
     val faturas = ProjecaoDaFatura.projetar(Faturas.de(compras, cadastros.cartoes, faturasPagas), compras, cadastros.cartoes, hoje)
 
-    val lancamentos: List<Lancamento> = doMesAnteriorAteHoje() + previstos() + revisaoDoCarro() + entreContas() + doPush() + faturasPagas
+    val lancamentos: List<Lancamento> =
+        doMesAnteriorAteHoje() + previstos() + revisaoDoCarro() + vendasDoBazar() + entreContas() + doPush() + faturasPagas
 
     /**
      * Uma conferência de cada conta, cinco dias antes de hoje. Na do fluxo de caixa, o saldo é o que faz a
@@ -224,6 +230,20 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         conta = PICPAY,
         categoria = "transporte",
     )
+
+    /** O que o bazar rendeu, lançado à mão: junto dos tecidos do cartão, é a categoria com receita e despesa. */
+    private fun vendasDoBazar() = listOf(4L to 150_00L, 34L to 95_00L).map { (diasAtras, valorCentavos) ->
+        Lancamento(
+            id = "bazar-$diasAtras",
+            data = hoje.minusDays(diasAtras),
+            descricao = "Vendas do bazar",
+            valorCentavos = valorCentavos,
+            status = StatusLancamento.REALIZADO,
+            natureza = Natureza.RECEITA,
+            conta = PICPAY,
+            categoria = "vendas-bazar",
+        )
+    }
 
     /** O aporte na reserva, no dia 10, e o Pix de uma conta do casal para a outra, no dia 16. */
     private fun entreContas() = listOf(mes.minusMonths(1), mes, mes.plusMonths(1)).flatMap { m ->
