@@ -97,12 +97,13 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
     val compras = listOf(
         compra("padaria", 1, "Padaria do Bairro", -32_50, "alimentacao"),
         compra("posto", 2, "Posto Avenida", -180_00, categoria = null),
-        compra("mercado", 4, "Supermercado Boa Compra", -412_80, categoria = null),
+        compra("mercado", 4, "Supermercado Boa Compra", -412_80, categoria = null, final = "5678"),
         // O banco manda um nome que não lembra o lugar, e o casal deu outro.
         compra("lavagem", 5, "JOTASILVA", -70_00, "transporte"),
         compra("livraria", 6, "Livraria Página Um", -89_90, "educacao").copy(estornadaEm = hoje.minusDays(3)),
-        compra("farmacia", 9, "Farmácia da Praça", -64_30, "saude", doPush = false),
-        compra("mercado-anterior", 32, "Supermercado Boa Compra", -438_20, "mercado"),
+        compra("farmacia", 9, "Farmácia da Praça", -64_30, "saude", doPush = false, final = "5678"),
+        compra("anuidade", 8, "Anuidade do cartão", -32_00, categoria = null, doPush = false, final = null),
+        compra("mercado-anterior", 32, "Supermercado Boa Compra", -438_20, "mercado", final = "5678"),
         compra("posto-anterior", 33, "MP *Posto Avenida", -165_00, "combustivel"),
         compra("geladeira", 35, "Geladeira", -3_600_00, "moradia", doPush = false).copy(parcelas = 10),
         compra("aplicativo", 2, "Aplicativo de Corridas", -27_40, "transporte", cartao = CARTAO_PICPAY),
@@ -188,6 +189,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         categoria: String?,
         doPush: Boolean = true,
         cartao: String = CARTAO,
+        final: String? = if (cartao == CARTAO) "1234" else "9012",
     ) =
         Compra(
             id = id,
@@ -198,6 +200,7 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
             categoria = categoria,
             origem = if (doPush) Origem.CAPTURA else Origem.MANUAL,
             captura = id.takeIf { doPush },
+            final = final,
         )
 
     /** O que as recorrências já trouxeram no mês passado e neste, pago no dia. */

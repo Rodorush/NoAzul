@@ -65,7 +65,18 @@ data class Fatura(
     val id: String get() = Faturas.idDe(cartao.id, mes)
 
     /** O que as compras do ciclo somam, negativo, sem as riscadas. Fica positivo se os créditos passam das compras. */
-    val somaCentavos: Long get() = itens.filter { it.situacao != SituacaoDoItem.RISCADO }.sumOf { it.valorCentavos }
+    val somaCentavos: Long get() = somaDos(itens)
+
+    /**
+     * As compras separadas pelo final do cartão, na ordem do cadastro dele. Depois vem o final que já saiu do cadastro e,
+     * por último, as compras sem final. A parcela e o estorno ficam no final da compra deles.
+     */
+    val porFinal: List<GrupoDoFinal>
+        get() {
+            val grupos = itens.groupBy { it.compra.final }
+            val foraDoCadastro = grupos.keys.filterNotNull().filter { it !in cartao.finais }.sorted()
+            return (cartao.finais + foraDoCadastro + null).mapNotNull { final -> grupos[final]?.let { GrupoDoFinal(final, it) } }
+        }
 
     /**
      * A fatura como ela é antes de ser gravada: prevista, no vencimento, na conta de débito do cartão,
@@ -92,6 +103,20 @@ data class Fatura(
 
     /** Se a fatura ainda recebe compras no dia [hoje]. */
     fun aberta(hoje: LocalDate): Boolean = hoje.isBefore(fechamento)
+}
+
+/** O que os [itens] somam, sem os riscados. */
+private fun somaDos(itens: List<ItemDaFatura>): Long = itens.filter { it.situacao != SituacaoDoItem.RISCADO }.sumOf { it.valorCentavos }
+
+/**
+ * As compras de uma fatura feitas com o mesmo final do cartão.
+ *
+ * @property final `null` nas que não têm um.
+ */
+data class GrupoDoFinal(val final: String?, val itens: List<ItemDaFatura>) {
+
+    /** O que elas somam, sem as riscadas. Os grupos da fatura somam o que ela soma. */
+    val somaCentavos: Long get() = somaDos(itens)
 }
 
 /** A fatura que vence antes e a que vence depois de uma, no mesmo cartão, ou `null` na ponta. */

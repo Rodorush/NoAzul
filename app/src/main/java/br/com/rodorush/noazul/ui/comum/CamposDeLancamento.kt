@@ -35,6 +35,7 @@ import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.Conta
 import br.com.rodorush.noazul.cadastro.categoriasNaOrdem
 import br.com.rodorush.noazul.cadastro.nomesDasContas
+import br.com.rodorush.noazul.fatura.FinalDoCartao
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import java.time.Instant
@@ -61,6 +62,11 @@ internal fun nomesDasCategorias(categorias: List<Categoria>): Map<String, String
 /** Os cartões ativos da casa, mais o [atual] se ele foi arquivado. */
 internal fun opcoesDeCartao(cartoes: List<Cartao>, atual: String?): List<Pair<String, String>> =
     cartoes.filter { it.id == atual || !it.arquivada }.map { it.id to it.nome }
+
+/** Os [finais] de um cartão, mais a escolha de nenhum deles. */
+@Composable
+internal fun opcoesDeFinal(finais: List<String>): List<Pair<String, String>> =
+    finais.map { it to it } + (FinalDoCartao.SEM_FINAL to stringResource(R.string.faturas_sem_final))
 
 /** As contas ativas do fluxo de caixa, de qualquer tipo, mais a [atual] se ela foi arquivada ou saiu do fluxo. */
 internal fun opcoesDeConta(contas: List<Conta>, atual: String?): List<Pair<String, String>> {

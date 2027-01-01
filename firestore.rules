@@ -306,14 +306,18 @@ service cloud.firestore {
     // parcela em cada fatura, com pelo menos um centavo cada. A estornada, com
     // o dia do estorno em estornadaEm, continua com o valor dela: o app a risca
     // na fatura ou a devolve como crédito. foraDaMedia, só na compra à vista,
-    // diz que ela não conta na média por dia que estima a fatura aberta.
+    // diz que ela não conta na média por dia que estima a fatura aberta. final,
+    // opcional, são os 4 últimos dígitos do cartão em que ela foi feita. Quem
+    // confere se ele é um dos do cartão é o app e a página: o que já saiu do
+    // cadastro continua valendo na compra que o tem.
     function compraValida(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem'])
-        && d.keys().hasOnly(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem', 'categoria', 'captura', 'estornadaEm', 'foraDaMedia'])
+        && d.keys().hasOnly(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem', 'final', 'categoria', 'captura', 'estornadaEm', 'foraDaMedia'])
         && d.origem in ['manual', 'captura']
         && vinculoDaCaptura(d)
         && idValido(d.cartao) && exists(doc(hid, 'cards', d.cartao))
+        && (!('final' in d) || (d.final is string && d.final.matches('[0-9]{4}')))
         && dataValida(d.data)
         && descricaoValida(d.descricao)
         && d.valorCentavos is int && d.valorCentavos < 0

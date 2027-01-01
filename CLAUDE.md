@@ -13,6 +13,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - A fatura fecha no dia do cartão, também no fim de semana e no feriado. No banco que só fecha em dia útil, como o Inter, o fechamento passa para o dia útil mais perto. Banco só entra nessa regra depois de visto nas faturas dele, e não pelo que o site diz.
    - A fatura vence no dia do cartão, ou no dia útil seguinte, e sai da conta de débito dele.
    - O valor da fatura é a soma das compras do ciclo até o casal pôr o valor do banco.
+   - Os finais de um cartão dividem a mesma fatura, o mesmo limite e a mesma estimativa. A compra diz de qual final é, e a fatura soma cada um. No cartão com mais de um, quem lança à mão escolhe o final ou "Sem final", como no IOF e na anuidade. Na do push, ele vem do aviso e não se edita.
    - A fatura aberta entra no saldo projetado com essa soma mais a média por dia do cartão nos dias que faltam para o fechamento. A fatura que ainda não abriu e vence até o fim do mês seguinte entra do mesmo jeito, com a média no ciclo todo dela. A estimativa nunca é gravada, e a tela diz quanto do valor já foi gasto.
    - No cartão com limite, a fatura estimada para nele, descontadas as outras faturas que só se pagam do fechamento dela em diante, como as seguintes, com as parcelas. A que se paga antes devolve o limite. As compras ficam inteiras mesmo acima do limite.
    - A compra à vista que não se repete sai da média quando o casal a marca. Ela continua na fatura e no relatório, e só não puxa a estimativa.

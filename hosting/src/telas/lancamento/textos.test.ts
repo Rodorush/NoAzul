@@ -20,6 +20,7 @@ const azul: Cartao = {
 const compra: Compra = {
   id: 'a',
   cartao: 'azul',
+  final: null,
   data: '2026-12-10',
   descricao: 'a',
   valorCentavos: -9000,
@@ -56,12 +57,13 @@ const nomes = nomesDe({
 
 describe('o lugar já usado', () => {
   const texto = (lugar: Partial<LugarConhecido>) =>
-    textoDoLugar({ nome: 'x', natureza: null, conta: null, para: null, cartao: null, categoria: null, ...lugar }, nomes);
+    textoDoLugar({ nome: 'x', natureza: null, conta: null, para: null, cartao: null, final: null, categoria: null, ...lugar }, nomes);
 
-  test('diz o tipo, a conta ou o cartão e a categoria', () => {
+  test('diz o tipo, a conta ou o cartão com o final e a categoria', () => {
     expect(texto({ natureza: 'despesa', conta: 'c2', categoria: 'u' })).toBe('Despesa · Carteira · Transporte › Uber');
     expect(texto({ natureza: 'receita', conta: 'c1' })).toBe('Receita · Corrente');
     expect(texto({ cartao: 'azul', categoria: 't' })).toBe('Cartão · Azul · Transporte');
+    expect(texto({ cartao: 'azul', final: '1111', categoria: 't' })).toBe('Cartão · Azul · final 1111 · Transporte');
     expect(texto({ natureza: 'transferencia', conta: 'c1', para: 'r' })).toBe('Transferência · Corrente → Reserva');
   });
 

@@ -176,7 +176,7 @@ export function montarFatura(
   gravada: Lancamento | null = null,
   projecao: ProjecaoDaFatura | null = null,
 ): Fatura {
-  const somaCentavos = somar(itens.filter((i) => i.situacao !== 'riscado').map((i) => i.valorCentavos));
+  const somaCentavos = somaDos(itens);
   const derivada: Lancamento = {
     id: idDaFatura(cartao.id, mes),
     data: vencimento(cartao, mes),
@@ -238,6 +238,32 @@ export function valoresDasParcelas({ valorCentavos, parcelas }: Pick<Compra, 'va
   const resto = valorCentavos - base * n;
   return Array.from({ length: n }, (_, i) => (i === 0 ? base + resto : base));
 }
+
+/**
+ * As compras de uma fatura feitas com o mesmo final do cartão.
+ *
+ * @property final `null` nas que não têm um.
+ * @property somaCentavos o que elas somam, sem as riscadas. Os grupos da fatura somam o que ela soma.
+ */
+export type GrupoDoFinal = { final: string | null; itens: ItemDaFatura[]; somaCentavos: number };
+
+/**
+ * As compras da [fatura] separadas pelo final do cartão, na ordem do cadastro dele. Depois vem o final que já saiu do
+ * cadastro e, por último, as compras sem final. A parcela e o estorno ficam no final da compra deles.
+ */
+export function porFinal({ cartao, itens }: Fatura): GrupoDoFinal[] {
+  const usados = new Set(itens.map((i) => i.compra.final));
+  const foraDoCadastro = [...usados].filter((f) => f !== null && !cartao.finais.includes(f)).sort();
+  return [...cartao.finais, ...foraDoCadastro, null]
+    .filter((final) => usados.has(final))
+    .map((final) => {
+      const doFinal = itens.filter((i) => i.compra.final === final);
+      return { final, itens: doFinal, somaCentavos: somaDos(doFinal) };
+    });
+}
+
+/** O que os [itens] somam, sem os riscados. */
+const somaDos = (itens: readonly ItemDaFatura[]) => somar(itens.filter((i) => i.situacao !== 'riscado').map((i) => i.valorCentavos));
 
 /** As parcelas da [compra], cada uma com o mês da fatura dela. */
 function parcelasDe(compra: Compra, cartao: Cartao): ItemNoMes[] {

@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -47,6 +49,8 @@ import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.fatura.Faturas
 import br.com.rodorush.noazul.fatura.FaturasVizinhas
+import br.com.rodorush.noazul.fatura.FinalDoCartao
+import br.com.rodorush.noazul.fatura.GrupoDoFinal
 import br.com.rodorush.noazul.fatura.ItemDaFatura
 import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
 import br.com.rodorush.noazul.fatura.SituacaoDoItem
@@ -75,6 +79,7 @@ import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
 import br.com.rodorush.noazul.ui.comum.marcaDoPush
 import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.comum.opcoesDeCartao
+import br.com.rodorush.noazul.ui.comum.opcoesDeFinal
 import br.com.rodorush.noazul.ui.theme.corDoSaldo
 import br.com.rodorush.noazul.ui.theme.corDoValor
 import java.time.LocalDate
@@ -89,8 +94,8 @@ private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forL
  * ciclo. O valor começa na soma das compras, e trocá-lo pelo do banco grava a fatura, que daí em diante fica
  * com esse valor. Na projetada, a conta do que ela já tem mais a estimativa até fechar vem no alto, e a
  * estimativa é também a última linha das compras: a lista soma o mesmo que o "ao fechar" do fluxo de caixa, que
- * para no zero se o crédito de estorno passa de tudo. Tocar na estimativa mostra as compras de onde a média
- * vem. "Voltar às compras" apaga o valor gravado. A compra estornada aparece riscada, e o crédito do estorno de
+ * para no zero se o crédito de estorno passa de tudo. As compras de mais de um final do cartão vêm separadas por ele, com
+ * a soma de cada um. Tocar na estimativa mostra as compras de onde a média vem. "Voltar às compras" apaga o valor gravado. A compra estornada aparece riscada, e o crédito do estorno de
  * uma fatura já fechada, numa linha própria. Tocar numa compra ou no crédito dela a abre por cima. A compra sem
  * categoria mostra a que o app sugere, num botão que a aceita, e com duas ou mais uma faixa abre a janela que
  * as mostra juntas.
@@ -240,11 +245,15 @@ internal fun DialogoFatura(
                     Text(stringResource(R.string.faturas_sem_compras), style = MaterialTheme.typography.bodyMedium)
                 }
                 if (sugestoes.size >= SUGESTOES_PARA_A_FAIXA) FaixaSugestoes(sugestoes.size) { vendoSugestoes = true }
-                fatura.itens.forEach { item ->
-                    val compra = item.compra
-                    val sugerida = if (item.situacao == SituacaoDoItem.CREDITO) null else sugestao.para(compra)?.let { nomes[it] }
-                    LinhaDaCompra(item, cadastros.nomes, nomes, onAbrir = { onAbrirCompra(compra.id) }) {
-                        sugerida?.let { BotaoSugestao(it) { onAceitarSugestoes(listOf(compra)) } }
+                val finais = fatura.porFinal
+                finais.forEach { doFinal ->
+                    if (finais.size > 1) SomaDoFinal(doFinal)
+                    doFinal.itens.forEach { item ->
+                        val compra = item.compra
+                        val sugerida = if (item.situacao == SituacaoDoItem.CREDITO) null else sugestao.para(compra)?.let { nomes[it] }
+                        LinhaDaCompra(item, cadastros.nomes, nomes, onAbrir = { onAbrirCompra(compra.id) }) {
+                            sugerida?.let { BotaoSugestao(it) { onAceitarSugestoes(listOf(compra)) } }
+                        }
                     }
                 }
                 fatura.projecao?.let {
@@ -338,6 +347,25 @@ private fun LinhaDaConta(rotulo: String, centavos: Long, cor: Color, modifier: M
             detalhe?.let { Rotulo(it) }
         }
         Text(Dinheiro.formatar(-centavos), color = cor, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** O final do cartão e o que as compras dele somam na fatura, em cima delas. */
+@Composable
+private fun SomaDoFinal(doFinal: GrupoDoFinal) {
+    Column {
+        HorizontalDivider()
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                .semantics(mergeDescendants = true) { heading() },
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val nome = doFinal.final?.let { stringResource(R.string.faturas_final, it) } ?: stringResource(R.string.faturas_sem_final)
+            Text(nome, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text(Dinheiro.formatar(doFinal.somaCentavos), style = MaterialTheme.typography.titleSmall)
+        }
     }
 }
 
@@ -447,9 +475,12 @@ private fun LinhaDaCompra(
 }
 
 /**
- * Os campos que a compra tem a mais que o lançamento: o cartão e as parcelas. Embaixo das parcelas, a
- * fatura em que a compra cai, ou as faturas da primeira e da última parcela.
+ * Os campos que a compra tem a mais que o lançamento: o cartão, o final dele e as parcelas. O final só se escolhe no
+ * cartão que tem mais de um. Embaixo das parcelas, a fatura em que a compra cai, ou as faturas da primeira e da última
+ * parcela.
  *
+ * @param finais os finais que a compra pode ter ([FinalDoCartao.possiveis]).
+ * @param final a escolha do campo, ou vazio antes dela.
  * @param numeroDeParcelas as [parcelas] já lidas, ou `null` se o texto não vale.
  */
 @Composable
@@ -457,11 +488,14 @@ internal fun CamposDaCompra(
     cadastros: Cadastros,
     original: Compra?,
     cartao: String,
+    finais: List<String>,
+    final: String,
     parcelas: String,
     numeroDeParcelas: Int?,
     dia: LocalDate,
     enabled: Boolean,
     onCartao: (String) -> Unit,
+    onFinal: (String) -> Unit,
     onParcelas: (String) -> Unit,
 ) {
     Seletor(
@@ -470,6 +504,12 @@ internal fun CamposDaCompra(
         cartao.ifEmpty { null },
         enabled = enabled,
     ) { onCartao(it) }
+    if (finais.size > 1) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Seletor(stringResource(R.string.lancamentos_final), opcoesDeFinal(finais), final, enabled = enabled, onEscolher = onFinal)
+            if (enabled) Rotulo(stringResource(R.string.lancamentos_final_dica))
+        }
+    }
     val doCartao = cadastros.cartoes.firstOrNull { it.id == cartao }
     val invalidas = parcelas.isNotBlank() && numeroDeParcelas == null
     val dica = when {
@@ -554,6 +594,7 @@ internal fun mensagemCompra(erro: ErroCompra): String = when (erro) {
     ErroCompra.VALOR_INVALIDO -> stringResource(R.string.lancamentos_erro_valor)
     ErroCompra.PARCELAS_INVALIDAS -> stringResource(R.string.compras_erro_parcelas, ValidacaoCompra.PARCELAS_MAX)
     ErroCompra.CARTAO_INVALIDO -> stringResource(R.string.compras_erro_cartao)
+    ErroCompra.FINAL_INVALIDO -> stringResource(R.string.compras_erro_final)
     ErroCompra.CATEGORIA_INVALIDA -> stringResource(R.string.lancamentos_erro_categoria)
     ErroCompra.ORIGEM_INVALIDA -> stringResource(R.string.compras_erro_origem)
     ErroCompra.ESTORNO_ANTES_DA_COMPRA -> stringResource(R.string.compras_erro_estorno)

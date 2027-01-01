@@ -1,5 +1,5 @@
 {
-  "sobre": "As faturas que nascem das compras. Cada item é [compra, parcela, valor, situação, data]. O lançamento é [data, descrição, valor, status, natureza, origem, conta, cartão]. Em porPagar, as que o fluxo de caixa põe no topo, em [fatura, dia em que sai da conta, valor]. Em vizinhas, [fatura, anterior, seguinte], do mesmo cartão. Em limite, [cartão, limite, usado, disponível].",
+  "sobre": "As faturas que nascem das compras. Cada item é [compra, parcela, valor, situação, data]. O lançamento é [data, descrição, valor, status, natureza, origem, conta, cartão]. Em porPagar, as que o fluxo de caixa põe no topo, em [fatura, dia em que sai da conta, valor]. Em vizinhas, [fatura, anterior, seguinte], do mesmo cartão. Em limite, [cartão, limite, usado, disponível]. Em porFinal, as compras da fatura separadas pelo final do cartão, cada uma como [compra, parcela], com a soma de cada final: quem lê confere também que a soma deles é a da fatura em todo caso.",
   "casa": {
     "contas": [{ "id": "corrente", "tipo": "caixa" }],
     "cartoes": [
@@ -823,6 +823,82 @@
         { "id": "menor", "cartao": "verde", "data": "2026-12-30", "valorCentavos": -200 }
       ],
       "esperado": { "limite": [["verde", 5000, 900, 4100]] }
+    },
+    {
+      "nome": "os finais do cartão dividem a mesma fatura, cada um com a soma dele, na ordem do cadastro, e a compra sem final vem por último",
+      "cartoes": [
+        { "id": "duplo", "nome": "Duplo", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28, "finais": ["2222", "1111"] }
+      ],
+      "compras": [
+        { "id": "a", "cartao": "duplo", "data": "2026-12-01", "valorCentavos": -100 },
+        { "id": "b", "cartao": "duplo", "data": "2026-12-02", "valorCentavos": -200, "final": "1111" },
+        { "id": "c", "cartao": "duplo", "data": "2026-12-03", "valorCentavos": -400, "final": "2222" },
+        { "id": "d", "cartao": "duplo", "data": "2026-12-04", "valorCentavos": -800, "final": "1111" },
+        { "id": "e", "cartao": "duplo", "data": "2026-12-05", "valorCentavos": -1600, "final": "9999" },
+        { "id": "f", "cartao": "duplo", "data": "2026-12-06", "valorCentavos": -3200, "final": "8888" }
+      ],
+      "esperado": {
+        "porFinal": [
+          {
+            "id": "fatura-duplo-2026-12",
+            "grupos": [
+              { "final": "2222", "soma": -400, "itens": [["c", 1]] },
+              { "final": "1111", "soma": -1000, "itens": [["b", 1], ["d", 1]] },
+              { "final": "8888", "soma": -3200, "itens": [["f", 1]] },
+              { "final": "9999", "soma": -1600, "itens": [["e", 1]] },
+              { "final": null, "soma": -100, "itens": [["a", 1]] }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a parcela, a compra riscada e o crédito do estorno ficam no final da compra deles",
+      "cartoes": [
+        { "id": "duplo", "nome": "Duplo", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28, "finais": ["1111", "2222"] }
+      ],
+      "compras": [
+        { "id": "parcelada", "cartao": "duplo", "data": "2026-12-01", "valorCentavos": -1000, "parcelas": 3, "final": "2222" },
+        { "id": "riscada", "cartao": "duplo", "data": "2026-12-02", "valorCentavos": -500, "final": "1111", "estornadaEm": "2026-12-10" },
+        { "id": "devolvida", "cartao": "duplo", "data": "2026-12-03", "valorCentavos": -700, "final": "1111", "estornadaEm": "2026-12-22" },
+        { "id": "anuidade", "cartao": "duplo", "data": "2026-12-21", "valorCentavos": -50 }
+      ],
+      "esperado": {
+        "porFinal": [
+          {
+            "id": "fatura-duplo-2026-12",
+            "grupos": [
+              { "final": "1111", "soma": -700, "itens": [["riscada", 1], ["devolvida", 1]] },
+              { "final": "2222", "soma": -334, "itens": [["parcelada", 1]] }
+            ]
+          },
+          {
+            "id": "fatura-duplo-2027-01",
+            "grupos": [
+              { "final": "1111", "soma": 700, "itens": [["devolvida", 0]] },
+              { "final": "2222", "soma": -333, "itens": [["parcelada", 2]] },
+              { "final": null, "soma": -50, "itens": [["anuidade", 1]] }
+            ]
+          },
+          { "id": "fatura-duplo-2027-02", "grupos": [{ "final": "2222", "soma": -333, "itens": [["parcelada", 3]] }] }
+        ]
+      }
+    },
+    {
+      "nome": "sem final nenhum, a fatura tem um grupo só, e a que não tem compra, nenhum",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-12-01", "valorCentavos": -100 },
+        { "id": "b", "cartao": "azul", "data": "2026-12-02", "valorCentavos": -200 }
+      ],
+      "lancamentos": [
+        { "id": "fatura-verde-2026-12", "data": "2026-12-07", "valorCentavos": -900, "status": "realizado", "natureza": "fatura", "conta": "corrente", "cartao": "verde" }
+      ],
+      "esperado": {
+        "porFinal": [
+          { "id": "fatura-verde-2026-12", "grupos": [] },
+          { "id": "fatura-azul-2026-12", "grupos": [{ "final": null, "soma": -300, "itens": [["a", 1], ["b", 1]] }] }
+        ]
+      }
     }
   ]
 }

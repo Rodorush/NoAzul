@@ -78,7 +78,7 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
     assert.equal(d.lancamento, 'purchases/cap-compra1');
     const compra = (await casa.collection('purchases').doc('cap-compra1').get()).data();
     assert.deepEqual(compra, {
-      cartao: 'nu-gold', data: '2026-12-16', descricao: 'LOJA EXEMPLO', valorCentavos: -1234, parcelas: 1, origem: 'captura', captura: 'compra1',
+      cartao: 'nu-gold', final: '1234', data: '2026-12-16', descricao: 'LOJA EXEMPLO', valorCentavos: -1234, parcelas: 1, origem: 'captura', captura: 'compra1',
     });
   });
 

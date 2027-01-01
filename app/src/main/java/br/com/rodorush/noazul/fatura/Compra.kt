@@ -9,6 +9,8 @@ import java.time.LocalDate
  *
  * @property id id do documento no Firestore. Vazio numa compra nova, que ganha o id ao ser salva.
  * @property cartao id do cartão.
+ * @property final os 4 últimos dígitos do cartão em que ela foi feita, um dos finais dele, ou `null` quando não foi
+ * dito ou não há, como no IOF e na anuidade.
  * @property data o dia da compra, que decide em que fatura ela cai.
  * @property valorCentavos a compra inteira, negativa como a despesa, mesmo na parcelada.
  * @property parcelas em quantas faturas seguidas a compra se divide, de 1 a [ValidacaoCompra.PARCELAS_MAX].
@@ -32,4 +34,5 @@ data class Compra(
     val captura: String? = null,
     val estornadaEm: LocalDate? = null,
     val foraDaMedia: Boolean = false,
+    val final: String? = null,
 )

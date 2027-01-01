@@ -16,11 +16,15 @@ export const TEXTO_DO_TIPO = {
   fatura: 'Fatura',
 };
 
-/** Tudo o que o toque no [lugar] preenche além do nome: o tipo, a conta ou o cartão e a categoria. */
-export function textoDoLugar({ natureza, conta, para, cartao, categoria }: LugarConhecido, nomes: Nomes): string {
+/** "final 1111", como o banco escreve. */
+export const textoDoFinal = (final: string) => `final ${final}`;
+
+/** Tudo o que o toque no [lugar] preenche além do nome: o tipo, a conta ou o cartão com o final e a categoria. */
+export function textoDoLugar({ natureza, conta, para, cartao, final, categoria }: LugarConhecido, nomes: Nomes): string {
   const daConta = conta === null ? null : nomes.conta(conta);
   const forma = para === null ? (daConta ?? nomes.cartao(cartao)) : `${daConta} → ${nomes.conta(para)}`;
-  return [TEXTO_DO_TIPO[natureza ?? 'cartao'], forma, nomes.categoria(categoria)].filter((parte) => parte !== null).join(' · ');
+  const doFinal = final === null ? null : textoDoFinal(final);
+  return [TEXTO_DO_TIPO[natureza ?? 'cartao'], forma, doFinal, nomes.categoria(categoria)].filter((parte) => parte !== null).join(' · ');
 }
 
 /** A fatura em que a compra do dia [data] cai, ou as da primeira e da última parcela. */

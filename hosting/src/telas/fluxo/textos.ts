@@ -151,6 +151,9 @@ export const SO_A_DATA_DA_FATURA = 'Para mudar a data, ponha o valor do banco. S
 /** O fim do texto da estimativa que parou no limite do cartão. A média por dia vezes os dias passa do valor dela. */
 export const ATE_O_LIMITE = ', até o limite do cartão';
 
+/** O nome das compras de um [final] do cartão dentro da fatura, ou das que não têm um. */
+export const nomeDoFinal = (final: string | null): string => (final === null ? 'Sem final' : `Final ${final}`);
+
 /** O nome da linha com o que a [fatura] ainda deve receber, com o último dia em que uma compra entra nela. */
 export function nomeDaEstimativa({ fechamento }: Fatura): string {
   return `Estimativa até ${diaEMes(maisDias(fechamento, -1))}`;

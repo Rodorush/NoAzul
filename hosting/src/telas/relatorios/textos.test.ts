@@ -47,6 +47,7 @@ const lancamento = (resto: Partial<Lancamento>): Lancamento => ({
 const compra: Compra = {
   id: 'k1',
   cartao: 'azul',
+  final: null,
   data: '2027-02-25',
   descricao: 'Loja',
   valorCentavos: -9000,

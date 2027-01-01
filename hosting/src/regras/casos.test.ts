@@ -29,8 +29,9 @@ import { type Dia, fimDoMes, type Mes } from './dias.ts';
 import { enesimoUtil, feriados, proximoUtil, utilMaisProximo } from './diasUteis.ts';
 import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSinal } from './dinheiro.ts';
 import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
-import { aberta, type Fatura, faturasDe, porPagar, usoDoLimite, vizinhas } from './faturas.ts';
+import { aberta, type Fatura, faturasDe, porFinal, porPagar, usoDoLimite, vizinhas } from './faturas.ts';
 import { COLUNAS, type ColunaDoFechamento, type Fechamento, type FechamentoDoMes, fechamentoDoMes } from './fechamentoDoMes.ts';
+import { faltaOFinal, finaisPossiveis, finalDaCompra } from './finalDoCartao.ts';
 import { anteriorDe, desde, ehProjecao, fluxoDoMes, type LinhaDoFluxo, repeteOHoje, saldoNoFim } from './fluxoDoMes.ts';
 import { type GrupoDoFechamento, type ItensDoFechamento, itensDoFechamento, type LinhaDoFechamento } from './itensDoFechamento.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
@@ -107,6 +108,7 @@ const ancoraDe = (a: Json) => lido<Ancora>(a, ['data', 'valorCentavos'], { conta
 
 const compraDe = (c: Json) =>
   lido<Compra>(c, ['id', 'cartao', 'data', 'valorCentavos'], {
+    final: null,
     descricao: c.id,
     parcelas: 1,
     categoria: null,
@@ -198,6 +200,7 @@ function resultado(caso: Json, esperado: Json): Json {
         ]),
       ),
     faturas: () => semProjecao.map(fatura),
+    porFinal: () => semProjecao.map((f) => ({ id: f.id, grupos: gruposDoFinal(f) })),
     porPagar: () =>
       porPagar(comHoje().faturas, casa.contas, comHoje().hoje).map(({ id, lancamento: l }) => [id, l.data, l.valorCentavos]),
     vizinhas: () => {
@@ -275,6 +278,7 @@ function resultado(caso: Json, esperado: Json): Json {
         const com = (trocas: Json) => compraDe({ ...(caso.compra as Json), ...trocas });
         return validada(p, validarCompra(com(p.com), casa, p.gravado ? com(p.gravado) : null));
       }),
+    finalDaCompra: (perguntas: PerguntaDoFinal[]) => perguntas.map((p) => finalNoFormulario(casa, p)),
     realizar: (perguntas: { id: string }[]) =>
       perguntas.map(({ id }) => ({ id, grava: documentoDoLancamento(realizado(naLista(id), comHoje().faturas, comHoje().hoje)) })),
     confirmar: (perguntas: { id: string }[]) =>
@@ -524,7 +528,7 @@ function itemPeloId(casa: Casa, id: string) {
 type PerguntaDeToque = { campos: Json; contaInicial?: string; anterior?: Json; toques: Json[]; ficam: unknown };
 
 const lugarDoCaso = (json: Json) =>
-  lido<LugarConhecido>(json, ['nome'], { natureza: null, conta: null, para: null, cartao: null, categoria: null });
+  lido<LugarConhecido>(json, ['nome'], { natureza: null, conta: null, para: null, cartao: null, final: null, categoria: null });
 
 function tocar({ ficam: _, ...pergunta }: PerguntaDeToque) {
   let campos = lido<CamposDoLugar>(pergunta.campos, [], SEM_LUGAR);
@@ -566,8 +570,33 @@ function aviso({ id, titulo, texto, postedAt }: PerguntaDeAviso) {
   };
 }
 
+type PerguntaDoFinal = { cartao: string; atual?: string; escolhido?: string };
+
+function finalNoFormulario({ cartoes }: Casa, { cartao: id, atual, escolhido }: PerguntaDoFinal) {
+  const cartao = cartoes.find((c) => c.id === id)!;
+  const [doCampo, daCompra] = [escolhido ?? '', atual ?? null];
+  return {
+    cartao: id,
+    ...(atual !== undefined && { atual }),
+    ...(escolhido !== undefined && { escolhido }),
+    oferece: finaisPossiveis(cartao, daCompra),
+    grava: finalDaCompra(cartao, doCampo, daCompra),
+    ...(faltaOFinal(cartao, doCampo, daCompra) && { falta: true }),
+  };
+}
+
+/** Em todo caso, os grupos têm as compras da fatura, cada uma uma vez, e somam o que ela soma. */
+function gruposDoFinal(f: Fatura) {
+  const grupos = porFinal(f);
+  expect(somar(grupos.map((g) => g.somaCentavos)), 'os finais somam a fatura').toBe(f.somaCentavos);
+  const itens = grupos.flatMap((g) => g.itens);
+  expect([itens.length, new Set(itens)], 'cada compra num final só').toEqual([f.itens.length, new Set(f.itens)]);
+  return grupos.map(({ final, somaCentavos, itens }) => ({ final, soma: somaCentavos, itens: itens.map((i) => [i.compra.id, i.parcela]) }));
+}
+
 function fatura(f: Fatura) {
   const l = f.lancamento;
+  gruposDoFinal(f);
   return {
     id: f.id,
     fecha: f.fechamento,

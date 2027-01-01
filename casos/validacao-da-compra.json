@@ -1,8 +1,10 @@
 {
-  "sobre": "O que impede uma compra no cartão de ser salva. As perguntas são como as de validacao-do-lancamento.json, com \"compra\" no lugar de \"lancamento\".",
+  "sobre": "O que impede uma compra no cartão de ser salva. As perguntas são como as de validacao-do-lancamento.json, com \"compra\" no lugar de \"lancamento\". Em \"finalDaCompra\", o final que o formulário oferece e grava, com o \"escolhido\" no campo e o \"atual\" da compra já gravada: \"falta\" é quando o Salvar espera a escolha.",
   "casa": {
     "cartoes": [
       { "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28 },
+      { "id": "duplo", "nome": "Duplo", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28, "finais": ["1111", "2222"] },
+      { "id": "unico", "nome": "Único", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28, "finais": ["3333"] },
       { "id": "velho", "nome": "Velho", "contaDebito": "corrente", "diaFechamento": 5, "diaVencimento": 12, "arquivada": true }
     ],
     "categorias": [{ "id": "transporte" }, { "id": "uber", "mae": "transporte" }, { "id": "velha", "arquivada": true }]
@@ -136,6 +138,80 @@
           { "com": { "parcelas": 0, "cartao": "sumiu" }, "erro": "parcelasInvalidas" },
           { "com": { "cartao": "sumiu", "estornadaEm": "2026-12-17" }, "erro": "cartaoInvalido" },
           { "com": { "estornadaEm": "2026-12-17", "categoria": "sumiu" }, "erro": "estornoAntesDaCompra" }
+        ]
+      }
+    },
+    {
+      "nome": "o final é um dos do cartão, e a compra pode ficar sem ele",
+      "compra": { "id": "c1", "cartao": "duplo", "data": "2026-12-18", "descricao": "Loja", "valorCentavos": -12345 },
+      "esperado": {
+        "validarCompra": [
+          { "com": {} },
+          { "com": { "final": "1111" } },
+          { "com": { "final": "2222" }, "gravado": { "final": "1111" } },
+          { "com": {}, "gravado": { "final": "1111" } },
+          { "com": { "final": "3333" }, "erro": "finalInvalido" },
+          { "com": { "cartao": "azul", "final": "1111" }, "erro": "finalInvalido" },
+          { "com": { "final": "3333", "cartao": "sumiu" }, "erro": "cartaoInvalido" },
+          { "com": { "final": "3333", "estornadaEm": "2026-12-17" }, "erro": "finalInvalido" }
+        ]
+      }
+    },
+    {
+      "nome": "o final que saiu do cadastro só vale na compra que já o tinha, no mesmo cartão",
+      "compra": { "id": "c1", "cartao": "duplo", "data": "2026-12-18", "descricao": "Loja", "valorCentavos": -12345 },
+      "esperado": {
+        "validarCompra": [
+          { "com": { "final": "9999", "valorCentavos": -1 }, "gravado": { "final": "9999" } },
+          { "com": { "final": "9999" }, "gravado": {}, "erro": "finalInvalido" },
+          { "com": { "final": "9999", "cartao": "azul" }, "gravado": { "final": "9999" }, "erro": "finalInvalido" }
+        ]
+      }
+    },
+    {
+      "nome": "na compra do push, o final é o do aviso e não muda",
+      "compra": {
+        "id": "cap-x1",
+        "cartao": "duplo",
+        "data": "2026-12-18",
+        "descricao": "Loja",
+        "valorCentavos": -12345,
+        "origem": "captura",
+        "captura": "x1"
+      },
+      "esperado": {
+        "validarCompra": [
+          { "com": { "final": "1111", "categoria": "uber" }, "gravado": { "final": "1111" } },
+          { "com": { "final": "9999", "categoria": "uber" }, "gravado": { "final": "9999" } },
+          { "com": { "final": "2222" }, "gravado": { "final": "1111" }, "erro": "origemInvalida" },
+          { "com": {}, "gravado": { "final": "1111" }, "erro": "origemInvalida" },
+          { "com": { "final": "1111" }, "gravado": {}, "erro": "origemInvalida" }
+        ]
+      }
+    },
+    {
+      "nome": "o formulário pergunta o final no cartão com mais de um, e o único entra sozinho",
+      "esperado": {
+        "finalDaCompra": [
+          { "cartao": "duplo", "oferece": ["1111", "2222"], "grava": null, "falta": true },
+          { "cartao": "duplo", "escolhido": "2222", "oferece": ["1111", "2222"], "grava": "2222" },
+          { "cartao": "duplo", "escolhido": "semFinal", "oferece": ["1111", "2222"], "grava": null },
+          { "cartao": "duplo", "escolhido": "3333", "oferece": ["1111", "2222"], "grava": null, "falta": true },
+          { "cartao": "unico", "oferece": ["3333"], "grava": "3333" },
+          { "cartao": "unico", "escolhido": "semFinal", "oferece": ["3333"], "grava": "3333" },
+          { "cartao": "azul", "oferece": [], "grava": null }
+        ]
+      }
+    },
+    {
+      "nome": "o final que saiu do cadastro continua entre os da compra que o tem",
+      "esperado": {
+        "finalDaCompra": [
+          { "cartao": "duplo", "atual": "9999", "escolhido": "9999", "oferece": ["1111", "2222", "9999"], "grava": "9999" },
+          { "cartao": "duplo", "atual": "1111", "escolhido": "1111", "oferece": ["1111", "2222"], "grava": "1111" },
+          { "cartao": "unico", "atual": "9999", "escolhido": "3333", "oferece": ["3333", "9999"], "grava": "3333" },
+          { "cartao": "unico", "atual": "9999", "oferece": ["3333", "9999"], "grava": null, "falta": true },
+          { "cartao": "azul", "atual": "9999", "escolhido": "9999", "oferece": ["9999"], "grava": "9999" }
         ]
       }
     }

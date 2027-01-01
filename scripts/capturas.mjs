@@ -19,10 +19,16 @@
 // compra que ela marcou, e a que pagou um previsto não se relançam. Nada é
 // gravado sem --gravar.
 //
+// O finais põe o final do cartão na compra que não o tem: o do aviso, lido pelo
+// parser da Function, ou o único do cartão. A lançada à mão num cartão com mais
+// de um final fica sem ele, e se escolhe no app. Nada é gravado sem --gravar.
+// Ele usa o functions/lib, do `npm --prefix functions run build`.
+//
 // Uso:
 //   node scripts/capturas.mjs exportar <hid> [--saida <json>]
 //   node scripts/capturas.mjs reprocessar <hid> [--status nova,naoEntendida,semCadastro] [--desde AAAA-MM-DD] [--gravar]
 //   node scripts/capturas.mjs relancar <hid> --id <captura>[,<captura>] [--gravar]
+//   node scripts/capturas.mjs finais <hid> [--gravar]
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -38,7 +44,8 @@ const LOTE = 500;
 const USO =
   'uso: capturas.mjs exportar <hid> [--saida <json>] | ' +
   'reprocessar <hid> [--status nova,naoEntendida,semCadastro] [--desde AAAA-MM-DD] [--gravar] | ' +
-  'relancar <hid> --id <captura>[,<captura>] [--gravar]';
+  'relancar <hid> --id <captura>[,<captura>] [--gravar] | ' +
+  'finais <hid> [--gravar]';
 
 function falhar(mensagem) {
   console.error(`capturas: ${mensagem}`);
@@ -145,6 +152,68 @@ async function relancar(fs, hid, ids, gravar) {
   console.log(`capturas: ${ids.length} voltaram a nova sem o lançamento, e a Function as interpreta de novo`);
 }
 
+/** Os documentos da [colecao] da casa, como vêm da API. */
+async function documentos(fs, hid, colecao) {
+  const { body } = await fs.cliente.post(`${fs.docs}/households/${hid}:runQuery`, {
+    structuredQuery: { from: [{ collectionId: colecao }] },
+  });
+  return body.filter((r) => r.document).map((r) => r.document);
+}
+
+/** O parser dos avisos, o mesmo que a Function usa. */
+async function parser() {
+  try {
+    return (await import('../functions/lib/classificar.js')).classificar;
+  } catch (e) {
+    if (e.code === 'ERR_MODULE_NOT_FOUND') falhar('falta o functions/lib: rode `npm --prefix functions run build`');
+    throw e;
+  }
+}
+
+async function finais(fs, hid, gravar) {
+  const classificar = await parser();
+  const [compras, cartoes, avisos] = await Promise.all([documentos(fs, hid, 'purchases'), documentos(fs, hid, 'cards'), capturas(fs, hid)]);
+  const porCartao = new Map(
+    cartoes.map((c) => {
+      const { nome, finais: doCartao } = deCampos(c.fields);
+      return [idDe(c), { nome, finais: doCartao?.split(',') ?? [], contagem: new Map() }];
+    }),
+  );
+  const porAviso = new Map(avisos.map((c) => [c.id, c]));
+  const escritas = [];
+  for (const compra of compras) {
+    const { cartao: id, final: gravado, origem, captura } = deCampos(compra.fields);
+    const cartao = porCartao.get(id);
+    if (gravado || !cartao) continue;
+    const aviso = origem === 'captura' ? porAviso.get(captura) : undefined;
+    const lido = aviso && classificar(aviso);
+    const unico = cartao.finais.length === 1 ? cartao.finais[0] : undefined;
+    const final = (lido?.status === 'reconhecida' ? lido.aviso.final : undefined) ?? unico;
+    const resultado = !final ? 'sem final' : cartao.finais.includes(final) ? `final ${final}` : `final ${final}, que não está no cadastro`;
+    const chave = `${origem === 'captura' ? 'do push' : 'à mão'}, ${resultado}`;
+    cartao.contagem.set(chave, (cartao.contagem.get(chave) ?? 0) + 1);
+    if (!final || !cartao.finais.includes(final)) continue;
+    escritas.push({
+      update: { name: compra.name, fields: { final: { stringValue: final } } },
+      updateMask: { fieldPaths: ['final'] },
+      // O que o casal mudar no meio faz o lote inteiro falhar.
+      currentDocument: { updateTime: compra.updateTime },
+    });
+  }
+  console.log(`capturas: ${compras.length} compra(s) na casa, ${escritas.length} a ganhar o final`);
+  for (const { nome, contagem } of porCartao.values()) {
+    for (const [chave, n] of [...contagem].sort()) console.log(`capturas: ${nome}: ${n} ${chave}`);
+  }
+  if (!gravar) {
+    console.log('capturas: nada foi gravado. Para gravar o final, rode de novo com --gravar');
+    return;
+  }
+  for (let i = 0; i < escritas.length; i += LOTE) {
+    await fs.cliente.post(`${fs.docs}:commit`, { writes: escritas.slice(i, i + LOTE) });
+  }
+  console.log(`capturas: ${escritas.length} compra(s) com o final gravado`);
+}
+
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -169,6 +238,8 @@ async function main() {
     // O lote leva duas escritas por captura.
     if (ids.length === 0 || ids.length > LOTE / 2 || ids.some((id) => !ID.test(id))) falhar(USO);
     await relancar(await firestore(projeto()), hid, ids, values.gravar);
+  } else if (comando === 'finais') {
+    await finais(await firestore(projeto()), hid, values.gravar);
   } else {
     falhar(USO);
   }

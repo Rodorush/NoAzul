@@ -67,6 +67,7 @@ const mercado: Lancamento = {
 const loja: Compra = {
   id: 'k1',
   cartao: 'azul',
+  final: null,
   data: '2026-12-10',
   descricao: 'Loja',
   valorCentavos: -9000,
@@ -105,7 +106,7 @@ describe('salvar', () => {
     expect(await gravacao.salvar(lancamento(), true)).toBe('feito');
     expect(await gravacao.salvar(lancamento(), true)).toBe('feito');
     expect(await gravacao.salvar(compra(), true)).toBe('feito');
-    const { id: _, captura: __, estornadaEm: ___, foraDaMedia: ____, ...camposDaLoja } = loja;
+    const { id: _, final: _____, captura: __, estornadaEm: ___, foraDaMedia: ____, ...camposDaLoja } = loja;
     expect([...documentos]).toEqual([[M1, DOC], [K1, camposDaLoja]]);
   });
 
@@ -135,6 +136,18 @@ describe('salvar', () => {
     expect(documentos.get(K1)).toEqual({ intocado: true, categoria: 'APAGAR', estornadaEm: 'APAGAR', foraDaMedia: 'APAGAR' });
   });
 
+  test('o final do cartão entra e sai da compra à mão, e na do push fica o que o aviso gravou', async () => {
+    documentos.set(K1, { final: '1111' });
+    await gravacao.salvar(compra({ final: '2222' }), false);
+    expect(documentos.get(K1)).toMatchObject({ final: '2222' });
+    await gravacao.salvar(compra(), false);
+    expect(documentos.get(K1)).not.toHaveProperty('final');
+
+    documentos.set(K1, { final: '1111' });
+    await gravacao.salvar(compra({ origem: 'captura' }), false);
+    expect(documentos.get(K1)).toMatchObject({ final: '1111', categoria: 'casa' });
+  });
+
   test('o nome do lugar vai junto com o item, e o tirado some', async () => {
     const LUGAR = 'households/casa1/places/Sk9UQVNJTFZB';
     const mudanca = { id: 'Sk9UQVNJTFZB', lugar: 'JOTASILVA', nome: 'Lava Rápido' };
@@ -158,7 +171,7 @@ describe('salvar', () => {
     await gravacao.salvar(compra({ origem: 'captura' }), false, true);
     expect(documentos.get(K1)).toEqual({ intocado: true, categoria: 'casa', estornadaEm: '2026-12-12', foraDaMedia: 'APAGAR' });
 
-    const { id: _, captura: __, foraDaMedia: ___, ...camposDaLoja } = loja;
+    const { id: _, final: ____, captura: __, foraDaMedia: ___, ...camposDaLoja } = loja;
     documentos.set(K1, { ...camposDaLoja, estornadaEm: '2026-12-12' });
     await gravacao.salvar(compra({ descricao: 'Loja nova' }), false, true);
     expect(documentos.get(K1)).toEqual({ ...camposDaLoja, descricao: 'Loja nova', estornadaEm: '2026-12-12' });

@@ -13,6 +13,7 @@ const mercado = {
   data: '2026-12-10', descricao: 'Mercado', valorCentavos: -5000, status: 'realizado', natureza: 'despesa', origem: 'manual', conta: 'corrente',
 };
 const luz = { ...mercado, data: '2026-12-15', descricao: 'Luz', valorCentavos: -20000, status: 'previsto', categoria: 'casa' };
+const azul = { nome: 'Azul', titular: 'p1', arquivada: false, contaDebito: 'corrente', diaFechamento: 20, diaVencimento: 28 };
 // De antes de 14 dias atrás, para a fatura aberta já ter projeção.
 const loja = { cartao: 'azul', data: '2026-11-25', descricao: 'Loja', valorCentavos: -9000, parcelas: 1, origem: 'manual' };
 
@@ -29,7 +30,7 @@ test.beforeEach(async ({ page }) => {
     ['accounts/corrente', { ...conta, nome: 'Banco da Ana' }],
     ['accounts/carteira', { ...conta, nome: 'Carteira' }],
     ['accounts/reserva', { ...conta, nome: 'Reserva', tipo: 'investimento', fluxoDeCaixa: false }],
-    ['cards/azul', { nome: 'Azul', titular: 'p1', arquivada: false, contaDebito: 'corrente', diaFechamento: 20, diaVencimento: 28 }],
+    ['cards/azul', azul],
     ['categories/casa', { nome: 'Casa', arquivada: false }],
     ['categories/feira', { nome: 'Feira', mae: 'casa', arquivada: false }],
     ['anchors/conta-corrente-2026-12-08', { conta: 'corrente', data: '2026-12-08', valorCentavos: 100000 }],
@@ -139,6 +140,91 @@ test.describe('lançar', () => {
     expect(Object.keys(await lancamentos())).toHaveLength(2);
     await abrir(page, 'Fatura Azul');
     await expect(painel(page).getByRole('listitem').filter({ hasText: 'Tênis 1/3' })).toContainText(reais(-3334));
+  });
+
+  test('no cartão com mais de um final, a compra espera a escolha, e a fatura soma cada um', async ({ page }) => {
+    await gravar(`${CASA}/cards/azul`, { ...azul, finais: '1111,2222' });
+    await gravar(`${CASA}/cards/verde`, { ...azul, nome: 'Verde', finais: '3333' });
+    await entrar(page, 'Ana');
+    const final = painel(page).getByRole('combobox', { name: 'Final do cartão' });
+    const cartao = painel(page).getByRole('combobox', { name: 'Cartão', exact: true });
+    const novaCompra = async (descricao: string) => {
+      await page.getByRole('button', { name: 'Adicionar' }).click();
+      await painel(page).getByRole('radio', { name: 'Cartão' }).check();
+      await preencher(page, { Valor: '50', Descrição: descricao });
+    };
+    await novaCompra('Tênis');
+    await expect(final).toHaveCount(0);
+    await cartao.selectOption('Azul');
+    await expect(final.getByRole('option')).toHaveText(['Escolha o final', '1111', '2222', 'Sem final']);
+    await expect(final).toHaveAccessibleDescription(/^Sem final é para/);
+    await expect(botao(page, 'Salvar')).toBeDisabled();
+    await final.selectOption('2222');
+    await expect(botao(page, 'Salvar')).toBeEnabled();
+    // O cartão de um final só não pergunta, e a volta ao outro pergunta de novo.
+    await cartao.selectOption('Verde');
+    await expect(final).toHaveCount(0);
+    await expect(botao(page, 'Salvar')).toBeEnabled();
+    await cartao.selectOption('Azul');
+    await expect(final).toHaveValue('');
+    await expect(botao(page, 'Salvar')).toBeDisabled();
+    await final.selectOption('2222');
+    await salvar(page);
+    const tenis = { cartao: 'azul', final: '2222', data: '2026-12-10', descricao: 'Tênis', valorCentavos: -5000, parcelas: 1, origem: 'manual' };
+    expect(await oNovo(compras, ['loja'])).toEqual(tenis);
+    const [idDoTenis] = Object.keys(await compras()).filter((id) => id !== 'loja');
+
+    await novaCompra('Bolsa');
+    await cartao.selectOption('Verde');
+    await salvar(page);
+    expect(await oNovo(compras, ['loja', idDoTenis])).toEqual({ ...tenis, cartao: 'verde', final: '3333', descricao: 'Bolsa' });
+
+    await abrir(page, 'Fatura Azul');
+    const doFinal = (nome: string) => painel(page).getByRole('group', { name: nome, exact: true });
+    await expect(doFinal('Final 2222')).toHaveText(`Final 2222${reais(-5000)}Tênis10/12/2026${reais(-5000)}`);
+    await expect(doFinal('Sem final')).toHaveText(`Sem final${reais(-9000)}Loja25/11/2026${reais(-9000)}`);
+    await expect(doFinal('Final 1111')).toHaveCount(0);
+    await expect(painel(page).getByRole('listitem').last()).toContainText('Estimativa até 19/12');
+
+    // A compra posta em "Sem final" perde o campo, e a fatura com um grupo só não diz o final.
+    await painel(page).getByRole('button', { name: 'Tênis', exact: true }).click();
+    await expect(final).toHaveValue('2222');
+    await final.selectOption('Sem final');
+    await botao(page, 'Salvar').click();
+    await expect(paineis(page)).toHaveCount(1);
+    await expect(doFinal('Sem final')).toHaveCount(0);
+    await expect(painel(page).getByRole('listitem')).toHaveCount(3);
+    const { final: _, ...semFinal } = tenis;
+    expect((await compras())[idDoTenis]).toEqual(semFinal);
+  });
+
+  test('na compra do push, o final é o do aviso: não se edita, e volta com o Desfazer', async ({ page }) => {
+    const doPush = { ...loja, final: '1111', origem: 'captura', captura: 'x1' };
+    await gravar(`${CASA}/cards/azul`, { ...azul, finais: '1111,2222' });
+    await gravar(`${CASA}/captures/x1`, { pacote: 'banco', texto: 'aviso' });
+    await gravar(`${CASA}/purchases/cap-x1`, doPush);
+    await apagar(`${CASA}/purchases/loja`);
+    await entrar(page, 'Ana');
+    await abrir(page, 'Fatura Azul');
+    const daLista = painel(page).getByRole('button', { name: 'Loja', exact: true });
+    await daLista.click();
+    await expect(paineis(page)).toHaveCount(2);
+    const final = painel(page).getByRole('combobox', { name: 'Final do cartão' });
+    await expect(final).toBeDisabled();
+    await expect(final).toHaveValue('1111');
+    await expect(final).not.toHaveAccessibleDescription(/./);
+    await preencher(page, { Categoria: 'Casa' });
+    await botao(page, 'Salvar').click();
+    await expect(paineis(page)).toHaveCount(1);
+    expect(await compras()).toEqual({ 'cap-x1': { ...doPush, categoria: 'casa' } });
+    await passarOToqueDuplo(page);
+    await daLista.click();
+    await expect(paineis(page)).toHaveCount(2);
+    await botao(page, 'Apagar').click();
+    await expect(barra(page)).toContainText('Compra apagada.');
+    expect(await compras()).toEqual({});
+    await desfazer(page);
+    await expect.poll(compras).toEqual({ 'cap-x1': { ...doPush, categoria: 'casa' } });
   });
 
   test('o que não pode ser salvo diz por quê, e nada é gravado', async ({ page }) => {

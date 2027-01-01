@@ -22,6 +22,7 @@ import {
   comTipo,
   itemDe,
   opcoesDeCartao,
+  opcoesDeFinal,
   parcelasDe,
   podeSalvar,
   soCategoria,
@@ -119,9 +120,9 @@ export function Formulario(props: Props) {
   // Sem saber se a primeira tentativa gravou, o lugar poderia trocar o lançamento por uma compra e deixar os dois.
   const semLugares = incerto || enviando !== null || campos.descricao === completada;
   const achados = semLugares ? [] : lugaresPara(lugares, campos.descricao);
-  const pode = podeSalvar(campos, novo ? null : original) && !longo;
+  const pode = podeSalvar(campos, novo ? null : original, casa.cartoes) && !longo;
   // O que o Salvar gravaria.
-  const itemEm = (dia: Dia) => itemDe(campos, id, novo ? null : original, casa.contas, dia);
+  const itemEm = (dia: Dia) => itemDe(campos, id, novo ? null : original, casa, dia);
 
   const escolherLugar = (lugar: LugarConhecido) => {
     const contaInicial = 'parte' in abertoCom ? '' : abertoCom.conta;
@@ -218,7 +219,7 @@ export function Formulario(props: Props) {
             hoje={hoje}
             fixo={fixo}
             gravada={!novo}
-            atual={deCompra?.cartao ?? null}
+            original={novo ? null : original}
             item={itemEm(hoje)}
             mudar={mudar}
           />
@@ -318,19 +319,21 @@ type PropsDaCompra = {
   fixo: boolean;
   /** Se a compra já existe: só nela se marca o estorno. */
   gravada: boolean;
-  atual: string | null;
+  /** A compra como está gravada, ou `null` na nova. */
+  original: Item | null;
   /** A compra como os campos a gravariam. */
   item: Item;
   mudar: (mudanca: Partial<Campos>) => void;
 };
 
-/** O que a compra tem a mais que o lançamento: o cartão, as parcelas, a marca da média e o estorno, com a fatura em que ele cai. */
-function CamposDaCompra({ campos, casa, hoje, fixo, gravada, atual, item, mudar }: PropsDaCompra) {
+/** O que a compra tem a mais que o lançamento: o cartão com o final, as parcelas, a marca da média e o estorno, com a fatura em que ele cai. */
+function CamposDaCompra({ campos, casa, hoje, fixo, gravada, original, item, mudar }: PropsDaCompra) {
   const cartao = casa.cartoes.find((c) => c.id === campos.cartao);
   const parcelas = parcelasDe(campos);
   const invalidas = campos.parcelas.trim() !== '' && parcelas === null;
   const dica = cartao && parcelas !== null && dataValida(campos.data) && textoDasParcelas(cartao, campos.data, parcelas);
   const { estornadaEm } = campos;
+  const finais = opcoesDeFinal(campos, original, casa.cartoes);
   const doEstorno =
     cartao && item.parte === 'compras' && dataValida(estornadaEm ?? '') && dataValida(campos.data) && textoDoEstorno(item.valor, cartao);
   return (
@@ -338,11 +341,23 @@ function CamposDaCompra({ campos, casa, hoje, fixo, gravada, atual, item, mudar 
       <Selecao
         rotulo="Cartão"
         valor={campos.cartao}
-        opcoes={opcoesDeCartao(casa.cartoes, atual)}
+        opcoes={opcoesDeCartao(casa.cartoes, original?.parte === 'compras' ? original.valor.cartao : null)}
         vazio="Escolha o cartão"
         disabled={fixo}
-        aoMudar={(id) => mudar({ cartao: id })}
+        // O final é do cartão que estava escolhido.
+        aoMudar={(id) => mudar({ cartao: id, final: '' })}
       />
+      {finais.length > 0 && (
+        <Selecao
+          rotulo="Final do cartão"
+          valor={campos.final}
+          opcoes={finais}
+          vazio="Escolha o final"
+          dica={fixo ? undefined : 'Sem final é para o que não é de um deles, como o IOF e a anuidade.'}
+          disabled={fixo}
+          aoMudar={(final) => mudar({ final })}
+        />
+      )}
       <CampoDeTexto
         rotulo="Parcelas"
         inputMode="numeric"

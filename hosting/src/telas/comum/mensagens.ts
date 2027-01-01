@@ -29,6 +29,7 @@ const DA_COMPRA: Record<ErroDaCompra, string> = {
   ...COMUNS,
   parcelasInvalidas: `As parcelas vão de 1 a ${PARCELAS_MAX}, com pelo menos um centavo cada.`,
   cartaoInvalido: 'Escolha um cartão ativo da casa.',
+  finalInvalido: 'Escolha um dos finais deste cartão.',
   origemInvalida: 'Na compra que veio do aviso do banco, só a categoria, o estorno e a marca da média mudam.',
   estornoAntesDaCompra: 'O estorno não pode ser de antes da compra.',
 };

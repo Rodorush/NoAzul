@@ -29,6 +29,7 @@ import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.NovaCategoria
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
+import br.com.rodorush.noazul.fatura.FinalDoCartao
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
@@ -139,6 +140,8 @@ internal fun DialogoLancamento(
     var de by rememberSaveable { mutableStateOf(pontasOriginais?.first.orEmpty()) }
     var para by rememberSaveable { mutableStateOf(pontasOriginais?.second.orEmpty()) }
     var cartao by rememberSaveable { mutableStateOf(compraOriginal?.cartao.orEmpty()) }
+    // Um dos finais do cartão, o "sem final" ou vazio, até ser escolhido. Só se pergunta no cartão com mais de um.
+    var final by rememberSaveable { mutableStateOf(compraOriginal?.let { it.final ?: FinalDoCartao.SEM_FINAL }.orEmpty()) }
     var parcelas by rememberSaveable { mutableStateOf((compraOriginal?.parcelas ?: 1).toString()) }
     // Só vale na compra à vista, e fica como foi escolhida se as parcelas vão e voltam.
     var foraDaMedia by rememberSaveable { mutableStateOf(compraOriginal?.foraDaMedia ?: false) }
@@ -160,7 +163,11 @@ internal fun DialogoLancamento(
     val valorInvalido = valor.isNotBlank() && centavos == null
     val transferencia = !naCompra && natureza == Natureza.TRANSFERENCIA
     val nomeLongo = nomeDigitado?.let { NomesDosLugares.longo(descricao, it) } ?: false
+    val doCartao = cadastros.cartoes.firstOrNull { it.id == cartao }
+    // O final gravado vale no cartão da compra, mesmo que já tenha saído do cadastro.
+    val finalGravado = compraOriginal?.takeIf { it.cartao == cartao }?.final
     val numeroDeParcelas = parcelas.trim().toIntOrNull()?.takeIf { it in 1..ValidacaoCompra.PARCELAS_MAX }
+    val faltaOFinal = doCartao != null && FinalDoCartao.falta(doCartao, final, finalGravado)
     val estornoGravado = compraOriginal?.estornadaEm?.toString().orEmpty()
     val manterEstorno = estornoVisto == null
     val estorno = (if (manterEstorno) estornoGravado else estornoEscolhido).takeIf { it.isNotEmpty() }?.let(LocalDate::parse)
@@ -252,19 +259,36 @@ internal fun DialogoLancamento(
                             completada = lugar.nome
                             naCompra = lugar.natureza == null
                             lugar.natureza?.let { natureza = it }
-                            val campos = CamposDoLugar(conta, de, para, cartao, categoria).com(lugar, doLugar, contaInicial.orEmpty())
+                            val campos = CamposDoLugar(conta, de, para, cartao, categoria, final).com(lugar, doLugar, contaInicial.orEmpty())
                             doLugar = CamposDoLugar.de(lugar)
                             conta = campos.conta
                             de = campos.de
                             para = campos.para
                             cartao = campos.cartao
+                            final = campos.final
                             categoria = campos.categoria
                             foco.clearFocus()
                         },
                     ) { descricao = it }
                 }
                 if (naCompra) {
-                    CamposDaCompra(cadastros, compraOriginal, cartao, parcelas, numeroDeParcelas, dia, editavel, { cartao = it }) { parcelas = it }
+                    CamposDaCompra(
+                        cadastros,
+                        compraOriginal,
+                        cartao,
+                        finais = doCartao?.let { FinalDoCartao.possiveis(it, finalGravado) }.orEmpty(),
+                        final,
+                        parcelas,
+                        numeroDeParcelas,
+                        dia,
+                        editavel,
+                        onCartao = {
+                            // O final é do cartão que estava escolhido.
+                            if (it != cartao) final = ""
+                            cartao = it
+                        },
+                        onFinal = { final = it },
+                    ) { parcelas = it }
                     // A parcelada nunca entra na média.
                     if (numeroDeParcelas == 1) {
                         LinhaDeMarca(
@@ -280,7 +304,7 @@ internal fun DialogoLancamento(
                                 valorCentavos = -(centavos ?: 0),
                                 parcelas = numeroDeParcelas ?: 1,
                             ),
-                            cartao = cadastros.cartoes.firstOrNull { it.id == cartao },
+                            cartao = doCartao,
                             hoje = hoje,
                             dia = estorno,
                         ) {
@@ -383,6 +407,7 @@ internal fun DialogoLancamento(
                                 origem = compraOriginal?.origem ?: Origem.MANUAL,
                                 estornadaEm = estorno,
                                 foraDaMedia = foraDaMedia && numeroDeParcelas == 1,
+                                final = doCartao?.let { FinalDoCartao.daCompra(it, final, finalGravado) },
                             ),
                             compraOriginal != null && manterEstorno,
                         )
@@ -426,7 +451,7 @@ internal fun DialogoLancamento(
                 enabled = if (soCategoria) !nomeLongo else (
                     centavos != null && centavos > 0 && descricao.isNotBlank() &&
                         (!transferencia || (de.isNotEmpty() && para.isNotEmpty() && de != para)) &&
-                        (!naCompra || (cartao.isNotEmpty() && numeroDeParcelas != null))
+                        (!naCompra || (cartao.isNotEmpty() && numeroDeParcelas != null && !faltaOFinal))
                     ),
             ) { Text(stringResource(R.string.lancamentos_salvar)) }
         },
@@ -497,8 +522,8 @@ private fun CampoNomeDoLugar(nome: String, doBanco: String, longo: Boolean, onMu
 
 /** Guarda os [CamposDoLugar] quando a tela gira. */
 private val SalvaCamposDoLugar = listSaver<CamposDoLugar, String>(
-    save = { listOf(it.conta, it.de, it.para, it.cartao, it.categoria) },
-    restore = { (conta, de, para, cartao, categoria) -> CamposDoLugar(conta, de, para, cartao, categoria) },
+    save = { listOf(it.conta, it.de, it.para, it.cartao, it.categoria, it.final) },
+    restore = { CamposDoLugar(conta = it[0], de = it[1], para = it[2], cartao = it[3], categoria = it[4], final = it[5]) },
 )
 
 @Composable

@@ -17,6 +17,9 @@ enum class ErroCompra {
 
     /** O cartão não é da casa, ou o cartão novo está arquivado. */
     CARTAO_INVALIDO,
+
+    /** O final não é um dos do cartão, nem o que a compra já tinha nele. */
+    FINAL_INVALIDO,
     CATEGORIA_INVALIDA,
 
     /**
@@ -43,7 +46,8 @@ object ValidacaoCompra {
 
     /**
      * Primeiro erro de [compra] diante dos cadastros da casa, ou `null` se ela pode ser salva. O cartão e
-     * a categoria arquivados continuam valendo na compra que já apontava para eles.
+     * a categoria arquivados continuam valendo na compra que já apontava para eles, e o final que saiu do cadastro, na
+     * que já o tinha.
      *
      * @param original a compra como está gravada, ou `null` numa compra nova.
      */
@@ -62,13 +66,15 @@ object ValidacaoCompra {
             }
         }
         val descricao = ValidacaoLancamento.descricao(compra.descricao)
+        val cartao = base.cartoes.find { it.id == compra.cartao && (!it.arquivada || it.id == original?.cartao) }
+        val jaTinhaOFinal = compra.cartao == original?.cartao && compra.final == original.final
         return when {
             compra.origem != Origem.MANUAL || (original != null && original.origem != Origem.MANUAL) -> ErroCompra.ORIGEM_INVALIDA
             descricao != null -> if (compra.descricao.isBlank()) ErroCompra.DESCRICAO_VAZIA else ErroCompra.DESCRICAO_LONGA
             compra.valorCentavos >= 0 -> ErroCompra.VALOR_INVALIDO
             compra.parcelas !in 1..PARCELAS_MAX || compra.parcelas > -compra.valorCentavos -> ErroCompra.PARCELAS_INVALIDAS
-            base.cartoes.none { it.id == compra.cartao && (!it.arquivada || it.id == original?.cartao) } ->
-                ErroCompra.CARTAO_INVALIDO
+            cartao == null -> ErroCompra.CARTAO_INVALIDO
+            compra.final != null && compra.final !in cartao.finais && !jaTinhaOFinal -> ErroCompra.FINAL_INVALIDO
             estornoInvalido -> ErroCompra.ESTORNO_ANTES_DA_COMPRA
             compra.categoria != null && base.categorias.none { it.id == compra.categoria } -> ErroCompra.CATEGORIA_INVALIDA
             else -> null

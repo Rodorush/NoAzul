@@ -600,13 +600,17 @@ small {
   text-align: right;
 }
 
-/* Uma subcategoria, com o valor e a média no alto e os lançamentos embaixo. */
+/* Uma subcategoria, com o valor e a média no alto e os lançamentos embaixo, ou um final do cartão, com as compras dele. */
 .daParte {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 12px;
   margin: 8px 0 4px;
   overflow-wrap: anywhere;
+}
+
+.daParte h4 {
+  margin: 0;
 }
 
 .daParte small {

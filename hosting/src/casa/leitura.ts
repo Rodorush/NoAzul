@@ -116,6 +116,7 @@ export function compraDe(id: string, d: Campos): Compra | null {
   return {
     id,
     cartao,
+    final: texto(d.final),
     data,
     descricao,
     valorCentavos,

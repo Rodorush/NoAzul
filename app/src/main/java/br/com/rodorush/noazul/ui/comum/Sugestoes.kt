@@ -155,6 +155,7 @@ private fun ListaDeLugares(lugares: List<LugarConhecido>, cadastros: Cadastros, 
                     contas[lugar.conta] ?: cartoes[lugar.cartao]
                 }
                 val tipo = lugar.natureza?.let { textoNatureza(it) } ?: stringResource(R.string.lancamentos_cartao)
+                val final = lugar.final?.let { stringResource(R.string.lancamentos_do_final, it) }
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -168,7 +169,7 @@ private fun ListaDeLugares(lugares: List<LugarConhecido>, cadastros: Cadastros, 
                 ) {
                     Text(lugar.nome, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        listOfNotNull(tipo, forma, categorias[lugar.categoria]).joinToString(" · "),
+                        listOfNotNull(tipo, forma, final, categorias[lugar.categoria]).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
