@@ -1,7 +1,7 @@
 import type { Item } from '../../casa/gravacao.ts';
 import type { Dia } from '../../regras/dias.ts';
 import { centavosDe, paraEditar } from '../../regras/dinheiro.ts';
-import { faltaOFinal, finaisPossiveis, finalDaCompra, SEM_FINAL } from '../../regras/finalDoCartao.ts';
+import { faltaOFinal, finaisParaEscolher, finalDaCompra, SEM_FINAL } from '../../regras/finalDoCartao.ts';
 import type { Cartao, Casa, Compra, Lancamento } from '../../regras/modelos.ts';
 import { deEPara, transferencia } from '../../regras/transferencia.ts';
 import { parcelasValidas } from '../../regras/validacao.ts';
@@ -16,7 +16,8 @@ export type Tipo = Lancamento['natureza'] | 'cartao';
 /**
  * Os campos como estão na tela. Os vazios são `''`.
  *
- * @property final um dos finais do cartão, [SEM_FINAL] ou `''`, até ser escolhido. Só se pergunta no cartão com mais de um.
+ * @property final um dos finais do cartão, [SEM_FINAL] ou `''`, até ser escolhido. O campo só aparece se há o que escolher
+ * ([opcoesDeFinal]).
  * @property status `null` até ser escolhido: no lançamento novo, ele segue a data.
  * @property valorConfirmado só vale no previsto. Ele fica como foi escolhido se o status vai e volta.
  * @property foraDaMedia só vale na compra à vista, e também fica como foi escolhido se as parcelas vão e voltam.
@@ -95,19 +96,19 @@ export function parcelasDe({ parcelas }: Campos): number | null {
   return /^\d+$/.test(limpas) && parcelasValidas(Number(limpas)) ? Number(limpas) : null;
 }
 
-/** O final que a compra [original] tem, se ela está no cartão dos [campos]. */
+/** O final gravado na compra [original], ou [SEM_FINAL]. `null` na compra nova e fora do cartão dela. */
 function finalGravado({ cartao }: Campos, original: Item | null): string | null {
-  return original?.parte === 'compras' && original.valor.cartao === cartao ? original.valor.final : null;
+  return original?.parte === 'compras' && original.valor.cartao === cartao ? (original.valor.final ?? SEM_FINAL) : null;
 }
 
 /**
- * Os finais entre os quais o casal escolhe, e a opção de nenhum deles. Vazio quando não há o que escolher: o único final do
- * cartão entra sozinho.
+ * Os finais entre os quais o casal escolhe, e a opção de nenhum deles. Vazio quando o campo não aparece
+ * ([finaisParaEscolher]).
  */
 export function opcoesDeFinal(campos: Campos, original: Item | null, cartoes: readonly Cartao[]): Opcao[] {
   const cartao = cartoes.find((c) => c.id === campos.cartao);
-  const finais = cartao === undefined ? [] : finaisPossiveis(cartao, finalGravado(campos, original));
-  return finais.length <= 1 ? [] : [...finais.map((final) => ({ id: final, nome: final })), { id: SEM_FINAL, nome: 'Sem final' }];
+  const finais = cartao === undefined ? [] : finaisParaEscolher(cartao, finalGravado(campos, original));
+  return finais.length === 0 ? [] : [...finais.map((final) => ({ id: final, nome: final })), { id: SEM_FINAL, nome: 'Sem final' }];
 }
 
 /** Se os [campos] têm o que o Salvar precisa. O resto a validação confere ao salvar. */

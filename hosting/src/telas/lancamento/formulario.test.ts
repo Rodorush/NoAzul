@@ -220,11 +220,14 @@ describe('as opções', () => {
     expect(nomes(opcoesDeCartao(cartoes, 'velho'))).toEqual(['azul', 'velho']);
   });
 
-  test('o final se escolhe no cartão com mais de um, e a compra que já tinha outro continua com ele', () => {
+  test('o final se escolhe no cartão com mais de um e, na compra já gravada, também no que só tem um', () => {
     const finais = (original: Item | null, campos = {}) => nomes(opcoesDeFinal(novo({ tipo: 'cartao', ...campos }), original, CASA.cartoes));
     expect(finais(null)).toEqual([]);
     expect(finais(null, { cartao: 'unico' })).toEqual([]);
     expect(finais(null, { cartao: 'duplo' })).toEqual(['1111', '2222', 'Sem final']);
     expect(finais(compra({ cartao: 'unico', final: '9999' }), { cartao: 'unico' })).toEqual(['3333', '9999', 'Sem final']);
+    // A gravada sem final pode ganhar o único do cartão, e a que o tem, voltar a ficar sem ele.
+    expect(finais(compra({ cartao: 'unico' }), { cartao: 'unico' })).toEqual(['3333', 'Sem final']);
+    expect(finais(compra({ cartao: 'unico', final: '3333' }), { cartao: 'unico' })).toEqual(['3333', 'Sem final']);
   });
 });

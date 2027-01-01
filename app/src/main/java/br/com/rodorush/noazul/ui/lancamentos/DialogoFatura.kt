@@ -479,7 +479,7 @@ private fun LinhaDaCompra(
  * cartão que tem mais de um. Embaixo das parcelas, a fatura em que a compra cai, ou as faturas da primeira e da última
  * parcela.
  *
- * @param finais os finais que a compra pode ter ([FinalDoCartao.possiveis]).
+ * @param finais os finais entre os quais se escolhe ([FinalDoCartao.paraEscolher]). Vazio esconde o campo.
  * @param final a escolha do campo, ou vazio antes dela.
  * @param numeroDeParcelas as [parcelas] já lidas, ou `null` se o texto não vale.
  */
@@ -504,7 +504,7 @@ internal fun CamposDaCompra(
         cartao.ifEmpty { null },
         enabled = enabled,
     ) { onCartao(it) }
-    if (finais.size > 1) {
+    if (finais.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Seletor(stringResource(R.string.lancamentos_final), opcoesDeFinal(finais), final, enabled = enabled, onEscolher = onFinal)
             if (enabled) Rotulo(stringResource(R.string.lancamentos_final_dica))

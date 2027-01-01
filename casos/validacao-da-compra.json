@@ -197,8 +197,9 @@
           { "cartao": "duplo", "escolhido": "2222", "oferece": ["1111", "2222"], "grava": "2222" },
           { "cartao": "duplo", "escolhido": "semFinal", "oferece": ["1111", "2222"], "grava": null },
           { "cartao": "duplo", "escolhido": "3333", "oferece": ["1111", "2222"], "grava": null, "falta": true },
-          { "cartao": "unico", "oferece": ["3333"], "grava": "3333" },
-          { "cartao": "unico", "escolhido": "semFinal", "oferece": ["3333"], "grava": null },
+          { "cartao": "unico", "oferece": [], "grava": "3333" },
+          { "cartao": "unico", "escolhido": "semFinal", "oferece": [], "grava": null },
+          { "cartao": "unico", "escolhido": "2222", "oferece": [], "grava": null },
           { "cartao": "azul", "oferece": [], "grava": null }
         ]
       }
@@ -212,6 +213,21 @@
           { "cartao": "unico", "atual": "9999", "escolhido": "3333", "oferece": ["3333", "9999"], "grava": "3333" },
           { "cartao": "unico", "atual": "9999", "oferece": ["3333", "9999"], "grava": null, "falta": true },
           { "cartao": "azul", "atual": "9999", "escolhido": "9999", "oferece": ["9999"], "grava": "9999" }
+        ]
+      }
+    },
+    {
+      "nome": "a compra já gravada escolhe de novo, também no cartão que só tem um final, e a que não tem nenhum continua assim",
+      "esperado": {
+        "finalDaCompra": [
+          { "cartao": "duplo", "atual": "semFinal", "escolhido": "semFinal", "oferece": ["1111", "2222"], "grava": null },
+          { "cartao": "duplo", "atual": "semFinal", "escolhido": "1111", "oferece": ["1111", "2222"], "grava": "1111" },
+          { "cartao": "unico", "atual": "semFinal", "escolhido": "semFinal", "oferece": ["3333"], "grava": null },
+          { "cartao": "unico", "atual": "semFinal", "escolhido": "3333", "oferece": ["3333"], "grava": "3333" },
+          { "cartao": "unico", "atual": "semFinal", "oferece": ["3333"], "grava": null, "falta": true },
+          { "cartao": "unico", "atual": "3333", "escolhido": "3333", "oferece": ["3333"], "grava": "3333" },
+          { "cartao": "unico", "atual": "3333", "escolhido": "semFinal", "oferece": ["3333"], "grava": null },
+          { "cartao": "azul", "atual": "semFinal", "escolhido": "semFinal", "oferece": [], "grava": null }
         ]
       }
     }

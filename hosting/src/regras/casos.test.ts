@@ -31,7 +31,7 @@ import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSina
 import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
 import { aberta, type Fatura, faturasDe, porFinal, porPagar, usoDoLimite, vizinhas } from './faturas.ts';
 import { COLUNAS, type ColunaDoFechamento, type Fechamento, type FechamentoDoMes, fechamentoDoMes } from './fechamentoDoMes.ts';
-import { faltaOFinal, finaisPossiveis, finalDaCompra } from './finalDoCartao.ts';
+import { faltaOFinal, finaisParaEscolher, finalDaCompra } from './finalDoCartao.ts';
 import { anteriorDe, desde, ehProjecao, fluxoDoMes, type LinhaDoFluxo, repeteOHoje, saldoNoFim } from './fluxoDoMes.ts';
 import { type GrupoDoFechamento, type ItensDoFechamento, itensDoFechamento, type LinhaDoFechamento } from './itensDoFechamento.ts';
 import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, lugaresConhecidos, lugaresPara, SEM_LUGAR } from './lugaresConhecidos.ts';
@@ -616,7 +616,7 @@ function finalNoFormulario({ cartoes }: Casa, { cartao: id, atual, escolhido }: 
     cartao: id,
     ...(atual !== undefined && { atual }),
     ...(escolhido !== undefined && { escolhido }),
-    oferece: finaisPossiveis(cartao, daCompra),
+    oferece: finaisParaEscolher(cartao, daCompra),
     grava: finalDaCompra(cartao, doCampo, daCompra),
     ...(faltaOFinal(cartao, doCampo, daCompra) && { falta: true }),
   };

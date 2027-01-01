@@ -140,7 +140,7 @@ internal fun DialogoLancamento(
     var de by rememberSaveable { mutableStateOf(pontasOriginais?.first.orEmpty()) }
     var para by rememberSaveable { mutableStateOf(pontasOriginais?.second.orEmpty()) }
     var cartao by rememberSaveable { mutableStateOf(compraOriginal?.cartao.orEmpty()) }
-    // Um dos finais do cartão, o "sem final" ou vazio, até ser escolhido. Só se pergunta no cartão com mais de um.
+    // Um dos finais do cartão, o "sem final" ou vazio, até ser escolhido. O campo só aparece se há o que escolher.
     var final by rememberSaveable { mutableStateOf(compraOriginal?.let { it.final ?: FinalDoCartao.SEM_FINAL }.orEmpty()) }
     var parcelas by rememberSaveable { mutableStateOf((compraOriginal?.parcelas ?: 1).toString()) }
     // Só vale na compra à vista, e fica como foi escolhida se as parcelas vão e voltam.
@@ -165,7 +165,7 @@ internal fun DialogoLancamento(
     val nomeLongo = nomeDigitado?.let { NomesDosLugares.longo(descricao, it) } ?: false
     val doCartao = cadastros.cartoes.firstOrNull { it.id == cartao }
     // O final gravado vale no cartão da compra, mesmo que já tenha saído do cadastro.
-    val finalGravado = compraOriginal?.takeIf { it.cartao == cartao }?.final
+    val finalGravado = compraOriginal?.takeIf { it.cartao == cartao }?.let { it.final ?: FinalDoCartao.SEM_FINAL }
     val numeroDeParcelas = parcelas.trim().toIntOrNull()?.takeIf { it in 1..ValidacaoCompra.PARCELAS_MAX }
     val faltaOFinal = doCartao != null && FinalDoCartao.falta(doCartao, final, finalGravado)
     val estornoGravado = compraOriginal?.estornadaEm?.toString().orEmpty()
@@ -276,7 +276,7 @@ internal fun DialogoLancamento(
                         cadastros,
                         compraOriginal,
                         cartao,
-                        finais = doCartao?.let { FinalDoCartao.possiveis(it, finalGravado) }.orEmpty(),
+                        finais = doCartao?.let { FinalDoCartao.paraEscolher(it, finalGravado) }.orEmpty(),
                         final,
                         parcelas,
                         numeroDeParcelas,

@@ -592,7 +592,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         val atual = pergunta.textoOuNull("atual")
         val escolhido = pergunta.optString("escolhido")
         return copia(pergunta, "cartao", "atual", "escolhido")
-            .put("oferece", JSONArray(FinalDoCartao.possiveis(cartao, atual)))
+            .put("oferece", JSONArray(FinalDoCartao.paraEscolher(cartao, atual)))
             .put("grava", FinalDoCartao.daCompra(cartao, escolhido, atual) ?: JSONObject.NULL)
             .put("falta", FinalDoCartao.falta(cartao, escolhido, atual).takeIf { it })
     }

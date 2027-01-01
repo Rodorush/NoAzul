@@ -19,10 +19,12 @@
 // compra que ela marcou, e a que pagou um previsto não se relançam. Nada é
 // gravado sem --gravar.
 //
-// O finais põe o final do cartão na compra que não o tem: o do aviso, lido pelo
-// parser da Function, ou o único do cartão. A lançada à mão num cartão com mais
-// de um final fica sem ele, e se escolhe no app. Nada é gravado sem --gravar.
-// Ele usa o functions/lib, do `npm --prefix functions run build`.
+// O finais põe o final do cartão na compra de antes de o app o guardar: o do
+// aviso, lido pelo parser da Function, ou o único do cartão. A lançada à mão num
+// cartão com mais de um final fica sem ele, e se escolhe no app. Ele roda uma vez
+// só, porque não distingue a compra antiga da que o casal deixou "Sem final" de
+// propósito. Nada é gravado sem --gravar. Ele usa o functions/lib, do
+// `npm --prefix functions run build`.
 //
 // Uso:
 //   node scripts/capturas.mjs exportar <hid> [--saida <json>]

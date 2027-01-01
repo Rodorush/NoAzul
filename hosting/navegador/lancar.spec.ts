@@ -196,6 +196,22 @@ test.describe('lançar', () => {
     await expect(painel(page).getByRole('listitem')).toHaveCount(3);
     const { final: _, ...semFinal } = tenis;
     expect((await compras())[idDoTenis]).toEqual(semFinal);
+
+    // No cartão que ficou com um final só, ela continua sem ele até o casal o escolher.
+    await gravar(`${CASA}/cards/azul`, { ...azul, finais: '1111' });
+    await painel(page).getByRole('button', { name: 'Tênis', exact: true }).click();
+    await expect(final.getByRole('option')).toHaveText(['1111', 'Sem final']);
+    await expect(final.locator('option:checked')).toHaveText('Sem final');
+    await final.selectOption('1111');
+    await botao(page, 'Salvar').click();
+    await expect(paineis(page)).toHaveCount(1);
+    expect((await compras())[idDoTenis]).toEqual({ ...tenis, final: '1111' });
+    await painel(page).getByRole('button', { name: 'Tênis', exact: true }).click();
+    await expect(final).toHaveValue('1111');
+    await final.selectOption('Sem final');
+    await botao(page, 'Salvar').click();
+    await expect(paineis(page)).toHaveCount(1);
+    expect((await compras())[idDoTenis]).toEqual(semFinal);
   });
 
   test('na compra do push, o final é o do aviso: não se edita, e volta com o Desfazer', async ({ page }) => {
