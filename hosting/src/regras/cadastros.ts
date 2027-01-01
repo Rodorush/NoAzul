@@ -29,6 +29,13 @@ export type Banco = keyof typeof NOME_DO_BANCO;
 
 export const BANCOS_DO_CADASTRO = Object.keys(NOME_DO_BANCO) as Banco[];
 
+/**
+ * Os bancos em que a fatura só fecha em dia útil: o dia do fechamento que cai em fim de semana ou feriado passa para o
+ * dia útil mais perto. Só entra o banco em que isso foi visto nas faturas. Nos outros, ela fecha no dia do cartão, seja
+ * qual for.
+ */
+export const FECHAM_EM_DIA_UTIL: readonly Banco[] = ['inter'];
+
 /** Tamanho máximo do nome, em caracteres. */
 export const NOME_MAX = 60;
 

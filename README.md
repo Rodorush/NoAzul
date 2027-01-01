@@ -197,6 +197,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 ### Faturas do cartão
 - **Compra no cartão:** o botão de adicionar tem o tipo "Cartão", com cartão, valor, data, descrição, parcelas e categoria opcional. A compra não vira linha do fluxo de caixa: a linha é a fatura do cartão.
 - **A fatura da compra:** a que fecha depois dela. A compra do dia do fechamento já vai para a fatura seguinte. O formulário mostra o vencimento da fatura em que a compra entra.
+- **Fechamento em fim de semana ou feriado:** a fatura fecha no dia do cartão assim mesmo, como no Nubank e no Mercado Pago. No Inter, que só fecha em dia útil, o fechamento passa para o dia útil mais perto: o do sábado vai para a sexta, e o do domingo, para a segunda. Quem diz é o banco escolhido no cadastro do cartão.
 - **Vencimento:** no dia do cartão, no mês do fechamento se o vencimento vem depois dele, e no mês seguinte se não. O dia 31 cai no último dia do mês mais curto. O vencimento fora de dia útil passa para o dia útil seguinte, pelo mesmo calendário das recorrências.
 - **Parcelas:** a compra parcelada põe uma parcela em cada fatura seguida, com o resto dos centavos na primeira. A parcelada que já corria antes do app entra com as parcelas que faltam e a data de hoje.
 - **A linha da fatura:** "Fatura" e o nome do cartão, no vencimento, na conta de débito do cartão, prevista, com "fecha em" ou "fechada em". O valor é a soma das parcelas do ciclo e muda sozinho com a compra nova. O ✓ marca a fatura já fechada como paga, como os outros previstos.
@@ -712,7 +713,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `foraDoFluxo`: o mesmo `[conta, saldo, dia]`, em cada conta fora do fluxo de caixa.
   - `aConferir`: a parte do total que não está em conta nenhuma, em `semConta`, e os `lancamentos` sem conta que a última conferência de todas não cobriu.
   - `conferir`: para os `saldos` digitados, as `diferencas`, a `diferencaTotal` e as âncoras que se gravam, em `[conta, data, valor]`. Com `conta`, só a dela.
-  - `feriados`, `proximoUtil` e `enesimoUtil`, o dia em que cai cada N-ésimo dia útil do mês.
+  - `feriados`, `proximoUtil`, `utilMaisProximo` e `enesimoUtil`, o dia em que cai cada N-ésimo dia útil do mês.
   - `valorDigitado`, o texto do campo em centavos, e `valorParaEditar`, o caminho de volta. `saldoDigitado` aceita o sinal, `saldoParaEditar` o traz de volta, e `trocarSinal` é o botão "+/−".
   - `transferencia`, a conta, a contraConta e o valor gravados para um De e um Para, e `deEPara`, o caminho de volta.
   - `validarLancamento`, `validarCompra`, `validarPessoa`, `validarConta`, `validarCartao`, `validarCategoria` e `validarRecorrencia`: em cada pergunta, `com` tem os campos trocados, `gravado`, o que já existia, e `erro`, o que impede de salvar.
@@ -739,7 +740,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `finaisDigitados`: os finais que saem de cada texto digitado, ou nenhum quando ele não vale.
   - `nomesDasContas`: o nome que cada conta leva nas telas, na ordem delas, com o da mãe na subconta.
   - `resumos`: quantas contas e cartões ativos cada pessoa tem, e se ela já entrou no app.
-  - `statusPendentes`, `motivos`, `bancos` e `bancosDoCadastro`: as listas inteiras, iguais nos dois lados.
+  - `statusPendentes`, `motivos`, `bancos`, `bancosDoCadastro` e `fechamEmDiaUtil`: as listas inteiras, iguais nos dois lados.
 
 O saldo, o fluxo e o menor saldo já contam com as faturas que nascem das compras do caso. Pasta sem casos e campo desconhecido reprovam. O valor esperado se calcula à parte, nunca se copia do que o código respondeu.
 

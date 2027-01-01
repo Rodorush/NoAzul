@@ -1,6 +1,7 @@
+import { FECHAM_EM_DIA_UTIL } from './cadastros.ts';
 import { dividir, somar } from './centavos.ts';
 import { type Dia, diaNoMes, maisMeses, type Mes, mesDe } from './dias.ts';
-import { proximoUtil } from './diasUteis.ts';
+import { proximoUtil, utilMaisProximo } from './diasUteis.ts';
 import type { Cartao, Compra, Conta, Lancamento } from './modelos.ts';
 import type { ProjecaoDaFatura } from './projecaoDaFatura.ts';
 import { contasDoFluxo, mexeNoFluxo } from './saldoProjetado.ts';
@@ -61,14 +62,19 @@ export function idDaFatura(cartao: string, mes: Mes): string {
 
 /** O mês da fatura em que cai a compra do dia [data]. */
 export function mesDaCompra(cartao: Cartao, data: Dia): Mes {
-  const mes = mesDe(data);
-  const doFechamento = data < diaNoMes(mes, cartao.diaFechamento) ? mes : maisMeses(mes, 1);
-  return venceNoMesDoFechamento(cartao) ? doFechamento : maisMeses(doFechamento, 1);
+  // Começa no mês anterior: o fechamento do dia 31 pode passar para o começo do mês seguinte.
+  let mes = maisMeses(mesDe(data), -1);
+  while (data >= fechamento(cartao, mes)) mes = maisMeses(mes, 1);
+  return mes;
 }
 
-/** O dia em que fecha a fatura do [cartao] que vence no [mes]. */
+/**
+ * O dia em que fecha a fatura do [cartao] que vence no [mes]: o dia do cartão ou, no banco que só fecha em dia útil, o
+ * dia útil mais perto dele.
+ */
 export function fechamento(cartao: Cartao, mes: Mes): Dia {
-  return diaNoMes(venceNoMesDoFechamento(cartao) ? mes : maisMeses(mes, -1), cartao.diaFechamento);
+  const dia = diaNoMes(venceNoMesDoFechamento(cartao) ? mes : maisMeses(mes, -1), cartao.diaFechamento);
+  return cartao.banco !== null && FECHAM_EM_DIA_UTIL.includes(cartao.banco) ? utilMaisProximo(dia) : dia;
 }
 
 /** O dia em que vence a fatura do [cartao] do [mes]: o dia do cartão, ou o dia útil seguinte. */

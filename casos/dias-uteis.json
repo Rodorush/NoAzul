@@ -1,5 +1,5 @@
 {
-  "sobre": "Os feriados do calendário bancário, o dia útil seguinte e o N-ésimo do mês. As listas de 2026 e 2027 são as da ANBIMA.",
+  "sobre": "Os feriados do calendário bancário, o dia útil seguinte, o mais perto e o N-ésimo do mês. As listas de 2026 e 2027 são as da ANBIMA.",
   "casos": [
     {
       "nome": "os feriados de 2026 e 2027 são os do calendário bancário",
@@ -43,6 +43,23 @@
           "2027-02-08": "2027-02-10",
           "2027-05-27": "2027-05-28",
           "2028-02-26": "2028-03-01"
+        }
+      }
+    },
+    {
+      "nome": "o dia útil mais perto é o de antes ou o de depois, e na mesma distância vale o de antes",
+      "esperado": {
+        "utilMaisProximo": {
+          "2026-10-05": "2026-10-05",
+          "2026-10-03": "2026-10-02",
+          "2027-01-03": "2027-01-04",
+          "2026-04-03": "2026-04-02",
+          "2026-11-02": "2026-11-03",
+          "2027-01-01": "2026-12-31",
+          "2027-02-07": "2027-02-05",
+          "2027-02-08": "2027-02-10",
+          "2026-10-11": "2026-10-09",
+          "2027-04-21": "2027-04-20"
         }
       }
     },

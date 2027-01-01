@@ -91,6 +91,52 @@
       }
     },
     {
+      "nome": "no Inter, a média vai até a véspera do fechamento que o domingo empurrou",
+      "hoje": "2026-12-28",
+      "cartoes": [
+        { "id": "laranja", "nome": "Laranja", "banco": "inter", "contaDebito": "corrente", "diaFechamento": 3, "diaVencimento": 10 }
+      ],
+      "compras": [
+        { "id": "a", "cartao": "laranja", "data": "2026-12-04", "valorCentavos": -25000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-laranja-2027-01", "soma": -25000, "noFluxo": -31000, "aberta": true, "porDia": -1000, "dias": 6 }
+        ]
+      }
+    },
+    {
+      "nome": "no Inter, a média para na véspera do fechamento que o sábado adiantou",
+      "hoje": "2026-09-28",
+      "cartoes": [
+        { "id": "laranja", "nome": "Laranja", "banco": "inter", "contaDebito": "corrente", "diaFechamento": 3, "diaVencimento": 10 }
+      ],
+      "compras": [
+        { "id": "a", "cartao": "laranja", "data": "2026-09-04", "valorCentavos": -25000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-laranja-2026-10", "soma": -25000, "noFluxo": -28000, "aberta": true, "porDia": -1000, "dias": 3 }
+        ]
+      }
+    },
+    {
+      "nome": "no Inter, o ciclo que o domingo atrasou é mais curto, e a seguinte tem a média dele",
+      "hoje": "2027-01-03",
+      "cartoes": [
+        { "id": "laranja", "nome": "Laranja", "banco": "inter", "contaDebito": "corrente", "diaFechamento": 3, "diaVencimento": 10 }
+      ],
+      "compras": [
+        { "id": "a", "cartao": "laranja", "data": "2026-12-05", "valorCentavos": -30000 }
+      ],
+      "esperado": {
+        "projecao": [
+          { "id": "fatura-laranja-2027-01", "soma": -30000, "noFluxo": -30000, "aberta": true },
+          { "id": "fatura-laranja-2027-02", "soma": 0, "noFluxo": -30000, "aberta": true, "porDia": -1000, "dias": 30, "cicloInteiro": true }
+        ]
+      }
+    },
+    {
       "nome": "projeta a que vence no mês seguinte ao do fechamento",
       "compras": [{ "id": "a", "cartao": "verde", "data": "2026-11-21", "valorCentavos": -20000 }],
       "esperado": {

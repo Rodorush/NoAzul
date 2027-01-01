@@ -353,7 +353,7 @@
       }
     },
     {
-      "nome": "os bancos da conta e do cartão, na ordem da lista",
+      "nome": "os bancos da conta e do cartão, na ordem da lista, e os que só fecham a fatura em dia útil",
       "esperado": {
         "bancosDoCadastro": [
           ["nubank", "Nubank"],
@@ -366,7 +366,8 @@
           ["caixa", "Caixa"],
           ["picpay", "PicPay"],
           ["paypal", "PayPal"]
-        ]
+        ],
+        "fechamEmDiaUtil": ["inter"]
       }
     }
   ]

@@ -125,14 +125,19 @@ object Faturas {
 
     /** O mês da fatura em que cai a compra do dia [data]. */
     fun mesDaCompra(cartao: Cartao, data: LocalDate): YearMonth {
-        val mes = YearMonth.from(data)
-        val mesDoFechamento = if (data.isBefore(diaNoMes(mes, cartao.diaFechamento))) mes else mes.plusMonths(1)
-        return if (venceNoMesDoFechamento(cartao)) mesDoFechamento else mesDoFechamento.plusMonths(1)
+        // Começa no mês anterior: o fechamento do dia 31 pode passar para o começo do mês seguinte.
+        val desde = YearMonth.from(data).minusMonths(1)
+        return generateSequence(desde) { it.plusMonths(1) }.first { data.isBefore(fechamento(cartao, it)) }
     }
 
-    /** O dia em que fecha a fatura do [cartao] que vence no [mes]. */
-    fun fechamento(cartao: Cartao, mes: YearMonth): LocalDate =
-        diaNoMes(if (venceNoMesDoFechamento(cartao)) mes else mes.minusMonths(1), cartao.diaFechamento)
+    /**
+     * O dia em que fecha a fatura do [cartao] que vence no [mes]: o dia do cartão ou, no banco que só fecha em
+     * dia útil, o dia útil mais perto dele.
+     */
+    fun fechamento(cartao: Cartao, mes: YearMonth): LocalDate {
+        val dia = diaNoMes(if (venceNoMesDoFechamento(cartao)) mes else mes.minusMonths(1), cartao.diaFechamento)
+        return if (cartao.banco?.fechaEmDiaUtil == true) DiasUteis.utilMaisProximo(dia) else dia
+    }
 
     /** O dia em que vence a fatura do [cartao] do [mes]: o dia do cartão, ou o dia útil seguinte. */
     fun vencimento(cartao: Cartao, mes: YearMonth): LocalDate = DiasUteis.proximoUtil(diaNoMes(mes, cartao.diaVencimento))

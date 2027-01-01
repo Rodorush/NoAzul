@@ -45,10 +45,14 @@ enum class TipoConta(val valor: String) {
  * Banco de uma conta ou de um cartão, com o id gravado no Firestore. É por ele que a Cloud Function
  * acha a conta ou o cartão do aviso do push: os ids têm de bater com os de `functions/src/bancos.ts`.
  * Há um por banco da [br.com.rodorush.noazul.captura.Allowlist], e o Itaucard é o [ITAU].
+ *
+ * @property fechaEmDiaUtil se a fatura dos cartões dele só fecha em dia útil: o dia do fechamento que cai em fim de
+ * semana ou feriado passa para o dia útil mais perto. Só para o banco em que isso foi visto nas faturas. Nos outros,
+ * ela fecha no dia do cartão, seja qual for.
  */
-enum class Banco(val valor: String, val nome: String) {
+enum class Banco(val valor: String, val nome: String, val fechaEmDiaUtil: Boolean = false) {
     NUBANK("nubank", "Nubank"),
-    INTER("inter", "Inter"),
+    INTER("inter", "Inter", fechaEmDiaUtil = true),
     MERCADO_PAGO("mercadopago", "Mercado Pago"),
     BRADESCO("bradesco", "Bradesco"),
     BANCO_DO_BRASIL("bb", "Banco do Brasil"),
@@ -95,7 +99,8 @@ data class Conta(
 
 /**
  * Cartão de crédito. A fatura fecha em [diaFechamento] e é debitada em [contaDebito] no
- * [diaVencimento]. Os dois dias vão de 1 a 31.
+ * [diaVencimento]. Os dois dias vão de 1 a 31. Fora de dia útil, o débito passa para o dia útil
+ * seguinte, e o fechamento muda de dia só no banco com [Banco.fechaEmDiaUtil].
  *
  * @property titular id da [Pessoa] dona do cartão.
  * @property contaDebito id da [Conta] corrente, no fluxo de caixa, onde a fatura é debitada.

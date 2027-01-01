@@ -10,6 +10,7 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - O projeto fecha só com o uso do usuário. Nenhum ciclo nem critério depende do segundo membro da casa.
 2. **O fluxo de caixa trabalha com faturas de cartão, não compra a compra.** A compra capturada alimenta a fatura prevista sem pedir confirmação.
    - A compra cai na fatura que fecha depois dela, e a do dia do fechamento já vai para a seguinte. A compra parcelada põe uma parcela em cada fatura seguida.
+   - A fatura fecha no dia do cartão, também no fim de semana e no feriado. No banco que só fecha em dia útil, como o Inter, o fechamento passa para o dia útil mais perto. Banco só entra nessa regra depois de visto nas faturas dele, e não pelo que o site diz.
    - A fatura vence no dia do cartão, ou no dia útil seguinte, e sai da conta de débito dele.
    - O valor da fatura é a soma das compras do ciclo até o casal pôr o valor do banco.
    - A fatura aberta entra no saldo projetado com essa soma mais a média por dia do cartão nos dias que faltam para o fechamento. A fatura que ainda não abriu e vence até o fim do mês seguinte entra do mesmo jeito, com a média no ciclo todo dela. A estimativa nunca é gravada, e a tela diz quanto do valor já foi gasto.

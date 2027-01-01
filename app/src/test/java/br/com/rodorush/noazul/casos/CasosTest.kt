@@ -110,6 +110,9 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "proximoUtil" -> JSONObject().apply {
             for (dia in campos(esperado as JSONObject)) put(dia, "${DiasUteis.proximoUtil(LocalDate.parse(dia))}")
         }
+        "utilMaisProximo" -> JSONObject().apply {
+            for (dia in campos(esperado as JSONObject)) put(dia, "${DiasUteis.utilMaisProximo(LocalDate.parse(dia))}")
+        }
         "enesimoUtil" -> JSONObject().apply {
             for (mes in campos(esperado as JSONObject)) put(mes, enesimos(mes, esperado.getJSONObject(mes)))
         }
@@ -220,6 +223,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         }
         "categoriasNaOrdem" -> JSONArray(categoriasNaOrdem(categorias).map { it.id })
         "bancosDoCadastro" -> JSONArray(Banco.entries.map { JSONArray(listOf(it.valor, it.nome)) })
+        "fechamEmDiaUtil" -> JSONArray(Banco.entries.filter { it.fechaEmDiaUtil }.map { it.valor })
         else -> error("o caso espera \"$parte\", que o teste não conhece")
     }
 

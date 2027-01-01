@@ -5,6 +5,7 @@ import {
   BANCOS_DO_CADASTRO,
   type Cadastro,
   categoriasNaOrdem,
+  FECHAM_EM_DIA_UTIL,
   finaisDigitados,
   NOME_DO_BANCO,
   nomesDasContas,
@@ -25,7 +26,7 @@ import {
   novasAncoras,
 } from './conferencia.ts';
 import { type Dia, fimDoMes, type Mes } from './dias.ts';
-import { enesimoUtil, feriados, proximoUtil } from './diasUteis.ts';
+import { enesimoUtil, feriados, proximoUtil, utilMaisProximo } from './diasUteis.ts';
 import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSinal } from './dinheiro.ts';
 import { documentoDaCompra, documentoDaRecorrencia, documentoDoLancamento } from './documento.ts';
 import { aberta, type Fatura, faturasDe, porPagar, usoDoLimite, vizinhas } from './faturas.ts';
@@ -188,6 +189,7 @@ function resultado(caso: Json, esperado: Json): Json {
   const partes: Record<string, (pedido: never) => unknown> = {
     feriados: (anos: Json) => Object.fromEntries(Object.keys(anos).map((ano) => [ano, feriados(Number(ano))])),
     proximoUtil: (dias: Json) => Object.fromEntries(Object.keys(dias).map((dia) => [dia, proximoUtil(dia)])),
+    utilMaisProximo: (dias: Json) => Object.fromEntries(Object.keys(dias).map((dia) => [dia, utilMaisProximo(dia)])),
     enesimoUtil: (meses: Record<Mes, Json>) =>
       Object.fromEntries(
         Object.entries(meses).map(([mes, dias]) => [
@@ -379,6 +381,7 @@ function resultado(caso: Json, esperado: Json): Json {
     },
     categoriasNaOrdem: () => categoriasNaOrdem(casa.categorias).map((c) => c.id),
     bancosDoCadastro: () => BANCOS_DO_CADASTRO.map((banco) => [banco, NOME_DO_BANCO[banco]]),
+    fechamEmDiaUtil: () => FECHAM_EM_DIA_UTIL,
   };
   soComOsCampos(esperado, Object.keys(partes));
   return Object.fromEntries(Object.entries(esperado).map(([parte, pedido]) => [parte, partes[parte](pedido as never)]));
