@@ -2,7 +2,7 @@ import { type BrowserContext, expect, type Page, type Route } from '@playwright/
 import { mesPorExtenso, reais } from '../src/telas/formatos.ts';
 import { apagar, criarContaGoogle, gravar, lerColecao, SO_LEITURA, trocarRegras, type Valor } from './emuladores.ts';
 import {
-  barra, botao, cabe, cabeNoPainel, entrar, liberarEmuladores, linha, paineis, painel, passarOToqueDuplo, preencher, prender, test,
+  barra, botao, cabe, cabeNoPainel, entrar, liberarEmuladores, linha, paineis, painel, passarOToqueDuplo, preencher, prender, recusaAVista, test,
 } from './pagina.ts';
 
 /*
@@ -495,6 +495,13 @@ test.describe('a recusa diz o motivo, e nada é enviado', () => {
       alerta: 'Escolha uma conta do fluxo de caixa.', novas: [], enviadas: 0,
     });
   });
+});
+
+test('na tela baixa, com o formulário no topo, a recusa aparece sem rolar', async ({ page }) => {
+  await abrirRecorrencias(page);
+  await abrir(page);
+  await preencher(page, { Valor: '10', Descrição: 'd'.repeat(201), 'Dia do mês': '5' });
+  await recusaAVista(page, 'A descrição tem até 200 caracteres.');
 });
 
 test.describe('quando a gravação falha', () => {

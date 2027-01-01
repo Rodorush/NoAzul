@@ -6,14 +6,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
@@ -61,8 +60,10 @@ import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
 import br.com.rodorush.noazul.sugestao.NomesDosLugares
 import br.com.rodorush.noazul.sugestao.SugestaoDeCategoria
+import br.com.rodorush.noazul.ui.comum.AcimaDoTeclado
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.CampoData
+import br.com.rodorush.noazul.ui.comum.CorpoDoFormulario
 import br.com.rodorush.noazul.ui.comum.FORMATO_DIA
 import br.com.rodorush.noazul.ui.comum.FaixaSugestoes
 import br.com.rodorush.noazul.ui.comum.MesEntreSetas
@@ -164,14 +165,12 @@ internal fun DialogoFatura(
 
     AlertDialog(
         onDismissRequest = onFechar,
-        modifier = Modifier.ignorarToqueNoQueMudou(),
+        modifier = Modifier.safeDrawingPadding().ignorarToqueNoQueMudou(),
+        properties = AcimaDoTeclado,
         title = { Text(Faturas.descricao(fatura.cartao)) },
         text = {
-            Column(
-                // Na altura toda, o diálogo não encolhe na fatura curta, e as setas ficam no mesmo lugar.
-                (if (temVizinha) Modifier.fillMaxHeight() else Modifier).verticalScroll(rolagem),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            // Na altura toda, o diálogo não encolhe na fatura curta, e as setas ficam no mesmo lugar.
+            CorpoDoFormulario(erro?.let { mensagem(it) }, rolagem, alturaToda = temVizinha) {
                 MesEntreSetas(
                     fatura.mes,
                     stringResource(R.string.faturas_anterior),
@@ -236,8 +235,6 @@ internal fun DialogoFatura(
                         stringResource(if (it == StatusLancamento.PREVISTO) R.string.lancamentos_previsto else R.string.lancamentos_realizado)
                     },
                 ) { statusEscolhido = it }
-                // Antes das compras: embaixo de uma lista longa, o erro fica fora da vista.
-                erro?.let { Text(mensagem(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 Rotulo(stringResource(R.string.faturas_compras))
                 if (fatura.itens.isEmpty()) {
                     Text(stringResource(R.string.faturas_sem_compras), style = MaterialTheme.typography.bodyMedium)

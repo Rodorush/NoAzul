@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { mesPorExtenso, reais } from '../src/telas/formatos.ts';
 import { apagar, criarContaGoogle, gravar, lerColecao, SO_LEITURA, trocarRegras } from './emuladores.ts';
-import { barra, botao, cabe, cabeNoPainel, desfazer, entrar, linha, linhas, paineis, painel, passarOToqueDuplo, preencher, prender, test } from './pagina.ts';
+import { barra, botao, cabe, cabeNoPainel, desfazer, entrar, linha, linhas, paineis, painel, passarOToqueDuplo, preencher, prender, recusaAVista, test } from './pagina.ts';
 
 /*
  * O que a página grava, conferido no servidor campo a campo, com as regras do `firestore.rules`. O dia é
@@ -154,6 +154,21 @@ test.describe('lançar', () => {
     await preencher(page, { Descrição: 'd'.repeat(201) });
     await expect(painel(page)).toContainText('A descrição tem até 200 caracteres.');
     expect(Object.keys(await lancamentos())).toHaveLength(2);
+  });
+
+  test('na tela baixa, com o formulário no topo, a recusa aparece sem rolar', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await page.getByRole('button', { name: 'Adicionar' }).click();
+    await preencher(page, { Valor: '10', Data: '2026-12-11', Descrição: 'Feira' });
+    await painel(page).getByLabel('Realizado').check();
+    await recusaAVista(page, 'O realizado já está no banco: a data vai até hoje.');
+    expect(Object.keys(await lancamentos())).toHaveLength(2);
+    // Com ela à vista, os lugares já usados continuam acima dos botões.
+    await painel(page).getByLabel('Descrição').fill('merc');
+    const lugar = painel(page).getByRole('option', { name: /^Mercado/ });
+    await expect(lugar).toBeInViewport({ ratio: 1 });
+    const [doLugar, daRecusa] = await Promise.all([lugar, painel(page).getByRole('alert')].map((l) => l.boundingBox()));
+    expect(doLugar!.y + doLugar!.height).toBeLessThanOrEqual(daRecusa!.y);
   });
 
   test('dois cliques em Salvar gravam um só', async ({ page, context }) => {
@@ -675,6 +690,21 @@ test.describe('a fatura', () => {
     await painel(page).getByLabel('É o valor do banco').check();
     await salvar(page);
     expect((await lancamentos())['fatura-azul-2026-12']).toEqual({ ...gravada, valorCentavos: -9000, data: '2026-12-29' });
+  });
+
+  test('na tela baixa, a recusa aparece sem rolar, por mais compras que haja, e a barra não a cobre', async ({ page }) => {
+    await gravar(`${CASA}/purchases/livraria`, { ...loja, descricao: 'Livraria', valorCentavos: -3000 });
+    await gravar(`${CASA}/purchases/padaria`, { ...loja, descricao: 'Padaria', valorCentavos: -1000 });
+    await entrar(page, 'Ana');
+    await abrir(page, 'Fatura Azul');
+    await painel(page).getByRole('button', { name: 'Padaria' }).click();
+    await botao(page, 'Apagar').click();
+    await expect(paineis(page)).toHaveCount(1);
+    await expect(barra(page)).toContainText('Desfazer');
+    await preencher(page, { Data: '2026-12-29' });
+    await recusaAVista(page, 'Para mudar a data, ponha o valor do banco. Se ele é esta soma, marque "É o valor do banco".');
+    await expect(barra(page)).toContainText('Desfazer');
+    expect(Object.keys(await lancamentos())).toHaveLength(2);
   });
 
   test('marcada como realizada antes do vencimento, sai hoje', async ({ page }) => {

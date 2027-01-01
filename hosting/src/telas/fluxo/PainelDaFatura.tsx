@@ -12,6 +12,7 @@ import { dataValida } from '../comum/datas.ts';
 import { textoDoErro } from '../comum/mensagens.ts';
 import type { Nomes } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
+import { Rodape } from '../comum/Rodape.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
 import { corDoSaldo, corDoValor, mesPorExtenso, reais } from '../formatos.ts';
 import { type SugestaoNaTela, sugestoesDaFatura } from './sugestoes.ts';
@@ -231,10 +232,7 @@ export function PainelDaFatura(props: Props) {
           </li>
         )}
       </ul>
-      <p role="alert" className="erro">
-        {erro}
-      </p>
-      <footer className="acoes">
+      <Rodape erro={erro}>
         {gravada !== null && (
           <button type="button" className="discreto apagar" disabled={enviando !== null} onClick={voltarAsCompras}>
             {enviando === 'voltar' ? 'Voltando…' : 'Voltar às compras'}
@@ -246,7 +244,7 @@ export function PainelDaFatura(props: Props) {
         <button type="submit" disabled={enviando !== null || !vale}>
           {enviando === 'salvar' ? 'Salvando…' : 'Salvar'}
         </button>
-      </footer>
+      </Rodape>
       {children}
     </Painel>
   );

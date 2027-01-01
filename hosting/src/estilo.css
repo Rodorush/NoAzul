@@ -1008,11 +1008,19 @@ tbody tr {
 }
 
 .conteudo {
+  /* Quanto do fim do painel os botões cobrem, com folga. */
+  --ate-os-botoes: 96px;
+
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-height: 100%;
   padding: 16px;
+}
+
+/* A recusa acima dos botões, em até 4 linhas na tela estreita. */
+.conteudo:has(.acoes .erro:not(:empty)) {
+  --ate-os-botoes: 200px;
 }
 
 .conteudo h2 {
@@ -1233,7 +1241,7 @@ input[aria-invalid='true'] {
 
 /* Os lugares já usados, embaixo da descrição. A margem os tira de baixo dos botões do painel. */
 .campo:has(.lugares) {
-  scroll-margin: 16px 0 96px;
+  scroll-margin: 16px 0 var(--ate-os-botoes);
 }
 
 .lugares {
@@ -1301,6 +1309,16 @@ input[aria-invalid='true'] {
   margin-right: auto;
 }
 
+.acoes .erro {
+  flex-basis: 100%;
+  max-width: none;
+}
+
+/* Vazia, ela não ocupa uma linha, e continua na página para o leitor de tela anunciar a próxima. */
+.acoes .erro:empty {
+  position: absolute;
+}
+
 .painel:focus-visible {
   outline: 0;
 }
@@ -1336,7 +1354,7 @@ input[aria-invalid='true'] {
 
 /* No painel, por cima dos botões dele, e não da página de trás. */
 .painel .barra {
-  bottom: 88px;
+  bottom: calc(var(--ate-os-botoes) - 8px);
   left: auto;
   width: min(488px, 100vw - 32px);
 }

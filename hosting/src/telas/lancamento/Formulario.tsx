@@ -14,6 +14,7 @@ import { dataValida } from '../comum/datas.ts';
 import { type Alvo, textoDoErro, textoDoErroDaCompra, textoSumiu } from '../comum/mensagens.ts';
 import { type Nomes, opcoesDeCategoria, opcoesDeConta, opcoesDeTransferencia } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
+import { Rodape } from '../comum/Rodape.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
 import {
   type Campos,
@@ -292,10 +293,7 @@ export function Formulario(props: Props) {
           />
         )}
       </fieldset>
-      <p role="alert" className="erro">
-        {sumiu ? textoSumiu(alvo) : erro}
-      </p>
-      <footer className="acoes">
+      <Rodape erro={sumiu ? textoSumiu(alvo) : erro}>
         {!novo && !importado && !sumiu && (
           <button type="button" className="discreto apagar" disabled={enviando !== null} onClick={apagar}>
             {enviando === 'apagar' ? 'Apagando…' : 'Apagar'}
@@ -307,7 +305,7 @@ export function Formulario(props: Props) {
         <button type="submit" disabled={enviando !== null || sumiu || !pode}>
           {enviando === 'salvar' ? 'Salvando…' : 'Salvar'}
         </button>
-      </footer>
+      </Rodape>
     </Painel>
   );
 }

@@ -2,7 +2,6 @@ package br.com.rodorush.noazul.ui.cadastros
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -11,14 +10,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,6 +71,8 @@ import br.com.rodorush.noazul.cadastro.categoriasNaOrdem
 import br.com.rodorush.noazul.cadastro.nomesDasContas
 import br.com.rodorush.noazul.fluxo.ContaNaConferencia
 import br.com.rodorush.noazul.lancamento.Dinheiro
+import br.com.rodorush.noazul.ui.comum.AcimaDoTeclado
+import br.com.rodorush.noazul.ui.comum.CorpoDoFormulario
 import br.com.rodorush.noazul.ui.comum.DialogoConferenciaDaConta
 import br.com.rodorush.noazul.ui.comum.Mensagem
 import br.com.rodorush.noazul.ui.comum.Rotulo
@@ -441,16 +441,10 @@ private fun DialogoCadastro(
 ) {
     AlertDialog(
         onDismissRequest = onFechar,
-        modifier = Modifier.ignorarToqueNoQueMudou(),
+        modifier = Modifier.safeDrawingPadding().ignorarToqueNoQueMudou(),
+        properties = AcimaDoTeclado,
         title = { Text(titulo) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                campos()
-                if (erro != null) {
-                    Text(mensagem(erro), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        },
+        text = { CorpoDoFormulario(erro?.let { mensagem(it) }, campos = campos) },
         confirmButton = {
             TextButton(onClick = onSalvar, enabled = podeSalvar) { Text(stringResource(R.string.cadastros_salvar)) }
         },

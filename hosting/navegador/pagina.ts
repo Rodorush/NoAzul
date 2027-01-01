@@ -83,6 +83,29 @@ export async function preencher(page: Page, campos: Record<string, string>) {
   }
 }
 
+/**
+ * Salva com o painel rolado para o topo e confere que a [recusa] está à vista sem rolar. A tela baixa faz o painel
+ * rolar: sem isso, a recusa no fim dele também estaria à vista.
+ */
+export async function recusaAVista(page: Page, recusa: string) {
+  await page.setViewportSize({ width: 360, height: 400 });
+  const rolagem = () => painel(page).evaluate((d) => ({ topo: d.scrollTop, sobra: d.scrollHeight - d.clientHeight }));
+  await painel(page).evaluate((d) => d.scrollTo(0, 0));
+  expect((await rolagem()).sobra).toBeGreaterThan(0);
+  await botao(page, 'Salvar').click();
+  const alerta = painel(page).getByRole('alert');
+  await expect(alerta).toHaveText(recusa);
+  await expect(alerta).toBeInViewport({ ratio: 1 });
+  // Nem embaixo dos botões, que ficam por cima do que rola.
+  const noMeio = await alerta.evaluate((a) => {
+    const { x, y, width, height } = a.getBoundingClientRect();
+    return a.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  });
+  expect(noMeio).toBe(true);
+  expect((await rolagem()).topo).toBe(0);
+  expect(await cabeNoPainel(page)).toBe(true);
+}
+
 /** Segura os pedidos de [endereco] sem responder, como a conexão que trava sem cair, até soltar. */
 export async function prender(context: BrowserContext, endereco: RegExp) {
   const presas: (() => Promise<void>)[] = [];
