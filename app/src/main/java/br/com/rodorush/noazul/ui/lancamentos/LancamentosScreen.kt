@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -86,6 +87,7 @@ import br.com.rodorush.noazul.lancamento.podeConfirmar
 import br.com.rodorush.noazul.lancamento.podeMudar
 import br.com.rodorush.noazul.lancamento.podeRealizar
 import br.com.rodorush.noazul.sugestao.MudancaDeNome
+import br.com.rodorush.noazul.ui.comum.AcimaDoTeclado
 import br.com.rodorush.noazul.ui.comum.BotaoBaixa
 import br.com.rodorush.noazul.ui.comum.BotaoSugestao
 import br.com.rodorush.noazul.ui.comum.CampoDaConta
@@ -702,7 +704,8 @@ private fun DialogoConferencia(
 
     AlertDialog(
         onDismissRequest = onFechar,
-        modifier = Modifier.ignorarToqueNoQueMudou(),
+        modifier = Modifier.safeDrawingPadding().ignorarToqueNoQueMudou(),
+        properties = AcimaDoTeclado,
         title = { Text(stringResource(R.string.conferencia_titulo)) },
         text = {
             Column(
