@@ -64,7 +64,7 @@ Retrato de 02/01/2027. Andamento, pontos e horas ficam no [quadro do Trello](htt
 
 ## Ciclo atual
 
-O C7, da aprovação em uso diário, está aberto. O C0, o C1, o C2, o C3 e o C5 estão fechados, e o MVP está completo. O C6, do patrimônio, está pronto e fecha com o OK do usuário. O Backlog não espera a aprovação: a fila está em [Próximo passo](#próximo-passo).
+O C7, da aprovação em uso diário, está aberto. O C0, o C1, o C2, o C3, o C5 e o C6 estão fechados, e o MVP está completo. O Backlog não espera a aprovação: a fila está em [Próximo passo](#próximo-passo).
 
 O uso diário vai de 28/12/2026 a 10/02/2027. O No Azul está aprovado se, até lá:
 
