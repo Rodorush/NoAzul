@@ -299,7 +299,7 @@ small {
 }
 
 /* Os cadastros: as abas, com o Adicionar, e a lista. */
-:is(.cadastros, .recorrencias) {
+:is(.cadastros, .recorrencias, .patrimonio) {
   max-width: 800px;
 }
 
@@ -338,7 +338,7 @@ small {
   border-top: 1px solid var(--borda);
 }
 
-.tela .linhas button {
+.tela .linhas :is(button, .linha) {
   display: grid;
   align-content: center;
   width: 100%;
@@ -357,13 +357,37 @@ small {
 }
 
 /* O valor fica à direita da descrição, e o detalhe, embaixo dos dois. */
-.tela.recorrencias .linhas button {
+.tela:is(.recorrencias, .patrimonio) .linhas :is(button, .linha) {
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 16px;
 }
 
-.recorrencias .linhas small {
+:is(.recorrencias, .patrimonio) .linhas small {
   grid-column: 1 / -1;
+}
+
+/* O patrimônio: o total em cima do que o forma, e a soma de cada tipo no título da lista dela. */
+.patrimonio .doTotal {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+
+  & > :first-child strong {
+    font-size: 1.25rem;
+  }
+}
+
+/* O valor que não cabe ao lado do nome desce, e continua à direita. */
+.patrimonio .soma {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 16px;
+  padding: 0 16px;
+
+  & > strong {
+    margin-left: auto;
+  }
 }
 
 /* O contorno do foco, por dentro: o quadro corta o que passa dele. */
@@ -1170,6 +1194,19 @@ tbody tr {
 }
 
 @media (width < 600px) {
+  /* As cinco telas numa linha só no celular: o menu vai quase até a borda. Onde não cabem, a última desce. */
+  .menu {
+    flex-wrap: wrap;
+    gap: 0 2px;
+    margin-inline: -12px;
+  }
+
+  .menu button {
+    flex-basis: min-content;
+    padding: 0 1px;
+    font-size: 0.8125rem;
+  }
+
   .painel {
     width: 100vw;
   }

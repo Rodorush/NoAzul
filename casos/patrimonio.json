@@ -1,0 +1,249 @@
+{
+  "sobre": "O patrimônio de hoje: o saldo de todas as contas da casa, dentro e fora do fluxo de caixa. \"caixa\" e \"investimento\" são as contas de cada tipo, como [conta, saldo, dia da conferência], com a \"soma\" delas. \"semConta\" é o que está no fluxo de caixa e em conta nenhuma. \"semConferencia\" conta as que ficam fora da soma, por ainda não terem saldo. Só o realizado até hoje entra. O total é sempre a soma das linhas, e o app e a página conferem isso em todo caso.",
+  "casa": {
+    "hoje": "2026-12-17",
+    "contas": [
+      {"id": "corrente", "tipo": "caixa"},
+      {"id": "carteira", "tipo": "caixa"},
+      {"id": "caixinha", "tipo": "investimento", "mae": "corrente", "fluxoDeCaixa": true},
+      {"id": "cofre", "tipo": "investimento", "mae": "corrente"}
+    ],
+    "ancoras": [
+      {"conta": "corrente", "data": "2026-12-14", "valorCentavos": 10000},
+      {"conta": "carteira", "data": "2026-12-14", "valorCentavos": 1000},
+      {"conta": "caixinha", "data": "2026-12-14", "valorCentavos": 200000},
+      {"conta": "cofre", "data": "2026-12-01", "valorCentavos": 50000},
+      {"data": "2026-12-14", "valorCentavos": 0}
+    ]
+  },
+  "casos": [
+    {
+      "nome": "soma o saldo de hoje de todas as contas, de dentro e de fora do fluxo de caixa, com a soma de cada tipo",
+      "lancamentos": [
+        {"id": "mercado", "data": "2026-12-15", "valorCentavos": -2000, "status": "realizado", "conta": "corrente"},
+        {"id": "rendimento", "data": "2026-12-10", "valorCentavos": 300, "status": "realizado", "conta": "cofre"}
+      ],
+      "esperado": {
+        "patrimonio": {
+          "total": 259300,
+          "noFluxo": 209000,
+          "foraDoFluxo": 50300,
+          "caixa": {"soma": 9000, "contas": [["corrente", 8000, "2026-12-15"], ["carteira", 1000, "2026-12-15"]]},
+          "investimento": {"soma": 250300, "contas": [["caixinha", 200000, "2026-12-15"], ["cofre", 50300, "2026-12-02"]]}
+        }
+      }
+    },
+    {
+      "nome": "o aporte e o resgate mudam o fluxo de caixa, e não o patrimônio",
+      "lancamentos": [
+        {"id": "aporte", "data": "2026-12-15", "valorCentavos": -4000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "cofre"},
+        {"id": "resgate", "data": "2026-12-17", "valorCentavos": 1500, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "cofre"}
+      ],
+      "esperado": {
+        "patrimonio": {
+          "total": 261000,
+          "noFluxo": 208500,
+          "foraDoFluxo": 52500,
+          "caixa": {"soma": 8500, "contas": [["corrente", 7500, "2026-12-15"], ["carteira", 1000, "2026-12-15"]]},
+          "investimento": {"soma": 252500, "contas": [["caixinha", 200000, "2026-12-15"], ["cofre", 52500, "2026-12-02"]]}
+        }
+      }
+    },
+    {
+      "nome": "a transferência entre contas do fluxo de caixa também não o muda",
+      "lancamentos": [
+        {"id": "guardar", "data": "2026-12-16", "valorCentavos": -6000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "caixinha"}
+      ],
+      "esperado": {
+        "patrimonio": {
+          "total": 261000,
+          "noFluxo": 211000,
+          "foraDoFluxo": 50000,
+          "caixa": {"soma": 5000, "contas": [["corrente", 4000, "2026-12-15"], ["carteira", 1000, "2026-12-15"]]},
+          "investimento": {"soma": 256000, "contas": [["caixinha", 206000, "2026-12-15"], ["cofre", 50000, "2026-12-02"]]}
+        }
+      }
+    },
+    {
+      "nome": "o previsto não conta, nem o atrasado, nem o realizado com data de amanhã",
+      "lancamentos": [
+        {"id": "reserva", "data": "2026-12-16", "valorCentavos": -4000, "status": "previsto", "natureza": "transferencia", "conta": "corrente", "contraConta": "cofre"},
+        {"id": "salario", "data": "2026-12-17", "valorCentavos": 90000, "status": "previsto", "conta": "corrente", "valorConfirmado": true},
+        {"id": "amanha", "data": "2026-12-18", "valorCentavos": -700, "status": "realizado", "conta": "cofre"}
+      ],
+      "esperado": {
+        "patrimonio": {
+          "total": 261000,
+          "noFluxo": 211000,
+          "foraDoFluxo": 50000,
+          "caixa": {"soma": 11000, "contas": [["corrente", 10000, "2026-12-15"], ["carteira", 1000, "2026-12-15"]]},
+          "investimento": {"soma": 250000, "contas": [["caixinha", 200000, "2026-12-15"], ["cofre", 50000, "2026-12-02"]]}
+        }
+      }
+    },
+    {
+      "nome": "cada conta parte da conferência dela: o aporte que a corrente já tinha no saldo ainda entra no cofre",
+      "lancamentos": [
+        {"id": "aporte", "data": "2026-12-10", "valorCentavos": -4000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "cofre"}
+      ],
+      "esperado": {
+        "patrimonio": {
+          "total": 265000,
+          "noFluxo": 211000,
+          "foraDoFluxo": 54000,
+          "caixa": {"soma": 11000, "contas": [["corrente", 10000, "2026-12-15"], ["carteira", 1000, "2026-12-15"]]},
+          "investimento": {"soma": 254000, "contas": [["caixinha", 200000, "2026-12-15"], ["cofre", 54000, "2026-12-02"]]}
+        }
+      }
+    },
+    {
+      "nome": "a conta sem conferência fica fora da soma, com o que entrou nela",
+      "ancoras": [
+        {"conta": "corrente", "data": "2026-12-14", "valorCentavos": 10000},
+        {"conta": "carteira", "data": "2026-12-14", "valorCentavos": 1000},
+        {"conta": "caixinha", "data": "2026-12-14", "valorCentavos": 200000},
+        {"data": "2026-12-14", "valorCentavos": 0}
+      ],
+      "lancamentos": [
+        {"id": "aporte", "data": "2026-12-15", "valorCentavos": -4000, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "cofre"}
+      ],
+      "esperado": {
+        "patrimonio": {
+          "total": 207000,
+          "noFluxo": 207000,
+          "semConferencia": 1,
+          "caixa": {"soma": 7000, "contas": [["corrente", 6000, "2026-12-15"], ["carteira", 1000, "2026-12-15"]]},
+          "investimento": {"soma": 200000, "contas": [["caixinha", 200000, "2026-12-15"], ["cofre", null, null]]}
+        }
+      }
+    },
+    {
+      "nome": "o realizado sem conta, e o de uma conta do fluxo sem conferência, ficam numa linha só deles",
+      "ancoras": [
+        {"conta": "corrente", "data": "2026-12-14", "valorCentavos": 10000},
+        {"conta": "caixinha", "data": "2026-12-14", "valorCentavos": 200000},
+        {"conta": "cofre", "data": "2026-12-01", "valorCentavos": 50000},
+        {"data": "2026-12-14", "valorCentavos": 0}
+      ],
+      "lancamentos": [
+        {"id": "feira", "data": "2026-12-15", "valorCentavos": -700, "status": "realizado"},
+        {"id": "pao", "data": "2026-12-16", "valorCentavos": -200, "status": "realizado", "conta": "carteira"}
+      ],
+      "esperado": {
+        "patrimonio": {
+          "total": 259100,
+          "noFluxo": 209100,
+          "foraDoFluxo": 50000,
+          "semConta": -900,
+          "semConferencia": 1,
+          "caixa": {"soma": 10000, "contas": [["corrente", 10000, "2026-12-15"], ["carteira", null, null]]},
+          "investimento": {"soma": 250000, "contas": [["caixinha", 200000, "2026-12-15"], ["cofre", 50000, "2026-12-02"]]}
+        }
+      }
+    },
+    {
+      "nome": "a conta corrente fora do fluxo de caixa entra no patrimônio, com as correntes",
+      "contas": [
+        {"id": "corrente", "tipo": "caixa"},
+        {"id": "paralela", "tipo": "caixa", "fluxoDeCaixa": false}
+      ],
+      "ancoras": [
+        {"conta": "corrente", "data": "2026-12-14", "valorCentavos": 1000},
+        {"conta": "paralela", "data": "2026-12-14", "valorCentavos": 7000},
+        {"data": "2026-12-14", "valorCentavos": 0}
+      ],
+      "lancamentos": [
+        {"id": "almoco", "data": "2026-12-16", "valorCentavos": -500, "status": "realizado", "conta": "paralela"}
+      ],
+      "esperado": {
+        "patrimonio": {
+          "total": 7500,
+          "noFluxo": 1000,
+          "foraDoFluxo": 6500,
+          "caixa": {"soma": 7500, "contas": [["corrente", 1000, "2026-12-15"], ["paralela", 6500, "2026-12-15"]]}
+        }
+      }
+    },
+    {
+      "nome": "a conta arquivada só aparece se ainda tem saldo, e nunca conta como sem conferência",
+      "contas": [
+        {"id": "corrente", "tipo": "caixa"},
+        {"id": "velha", "tipo": "caixa", "arquivada": true},
+        {"id": "antiga", "tipo": "caixa", "arquivada": true},
+        {"id": "resto", "tipo": "investimento", "arquivada": true},
+        {"id": "encerrado", "tipo": "investimento", "arquivada": true},
+        {"id": "nunca", "tipo": "investimento", "arquivada": true}
+      ],
+      "ancoras": [
+        {"conta": "corrente", "data": "2026-12-14", "valorCentavos": 1000},
+        {"conta": "velha", "data": "2026-12-14", "valorCentavos": 500},
+        {"conta": "antiga", "data": "2026-12-14", "valorCentavos": 0},
+        {"conta": "resto", "data": "2026-12-10", "valorCentavos": 40},
+        {"conta": "encerrado", "data": "2026-12-10", "valorCentavos": 300},
+        {"data": "2026-12-14", "valorCentavos": 0}
+      ],
+      "lancamentos": [
+        {"id": "resgate", "data": "2026-12-15", "valorCentavos": 300, "status": "realizado", "natureza": "transferencia", "conta": "corrente", "contraConta": "encerrado"}
+      ],
+      "esperado": {
+        "patrimonio": {
+          "total": 1840,
+          "noFluxo": 1800,
+          "foraDoFluxo": 40,
+          "caixa": {"soma": 1800, "contas": [["corrente", 1300, "2026-12-15"], ["velha", 500, "2026-12-15"]]},
+          "investimento": {"soma": 40, "contas": [["resto", 40, "2026-12-11"]]}
+        }
+      }
+    },
+    {
+      "nome": "o saldo negativo abate, e o cheque especial e a fatura do cartão não entram",
+      "contas": [
+        {"id": "corrente", "tipo": "caixa", "chequeEspecialCentavos": 50000},
+        {"id": "cofre", "tipo": "investimento"}
+      ],
+      "cartoes": [{"id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 10, "diaVencimento": 17}],
+      "compras": [{"id": "loja", "cartao": "azul", "data": "2026-12-08", "valorCentavos": -9000}],
+      "ancoras": [
+        {"conta": "corrente", "data": "2026-12-14", "valorCentavos": 1000},
+        {"conta": "cofre", "data": "2026-12-14", "valorCentavos": 5000},
+        {"data": "2026-12-14", "valorCentavos": 0}
+      ],
+      "lancamentos": [{"id": "luz", "data": "2026-12-16", "valorCentavos": -3000, "status": "realizado", "conta": "corrente"}],
+      "esperado": {
+        "patrimonio": {
+          "total": 3000,
+          "noFluxo": -2000,
+          "foraDoFluxo": 5000,
+          "caixa": {"soma": -2000, "contas": [["corrente", -2000, "2026-12-15"]]},
+          "investimento": {"soma": 5000, "contas": [["cofre", 5000, "2026-12-15"]]}
+        }
+      }
+    },
+    {
+      "nome": "só com a conta de fora conferida, o fluxo de caixa fica sem saldo",
+      "ancoras": [{"conta": "cofre", "data": "2026-12-14", "valorCentavos": 50000}],
+      "lancamentos": [{"id": "mercado", "data": "2026-12-15", "valorCentavos": -2000, "status": "realizado", "conta": "corrente"}],
+      "esperado": {
+        "patrimonio": {
+          "total": 50000,
+          "foraDoFluxo": 50000,
+          "semConferencia": 3,
+          "caixa": {"contas": [["corrente", null, null], ["carteira", null, null]]},
+          "investimento": {"soma": 50000, "contas": [["caixinha", null, null], ["cofre", 50000, "2026-12-15"]]}
+        }
+      }
+    },
+    {
+      "nome": "sem nenhuma conferência não há patrimônio, só as contas à espera dela",
+      "ancoras": [],
+      "lancamentos": [{"id": "mercado", "data": "2026-12-15", "valorCentavos": -2000, "status": "realizado", "conta": "corrente"}],
+      "esperado": {
+        "patrimonio": {
+          "semConferencia": 4,
+          "caixa": {"contas": [["corrente", null, null], ["carteira", null, null]]},
+          "investimento": {"contas": [["caixinha", null, null], ["cofre", null, null]]}
+        }
+      }
+    }
+  ]
+}

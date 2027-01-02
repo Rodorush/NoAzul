@@ -30,11 +30,13 @@ import br.com.rodorush.noazul.fatura.previstasDosAvisos
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.ColunaDoFechamento
 import br.com.rodorush.noazul.fluxo.Conferencia
+import br.com.rodorush.noazul.fluxo.ContaNaConferencia
 import br.com.rodorush.noazul.fluxo.Fechamento
 import br.com.rodorush.noazul.fluxo.FechamentoDoMes
 import br.com.rodorush.noazul.fluxo.FluxoDoMes
 import br.com.rodorush.noazul.fluxo.LinhaDoFluxo
 import br.com.rodorush.noazul.fluxo.MenorSaldo
+import br.com.rodorush.noazul.fluxo.Patrimonio
 import br.com.rodorush.noazul.fluxo.SaldoDoDia
 import br.com.rodorush.noazul.fluxo.SaldoNoFim
 import br.com.rodorush.noazul.fluxo.SaldoProjetado
@@ -155,6 +157,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "chequeEspecial" -> chequeEspecial(conferenciaDeHoje())
         "aConferir" -> aConferir(conferenciaDeHoje())
         "conferir" -> JSONArray(objetos(esperado as JSONArray).map { conferir(conferenciaPara(it.textoOuNull("conta")), it) })
+        "patrimonio" -> patrimonio(requireNotNull(hoje) { "falta o hoje" })
         "foraDoFluxo" -> JSONArray(contas.filter { !it.fluxoDeCaixa }.flatMap { saldos(conferenciaPara(it.id)) })
         "valorDigitado" -> JSONObject().apply {
             for (texto in campos(esperado as JSONObject)) put(texto, Dinheiro.centavosDe(texto) ?: JSONObject.NULL)
@@ -526,7 +529,30 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         return Conferencia.daConta(fora, ancoras, comFaturas, requireNotNull(hoje) { "falta o hoje" })
     }
 
-    private fun saldos(c: Conferencia) = c.contas.map { JSONArray(listOf(it.conta.id, it.esperadoNoBanco, it.conferidaEm?.toString())) }
+    private fun saldos(c: Conferencia) = saldos(c.contas)
+
+    private fun saldos(contas: List<ContaNaConferencia>) =
+        contas.map { JSONArray(listOf(it.conta.id, it.esperadoNoBanco, it.conferidaEm?.toString())) }
+
+    /** O patrimônio, com os lançamentos que o app lê para ele. O total é sempre a soma das linhas. */
+    private fun patrimonio(dia: LocalDate): JSONObject {
+        val desde = Patrimonio.desde(ancoras, contas, dia)
+        val p = Patrimonio.de(ancoras, comFaturas.filter { it.data.isAfter(desde) }, contas, dia)
+        assertEquals(p.contas.sumOf { it.esperadoNoBanco ?: 0 } + p.semConta, p.total ?: 0L)
+        assertEquals(p.contas.filter { it.conta.fluxoDeCaixa }.sumOf { it.esperadoNoBanco ?: 0 } + p.semConta, p.noFluxo ?: 0L)
+        val tipos = TipoConta.entries.associateWith { tipo -> p.contas.filter { it.conta.tipo == tipo } }.filterValues { it.isNotEmpty() }
+        return JSONObject()
+            .put("total", p.total)
+            .put("noFluxo", p.noFluxo)
+            .put("foraDoFluxo", p.foraDoFluxo)
+            .put("semConta", p.semConta.takeIf { it != 0L })
+            .put("semConferencia", p.semConferencia.takeIf { it > 0 })
+            .apply {
+                tipos.forEach { (tipo, doTipo) ->
+                    put(tipo.valor, JSONObject().put("soma", Patrimonio.somaDe(doTipo)).put("contas", JSONArray(saldos(doTipo))))
+                }
+            }
+    }
 
     private fun conferencia(c: Conferencia) = JSONObject()
         .put("contas", JSONArray(saldos(c)))

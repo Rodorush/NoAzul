@@ -35,7 +35,7 @@
 
 Fluxo de caixa doméstico para um casal, no Android e no navegador. Responde em que dia o dinheiro fica no azul ou no vermelho, com lançamento automático a partir das notificações dos apps de banco e da Carteira do Google.
 
-> Em desenvolvimento, com o MVP completo. O app Android faz login com Google e coleta as notificações dos apps de banco, e uma Cloud Function as lança: a compra no crédito vai para a fatura do cartão, e o débito e o Pix, para a conta. O app também lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, e confere o saldo do banco. Um script lê e confere a planilha do casal e a importa para a casa. A versão web mostra o fluxo de caixa do mês, lança, edita e apaga à mão, resolve a caixa de entrada, confere os saldos, sugere a categoria, completa a descrição com os lugares já usados, soma as receitas e as despesas por categoria, com o saldo da que tem as duas, e tem os cadastros e as recorrências. O estado está em [`docs/estado.md`](docs/estado.md).
+> Em desenvolvimento, com o MVP completo. O app Android faz login com Google e coleta as notificações dos apps de banco, e uma Cloud Function as lança: a compra no crédito vai para a fatura do cartão, e o débito e o Pix, para a conta. O app também lança à mão receitas, despesas e transferências, previstas e realizadas, e compras no cartão, que formam a fatura de cada cartão, gera o previsto das recorrências, mostra o fluxo de caixa do mês com o saldo linha a linha, no total e por conta, confere o saldo do banco e soma o patrimônio. Um script lê e confere a planilha do casal e a importa para a casa. A versão web mostra o fluxo de caixa do mês, lança, edita e apaga à mão, resolve a caixa de entrada, confere os saldos, sugere a categoria, completa a descrição com os lugares já usados, soma as receitas e as despesas por categoria, com o saldo da que tem as duas, mostra o patrimônio e tem os cadastros e as recorrências. O estado está em [`docs/estado.md`](docs/estado.md).
 
 ### A ideia
 
@@ -129,7 +129,7 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 
 ### Tela inicial
 - Mostra o que falta liberar para o coletor funcionar (acesso a notificações, bateria e casa) e leva aos ajustes do sistema.
-- Leva ao fluxo de caixa e aos cadastros.
+- Leva ao fluxo de caixa, aos relatórios, ao patrimônio e aos cadastros.
 
 ### Fluxo de caixa
 - O fluxo de caixa de um mês, como a aba da planilha: os lançamentos em ordem de data, com as setas para o mês anterior e o seguinte. O previsto que ainda pode mudar fica em amarelo, como a célula prevista da planilha, o confirmado, em azul-claro, e o realizado, sem cor.
@@ -246,6 +246,14 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
   - O clique fora fecha o painel só enquanto nada mudou.
   - Os saldos são gravados todos juntos, ou nenhum. Se a gravação falha, a tela diz por quê, e o que foi digitado continua lá.
   - Se a conta que se confere sai do fluxo de caixa em outro aparelho, a tela diz isso e não salva.
+
+### Patrimônio
+- O saldo de hoje de todas as contas da casa, aberto pela tela inicial do app e pelo menu da página. No topo ficam o total, o que está no fluxo de caixa e o que está fora dele.
+- As contas correntes e os investimentos vêm em listas separadas, cada uma com a sua soma. Cada linha tem o nome da conta, o da mãe na subconta, o dia da última conferência e se ela está no fluxo de caixa. O total é sempre a soma das linhas.
+- **O que conta:** o saldo conferido de cada conta mais o que se realizou nela depois disso, até hoje. O previsto não conta. O aporte e o resgate mudam o fluxo de caixa, e não o patrimônio.
+- **O que não conta:** a fatura do cartão e o cheque especial. A conta que nunca foi conferida fica fora da soma, e a tela diz quantas são.
+- Tocar numa conta fora do fluxo de caixa abre o "Conferir saldo" dela, o mesmo de [Cadastros](#cadastros). A conta do fluxo se confere no [fluxo de caixa](#saldo-conferido).
+- O que se realizou sem conta, ou numa conta do fluxo ainda sem conferência, fica na linha "Sem conta". A conta arquivada aparece enquanto tiver saldo.
 
 ### Relatórios
 - No app, pelo botão da tela inicial ou pelo do topo do fluxo de caixa. No navegador, na tela Relatórios do menu, com os mesmos números. Mostram um mês: como ele fecha, do saldo inicial ao final, as receitas, as despesas e o resultado, e uma linha por categoria, da maior para a menor, com a média dos meses anteriores ao lado. Embaixo de cada título vem a pergunta que ele responde, como "Quanto ganhamos a mais do que gastamos neste mês?", no resultado. No app, o mês começa no de hoje. No navegador, é o mesmo do fluxo de caixa.
@@ -567,7 +575,7 @@ NoAzul/
 │   │   ├── caixadeentrada/       Capturas pendentes e o que o casal faz com elas
 │   │   ├── casa/                 Casa do casal no Firestore
 │   │   ├── lancamento/           Lançamentos, a validação e o valor em reais
-│   │   ├── fluxo/                Saldo projetado, menor saldo, fluxo do mês, conferência e âncoras
+│   │   ├── fluxo/                Saldo projetado, menor saldo, fluxo do mês, conferência, patrimônio e âncoras
 │   │   ├── fatura/               Compras no cartão, faturas e a validação da compra
 │   │   ├── recorrencia/          Recorrências, dias úteis e a geração do previsto
 │   │   ├── relatorio/            As receitas e as despesas do mês por categoria
@@ -595,8 +603,8 @@ NoAzul/
 │   │   ├── firebase.ts           A configuração, o cache só em memória e os emuladores
 │   │   ├── sessao/               Login, busca da casa e a escolha da tela
 │   │   ├── casa/                 Leitura da casa ao vivo, uma escuta por coleção, a gravação e a geração do previsto
-│   │   ├── regras/               Saldo, faturas, menor saldo, saldo no banco, lançamento, recorrências, cadastros e relatório, com os mesmos resultados do app
-│   │   ├── telas/                Uma tela por situação, com `fluxo/`, `relatorios/`, `recorrencias/`, `cadastros/`, o formulário em `lancamento/` e o que elas usam em `comum/`
+│   │   ├── regras/               Saldo, faturas, menor saldo, saldo no banco, patrimônio, lançamento, recorrências, cadastros e relatório, com os mesmos resultados do app
+│   │   ├── telas/                Uma tela por situação, com `fluxo/`, `relatorios/`, `patrimonio/`, `recorrencias/`, `cadastros/`, o formulário em `lancamento/` e o que elas usam em `comum/`
 │   │   ├── versao.ts             A versão do build e a que está no ar
 │   │   └── estilo.css            As cores do app, no claro e no escuro
 │   ├── navegador/                Testes com navegador, nos emuladores
@@ -697,7 +705,7 @@ São `informativo` o aviso da fatura do Mercado Pago e da XP, a propaganda do ca
 
 ### Unitários
 
-`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, do menor saldo, da conferência, dos dias úteis, da geração do previsto, das faturas, da projeção delas, da categoria sugerida, dos lugares já usados, das capturas pendentes, do relatório, dos view models e da casa inventada da demonstração, em cada dia de um ano.
+`./gradlew test` roda os testes do coletor, da validação dos cadastros, dos lançamentos, das compras e das recorrências, do valor em reais, do saldo projetado, do menor saldo, da conferência, do patrimônio, dos dias úteis, da geração do previsto, das faturas, da projeção delas, da categoria sugerida, dos lugares já usados, das capturas pendentes, do relatório, dos view models e da casa inventada da demonstração, em cada dia de um ano.
 
 O teste de aceitação do saldo projetado confere, em cada aba da planilha real, o saldo final, a última linha do fluxo do mês e o menor saldo, com a data, contra o S.Acumulado. Ele lê o resultado do leitor e é pulado sem ele. Para gerar o resultado:
 
@@ -709,7 +717,7 @@ O arquivo é entrada do teste no Gradle: gerado de novo, ele faz o teste rodar o
 
 ### Casos do app e da página
 
-O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a baixa no previsto pelo que veio do push, a compra prevista que a do aviso confirma, a categoria sugerida, o nome dos lugares, os lugares já usados, o que a caixa de entrada tira do aviso, a receita que espera nela uma categoria, o previsto das recorrências, as recusas delas e dos cadastros, o relatório, o fechamento do mês e o que forma cada valor dele existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
+O saldo projetado, o fluxo do mês, o menor saldo, a conferência dos saldos, o patrimônio, as faturas, a projeção delas, os dias úteis, o lançamento à mão, do valor digitado ao documento gravado, a baixa no previsto pelo que veio do push, a compra prevista que a do aviso confirma, a categoria sugerida, o nome dos lugares, os lugares já usados, o que a caixa de entrada tira do aviso, a receita que espera nela uma categoria, o previsto das recorrências, as recusas delas e dos cadastros, o relatório, o fechamento do mês e o que forma cada valor dele existem em Kotlin, no app, e em TypeScript, em `hosting/src/regras/`. Os arquivos de `casos/` guardam casas inventadas com o resultado esperado, e os dois lados leem os mesmos: `CasosTest.kt`, no `./gradlew test`, e `casos.test.ts`, no `npm test` do `hosting/`. Uma regra mudada num lado só reprova o caso que a exercita.
 
 Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso traz o `nome`, os dados que faltam ou trocam os da `casa` e o `esperado`:
 
@@ -733,6 +741,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `chequeEspecial`: as contas que o têm, em `[conta, cheque especial, disponível]`, e a soma, em `total`.
   - `conferencia`: o saldo esperado hoje no banco, com o dia da conferência, em `[conta, saldo, dia]` e no `total`.
   - `foraDoFluxo`: o mesmo `[conta, saldo, dia]`, em cada conta fora do fluxo de caixa.
+  - `patrimonio`: o `total`, o que está em `noFluxo` e em `foraDoFluxo`, o `semConta` e quantas contas estão em `semConferencia`. Em `caixa` e em `investimento`, a `soma` das contas do tipo e cada uma delas, no mesmo `[conta, saldo, dia]`. Em todo caso, o total se confere com a soma das contas e do `semConta`.
   - `aConferir`: a parte do total que não está em conta nenhuma, em `semConta`, e os `lancamentos` sem conta que a última conferência de todas não cobriu.
   - `conferir`: para os `saldos` digitados, as `diferencas`, a `diferencaTotal` e as âncoras que se gravam, em `[conta, data, valor]`. Com `conta`, só a dela.
   - `feriados`, `proximoUtil`, `utilMaisProximo` e `enesimoUtil`, o dia em que cai cada N-ésimo dia útil do mês.

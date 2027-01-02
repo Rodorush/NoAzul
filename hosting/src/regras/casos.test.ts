@@ -19,6 +19,7 @@ import {
   chequeEspecialDe,
   type Conferencia,
   conferenciaDaConta,
+  type ContaNaConferencia,
   diferenca,
   diferencaTotal,
   disponivel,
@@ -39,6 +40,7 @@ import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, luga
 import { avisoNoVermelho, foraDoChequeEspecial, type MenorSaldo } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, NomeDeLugar, Pessoa, Recorrencia } from './modelos.ts';
 import { mudancaDeNome, nomeDado, nomeLongo, nomesPorLugar } from './nomesDosLugares.ts';
+import { type Patrimonio, patrimonioDe, somaDosSaldos } from './patrimonio.ts';
 import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, hojeNoFormulario, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
 import { confirmado, podeConfirmar, podeMudar, podeRealizar } from './previsto.ts';
 import { realizado } from './realizar.ts';
@@ -261,6 +263,7 @@ function resultado(caso: Json, esperado: Json): Json {
       return { semConta, lancamentos: realizadosSemConta.map((l) => l.id) };
     },
     conferir: (perguntas: PerguntaDaConferencia[]) => perguntas.map((p) => conferir(conferenciaPara(p.conta), p)),
+    patrimonio: () => patrimonio(patrimonioDe(movimento, comHoje().hoje)),
     foraDoFluxo: () => casa.contas.filter((c) => !c.fluxoDeCaixa).flatMap((c) => saldos(conferenciaPara(c.id))),
     saldoDigitado: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, centavosComSinalDe(texto)])),
     trocarSinal: (textos: Json) => Object.fromEntries(Object.keys(textos).map((texto) => [texto, trocarSinal(texto)])),
@@ -739,7 +742,28 @@ function menor(m: MenorSaldo | null, hoje: Dia, conferencia: Conferencia) {
   };
 }
 
-const saldos = (c: Conferencia) => c.contas.map((conta) => [conta.conta.id, conta.esperadoNoBanco, conta.conferidaEm]);
+const saldos = (c: Pick<Conferencia, 'contas'>) => c.contas.map((conta) => [conta.conta.id, conta.esperadoNoBanco, conta.conferidaEm]);
+
+/** O patrimônio. O total é sempre a soma das linhas. */
+function patrimonio(p: Patrimonio) {
+  const somaDe = (contas: ContaNaConferencia[]) => (somaDosSaldos(contas) ?? 0) + p.semConta;
+  expect(somaDe(p.contas), 'o total é a soma das linhas').toBe(p.total ?? 0);
+  expect(somaDe(p.contas.filter((c) => c.conta.fluxoDeCaixa)), 'o do fluxo também').toBe(p.noFluxo ?? 0);
+  const doTipo = (tipo: Conta['tipo']) => {
+    const contas = p.contas.filter((c) => c.conta.tipo === tipo);
+    const soma = somaDosSaldos(contas);
+    return contas.length > 0 && { [tipo]: { ...(soma !== null && { soma }), contas: saldos({ contas }) } };
+  };
+  return {
+    ...(p.total !== null && { total: p.total }),
+    ...(p.noFluxo !== null && { noFluxo: p.noFluxo }),
+    ...(p.foraDoFluxo !== null && { foraDoFluxo: p.foraDoFluxo }),
+    ...(p.semConta !== 0 && { semConta: p.semConta }),
+    ...(p.semConferencia > 0 && { semConferencia: p.semConferencia }),
+    ...doTipo('caixa'),
+    ...doTipo('investimento'),
+  };
+}
 
 function conferencia(c: Conferencia) {
   return {
