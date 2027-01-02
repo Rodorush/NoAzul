@@ -39,7 +39,7 @@ import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, luga
 import { avisoNoVermelho, foraDoChequeEspecial, type MenorSaldo } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, NomeDeLugar, Pessoa, Recorrencia } from './modelos.ts';
 import { mudancaDeNome, nomeDado, nomeLongo, nomesPorLugar } from './nomesDosLugares.ts';
-import { BANCOS, descricaoSugerida, diaDoAviso, diaNoFormulario, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
+import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, hojeNoFormulario, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
 import { confirmado, podeConfirmar, podeMudar, podeRealizar } from './previsto.ts';
 import { realizado } from './realizar.ts';
 import { receitasSemCategoria } from './receitasSemCategoria.ts';
@@ -609,7 +609,7 @@ function aviso({ id, titulo, texto, postedAt, hoje }: PerguntaDeAviso) {
     texto,
     postedAt,
     dia: diaDoAviso({ postedAt: ms }),
-    ...(hoje !== undefined && { hoje, abreEm: diaNoFormulario({ postedAt: ms }, hoje) }),
+    ...(hoje !== undefined && { hoje, hojeNoFormulario: hojeNoFormulario({ postedAt: ms }, hoje) }),
     descricao: descricaoSugerida({ titulo: titulo ?? null, texto }),
     lancamento: idDoLancamento({ id }),
     expiraEm: new Date(expiraEm({ seconds: ms / 1000, nanoseconds: 0 }).seconds * 1000).toISOString().replace('.000Z', 'Z'),

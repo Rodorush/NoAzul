@@ -10,7 +10,7 @@ import { porPagar, usoDoLimite, vizinhas } from '../../regras/faturas.ts';
 import { fluxoDoMes, saldoNoFim } from '../../regras/fluxoDoMes.ts';
 import { lugaresConhecidos } from '../../regras/lugaresConhecidos.ts';
 import type { Casa, Categoria, Compra, Conta, Lancamento } from '../../regras/modelos.ts';
-import { descricaoSugerida, diaNoFormulario, idDoLancamento, type Pendente } from '../../regras/pendente.ts';
+import { descricaoSugerida, diaDoAviso, idDoLancamento, type Pendente } from '../../regras/pendente.ts';
 import { confirmado } from '../../regras/previsto.ts';
 import { realizado } from '../../regras/realizar.ts';
 import { receitasSemCategoria } from '../../regras/receitasSemCategoria.ts';
@@ -190,7 +190,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
   };
 
   const lancarAviso = (aviso: Pendente) => {
-    const abertoCom = camposNovos({ data: diaNoFormulario(aviso, hoje), descricao: descricaoSugerida(aviso) });
+    const abertoCom = camposNovos({ data: diaDoAviso(aviso), descricao: descricaoSugerida(aviso) });
     abrir({ tipo: 'formulario', id: idDoLancamento(aviso), abertoCom, aviso });
   };
 

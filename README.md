@@ -756,7 +756,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `darNome`: o que se `grava` com um texto `digitado` no formulário do `item`. O `nome` nulo tira o que havia, e `longo` diz que ele não cabe.
   - `lugares`: para cada texto digitado, as linhas que aparecem. Sem a `natureza`, a linha é a compra no cartão.
   - `tocar`: o que fica nos campos do formulário depois de tocar em cada um dos lugares de `toques`, um depois do outro.
-  - `avisos`: cada aviso da caixa de entrada como chegou, com o `dia`, a `descricao`, o `lancamento` que ele vira e o `expiraEm` do descartado. Com o `hoje` do aparelho, `abreEm` é o dia do formulário.
+  - `avisos`: cada aviso da caixa de entrada como chegou, com o `dia`, a `descricao`, o `lancamento` que ele vira e o `expiraEm` do descartado. Com o `hoje` do aparelho, `hojeNoFormulario` é o dia que vale como hoje no que se lança dele.
   - `receitasSemCategoria`: os ids das que esperam uma categoria na caixa de entrada, na ordem dela.
   - `finaisDigitados`: os finais que saem de cada texto digitado, ou nenhum quando ele não vale.
   - `nomesDasContas`: o nome que cada conta leva nas telas, na ordem delas, com o da mãe na subconta.

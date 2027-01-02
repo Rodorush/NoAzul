@@ -1278,6 +1278,15 @@ describe('compras', () => {
     await assertSucceeds(updateDoc(ref, { prevista: deleteField() }));
   });
 
+  test('a edição de uma compra que já saiu não a traz de volta', async () => {
+    const ana = db('ana');
+    const ref = doc(ana, `${C}/c1`);
+    await assertSucceeds(setDoc(ref, compra({ prevista: true })));
+    await assertSucceeds(deleteDoc(ref));
+    await assert.rejects(updateDoc(ref, { categoria: deleteField() }), ({ code }) => ['not-found', 'permission-denied'].includes(code));
+    assert.equal((await getDoc(ref)).exists(), false);
+  });
+
   test('a compra prevista não tem estorno, e a do push nunca é prevista', async () => {
     const ref = doc(db('ana'), `${C}/compra1`);
     await assertFails(gravar('ana', `${C}/c1`, compra({ prevista: true, estornadaEm: '2026-12-19' })));

@@ -584,6 +584,27 @@ test.describe('com o navegador em outro fuso', () => {
   });
 });
 
+test.describe('com o aparelho num fuso atrás do de Brasília', () => {
+  test.use({ timezoneId: 'America/New_York' });
+
+  test('a compra da madrugada entra como feita, no dia do banco, que o aparelho ainda não alcançou', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-21T04:00:00Z')); // 23h de 20/12 em Nova York e 1h de 21/12 em Brasília.
+    await gravarAviso('semCartao', { ...semCartao, postedAt: { instante: '2026-12-21T03:30:00Z' } });
+    await entrar(page, 'Ana');
+    await abrirCaixa(page);
+    await acao(page, 'Lançar', 'LOJA EXEMPLO').click();
+    await painel(page).getByLabel('Cartão', { exact: true }).check();
+    await expect(painel(page).getByLabel('Data')).toHaveValue('2026-12-21');
+    await painel(page).getByRole('combobox', { name: 'Cartão' }).selectOption('Azul');
+    await expect(painel(page).getByRole('radio', { name: 'Realizado' })).toBeChecked();
+    await preencher(page, { Valor: '12,34' });
+    await botao(page, 'Salvar').click();
+    await expect.poll(compras).toEqual({
+      'cap-semCartao': { cartao: 'azul', data: '2026-12-21', descricao: 'LOJA EXEMPLO', valorCentavos: -1234, parcelas: 1, origem: 'manual' },
+    });
+  });
+});
+
 for (const largura of [1280, 360]) {
   for (const tema of ['light', 'dark'] as const) {
     test(`a caixa cabe em ${largura} px, no tema ${tema}`, async ({ page }, info) => {

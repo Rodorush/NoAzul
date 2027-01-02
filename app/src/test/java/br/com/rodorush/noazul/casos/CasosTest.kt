@@ -955,7 +955,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             .put("lancamento", p.idDoLancamento)
             .put("expiraEm", "${p.expiraEm}")
             .apply {
-                pergunta.textoOuNull("hoje")?.let { put("hoje", it).put("abreEm", "${p.diaNoFormulario(LocalDate.parse(it))}") }
+                pergunta.textoOuNull("hoje")?.let { put("hoje", it).put("hojeNoFormulario", "${p.hojeNoFormulario(LocalDate.parse(it))}") }
             }
     }
 

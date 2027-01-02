@@ -6,7 +6,7 @@ import { diaNaFatura } from '../../regras/faturas.ts';
 import { camposDoLugar, comOLugar, type LugarConhecido, lugaresPara, SEM_LUGAR } from '../../regras/lugaresConhecidos.ts';
 import type { Casa, Categoria } from '../../regras/modelos.ts';
 import { aceitaNome, mudancaDeNome, NOME_DO_LUGAR_MAX, nomeLongo, nomesPorLugar } from '../../regras/nomesDosLugares.ts';
-import type { Pendente } from '../../regras/pendente.ts';
+import { hojeNoFormulario, type Pendente } from '../../regras/pendente.ts';
 import { type Sugestao, sugerida } from '../../regras/sugestaoDeCategoria.ts';
 import { PARCELAS_MAX, validarCompra, validarLancamento } from '../../regras/validacao.ts';
 import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
@@ -69,7 +69,9 @@ const { cartao: __, ...DO_LANCAMENTO } = DO_NOVO;
  * não sugere nada: a descrição começa com o título do aviso, e não com o nome do lugar.
  */
 export function Formulario(props: Props) {
-  const { id, abertoCom, aviso, avisoNaCaixa = false, nomes, sugestao, lugares, hoje, gravacao, avisar } = props;
+  const { id, abertoCom, aviso, avisoNaCaixa = false, nomes, sugestao, lugares, gravacao, avisar } = props;
+  const hojeDaqui = (doAparelho: Dia) => (aviso ? hojeNoFormulario(aviso, doAparelho) : doAparelho);
+  const hoje = hojeDaqui(props.hoje);
   const { informar, aoCadastrarCategoria, aoApagar, aoFechar } = props;
   const aoAbrir = 'parte' in abertoCom ? abertoCom : null;
   const novo = aoAbrir === null;
@@ -145,7 +147,7 @@ export function Formulario(props: Props) {
 
   const salvar = () => {
     if (sumiu || !pode) return;
-    const agora = hojeNoAparelho();
+    const agora = hojeDaqui(hojeNoAparelho());
     const item = itemEm(agora);
     const erro = erroDe(item, original, casa, agora);
     if (erro !== null) return recusar(erro);

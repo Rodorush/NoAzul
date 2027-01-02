@@ -232,6 +232,21 @@ class CaixaDeEntradaViewModelTest {
     }
 
     @Test
+    fun `no aparelho de um fuso atras, o lancamento do aviso vale no dia do banco, e nao depois dele`() = runTest(despachante) {
+        val daMadrugada = semCadastro.copy(postedAt = Instant.parse("2026-12-22T03:30:00Z"))
+        repositorio.lista.value = listOf(daMadrugada)
+        observar()
+        val amanha = hoje.plusDays(1)
+
+        assertEquals(ErroCompra.REALIZADA_FUTURA, viewModel.lancarCompra(daMadrugada, compra.copy(data = amanha.plusDays(1))))
+        assertEquals(ErroLancamento.REALIZADO_FUTURO, viewModel.lancar(daMadrugada, despesa.copy(data = amanha.plusDays(1))))
+        assertNull(viewModel.lancarCompra(daMadrugada, compra.copy(data = amanha)))
+        assertNull(viewModel.lancar(daMadrugada, despesa.copy(data = amanha)))
+        assertEquals(amanha, repositorio.comprasLancadas.single().third.data)
+        assertEquals(amanha, repositorio.lancados.single().third.data)
+    }
+
+    @Test
     fun `o erro de validacao volta ao formulario e nada se grava`() = runTest(despachante) {
         repositorio.lista.value = listOf(naoEntendida)
         observar()

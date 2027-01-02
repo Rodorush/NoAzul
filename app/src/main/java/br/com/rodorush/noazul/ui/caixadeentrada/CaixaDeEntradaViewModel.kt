@@ -145,7 +145,7 @@ class CaixaDeEntradaViewModel(
     fun lancar(captura: Pendente, lancamento: Lancamento): ErroLancamento? {
         val pronto = prontoCom(captura) ?: return ErroLancamento.INDISPONIVEL
         val limpo = lancamento.copy(id = captura.idDoLancamento, descricao = lancamento.descricao.trim(), origem = Origem.MANUAL)
-        ValidacaoLancamento.validar(limpo, pronto.cadastros, null, hoje())?.let { return it }
+        ValidacaoLancamento.validar(limpo, pronto.cadastros, null, captura.hojeNoFormulario(hoje()))?.let { return it }
         repositorio.lancar(pronto.hid, captura, limpo) { _aviso.value = AvisoCaixaDeEntrada.FalhaAoSalvar }
         return null
     }
@@ -154,8 +154,9 @@ class CaixaDeEntradaViewModel(
     fun lancarCompra(captura: Pendente, compra: Compra): ErroCompra? {
         val pronto = prontoCom(captura) ?: return ErroCompra.INDISPONIVEL
         val limpa = compra.copy(id = captura.idDoLancamento, descricao = compra.descricao.trim(), origem = Origem.MANUAL)
-        ValidacaoCompra.validar(limpa, pronto.cadastros, null, hoje())?.let { return it }
-        ondeCaiu(limpa, null, pronto.cadastros.cartoes, hoje())?.let { _aviso.value = AvisoCaixaDeEntrada.CompraEmOutraFatura(it) }
+        val dia = captura.hojeNoFormulario(hoje())
+        ValidacaoCompra.validar(limpa, pronto.cadastros, null, dia)?.let { return it }
+        ondeCaiu(limpa, null, pronto.cadastros.cartoes, dia)?.let { _aviso.value = AvisoCaixaDeEntrada.CompraEmOutraFatura(it) }
         repositorio.lancarCompra(pronto.hid, captura, limpa) { _aviso.value = AvisoCaixaDeEntrada.FalhaAoSalvar }
         return null
     }

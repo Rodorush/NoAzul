@@ -71,12 +71,12 @@ export function diaDoAviso({ postedAt }: Pick<Pendente, 'postedAt'>): Dia {
 }
 
 /**
- * O dia com que o formulário abre: o do aviso, ou [hoje] no aparelho de um fuso em que ele ainda não chegou. O banco já
- * cobrou, e a data de amanhã faria do lançamento um previsto.
+ * O dia de hoje para o que se lança do [aviso]: [hoje], do aparelho, ou o do aviso, no fuso em que ele ainda não chegou. O
+ * banco já cobrou, e o lançamento com a data dele é realizado.
  */
-export function diaNoFormulario(aviso: Pick<Pendente, 'postedAt'>, hoje: Dia): Dia {
+export function hojeNoFormulario(aviso: Pick<Pendente, 'postedAt'>, hoje: Dia): Dia {
   const dia = diaDoAviso(aviso);
-  return dia < hoje ? dia : hoje;
+  return dia > hoje ? dia : hoje;
 }
 
 /** O título ou, sem ele, o texto, num espaço só entre as palavras e no tamanho que a descrição aceita. */

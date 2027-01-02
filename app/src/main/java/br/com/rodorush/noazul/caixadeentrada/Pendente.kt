@@ -79,10 +79,10 @@ data class Pendente(
     val dia: LocalDate get() = postedAt.atZone(FUSO).toLocalDate()
 
     /**
-     * O dia com que o formulário abre: o do aviso, ou [hoje] no aparelho de um fuso em que ele ainda não chegou. O banco já
-     * cobrou, e a data de amanhã faria do lançamento um previsto.
+     * O dia de hoje para o que se lança deste aviso: [hoje], do aparelho, ou o do aviso, no fuso em que ele ainda não
+     * chegou. O banco já cobrou, e o lançamento com a data dele é realizado.
      */
-    fun diaNoFormulario(hoje: LocalDate): LocalDate = minOf(dia, hoje)
+    fun hojeNoFormulario(hoje: LocalDate): LocalDate = maxOf(dia, hoje)
 
     /** O prazo do TTL da captura descartada: 30 dias depois do aviso, como o da ignorada pela Cloud Function. */
     val expiraEm: Instant get() = postedAt.plus(VIDA_DA_DESCARTADA)
