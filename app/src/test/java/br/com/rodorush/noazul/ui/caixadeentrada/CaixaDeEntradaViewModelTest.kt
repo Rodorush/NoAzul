@@ -15,6 +15,7 @@ import br.com.rodorush.noazul.cadastro.TipoConta
 import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
+import br.com.rodorush.noazul.fatura.Faturas
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
@@ -214,6 +215,35 @@ class CaixaDeEntradaViewModelTest {
 
         val esperada = compra.copy(id = "cap-c2", descricao = "LOJA EXEMPLO")
         assertEquals(listOf(Triple("casa1", "c2", esperada)), repositorio.comprasLancadas)
+        assertNull(viewModel.aviso.value)
+    }
+
+    @Test
+    fun `a compra lancada fora da fatura aberta diz em qual caiu`() = runTest(despachante) {
+        repositorio.lista.value = listOf(semCadastro)
+        observar()
+        val cartao = cadastros.cartoes.value.single { it.id == compra.cartao }
+
+        assertNull(viewModel.lancarCompra(semCadastro, compra.copy(data = hoje.minusMonths(2))))
+
+        val aviso = viewModel.aviso.value as AvisoCaixaDeEntrada.CompraEmOutraFatura
+        assertEquals(cartao.nome, aviso.ondeCaiu.cartao)
+        assertEquals(Faturas.vencimento(cartao, Faturas.mesDaCompra(cartao, hoje.minusMonths(2))), aviso.ondeCaiu.vencimento)
+    }
+
+    @Test
+    fun `no aparelho de um fuso atras, o lancamento do aviso vale no dia do banco, e nao depois dele`() = runTest(despachante) {
+        val daMadrugada = semCadastro.copy(postedAt = Instant.parse("2026-12-22T03:30:00Z"))
+        repositorio.lista.value = listOf(daMadrugada)
+        observar()
+        val amanha = hoje.plusDays(1)
+
+        assertEquals(ErroCompra.REALIZADA_FUTURA, viewModel.lancarCompra(daMadrugada, compra.copy(data = amanha.plusDays(1))))
+        assertEquals(ErroLancamento.REALIZADO_FUTURO, viewModel.lancar(daMadrugada, despesa.copy(data = amanha.plusDays(1))))
+        assertNull(viewModel.lancarCompra(daMadrugada, compra.copy(data = amanha)))
+        assertNull(viewModel.lancar(daMadrugada, despesa.copy(data = amanha)))
+        assertEquals(amanha, repositorio.comprasLancadas.single().third.data)
+        assertEquals(amanha, repositorio.lancados.single().third.data)
     }
 
     @Test

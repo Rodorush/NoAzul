@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import br.com.rodorush.noazul.R
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.cadastro.nomesDasContas
+import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.sugestao.LugarConhecido
 import java.time.format.DateTimeFormatter
@@ -62,6 +63,15 @@ internal fun BotaoSugestao(categoria: String, onAceitar: () -> Unit) {
 @Composable
 internal fun BotaoBaixa(previsto: Lancamento, enabled: Boolean, onDarBaixa: () -> Unit) =
     Chip(stringResource(R.string.baixa_sugerida, previsto.descricao, previsto.data.format(FORMATO_DIA)), enabled = enabled, onClick = onDarBaixa)
+
+/**
+ * A compra [prevista] que a do aviso do banco pode confirmar, "É a prevista Anuidade de 12/01?", num botão que a confirma.
+ *
+ * @param enabled `false` enquanto a confirmação espera o servidor.
+ */
+@Composable
+internal fun BotaoPrevista(prevista: Compra, enabled: Boolean, onConfirmar: () -> Unit) =
+    Chip(stringResource(R.string.prevista_sugerida, prevista.descricao, prevista.data.format(FORMATO_DIA)), enabled = enabled, onClick = onConfirmar)
 
 @Composable
 private fun Chip(texto: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {

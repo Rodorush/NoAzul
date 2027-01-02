@@ -70,6 +70,15 @@ export function diaDoAviso({ postedAt }: Pick<Pendente, 'postedAt'>): Dia {
   return DIA.format(postedAt);
 }
 
+/**
+ * O dia de hoje para o que se lança do [aviso]: [hoje], do aparelho, ou o do aviso, no fuso em que ele ainda não chegou. O
+ * banco já cobrou, e o lançamento com a data dele é realizado.
+ */
+export function hojeNoFormulario(aviso: Pick<Pendente, 'postedAt'>, hoje: Dia): Dia {
+  const dia = diaDoAviso(aviso);
+  return dia > hoje ? dia : hoje;
+}
+
 /** O título ou, sem ele, o texto, num espaço só entre as palavras e no tamanho que a descrição aceita. */
 export function descricaoSugerida({ titulo, texto }: Pick<Pendente, 'titulo' | 'texto'>): string {
   return (titulo?.trim() || texto).trim().replace(/\s+/g, ' ').slice(0, DESCRICAO_MAX);

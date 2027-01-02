@@ -46,7 +46,8 @@ data class ItemDaFatura(
  *
  * @property fechamento o dia em que ela fecha: a compra desse dia em diante vai para a seguinte.
  * @property vencimento o dia em que ela sai da conta de débito: o dia do cartão, ou o dia útil seguinte.
- * @property itens as parcelas das compras do ciclo e os créditos de estorno, em ordem de data.
+ * @property itens o que o banco já cobrou: as parcelas das compras do ciclo e os créditos de estorno, em ordem de data.
+ * @property previstas as parcelas das compras que ele ainda não cobrou, na mesma ordem. Só o [noFluxo] as soma.
  * @property gravada a fatura que o casal pagou ou corrigiu com o valor do banco, ou `null` enquanto ela
  * é a soma das compras.
  * @property projecao quanto ela deve somar no fechamento, só na que recebe compras hoje e nas próximas
@@ -58,6 +59,7 @@ data class Fatura(
     val fechamento: LocalDate,
     val vencimento: LocalDate,
     val itens: List<ItemDaFatura>,
+    val previstas: List<ItemDaFatura>,
     val gravada: Lancamento?,
     val projecao: ProjecaoDaFatura? = null,
 ) {
@@ -66,6 +68,9 @@ data class Fatura(
 
     /** O que as compras do ciclo somam, negativo, sem as riscadas. Fica positivo se os créditos passam das compras. */
     val somaCentavos: Long get() = somaDos(itens)
+
+    /** O que as [previstas] somam, negativo, ou zero sem nenhuma. */
+    val previstasCentavos: Long get() = somaDos(previstas)
 
     /**
      * As compras separadas pelo final do cartão, na ordem do cadastro dele. Depois vem o final que já saiu do cadastro e,
@@ -98,8 +103,12 @@ data class Fatura(
     /** O que o formulário da fatura mostra e grava: a [gravada], quando há, ou a [derivada]. */
     val lancamento: Lancamento get() = gravada ?: derivada
 
-    /** A linha do fluxo de caixa: o [lancamento], com o valor da [projecao] enquanto há uma. */
-    val noFluxo: Lancamento get() = projecao?.let { lancamento.copy(valorCentavos = it.valorCentavos) } ?: lancamento
+    /** A linha do fluxo de caixa: o [lancamento] e, até ela ser gravada, com as [previstas] e a [projecao]. */
+    val noFluxo: Lancamento
+        get() = gravada ?: derivada.copy(valorCentavos = projecao?.valorCentavos ?: minOf(somaCentavos + previstasCentavos, 0))
+
+    /** Se o valor do [noFluxo] passa do que já foi gasto, pela estimativa ou por compras previstas. */
+    val projetada: Boolean get() = gravada == null && (projecao != null || previstas.isNotEmpty())
 
     /** Se a fatura ainda recebe compras no dia [hoje]. */
     fun aberta(hoje: LocalDate): Boolean = hoje.isBefore(fechamento)
@@ -136,7 +145,8 @@ data class UsoDoLimite(val limiteCentavos: Long, val usadoCentavos: Long) {
  * As faturas dos cartões, que nascem das compras. A compra cai na fatura que fecha depois dela, e a do
  * dia do fechamento já vai para a seguinte. A fatura vence no dia do cartão, ou no dia útil seguinte, e
  * é identificada pelo mês do vencimento. A compra parcelada põe uma parcela em cada fatura seguida. A
- * compra estornada sai riscada da fatura ainda aberta e vira crédito quando a fatura dela já fechou.
+ * compra estornada sai riscada da fatura ainda aberta e vira crédito quando a fatura dela já fechou. A prevista espera o
+ * banco à parte, e a atrasada passa para a fatura aberta.
  */
 object Faturas {
 
@@ -156,6 +166,15 @@ object Faturas {
     }
 
     /**
+     * O dia que põe a [compra] numa fatura: o dela. A prevista que passou do dia sem o banco cobrar conta hoje, porque só
+     * pode ser cobrada daqui em diante: ela acompanha a fatura aberta até ser confirmada ou apagada.
+     */
+    fun diaNaFatura(compra: Compra, hoje: LocalDate): LocalDate = diaNaFatura(compra.data, compra.prevista, hoje)
+
+    /** O mesmo, para a compra que ainda está no formulário, pela [data] dela. */
+    fun diaNaFatura(data: LocalDate, prevista: Boolean, hoje: LocalDate): LocalDate = if (prevista) maxOf(data, hoje) else data
+
+    /**
      * O dia em que fecha a fatura do [cartao] que vence no [mes]: o dia do cartão ou, no banco que só fecha em
      * dia útil, o dia útil mais perto dele.
      */
@@ -170,9 +189,11 @@ object Faturas {
     /**
      * As parcelas da [compra], cada uma com o mês da fatura dela. O valor de cada uma é a compra dividida
      * pelas parcelas, e o resto dos centavos vai na primeira.
+     *
+     * @param dia o que põe a primeira numa fatura ([diaNaFatura]).
      */
-    fun parcelas(compra: Compra, cartao: Cartao): List<Pair<YearMonth, ItemDaFatura>> {
-        val primeira = mesDaCompra(cartao, compra.data)
+    fun parcelas(compra: Compra, cartao: Cartao, dia: LocalDate = compra.data): List<Pair<YearMonth, ItemDaFatura>> {
+        val primeira = mesDaCompra(cartao, dia)
         return valoresDasParcelas(compra).mapIndexed { i, valor ->
             primeira.plusMonths(i.toLong()) to ItemDaFatura(compra, i + 1, valor)
         }
@@ -208,17 +229,20 @@ object Faturas {
      * faturas das compras dele.
      * @param gravadas os lançamentos de fatura da casa. Valem os que têm cartão e o id da fatura.
      */
-    fun de(compras: List<Compra>, cartoes: List<Cartao>, gravadas: List<Lancamento>): List<Fatura> {
+    fun de(compras: List<Compra>, cartoes: List<Cartao>, gravadas: List<Lancamento>, hoje: LocalDate): List<Fatura> {
         val porId = cartoes.associateBy { it.id }
-        val itens = compras
-            .flatMap { c -> porId[c.cartao]?.let { itens(c, it) }.orEmpty().map { (mes, item) -> (c.cartao to mes) to item } }
+        fun porFatura(compras: List<Compra>, itensDe: (Compra, Cartao) -> List<Pair<YearMonth, ItemDaFatura>>) = compras
+            .flatMap { c -> porId[c.cartao]?.let { itensDe(c, it) }.orEmpty().map { (mes, item) -> (c.cartao to mes) to item } }
             .groupBy({ it.first }, { it.second })
+        val (esperadas, feitas) = compras.partition { it.prevista }
+        val itens = porFatura(feitas, ::itens)
+        val previstas = porFatura(esperadas) { c, cartao -> parcelas(c, cartao, diaNaFatura(c, hoje)) }
         val dasGravadas = gravadas.mapNotNull { l -> chaveDaGravada(l)?.let { it to l } }.toMap()
-        return (itens.keys + dasGravadas.keys)
+        return (itens.keys + previstas.keys + dasGravadas.keys)
             .mapNotNull { chave ->
                 val (id, mes) = chave
                 val cartao = porId[id] ?: return@mapNotNull null
-                fatura(cartao, mes, itens[chave].orEmpty(), dasGravadas[chave])
+                fatura(cartao, mes, itens[chave].orEmpty(), previstas[chave].orEmpty(), dasGravadas[chave])
             }
             .sortedWith(ORDEM)
     }
@@ -231,7 +255,7 @@ object Faturas {
     fun porPagar(faturas: List<Fatura>, contas: List<Conta>, hoje: LocalDate): List<Fatura> {
         val caixa = SaldoProjetado.contasDoFluxo(contas)
         return faturas.filter {
-            val temCompra = it.itens.isNotEmpty() && (it.lancamento.valorCentavos != 0L || it.aberta(hoje))
+            val temCompra = (it.itens + it.previstas).isNotEmpty() && (it.lancamento.valorCentavos != 0L || it.aberta(hoje))
             it.lancamento.status == StatusLancamento.PREVISTO && temCompra &&
                 it.mes <= mesDaCompra(it.cartao, hoje) && SaldoProjetado.mexeNoFluxo(it.lancamento, caixa)
         }
@@ -248,8 +272,8 @@ object Faturas {
 
     /**
      * Quanto do limite do [cartao] já está usado, ou `null` se ele não tem limite. Conta o valor de toda fatura dele
-     * que ainda não foi paga, com as parcelas dos meses seguintes. A estimativa da projeção fica de fora, porque
-     * ainda não foi gasta. O crédito de estorno que passa das compras da fatura abate as outras enquanto ela não fecha.
+     * que ainda não foi paga, com as parcelas dos meses seguintes. A estimativa da projeção e a compra prevista ficam de
+     * fora, porque ainda não foram gastas. O crédito de estorno que passa das compras da fatura abate as outras enquanto ela não fecha.
      */
     fun usoDoLimite(cartao: Cartao, faturas: List<Fatura>, hoje: LocalDate): UsoDoLimite? {
         val limite = cartao.limiteCentavos ?: return null
@@ -258,13 +282,20 @@ object Faturas {
         return UsoDoLimite(limite, maxOf(-soma, 0L))
     }
 
-    /** A fatura do [cartao] que vence no [mes], com os [itens] em ordem de data. */
-    internal fun fatura(cartao: Cartao, mes: YearMonth, itens: List<ItemDaFatura> = emptyList(), gravada: Lancamento? = null) = Fatura(
+    /** A fatura do [cartao] que vence no [mes], com os [itens] e as [previstas] em ordem de data. */
+    internal fun fatura(
+        cartao: Cartao,
+        mes: YearMonth,
+        itens: List<ItemDaFatura> = emptyList(),
+        previstas: List<ItemDaFatura> = emptyList(),
+        gravada: Lancamento? = null,
+    ) = Fatura(
         cartao = cartao,
         mes = mes,
         fechamento = fechamento(cartao, mes),
         vencimento = vencimento(cartao, mes),
         itens = itens.sortedBy { it.data },
+        previstas = previstas.sortedBy { it.data },
         gravada = gravada,
     )
 

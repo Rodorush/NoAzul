@@ -215,19 +215,26 @@ function itensDe({ contas, lancamentos }: Casa, faturas: readonly Fatura[]): Ite
   return [...dosLancamentos, ...faturas.filter((f) => mexeNoFluxo(f.noFluxo, caixa)).flatMap(itensDaFatura)];
 }
 
-/** O que a [fatura] põe no mês em que é paga: as compras dela e o que passa delas. Juntos, somam o que ela tira da conta. */
+/**
+ * O que a [fatura] põe no mês em que é paga: as compras dela e o que passa delas. Juntos, somam o que ela tira da conta. As
+ * previstas só entram na que é a soma das compras. Com o valor do banco, ela não as soma, e o que o banco ainda não cobrou
+ * apareceria como gasto feito.
+ */
 function itensDaFatura(fatura: Fatura): ItemDoRelatorio[] {
-  const { itens, lancamento, noFluxo, somaCentavos } = fatura;
+  const { itens, gravada, noFluxo, somaCentavos } = fatura;
   const comuns = { ...quando(noFluxo), podeMudar: podeMudar(noFluxo, fatura) };
-  const semCompra = somaCentavos - lancamento.valorCentavos;
-  const estimativa = lancamento.valorCentavos - noFluxo.valorCentavos;
+  const previstas = gravada === null ? fatura.previstas : [];
+  const comprasCentavos = somaCentavos + (gravada === null ? fatura.previstasCentavos : 0);
+  const semEstimativa = gravada?.valorCentavos ?? Math.min(comprasCentavos, 0);
+  const semCompra = comprasCentavos - semEstimativa;
+  const estimativa = semEstimativa - noFluxo.valorCentavos;
   return [
-    ...itens
+    ...[...itens, ...previstas]
       .filter((item) => item.situacao !== 'riscado')
       .map((item): ItemDoRelatorio => {
         return { tipo: 'compra', ...comuns, data: item.data, valorCentavos: 0 - item.valorCentavos, item, fatura };
       }),
-    ...(semCompra === 0 ? [] : [{ tipo: 'fatura' as const, ...comuns, valorCentavos: semCompra, fatura: lancamento, comprasCentavos: somaCentavos }]),
+    ...(semCompra === 0 ? [] : [{ tipo: 'fatura' as const, ...comuns, valorCentavos: semCompra, fatura: fatura.lancamento, comprasCentavos }]),
     ...(estimativa === 0 ? [] : [{ tipo: 'estimativa' as const, ...comuns, valorCentavos: estimativa, fatura }]),
   ];
 }

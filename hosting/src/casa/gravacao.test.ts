@@ -77,6 +77,7 @@ const loja: Compra = {
   captura: null,
   estornadaEm: null,
   foraDaMedia: false,
+  prevista: false,
 };
 const lancamento = (resto: Partial<Lancamento> = {}): Item => ({ parte: 'lancamentos', valor: { ...mercado, ...resto } });
 const compra = (resto: Partial<Compra> = {}): Item => ({ parte: 'compras', valor: { ...loja, ...resto } });
@@ -106,7 +107,7 @@ describe('salvar', () => {
     expect(await gravacao.salvar(lancamento(), true)).toBe('feito');
     expect(await gravacao.salvar(lancamento(), true)).toBe('feito');
     expect(await gravacao.salvar(compra(), true)).toBe('feito');
-    const { id: _, final: _____, captura: __, estornadaEm: ___, foraDaMedia: ____, ...camposDaLoja } = loja;
+    const { id: _, final: _____, captura: __, estornadaEm: ___, foraDaMedia: ____, prevista: ______, ...camposDaLoja } = loja;
     expect([...documentos]).toEqual([[M1, DOC], [K1, camposDaLoja]]);
   });
 
@@ -171,10 +172,15 @@ describe('salvar', () => {
     await gravacao.salvar(compra({ origem: 'captura' }), false, true);
     expect(documentos.get(K1)).toEqual({ intocado: true, categoria: 'casa', estornadaEm: '2026-12-12', foraDaMedia: 'APAGAR' });
 
-    const { id: _, final: ____, captura: __, foraDaMedia: ___, ...camposDaLoja } = loja;
+    const { id: _, final: ____, captura: __, foraDaMedia: ___, prevista: _____, ...camposDaLoja } = loja;
     documentos.set(K1, { ...camposDaLoja, estornadaEm: '2026-12-12' });
     await gravacao.salvar(compra({ descricao: 'Loja nova' }), false, true);
     expect(documentos.get(K1)).toEqual({ ...camposDaLoja, descricao: 'Loja nova', estornadaEm: '2026-12-12' });
+
+    // A que passa a prevista perde o estorno: a regra do Firestore não aceita os dois.
+    await gravacao.salvar(compra({ prevista: true }), false, true);
+    const { estornadaEm: ______, ...semEstorno } = camposDaLoja;
+    expect(documentos.get(K1)).toEqual({ ...semEstorno, prevista: true });
   });
 
   test('o estorno que o casal mudou ou tirou no formulário vale sobre o do servidor', async () => {
@@ -218,6 +224,61 @@ describe('confirmar o valor', () => {
     servidor.documentos.set(`${CAMINHO}/${fatura.id}`, paga);
     expect(await gravacao.confirmar(fatura)).toBe('sumiu');
     expect(noServidor(fatura.id)).toEqual(paga);
+  });
+});
+
+describe('a compra prevista e a do aviso do banco', () => {
+  const X1 = 'households/casa1/purchases/cap-x1';
+  const esperada: Compra = { ...loja, parcelas: 1, foraDaMedia: true, prevista: true };
+  const doBanco: Compra = { ...loja, id: 'cap-x1', parcelas: 1, descricao: 'LOJA 99', valorCentavos: -9100, categoria: null, origem: 'captura', captura: 'x1' };
+  const DA_PREVISTA = { cartao: 'azul', data: '2026-12-10', descricao: 'Loja', valorCentavos: -9000, parcelas: 1, categoria: 'casa', origem: 'manual', foraDaMedia: true, prevista: true };
+  const DO_BANCO = { cartao: 'azul', data: '2026-12-10', descricao: 'LOJA 99', valorCentavos: -9100, parcelas: 1, origem: 'captura', captura: 'x1' };
+  const CONFIRMADA = { ...DO_BANCO, categoria: 'casa', foraDaMedia: true };
+
+  beforeEach(() => {
+    documentos.set(K1, DA_PREVISTA);
+    documentos.set(X1, DO_BANCO);
+  });
+
+  test('confirmar deixa só a do banco, com a categoria e a marca da prevista, e de novo dá no mesmo', async () => {
+    expect([await gravacao.confirmarPrevista(esperada, doBanco), await gravacao.confirmarPrevista(esperada, doBanco)]).toEqual(['feito', 'feito']);
+    expect([...documentos]).toEqual([[X1, CONFIRMADA]]);
+  });
+
+  test('a que mudou ou saiu em outro aparelho não se confirma, e nada se grava', async () => {
+    const mudancas: [string, object | null][] = [
+      [K1, { ...DA_PREVISTA, valorCentavos: -9500 }],
+      [X1, { ...DO_BANCO, categoria: 'lazer' }],
+      [X1, null],
+      [K1, null],
+    ];
+    for (const [caminho, campos] of mudancas) {
+      documentos.clear();
+      documentos.set(K1, DA_PREVISTA);
+      documentos.set(X1, DO_BANCO);
+      if (campos) documentos.set(caminho, campos);
+      else documentos.delete(caminho);
+      const antes = [...documentos];
+      expect(await gravacao.confirmarPrevista(esperada, doBanco)).toBe('sumiu');
+      expect([...documentos]).toEqual(antes);
+    }
+  });
+
+  test('desfazer devolve as duas como eram, e não mexe na prevista que já voltou', async () => {
+    await gravacao.confirmarPrevista(esperada, doBanco);
+    expect(await gravacao.desfazerPrevista(esperada, doBanco)).toBe('feito');
+    expect(documentos.get(K1)).toEqual(DA_PREVISTA);
+    expect(documentos.get(X1)).toEqual({ ...DO_BANCO, categoria: 'APAGAR', foraDaMedia: 'APAGAR' });
+
+    documentos.set(X1, { intocado: true });
+    expect(await gravacao.desfazerPrevista(esperada, doBanco)).toBe('feito');
+    expect(documentos.get(X1)).toEqual({ intocado: true });
+  });
+
+  test('sem a do aviso, apagada nesse meio, só a prevista volta', async () => {
+    documentos.clear();
+    expect(await gravacao.desfazerPrevista(esperada, doBanco)).toBe('feito');
+    expect([...documentos]).toEqual([[K1, DA_PREVISTA]]);
   });
 });
 

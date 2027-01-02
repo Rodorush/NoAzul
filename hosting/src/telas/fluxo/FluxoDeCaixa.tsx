@@ -3,6 +3,7 @@ import type { Gravacao, Item, Resultado } from '../../casa/gravacao.ts';
 import { useHoje } from '../../casa/useHoje.ts';
 import { baixas as baixasDe } from '../../regras/baixa.ts';
 import { casaNoDia } from '../../regras/casaNoDia.ts';
+import { previstasDosAvisos } from '../../regras/compraPrevista.ts';
 import { conferenciaDe } from '../../regras/conferencia.ts';
 import { type Dia, hojeNoAparelho, mesDe } from '../../regras/dias.ts';
 import { porPagar, usoDoLimite, vizinhas } from '../../regras/faturas.ts';
@@ -38,6 +39,7 @@ import type { Vista } from './useVista.ts';
 const DO_AVISO: Alvo = { parte: 'aviso' };
 const DA_BAIXA: Alvo = { parte: 'baixa' };
 const DO_PREVISTO: Alvo = { parte: 'previsto' };
+const DA_PREVISTA: Alvo = { parte: 'compraPrevista' };
 
 /**
  * A fatura do id, a média de onde a estimativa dela vem, as categorias sugeridas da fatura ou do mês, a caixa de entrada, a conferência de uma conta ou de
@@ -81,6 +83,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
   const naCaixa = textoDaCaixa(pendentes.length, semCategoria.length);
 
   const baixas = useMemo(() => baixasDe(casa.lancamentos), [casa]);
+  const previstas = useMemo(() => previstasDosAvisos(casa.compras), [casa]);
 
   // A fatura que some com a tela aberta, como a da última compra apagada, fecha o painel e o que há por cima. A média
   // também, quando a última compra sai dela. O formulário por cima deles fecha antes, para o digitado não se perder.
@@ -162,6 +165,16 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
     const desfazer = () => gravacao.desfazerBaixa(previsto, doBanco);
     pedir(id, 'salvar', DA_BAIXA, () => gravacao.darBaixa(previsto, doBanco), () =>
       avisos.informar(`Baixa dada em ${previsto.descricao}.`, { alvo: DA_BAIXA, desfazer }),
+    );
+  };
+
+  /** Confirma a prevista com a compra [doBanco], que veio do aviso. */
+  const confirmarPrevista = (doBanco: Compra) => {
+    const prevista = previstas.get(doBanco.id);
+    if (prevista === undefined) return;
+    const desfazer = () => gravacao.desfazerPrevista(prevista, doBanco);
+    pedir(doBanco.id, 'salvar', DA_PREVISTA, () => gravacao.confirmarPrevista(prevista, doBanco), () =>
+      avisos.informar(`${prevista.descricao}: compra prevista confirmada.`, { alvo: DA_PREVISTA, desfazer }),
     );
   };
 
@@ -253,6 +266,7 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
               lugares={lugares}
               aviso={aviso}
               avisoNaCaixa={pendentes.some((p) => p.id === aviso?.id)}
+              informar={avisos.informar}
               aoCadastrarCategoria={(aoSalva) => abrir({ tipo: 'categoria', id: gravacao.novoId(), aoSalva })}
               aoApagar={(item) => avisos.apagou(item, item.parte === 'compras' ? 'Compra apagada.' : 'Lançamento apagado.')}
             />
@@ -338,11 +352,13 @@ export function FluxoDeCaixa({ casa, pendentes, gravacao, avisos, vista }: Props
               uso={usoDoLimite(fatura.cartao, faturas, hoje)}
               aoTrocar={({ id }) => trocar(i, { tipo: 'fatura', id })}
               sugestao={sugestao}
+              previstas={previstas}
               gravando={gravando}
               aoAceitar={aceitar}
               aoVerSugestoes={() => abrir({ tipo: 'sugestoes', fatura: fatura.id })}
               aoVerMedia={() => abrir({ tipo: 'media', fatura: fatura.id })}
               aoAbrirCompra={abrirCompra}
+              aoConfirmarPrevista={confirmarPrevista}
               aoVoltar={(gravada) => avisos.apagou(gravada, 'A fatura voltou à soma das compras.')}
             >
               <BarraDeAviso avisos={avisos} />

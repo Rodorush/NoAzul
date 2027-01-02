@@ -47,7 +47,7 @@ sealed interface ItemDoRelatorio {
         override val previsto: Boolean get() = lancamento.status == StatusLancamento.PREVISTO
     }
 
-    /** O [item] da [fatura]: a compra, uma parcela dela ou o crédito do estorno. */
+    /** O [item] da [fatura]: a compra, feita ou prevista, uma parcela dela ou o crédito do estorno. */
     data class DaCompra(val item: ItemDaFatura, val fatura: Fatura) : ItemDoRelatorio {
         override val mes: YearMonth get() = YearMonth.from(fatura.noFluxo.data)
         override val data: LocalDate get() = item.data
@@ -59,23 +59,23 @@ sealed interface ItemDoRelatorio {
     /**
      * O que a [fatura] cobrou além das compras lançadas.
      *
-     * @property comprasCentavos o que as compras lançadas somam nela, negativo como ela, ou positivo se os créditos
-     * passam delas. É 0 na que não tem nenhuma, como a da planilha.
+     * @property comprasCentavos o que as compras lançadas somam nela, com as previstas, negativo como ela, ou positivo se
+     * os créditos passam delas. É 0 na que não tem nenhuma, como a da planilha.
+     * @property valorCentavos o que ela cobrou a mais que elas, ou negativo se cobrou menos.
      */
     data class DaFatura(
         val fatura: Lancamento,
         val comprasCentavos: Long,
+        override val valorCentavos: Long,
         override val podeMudar: Boolean,
     ) : ItemDoRelatorio {
-        override val valorCentavos: Long get() = comprasCentavos - fatura.valorCentavos
         override val data: LocalDate get() = fatura.data
         override val mes: YearMonth get() = YearMonth.from(data)
         override val previsto: Boolean get() = fatura.status == StatusLancamento.PREVISTO
     }
 
     /** O que a [fatura] ainda deve receber de compras até fechar, pela projeção dela. */
-    data class DaEstimativa(val fatura: Fatura) : ItemDoRelatorio {
-        override val valorCentavos: Long get() = fatura.lancamento.valorCentavos - fatura.noFluxo.valorCentavos
+    data class DaEstimativa(val fatura: Fatura, override val valorCentavos: Long) : ItemDoRelatorio {
         override val data: LocalDate get() = fatura.noFluxo.data
         override val mes: YearMonth get() = YearMonth.from(data)
         override val previsto: Boolean get() = true
@@ -215,18 +215,33 @@ data class Relatorio(
                 when (l.natureza) {
                     Natureza.RECEITA -> ItemDoRelatorio.DoLancamento(l, l.valorCentavos, incerto)
                     Natureza.DESPESA -> ItemDoRelatorio.DoLancamento(l, -l.valorCentavos, incerto)
-                    Natureza.FATURA -> ItemDoRelatorio.DaFatura(l, comprasCentavos = 0, incerto)
+                    Natureza.FATURA -> ItemDoRelatorio.DaFatura(l, comprasCentavos = 0, valorCentavos = -l.valorCentavos, podeMudar = incerto)
                     Natureza.TRANSFERENCIA -> null
                 }
             }
             return dosLancamentos + faturas.filter { SaldoProjetado.mexeNoFluxo(it.noFluxo, caixa) }.flatMap(::itensDaFatura)
         }
 
-        /** O que a [fatura] põe no mês em que é paga: as compras dela e o que passa delas. Juntos, somam o que ela tira da conta. */
+        /**
+         * O que a [fatura] põe no mês em que é paga: as compras dela e o que passa delas. Juntos, somam o que ela tira da
+         * conta. As previstas só entram na que é a soma das compras. Com o valor do banco, ela não as soma, e o que o
+         * banco ainda não cobrou apareceria como gasto feito.
+         */
         private fun itensDaFatura(fatura: Fatura): List<ItemDoRelatorio> {
-            val compras = fatura.itens.filter { it.situacao != SituacaoDoItem.RISCADO }.map { ItemDoRelatorio.DaCompra(it, fatura) }
-            val doBanco = ItemDoRelatorio.DaFatura(fatura.lancamento, fatura.somaCentavos, podeMudar(fatura.lancamento, fatura))
-            return compras + listOf(doBanco, ItemDoRelatorio.DaEstimativa(fatura)).filter { it.valorCentavos != 0L }
+            val semValorDoBanco = fatura.gravada == null
+            val compras = (fatura.itens + fatura.previstas.takeIf { semValorDoBanco }.orEmpty())
+                .filter { it.situacao != SituacaoDoItem.RISCADO }
+                .map { ItemDoRelatorio.DaCompra(it, fatura) }
+            val comprasCentavos = fatura.somaCentavos + if (semValorDoBanco) fatura.previstasCentavos else 0
+            val semEstimativa = fatura.gravada?.valorCentavos ?: minOf(comprasCentavos, 0)
+            val doBanco = ItemDoRelatorio.DaFatura(
+                fatura = fatura.lancamento,
+                comprasCentavos = comprasCentavos,
+                valorCentavos = comprasCentavos - semEstimativa,
+                podeMudar = podeMudar(fatura.lancamento, fatura),
+            )
+            val estimativa = ItemDoRelatorio.DaEstimativa(fatura, semEstimativa - fatura.noFluxo.valorCentavos)
+            return compras + listOf(doBanco, estimativa).filter { it.valorCentavos != 0L }
         }
 
         /**

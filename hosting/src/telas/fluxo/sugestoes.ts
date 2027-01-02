@@ -35,7 +35,7 @@ export function receitasNaTela(receitas: readonly Lancamento[], sugestao: Sugest
 
 /** As sugestões das compras da [fatura], pelo id da compra. O crédito é de uma que está noutra, e a sugestão aparece lá. */
 export function sugestoesDaFatura(fatura: Fatura, sugestao: Sugestao, nomes: Nomes): ReadonlyMap<string, SugestaoNaTela> {
-  const naTela = fatura.itens
+  const naTela = [...fatura.itens, ...fatura.previstas]
     .filter((i) => i.situacao !== 'credito')
     .map((i): NaTela => {
       const { compra, data, valorCentavos } = i;

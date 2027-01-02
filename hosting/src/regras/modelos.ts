@@ -96,6 +96,7 @@ export type Lancamento = {
  * @property valorCentavos a compra inteira, negativa como a despesa, mesmo na parcelada.
  * @property estornadaEm o dia em que a loja devolveu a compra inteira, ou `null` se ela vale.
  * @property foraDaMedia se ela não se repete, e por isso não conta na média que estima a fatura aberta. Só na à vista.
+ * @property prevista se o banco ainda não a cobrou, e o aviso dele deve confirmá-la. Só na lançada à mão, e sem estorno.
  */
 export type Compra = {
   id: string;
@@ -110,6 +111,7 @@ export type Compra = {
   captura: string | null;
   estornadaEm: Dia | null;
   foraDaMedia: boolean;
+  prevista: boolean;
 };
 
 /**

@@ -78,6 +78,7 @@ const compra = (id: string, data: string, valorCentavos: number, resto: Partial<
   captura: null,
   estornadaEm: null,
   foraDaMedia: false,
+  prevista: false,
   ...resto,
 });
 
@@ -180,6 +181,15 @@ describe('a linha do fluxo de caixa', () => {
     );
   });
 
+  test('a fatura com compras previstas diz quanto delas é gasto e quanto é previsto', () => {
+    const prevista = compra('p', '2026-12-15', -2000, { prevista: true });
+    const detalhe = (compras: Compra[]) => comum(linhas(casa({ compras }))[0].detalhe);
+    expect(detalhe([compra('a', '2026-11-25', -10000), prevista])).toContain(' · projetada, com R$ 100,00 em compras e R$ 20,00 em previstas · ');
+    // Sem compra feita, não há média, e a prevista ainda está na linha.
+    expect(linhas(casa({ compras: [prevista] }))[0].valor).toBe(-2000);
+    expect(detalhe([prevista])).toContain(' · projetada, com R$ 20,00 em previstas · ');
+  });
+
   test('a fatura paga não fala mais do fechamento, e a importada, sem cartão, não abre', () => {
     const paga = lancamento('fatura-azul-2026-12', -9000, { natureza: 'fatura', cartao: 'azul', conta: 'c1' });
     expect(linhas(casa({ lancamentos: [paga] }))[0]).toMatchObject({ detalhe: '12/12 · pago · Corrente', ehFatura: true });
@@ -258,6 +268,15 @@ describe('a fatura', () => {
       detalhe: '08/12/2026 · push: Loja',
     });
     expect(textoDoItem(item({ ...loja, origem: 'manual' }), comNome).nome).toBe('Loja');
+  });
+
+  test('a compra prevista diz para quando e em qual final', () => {
+    const c = compra('Anuidade', '2026-12-15', -2000, { prevista: true, categoria: 'u' });
+    const item = (resto: Partial<Compra>): ItemDaFatura => ({ compra: { ...c, ...resto }, parcela: 1, valorCentavos: -2000, situacao: 'cobrado', data: c.data });
+    expect(textoDoItem(item({}), nomes)).toEqual({ nome: 'Anuidade', detalhe: 'prevista para 15/12/2026 · Transporte › Uber' });
+    expect(textoDoItem(item({ final: '1111', foraDaMedia: true }), nomes).detalhe).toBe(
+      'prevista para 15/12/2026 · final 1111 · fora da média · Transporte › Uber',
+    );
   });
 });
 

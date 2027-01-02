@@ -5,7 +5,7 @@ import type { Fatura } from '../../regras/faturas.ts';
 import { ehProjecao, repeteOHoje, type SaldoNoFim } from '../../regras/fluxoDoMes.ts';
 import type { Nomes } from '../comum/opcoes.ts';
 import { corDoSaldo, corDoValor, diaEMes, mesCurto, reais } from '../formatos.ts';
-import { textoDaConferencia, textoDoChequeEspecial, textoDoGasto, textoSemConferencia } from './textos.ts';
+import { ehProjetada, textoDaConferencia, textoDoChequeEspecial, textoDoGasto, textoSemConferencia } from './textos.ts';
 
 type Props = {
   conferencia: Conferencia;
@@ -90,7 +90,7 @@ type Valor = { rotulo: string; centavos: number; cor: string | undefined };
 
 /** A despesa vem sem o sinal, e é ele que dá a cor. */
 function daFatura(fatura: Fatura, hoje: Dia): Valor[] {
-  const { lancamento, projecao } = fatura;
+  const { lancamento, noFluxo } = fatura;
   const valor = (rotulo: string, centavos: number, projetado: boolean) => ({
     rotulo,
     centavos: 0 - centavos,
@@ -98,7 +98,7 @@ function daFatura(fatura: Fatura, hoje: Dia): Valor[] {
   });
   return [
     valor(textoDoGasto(fatura, hoje), lancamento.valorCentavos, false),
-    ...(projecao === null ? [] : [valor('ao fechar', projecao.valorCentavos, true)]),
+    ...(ehProjetada(fatura) ? [valor('ao fechar', noFluxo.valorCentavos, true)] : []),
   ];
 }
 

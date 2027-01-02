@@ -25,6 +25,7 @@ import {
   novaAncora,
   novasAncoras,
 } from './conferencia.ts';
+import { comPrevista, previstasDosAvisos } from './compraPrevista.ts';
 import { type Dia, fimDoMes, type Mes } from './dias.ts';
 import { enesimoUtil, feriados, proximoUtil, utilMaisProximo } from './diasUteis.ts';
 import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSinal } from './dinheiro.ts';
@@ -38,7 +39,7 @@ import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, luga
 import { avisoNoVermelho, foraDoChequeEspecial, type MenorSaldo } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, NomeDeLugar, Pessoa, Recorrencia } from './modelos.ts';
 import { mudancaDeNome, nomeDado, nomeLongo, nomesPorLugar } from './nomesDosLugares.ts';
-import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
+import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, hojeNoFormulario, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
 import { confirmado, podeConfirmar, podeMudar, podeRealizar } from './previsto.ts';
 import { realizado } from './realizar.ts';
 import { receitasSemCategoria } from './receitasSemCategoria.ts';
@@ -116,6 +117,7 @@ const compraDe = (c: Json) =>
     captura: null,
     estornadaEm: null,
     foraDaMedia: false,
+    prevista: false,
   });
 
 const lancamentoDe = (l: Json) =>
@@ -162,7 +164,8 @@ function ler(caso: Json) {
 /** O que as regras dão em cada parte do [esperado]. As perguntas, como o mês do fluxo, vêm dele mesmo. */
 function resultado(caso: Json, esperado: Json): Json {
   const { hoje, casa } = ler(caso);
-  const semProjecao = faturasDe(casa.compras, casa.cartoes, casa.lancamentos);
+  // Sem o dia, nenhuma prevista está atrasada.
+  const semProjecao = faturasDe(casa.compras, casa.cartoes, casa.lancamentos, hoje ?? '0001-01-01');
   // Com o dia, a mesma junção que a tela usa.
   const noDia = hoje === undefined ? null : { hoje, ...casaNoDia(casa, hoje) };
   const movimento = noDia?.movimento ?? movimentoDe(casa, semProjecao);
@@ -276,7 +279,7 @@ function resultado(caso: Json, esperado: Json): Json {
     validarCompra: (perguntas: PerguntaDeValidacao[]) =>
       perguntas.map((p) => {
         const com = (trocas: Json) => compraDe({ ...(caso.compra as Json), ...trocas });
-        return validada(p, validarCompra(com(p.com), casa, p.gravado ? com(p.gravado) : null));
+        return validada(p, validarCompra(com(p.com), casa, p.gravado ? com(p.gravado) : null, comHoje().hoje));
       }),
     finalDaCompra: (perguntas: PerguntaDoFinal[]) => perguntas.map((p) => finalNoFormulario(casa, p)),
     realizar: (perguntas: { id: string }[]) =>
@@ -296,6 +299,11 @@ function resultado(caso: Json, esperado: Json): Json {
     baixas: (ids: Json) => {
       const achadas = baixas(casa.lancamentos);
       return Object.fromEntries(Object.keys(ids).map((id) => [id, baixa(achadas.get(id), naLista(id))]));
+    },
+    previstasDosAvisos: (ids: Json) => {
+      const achadas = previstasDosAvisos(casa.compras);
+      expect(new Set([...achadas.values()].map((p) => p.id)).size, 'nenhuma prevista serve a duas').toBe(achadas.size);
+      return Object.fromEntries(Object.keys(ids).map((id) => [id, confirmacao(achadas.get(id), casa.compras.find((c) => c.id === id)!)]));
     },
     fechamento: (perguntas: { mes: Mes }[]) =>
       perguntas.map(({ mes }) => {
@@ -539,7 +547,7 @@ const itemDoRelatorio = (i: ItemDoRelatorio) => ({
 type Partes = [conta: string | null, contraConta: string, valorCentavos: number];
 type PerguntaDeTransferencia = { de: string; para: string; valor: number; gravada?: Partes; grava: unknown };
 type PerguntaDeValidacao = { com: Json; gravado?: Json; erro?: string };
-type PerguntaDeAviso = { id: string; titulo?: string; texto: string; postedAt: string };
+type PerguntaDeAviso = { id: string; titulo?: string; texto: string; postedAt: string; hoje?: string };
 
 type PerguntaDeSugestao = { descricao: string; natureza?: Lancamento['natureza'] };
 
@@ -593,7 +601,7 @@ const validada = ({ com, gravado }: PerguntaDeValidacao, erro: string | null) =>
   ...(erro !== null && { erro }),
 });
 
-function aviso({ id, titulo, texto, postedAt }: PerguntaDeAviso) {
+function aviso({ id, titulo, texto, postedAt, hoje }: PerguntaDeAviso) {
   const ms = Date.parse(postedAt);
   return {
     id,
@@ -601,6 +609,7 @@ function aviso({ id, titulo, texto, postedAt }: PerguntaDeAviso) {
     texto,
     postedAt,
     dia: diaDoAviso({ postedAt: ms }),
+    ...(hoje !== undefined && { hoje, hojeNoFormulario: hojeNoFormulario({ postedAt: ms }, hoje) }),
     descricao: descricaoSugerida({ titulo: titulo ?? null, texto }),
     lancamento: idDoLancamento({ id }),
     expiraEm: new Date(expiraEm({ seconds: ms / 1000, nanoseconds: 0 }).seconds * 1000).toISOString().replace('.000Z', 'Z'),
@@ -640,6 +649,7 @@ function fatura(f: Fatura) {
     vence: f.vencimento,
     itens: f.itens.map((i) => [i.compra.id, i.parcela, i.valorCentavos, i.situacao, i.data]),
     soma: f.somaCentavos,
+    ...(f.previstas.length > 0 && { previstas: f.previstas.map((i) => [i.compra.id, i.parcela, i.valorCentavos]), noFluxo: f.noFluxo.valorCentavos }),
     ...(f.gravada !== null && { gravada: true }),
     lancamento: [l.data, l.descricao, l.valorCentavos, l.status, l.natureza, l.origem, l.conta, l.cartao],
   };
@@ -649,6 +659,7 @@ function projetada(f: Fatura, hoje: Dia) {
   return {
     id: f.id,
     soma: f.somaCentavos,
+    ...(f.previstas.length > 0 && { previstas: f.previstasCentavos }),
     noFluxo: f.noFluxo.valorCentavos,
     aberta: aberta(f, hoje),
     ...(f.projecao !== null && { porDia: f.projecao.porDiaCentavos, dias: f.projecao.dias }),
@@ -665,6 +676,9 @@ function daMedia({ id, projecao }: Fatura) {
 
 const baixa = (previsto: Lancamento | undefined, doBanco: Lancamento) =>
   previsto === undefined ? null : { previsto: previsto.id, grava: documentoDoLancamento(comBaixa(previsto, doBanco)) };
+
+const confirmacao = (prevista: Compra | undefined, doBanco: Compra) =>
+  prevista === undefined ? null : { prevista: prevista.id, grava: documentoDaCompra(comPrevista(doBanco, prevista)) };
 
 type PerguntaDeSaldo = { inicio: Dia; fim: Dia; conta?: string };
 

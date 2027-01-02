@@ -29,6 +29,7 @@ import br.com.rodorush.noazul.cadastro.Categoria
 import br.com.rodorush.noazul.cadastro.NovaCategoria
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
+import br.com.rodorush.noazul.fatura.Faturas
 import br.com.rodorush.noazul.fatura.FinalDoCartao
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.lancamento.Dinheiro
@@ -67,8 +68,9 @@ import java.time.LocalDate
  * despesa ou transferência, e o tipo "Cartão" faz dele uma compra, que vai para a fatura do cartão. A
  * transferência vai de uma conta para outra, sem categoria, e [Transferencia] decide como ela é
  * gravada. No importado, só a categoria se edita, e nada se apaga. O lançamento não vira compra, nem a
- * compra vira lançamento. A compra já gravada, a do push inclusive, se marca e se desmarca como estornada, e a à
- * vista, também a nova, como fora da média que estima a fatura aberta.
+ * compra vira lançamento. A compra que o banco ainda não cobrou é prevista, e a de data futura já começa assim. A já feita
+ * e gravada, a do push inclusive, se marca e se desmarca como estornada, e a à vista, também a nova, como fora da média que
+ * estima a fatura aberta.
  *
  * No que veio do push, a descrição é o texto do banco, e o casal dá um nome ao lugar, que vale para tudo dele.
  *
@@ -129,8 +131,10 @@ internal fun DialogoLancamento(
     var descricao by rememberSaveable { mutableStateOf(original?.descricao ?: compraOriginal?.descricao ?: descricaoInicial) }
     // O nome do lugar que o casal digitou, ou null sem ter mexido. Até lá, vale o que está na casa.
     var nomeDigitado by rememberSaveable { mutableStateOf<String?>(null) }
-    // No lançamento novo, o status segue a data até ser escolhido: futuro é previsto.
-    var status by rememberSaveable { mutableStateOf(original?.status) }
+    // No lançamento e na compra novos, o status segue a data até ser escolhido: futuro é previsto.
+    val statusGravado = original?.status
+        ?: compraOriginal?.let { if (it.prevista) StatusLancamento.PREVISTO else StatusLancamento.REALIZADO }
+    var status by rememberSaveable { mutableStateOf(statusGravado) }
     // Só vale no previsto, e fica como foi escolhido se o status vai e volta.
     var valorConfirmado by rememberSaveable { mutableStateOf(original?.valorConfirmado ?: false) }
     var conta by rememberSaveable { mutableStateOf((if (original != null) original.conta else contaInicial).orEmpty()) }
@@ -159,6 +163,7 @@ internal fun DialogoLancamento(
 
     val dia = LocalDate.parse(data)
     val statusEfetivo = status ?: if (dia.isAfter(hoje)) StatusLancamento.PREVISTO else StatusLancamento.REALIZADO
+    val compraPrevista = naCompra && statusEfetivo == StatusLancamento.PREVISTO
     val centavos = Dinheiro.centavosDe(valor)
     val valorInvalido = valor.isNotBlank() && centavos == null
     val transferencia = !naCompra && natureza == Natureza.TRANSFERENCIA
@@ -271,6 +276,15 @@ internal fun DialogoLancamento(
                         },
                     ) { descricao = it }
                 }
+                Opcoes(
+                    rotulo = stringResource(R.string.lancamentos_status),
+                    opcoes = StatusLancamento.entries,
+                    escolhida = statusEfetivo,
+                    texto = {
+                        stringResource(if (it == StatusLancamento.PREVISTO) R.string.lancamentos_previsto else R.string.lancamentos_realizado)
+                    },
+                    enabled = editavel,
+                ) { status = it }
                 if (naCompra) {
                     CamposDaCompra(
                         cadastros,
@@ -280,7 +294,7 @@ internal fun DialogoLancamento(
                         final,
                         parcelas,
                         numeroDeParcelas,
-                        dia,
+                        Faturas.diaNaFatura(dia, compraPrevista, hoje),
                         editavel,
                         onCartao = {
                             // O final é do cartão que estava escolhido.
@@ -297,12 +311,13 @@ internal fun DialogoLancamento(
                             foraDaMedia,
                         ) { foraDaMedia = it }
                     }
-                    if (compraOriginal != null) {
+                    if (compraOriginal != null && !compraPrevista) {
                         CampoEstorno(
                             compra = compraOriginal.copy(
                                 data = dia,
                                 valorCentavos = -(centavos ?: 0),
                                 parcelas = numeroDeParcelas ?: 1,
+                                prevista = false,
                             ),
                             cartao = doCartao,
                             hoje = hoje,
@@ -314,19 +329,8 @@ internal fun DialogoLancamento(
                             estornoVisto = visto.takeIf { estornoEscolhido != visto }
                         }
                     }
-                } else {
-                    Opcoes(
-                        rotulo = stringResource(R.string.lancamentos_status),
-                        opcoes = StatusLancamento.entries,
-                        escolhida = statusEfetivo,
-                        texto = {
-                            stringResource(if (it == StatusLancamento.PREVISTO) R.string.lancamentos_previsto else R.string.lancamentos_realizado)
-                        },
-                        enabled = editavel,
-                    ) { status = it }
-                    if (statusEfetivo == StatusLancamento.PREVISTO) {
-                        OpcoesValorConfirmado(valorConfirmado, editavel) { valorConfirmado = it }
-                    }
+                } else if (statusEfetivo == StatusLancamento.PREVISTO) {
+                    OpcoesValorConfirmado(valorConfirmado, editavel) { valorConfirmado = it }
                 }
                 if (transferencia) {
                     // Só o importado chega sem conta: o caixa todo, como na planilha.
@@ -405,8 +409,10 @@ internal fun DialogoLancamento(
                                 parcelas = numeroDeParcelas ?: 0,
                                 categoria = categoria.ifEmpty { null },
                                 origem = compraOriginal?.origem ?: Origem.MANUAL,
-                                estornadaEm = estorno,
+                                // O campo do estorno some na prevista, e a marca sai com ele.
+                                estornadaEm = estorno.takeUnless { compraPrevista },
                                 foraDaMedia = foraDaMedia && numeroDeParcelas == 1,
+                                prevista = compraPrevista,
                                 final = doCartao?.let { FinalDoCartao.daCompra(it, final, finalGravado) },
                             ),
                             compraOriginal != null && manterEstorno,

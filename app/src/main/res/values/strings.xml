@@ -215,6 +215,11 @@
     <string name="baixa_dada">Baixa dada em %1$s.</string>
     <string name="baixa_mudou">O previsto ou o lançamento do aviso mudou em outro aparelho. Nada foi salvo.</string>
     <string name="baixa_sem_conexao">Sem conexão, a baixa não foi dada. Ela precisa de rede, para não pagar duas vezes o mesmo previsto.</string>
+    <!-- A compra prevista e o dia dela, na compra do aviso do banco. -->
+    <string name="prevista_sugerida">É a prevista %1$s de %2$s?</string>
+    <string name="prevista_confirmada">%1$s: compra prevista confirmada.</string>
+    <string name="prevista_mudou">A compra prevista ou a do aviso mudou em outro aparelho. Nada foi salvo.</string>
+    <string name="prevista_sem_conexao">Sem conexão, a compra prevista não foi confirmada. Confirmar precisa de rede, para não contar a mesma compra duas vezes.</string>
     <string name="transferencia_veio_do_push">Veio do aviso do banco. Valor, data e descrição vêm dele, e aqui muda só a categoria.</string>
     <string name="lancamentos_veio_do_push">Veio do aviso do banco. Valor e data vêm dele, e aqui mudam só o nome do lugar e a categoria.</string>
     <string name="compras_veio_do_push">Veio do aviso do banco. Valor e data vêm dele, e aqui mudam só o nome do lugar, a categoria, o estorno e a marca da média.</string>
@@ -263,6 +268,8 @@
     <string name="fluxo_fatura_fecha">fecha em %1$s</string>
     <string name="fluxo_fatura_fechada">fechada em %1$s</string>
     <string name="fluxo_fatura_projetada">projetada, com %1$s em compras</string>
+    <string name="fluxo_fatura_projetada_com_previstas">projetada, com %1$s em compras e %2$s em previstas</string>
+    <string name="fluxo_fatura_projetada_so_previstas">projetada, com %1$s em previstas</string>
     <string name="fluxo_fatura_projetada_sem_compras">projetada, ainda sem compras</string>
 
     <string name="faturas_anterior">Fatura anterior</string>
@@ -272,6 +279,7 @@
     <string name="faturas_datas">%1$s · vence em %2$s · debitada em %3$s</string>
     <string name="faturas_valor_dica">A soma das compras. Troque pelo valor do banco quando ele for diferente.</string>
     <string name="faturas_ate_agora">Até agora</string>
+    <string name="faturas_compras_previstas">Compras previstas</string>
     <!-- O último dia em que uma compra entra na fatura. -->
     <string name="faturas_estimativa">Estimativa até %1$s</string>
     <string name="faturas_ao_fechar">Ao fechar</string>
@@ -301,6 +309,10 @@
     <!-- O nome das compras de um final do cartão dentro da fatura: "Final 1234". -->
     <string name="faturas_final">Final %1$s</string>
     <string name="faturas_sem_final">Sem final</string>
+    <!-- O grupo das compras que o banco ainda não cobrou, e a data de cada uma. -->
+    <string name="faturas_previstas">Previstas</string>
+    <string name="faturas_prevista_para">prevista para %1$s</string>
+    <string name="faturas_do_final">final %1$s</string>
     <string name="faturas_sem_compras">Nenhuma compra lançada nesta fatura.</string>
     <string name="faturas_parcela">%1$s %2$d/%3$d</string>
     <!-- O detalhe da compra estornada, riscada ou não. -->
@@ -373,6 +385,11 @@
     <string name="compras_erro_final">Escolha um dos finais deste cartão.</string>
     <string name="compras_erro_origem">Na compra que veio do aviso do banco, só a categoria, o estorno e a marca da média mudam.</string>
     <string name="compras_erro_estorno">O estorno não pode ser de antes da compra.</string>
+    <string name="compras_erro_prevista_estornada">A compra prevista ainda não foi cobrada, e não tem estorno.</string>
+    <!-- Depois de salvar a compra que não está na fatura aberta: o cartão e o vencimento. -->
+    <string name="compras_na_fatura">A compra está na fatura %1$s que vence em %2$s.</string>
+    <string name="compras_prevista_na_fatura">A compra prevista está na fatura %1$s que vence em %2$s.</string>
+    <string name="compras_primeira_parcela_na_fatura">A primeira parcela está na fatura %1$s que vence em %2$s.</string>
     <string name="compras_fora_da_media">Não contar na média</string>
     <string name="compras_fora_da_media_dica">Para a compra que não se repete: ela continua na fatura, e só não puxa a estimativa até fechar.</string>
     <string name="compras_estornada">Estornada</string>

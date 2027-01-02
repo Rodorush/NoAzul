@@ -33,7 +33,7 @@ class CasaDeDemonstracaoTest {
         casa.recorrencias.forEach { assertNull("$hoje ${it.id}", ValidacaoRecorrencia.validar(it, base, null)) }
         // O do push e o da recorrência só se validam contra o gravado: aqui eles entram como manuais novos.
         casa.compras.forEach {
-            assertNull("$hoje ${it.id}", ValidacaoCompra.validar(it.copy(origem = Origem.MANUAL, captura = null), base, null))
+            assertNull("$hoje ${it.id}", ValidacaoCompra.validar(it.copy(origem = Origem.MANUAL, captura = null), base, null, hoje))
         }
         casa.lancamentos.forEach {
             val novo = it.copy(origem = Origem.MANUAL, captura = null, recorrencia = null)

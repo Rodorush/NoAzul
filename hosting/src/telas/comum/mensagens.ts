@@ -31,6 +31,8 @@ const DA_COMPRA: Record<ErroDaCompra, string> = {
   cartaoInvalido: 'Escolha um cartão ativo da casa.',
   finalInvalido: 'Escolha um dos finais deste cartão.',
   origemInvalida: 'Na compra que veio do aviso do banco, só a categoria, o estorno e a marca da média mudam.',
+  realizadaFutura: DO_LANCAMENTO.realizadoFuturo,
+  previstaEstornada: 'A compra prevista ainda não foi cobrada, e não tem estorno.',
   estornoAntesDaCompra: 'O estorno não pode ser de antes da compra.',
 };
 
@@ -97,10 +99,10 @@ export type Acao =
   | 'reativar';
 
 /**
- * Em que se mexe: um lançamento, uma compra, um aviso da caixa de entrada, o valor de um previsto, a baixa dele, o saldo
- * conferido de uma conta, um cadastro ou uma recorrência.
+ * Em que se mexe: um lançamento, uma compra, um aviso da caixa de entrada, o valor de um previsto, a baixa dele, a compra
+ * prevista que o aviso confirma, o saldo conferido de uma conta, um cadastro ou uma recorrência.
  */
-export type Alvo = { parte: Item['parte'] | 'aviso' | 'previsto' | 'baixa' | 'saldo' | 'cadastro' | 'recorrencia' };
+export type Alvo = { parte: Item['parte'] | 'aviso' | 'previsto' | 'baixa' | 'compraPrevista' | 'saldo' | 'cadastro' | 'recorrencia' };
 
 const NADA_MUDOU: Record<Acao, string> = {
   salvar: 'Nada foi salvo.',
@@ -159,6 +161,7 @@ const SUMIU: Record<Alvo['parte'], string> = {
   aviso: 'Este aviso já saiu da caixa de entrada. Se foi lançado, está na lista.',
   previsto: 'Este previsto já foi pago, mudou ou foi apagado em outro aparelho. Nada foi salvo.',
   baixa: 'O previsto ou o lançamento do aviso mudou em outro aparelho. Nada foi salvo.',
+  compraPrevista: 'A compra prevista ou a do aviso mudou em outro aparelho. Nada foi salvo.',
   saldo: 'Esta conta saiu do fluxo de caixa em outro aparelho.',
   cadastro: 'Este cadastro não existe mais.',
   recorrencia: 'Esta recorrência não existe mais.',

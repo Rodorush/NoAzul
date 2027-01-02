@@ -159,6 +159,13 @@ internal class CompraRepositoryFalso : CompraRepository {
     val lista = MutableStateFlow<List<Compra>>(emptyList())
     val salvas = mutableListOf<Pair<String, Compra>>()
     val apagadas = mutableListOf<Pair<String, String>>()
+    /** A casa, a prevista e a compra do aviso. */
+    val confirmadas = mutableListOf<Triple<String, Compra, Compra>>()
+    val confirmadasDesfeitas = mutableListOf<Triple<String, Compra, Compra>>()
+    /** O que cada confirmação espera do servidor, na ordem delas. */
+    val respostasDasConfirmadas = mutableListOf<(FalhaNoPrevisto?) -> Unit>()
+    /** Os ids das salvas só se ainda estão no servidor. */
+    val existentes = mutableListOf<String>()
     /** Os ids das salvas sem mexer no estorno do servidor. */
     val comOEstornoDoServidor = mutableListOf<String>()
     var recusar = false
@@ -169,14 +176,24 @@ internal class CompraRepositoryFalso : CompraRepository {
         lista.collect { emit(it) }
     }
 
-    override fun salvar(hid: String, compra: Compra, manterEstorno: Boolean, aoFalhar: () -> Unit) {
+    override fun salvar(hid: String, compra: Compra, existente: Boolean, manterEstorno: Boolean, aoFalhar: () -> Unit) {
         if (recusar) return aoFalhar()
         salvas += hid to compra
+        if (existente) existentes += compra.id
         if (manterEstorno) comOEstornoDoServidor += compra.id
     }
 
     override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) {
         if (recusar) aoFalhar() else apagadas += hid to id
+    }
+
+    override fun confirmarPrevista(hid: String, prevista: Compra, doBanco: Compra, aoTerminar: (FalhaNoPrevisto?) -> Unit) {
+        confirmadas += Triple(hid, prevista, doBanco)
+        respostasDasConfirmadas += aoTerminar
+    }
+
+    override fun desfazerPrevista(hid: String, prevista: Compra, doBanco: Compra, aoFalhar: () -> Unit) {
+        if (recusar) aoFalhar() else confirmadasDesfeitas += Triple(hid, prevista, doBanco)
     }
 }
 

@@ -1,0 +1,276 @@
+{
+  "sobre": "A compra prevista no cartão que a compra de um aviso do banco pode confirmar, pelo id da do aviso, e o documento com que a do aviso fica depois do sim. O null diz que nada se pergunta nela. Quem lê confere também que nenhuma prevista serve a duas.",
+  "casa": {
+    "contas": [{ "id": "corrente", "tipo": "caixa" }],
+    "cartoes": [
+      { "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28, "finais": ["1111", "2222"] },
+      { "id": "verde", "nome": "Verde", "contaDebito": "corrente", "diaFechamento": 28, "diaVencimento": 5, "finais": ["1111"] }
+    ]
+  },
+  "casos": [
+    {
+      "nome": "a compra do aviso recebe a categoria e a marca da média da prevista, e fica com o nome e o dia do banco",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-10", "valorCentavos": -5000, "origem": "captura", "captura": "x", "final": "1111" },
+        { "id": "anuidade", "cartao": "azul", "data": "2026-12-10", "valorCentavos": -5000, "prevista": true, "final": "1111", "categoria": "assinaturas", "foraDaMedia": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": { "prevista": "anuidade", "grava": { "cartao": "azul", "data": "2026-12-10", "descricao": "x", "valorCentavos": -5000, "parcelas": 1, "origem": "captura", "final": "1111", "captura": "x", "categoria": "assinaturas", "foraDaMedia": true } }
+        }
+      }
+    },
+    {
+      "nome": "sem categoria na prevista, fica a da compra do aviso, e a marca da média de qualquer uma das duas",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-10", "valorCentavos": -5000, "origem": "captura", "captura": "x", "categoria": "casa", "foraDaMedia": true },
+        { "id": "p", "cartao": "azul", "data": "2026-12-10", "valorCentavos": -5000, "prevista": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": { "prevista": "p", "grava": { "cartao": "azul", "data": "2026-12-10", "descricao": "x", "valorCentavos": -5000, "parcelas": 1, "origem": "captura", "captura": "x", "categoria": "casa", "foraDaMedia": true } }
+        }
+      }
+    },
+    {
+      "nome": "com categoria nas duas, fica a que o casal pôs na prevista",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-10", "valorCentavos": -5000, "origem": "captura", "captura": "x", "categoria": "casa" },
+        { "id": "p", "cartao": "azul", "data": "2026-12-10", "valorCentavos": -5000, "prevista": true, "categoria": "assinaturas" }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": { "prevista": "p", "grava": { "cartao": "azul", "data": "2026-12-10", "descricao": "x", "valorCentavos": -5000, "parcelas": 1, "origem": "captura", "captura": "x", "categoria": "assinaturas" } }
+        }
+      }
+    },
+    {
+      "nome": "dez dias antes servem",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "captura", "captura": "x" },
+        { "id": "p", "cartao": "azul", "data": "2026-12-10", "valorCentavos": -10000, "prevista": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": { "prevista": "p", "grava": { "cartao": "azul", "data": "2026-12-20", "descricao": "x", "valorCentavos": -10000, "parcelas": 1, "origem": "captura", "captura": "x" } }
+        }
+      }
+    },
+    {
+      "nome": "onze dias antes não servem",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "captura", "captura": "x" },
+        { "id": "p", "cartao": "azul", "data": "2026-12-09", "valorCentavos": -10000, "prevista": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": null
+        }
+      }
+    },
+    {
+      "nome": "dez dias depois servem",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "captura", "captura": "x" },
+        { "id": "p", "cartao": "azul", "data": "2026-12-30", "valorCentavos": -10000, "prevista": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": { "prevista": "p", "grava": { "cartao": "azul", "data": "2026-12-20", "descricao": "x", "valorCentavos": -10000, "parcelas": 1, "origem": "captura", "captura": "x" } }
+        }
+      }
+    },
+    {
+      "nome": "onze dias depois não servem",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "captura", "captura": "x" },
+        { "id": "p", "cartao": "azul", "data": "2026-12-31", "valorCentavos": -10000, "prevista": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": null
+        }
+      }
+    },
+    {
+      "nome": "o aviso 30% mais caro serve",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -13000, "origem": "captura", "captura": "x" },
+        { "id": "p", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "prevista": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": { "prevista": "p", "grava": { "cartao": "azul", "data": "2026-12-20", "descricao": "x", "valorCentavos": -13000, "parcelas": 1, "origem": "captura", "captura": "x" } }
+        }
+      }
+    },
+    {
+      "nome": "o aviso com um centavo a mais que 30% não serve",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -13001, "origem": "captura", "captura": "x" },
+        { "id": "p", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "prevista": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": null
+        }
+      }
+    },
+    {
+      "nome": "o aviso 30% mais barato serve",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -7000, "origem": "captura", "captura": "x" },
+        { "id": "p", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "prevista": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": { "prevista": "p", "grava": { "cartao": "azul", "data": "2026-12-20", "descricao": "x", "valorCentavos": -7000, "parcelas": 1, "origem": "captura", "captura": "x" } }
+        }
+      }
+    },
+    {
+      "nome": "o aviso com um centavo a menos que 30% não serve",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -6999, "origem": "captura", "captura": "x" },
+        { "id": "p", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "prevista": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": null
+        }
+      }
+    },
+    {
+      "nome": "a de outro final e a de outro cartão não servem",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "captura", "captura": "x", "final": "1111" },
+        { "id": "outro final", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "prevista": true, "final": "2222" },
+        { "id": "outro cartão", "cartao": "verde", "data": "2026-12-20", "valorCentavos": -10000, "prevista": true, "final": "1111" }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": null
+        }
+      }
+    },
+    {
+      "nome": "a prevista sem final serve ao aviso de qualquer um",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "captura", "captura": "x", "final": "1111" },
+        { "id": "p", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "prevista": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": { "prevista": "p", "grava": { "cartao": "azul", "data": "2026-12-20", "descricao": "x", "valorCentavos": -10000, "parcelas": 1, "origem": "captura", "final": "1111", "captura": "x" } }
+        }
+      }
+    },
+    {
+      "nome": "o aviso sem final serve à prevista de qualquer um",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "captura", "captura": "x" },
+        { "id": "p", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "prevista": true, "final": "1111" }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": { "prevista": "p", "grava": { "cartao": "azul", "data": "2026-12-20", "descricao": "x", "valorCentavos": -10000, "parcelas": 1, "origem": "captura", "captura": "x" } }
+        }
+      }
+    },
+    {
+      "nome": "o valor igual vem antes do dia mais perto",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "captura", "captura": "x" },
+        { "id": "longe", "cartao": "azul", "data": "2026-12-12", "valorCentavos": -10000, "prevista": true },
+        { "id": "perto", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -9900, "prevista": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": { "prevista": "longe", "grava": { "cartao": "azul", "data": "2026-12-20", "descricao": "x", "valorCentavos": -10000, "parcelas": 1, "origem": "captura", "captura": "x" } }
+        }
+      }
+    },
+    {
+      "nome": "entre duas de valor igual, a do dia mais perto",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "captura", "captura": "x" },
+        { "id": "a", "cartao": "azul", "data": "2026-12-17", "valorCentavos": -10000, "prevista": true },
+        { "id": "b", "cartao": "azul", "data": "2026-12-22", "valorCentavos": -10000, "prevista": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": { "prevista": "b", "grava": { "cartao": "azul", "data": "2026-12-20", "descricao": "x", "valorCentavos": -10000, "parcelas": 1, "origem": "captura", "captura": "x" } }
+        }
+      }
+    },
+    {
+      "nome": "uma prevista serve a um aviso só, o mais perto, e o outro fica sem nenhuma",
+      "compras": [
+        { "id": "y", "cartao": "azul", "data": "2026-12-21", "valorCentavos": -10000, "origem": "captura", "captura": "y" },
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "captura", "captura": "x" },
+        { "id": "p", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "prevista": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": { "prevista": "p", "grava": { "cartao": "azul", "data": "2026-12-20", "descricao": "x", "valorCentavos": -10000, "parcelas": 1, "origem": "captura", "captura": "x" } },
+          "y": null
+        }
+      }
+    },
+    {
+      "nome": "a compra lançada à mão pela caixa de entrada também veio de um aviso",
+      "compras": [
+        { "id": "cap-z", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "manual" },
+        { "id": "p", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "prevista": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "cap-z": { "prevista": "p", "grava": { "cartao": "azul", "data": "2026-12-20", "descricao": "cap-z", "valorCentavos": -10000, "parcelas": 1, "origem": "manual" } }
+        }
+      }
+    },
+    {
+      "nome": "a lançada à mão sem aviso, a estornada, a parcelada e a própria prevista não perguntam",
+      "compras": [
+        { "id": "à mão", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "manual" },
+        { "id": "estornada", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "captura", "captura": "estornada", "estornadaEm": "2026-12-21" },
+        { "id": "parcelada", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "captura", "captura": "parcelada", "parcelas": 2 },
+        { "id": "cap-prevista", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "prevista": true },
+        { "id": "p", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "prevista": true }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "à mão": null,
+          "estornada": null,
+          "parcelada": null,
+          "cap-prevista": null,
+          "p": null
+        }
+      }
+    },
+    {
+      "nome": "a prevista parcelada se marca à mão, porque o aviso não diz as parcelas",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "captura", "captura": "x" },
+        { "id": "em 2 vezes", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "prevista": true, "parcelas": 2 }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": null
+        }
+      }
+    },
+    {
+      "nome": "a compra feita não é prevista de ninguém",
+      "compras": [
+        { "id": "x", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "captura", "captura": "x" },
+        { "id": "feita", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -10000, "origem": "manual" }
+      ],
+      "esperado": {
+        "previstasDosAvisos": {
+          "x": null
+        }
+      }
+    }
+  ]
+}

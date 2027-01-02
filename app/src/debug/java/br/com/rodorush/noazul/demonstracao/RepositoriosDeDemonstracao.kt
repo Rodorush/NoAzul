@@ -12,6 +12,7 @@ import br.com.rodorush.noazul.captura.PermissoesColetor
 import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.CompraRepository
+import br.com.rodorush.noazul.fatura.comPrevista
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.AncoraRepository
 import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
@@ -162,13 +163,24 @@ private class ComprasDeDemonstracao(casa: CasaDeDemonstracao) : CompraRepository
 
     override fun todas(hid: String): Flow<List<Compra>> = compras
 
-    override fun salvar(hid: String, compra: Compra, manterEstorno: Boolean, aoFalhar: () -> Unit) {
+    override fun salvar(hid: String, compra: Compra, existente: Boolean, manterEstorno: Boolean, aoFalhar: () -> Unit) {
         val gravada = if (compra.id.isEmpty()) compra.copy(id = "nova-${++novas}") else compra
         compras.update { lista -> lista.filter { it.id != gravada.id } + gravada }
     }
 
     override fun apagar(hid: String, id: String, aoFalhar: () -> Unit) =
         compras.update { lista -> lista.filter { it.id != id } }
+
+    override fun confirmarPrevista(hid: String, prevista: Compra, doBanco: Compra, aoTerminar: (FalhaNoPrevisto?) -> Unit) {
+        trocar(tiradas = setOf(prevista.id, doBanco.id), postas = listOf(comPrevista(doBanco, prevista)))
+        aoTerminar(null)
+    }
+
+    override fun desfazerPrevista(hid: String, prevista: Compra, doBanco: Compra, aoFalhar: () -> Unit) =
+        trocar(tiradas = setOf(doBanco.id), postas = listOf(prevista, doBanco))
+
+    private fun trocar(tiradas: Set<String>, postas: List<Compra>) =
+        compras.update { lista -> lista.filter { it.id !in tiradas } + postas }
 }
 
 private class CaixaDeEntradaDeDemonstracao(casa: CasaDeDemonstracao) : CaixaDeEntradaRepository {

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { LugarConhecido } from '../../regras/lugaresConhecidos.ts';
 import type { Cartao, Compra, Conta } from '../../regras/modelos.ts';
 import { nomesDe } from '../comum/opcoes.ts';
-import { textoDasParcelas, textoDoEstorno, textoDoLugar } from './textos.ts';
+import { textoDasParcelas, textoDeOndeCaiu, textoDoEstorno, textoDoLugar } from './textos.ts';
 
 const azul: Cartao = {
   id: 'azul',
@@ -30,6 +30,7 @@ const compra: Compra = {
   captura: null,
   estornadaEm: null,
   foraDaMedia: false,
+  prevista: false,
 };
 
 const conta = (id: string, nome: string): Conta => ({
@@ -90,5 +91,16 @@ describe('no formulário da compra', () => {
     );
     expect(estornada('2026-12-09')).toBeNull();
     expect(estornada(null)).toBeNull();
+  });
+
+  test('a salva fora da fatura aberta diz em qual caiu', () => {
+    const caiu = (resto: Partial<Compra>) => textoDeOndeCaiu({ ...compra, ...resto }, azul, '2026-12-18');
+    expect(caiu({})).toBeNull();
+    // 28/11/2026 é sábado.
+    expect(caiu({ data: '2026-11-10' })).toBe('A compra está na fatura Azul que vence em 30/11/2026.');
+    expect(caiu({ data: '2026-12-20', prevista: true })).toBe('A compra prevista está na fatura Azul que vence em 28/01/2027.');
+    expect(caiu({ data: '2026-12-20', prevista: true, parcelas: 3 })).toBe('A primeira parcela está na fatura Azul que vence em 28/01/2027.');
+    // A prevista atrasada conta hoje, e está na aberta.
+    expect(caiu({ data: '2026-11-10', prevista: true })).toBeNull();
   });
 });

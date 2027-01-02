@@ -19,9 +19,11 @@ class ValidacaoCompraTest {
         categorias = listOf(Categoria("transporte", "Transporte")),
     )
 
+    private val hoje = LocalDate.of(2026, 12, 18)
+
     private val compra = Compra("", "nu", LocalDate.of(2026, 12, 18), "Mercado", -12_345)
 
-    private fun validar(c: Compra, original: Compra? = null) = ValidacaoCompra.validar(c, base, original)
+    private fun validar(c: Compra, original: Compra? = null) = ValidacaoCompra.validar(c, base, original, hoje)
 
     @Test
     fun `aceita a compra a vista e a parcelada, com ou sem categoria`() {

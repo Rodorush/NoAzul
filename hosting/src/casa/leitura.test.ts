@@ -52,7 +52,7 @@ describe('o documento completo', () => {
   test('o que falta e não é obrigatório vira null', () => {
     const vazios = { conta: null, categoria: null, contraConta: null, recorrencia: null, cartao: null, captura: null, valorConfirmado: false };
     expect(lancamentoDe('l1', LANCAMENTO)).toEqual({ id: 'l1', ...LANCAMENTO, ...vazios });
-    expect(compraDe('a1', COMPRA)).toEqual({ id: 'a1', ...COMPRA, final: null, categoria: null, captura: null, estornadaEm: null, foraDaMedia: false });
+    expect(compraDe('a1', COMPRA)).toEqual({ id: 'a1', ...COMPRA, final: null, categoria: null, captura: null, estornadaEm: null, foraDaMedia: false, prevista: false });
     expect(ancoraDe('caixa-2026-12-09', ANCORA)).toEqual({ conta: null, ...ANCORA });
     const semMes = { inicio: null, conta: null, contraConta: null, categoria: null, geradoAte: null, arquivada: false, valorConfirmado: false };
     expect(recorrenciaDe('r1', RECORRENCIA)).toEqual({ id: 'r1', ...RECORRENCIA, ...semMes });
@@ -62,7 +62,7 @@ describe('o documento completo', () => {
   test('o que não falta passa inteiro', () => {
     const cheio = { conta: 'c1', categoria: 'u', contraConta: 'c2', recorrencia: 'r1', cartao: 'k1', captura: 'x', valorConfirmado: true };
     expect(lancamentoDe('l1', { ...LANCAMENTO, ...cheio })).toEqual({ id: 'l1', ...LANCAMENTO, ...cheio });
-    const estornada = { ...COMPRA, final: '0001', categoria: 'u', captura: 'x', estornadaEm: '2026-12-12', foraDaMedia: true };
+    const estornada = { ...COMPRA, final: '0001', categoria: 'u', captura: 'x', estornadaEm: '2026-12-12', foraDaMedia: true, prevista: true };
     expect(compraDe('a1', estornada)).toEqual({ id: 'a1', ...estornada });
     const salario = { ...RECORRENCIA, natureza: 'receita', regra: 'util', conta: 'c1', categoria: 'u', geradoAte: '2027-01', arquivada: true, valorConfirmado: true };
     expect(recorrenciaDe('r1', salario)).toEqual({ id: 'r1', inicio: null, contraConta: null, ...salario });

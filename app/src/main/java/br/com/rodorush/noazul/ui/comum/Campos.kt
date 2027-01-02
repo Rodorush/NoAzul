@@ -16,6 +16,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -77,12 +79,15 @@ internal val AcimaDoTeclado = DialogProperties(decorFitsSystemWindows = false)
  *
  * @param recusa o que impediu a última gravação, ou `null`.
  * @param alturaToda ocupa a altura que houver, mesmo com poucos campos, para o diálogo não mudar de tamanho.
+ * @param barra a dos avisos da tela, no diálogo que fica aberto depois do que eles contam: atrás dele, não se leem nem se
+ * desfazem.
  */
 @Composable
 internal fun CorpoDoFormulario(
     recusa: String?,
     rolagem: ScrollState = rememberScrollState(),
     alturaToda: Boolean = false,
+    barra: SnackbarHostState? = null,
     campos: @Composable ColumnScope.() -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -92,6 +97,7 @@ internal fun CorpoDoFormulario(
             content = campos,
         )
         recusa?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        barra?.takeIf { it.currentSnackbarData != null }?.let { SnackbarHost(it) }
     }
 }
 

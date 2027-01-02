@@ -11,6 +11,7 @@ import {
 } from 'firebase/firestore';
 import { comBaixa } from '../regras/baixa.ts';
 import type { Cadastro } from '../regras/cadastros.ts';
+import { comPrevista } from '../regras/compraPrevista.ts';
 import {
   camposDoCadastro,
   type Documento,
@@ -83,6 +84,13 @@ export type Gravacao = {
   darBaixa: (previsto: Lancamento, doBanco: Lancamento) => Promise<Resultado>;
   /** Desfaz a baixa: o [previsto] volta a ser como era, e o lançamento [doBanco] volta à lista. */
   desfazerBaixa: (previsto: Lancamento, doBanco: Lancamento) => Promise<Resultado>;
+  /**
+   * Confirma a compra [prevista] com a compra [doBanco], que veio do aviso: a do banco fica, com o que o casal tinha dito
+   * na prevista, e a prevista sai, as duas coisas ou nenhuma.
+   */
+  confirmarPrevista: (prevista: Compra, doBanco: Compra) => Promise<Resultado>;
+  /** Desfaz a confirmação: a [prevista] volta à fatura, e a compra [doBanco] volta a ser como era. */
+  desfazerPrevista: (prevista: Compra, doBanco: Compra) => Promise<Resultado>;
   /**
    * Grava o [item] que resolve o aviso [id] e tira o aviso da caixa de entrada, as duas coisas ou nenhuma. O id
    * do item é o `idDoLancamento` do aviso.
@@ -160,6 +168,7 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
   };
 
   const refDoLancamento = (id: string) => doc(colecao('lancamentos'), id);
+  const refDaCompra = (id: string) => doc(colecao('compras'), id);
 
   /** Grava a versão da recorrência que [mudar] dá a partir da do servidor, com o previsto já gerado que a segue. */
   const mudarRecorrencia = (id: string, hoje: Dia, mudar: (gravada: Recorrencia | null, existe: boolean) => Recorrencia | null) =>
@@ -242,6 +251,27 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
         if (aviso.exists()) return 'feito';
         t.set(refDoLancamento(previsto.id), documentoDoLancamento(previsto));
         t.set(aviso.ref, documentoDoLancamento(doBanco));
+        return 'feito';
+      }),
+    confirmarPrevista: (prevista, doBanco) =>
+      transacao(refDaCompra(prevista.id), async (t, gravada, ler) => {
+        const confirmada = comPrevista(doBanco, prevista);
+        const compra = await ler(refDaCompra(doBanco.id));
+        // Sem a prevista, a tentativa anterior pode ter gravado sem a resposta chegar aqui.
+        if (!gravada.exists()) return mesmosCampos(compra.data(), documentoDaCompra(confirmada)) ? 'feito' : 'sumiu';
+        if (!mesmosCampos(gravada.data(), documentoDaCompra(prevista))) return 'sumiu';
+        if (!mesmosCampos(compra.data(), documentoDaCompra(doBanco))) return 'sumiu';
+        t.update(compra.ref, daPrevista(confirmada));
+        t.delete(gravada.ref);
+        return 'feito';
+      }),
+    desfazerPrevista: (prevista, doBanco) =>
+      transacao(refDaCompra(prevista.id), async (t, gravada, ler): Promise<Terminou> => {
+        if (gravada.exists()) return 'feito';
+        const compra = await ler(refDaCompra(doBanco.id));
+        t.set(gravada.ref, documentoDaCompra(prevista));
+        // A do aviso que foi apagada nesse meio não volta, e a prevista volta a esperar.
+        if (compra.exists()) t.update(compra.ref, daPrevista(doBanco));
         return 'feito';
       }),
     lancarAviso: (id, item) =>
@@ -382,9 +412,14 @@ function semNulos(campos: ReturnType<typeof camposDoCadastro>) {
   return Object.fromEntries(Object.entries(campos).map(([campo, valor]) => [campo, valor ?? deleteField()]));
 }
 
-/** O [item] com o estorno que está em [gravado]. Só a compra tem estorno. */
+/** O que a confirmação muda na compra do aviso, como está em [compra]. */
+function daPrevista({ categoria, foraDaMedia }: Compra) {
+  return { categoria: categoria ?? deleteField(), foraDaMedia: foraDaMedia || deleteField() };
+}
+
+/** O [item] com o estorno que está em [gravado]. Só a compra que já foi feita tem estorno. */
 function comOEstornoDoServidor(item: Item, gravado: DocumentSnapshot): Item {
-  if (item.parte !== 'compras') return item;
+  if (item.parte !== 'compras' || item.valor.prevista) return item;
   return { parte: 'compras', valor: { ...item.valor, estornadaEm: (gravado.get('estornadaEm') ?? null) as Dia | null } };
 }
 

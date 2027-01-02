@@ -144,16 +144,17 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
 
     private fun colecao(hid: String): CollectionReference = colecaoDeLancamentos(db, hid)
 
-    private fun falhaDaTransacao(e: Exception): FalhaNoPrevisto {
-        val semConexao = (e as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.UNAVAILABLE
-        return if (semConexao) FalhaNoPrevisto.SEM_CONEXAO else FalhaNoPrevisto.RECUSADA
-    }
-
     private fun codigo(e: Exception) = (e as? FirebaseFirestoreException)?.code?.name ?: "-"
 
     private companion object {
         const val TAG = "FirestoreLancamentoRepo"
     }
+}
+
+/** A falha de uma transação, que o servidor recusou ou que não chegou a ele. */
+internal fun falhaDaTransacao(e: Exception): FalhaNoPrevisto {
+    val semConexao = (e as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.UNAVAILABLE
+    return if (semConexao) FalhaNoPrevisto.SEM_CONEXAO else FalhaNoPrevisto.RECUSADA
 }
 
 private const val DATA = "data"

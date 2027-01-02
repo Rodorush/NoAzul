@@ -78,6 +78,12 @@ data class Pendente(
     /** O dia do aviso no fuso de Brasília, como a Cloud Function data o que lança. */
     val dia: LocalDate get() = postedAt.atZone(FUSO).toLocalDate()
 
+    /**
+     * O dia de hoje para o que se lança deste aviso: [hoje], do aparelho, ou o do aviso, no fuso em que ele ainda não
+     * chegou. O banco já cobrou, e o lançamento com a data dele é realizado.
+     */
+    fun hojeNoFormulario(hoje: LocalDate): LocalDate = maxOf(dia, hoje)
+
     /** O prazo do TTL da captura descartada: 30 dias depois do aviso, como o da ignorada pela Cloud Function. */
     val expiraEm: Instant get() = postedAt.plus(VIDA_DA_DESCARTADA)
 

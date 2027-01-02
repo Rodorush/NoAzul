@@ -16,7 +16,7 @@ export type CasaNoDia = { faturas: Fatura[]; movimento: Movimento; conferencia: 
 
 /** Junta as regras sobre a [casa], como a tela do fluxo de caixa do app faz, no dia [hoje]. */
 export function casaNoDia(casa: Casa, hoje: Dia): CasaNoDia {
-  const faturas = projetarFaturas(faturasDe(casa.compras, casa.cartoes, casa.lancamentos), casa.compras, casa.cartoes, hoje);
+  const faturas = projetarFaturas(faturasDe(casa.compras, casa.cartoes, casa.lancamentos, hoje), casa.compras, casa.cartoes, hoje);
   const movimento = movimentoDe(casa, faturas);
   return { faturas, movimento, conferencia: conferenciaDe(movimento, hoje), menor: menorSaldo(movimento, hoje) };
 }

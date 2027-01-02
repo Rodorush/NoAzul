@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Gravacao, Item } from '../../casa/gravacao.ts';
 import { type Dia, hojeNoAparelho } from '../../regras/dias.ts';
 import { centavosDe } from '../../regras/dinheiro.ts';
+import { diaNaFatura } from '../../regras/faturas.ts';
 import { camposDoLugar, comOLugar, type LugarConhecido, lugaresPara, SEM_LUGAR } from '../../regras/lugaresConhecidos.ts';
 import type { Casa, Categoria } from '../../regras/modelos.ts';
 import { aceitaNome, mudancaDeNome, NOME_DO_LUGAR_MAX, nomeLongo, nomesPorLugar } from '../../regras/nomesDosLugares.ts';
-import type { Pendente } from '../../regras/pendente.ts';
+import { hojeNoFormulario, type Pendente } from '../../regras/pendente.ts';
 import { type Sugestao, sugerida } from '../../regras/sugestaoDeCategoria.ts';
 import { PARCELAS_MAX, validarCompra, validarLancamento } from '../../regras/validacao.ts';
 import { BotaoDaSugestao } from '../comum/BotaoDaSugestao.tsx';
@@ -28,7 +29,7 @@ import {
   soCategoria,
   statusDe,
 } from './formulario.ts';
-import { TEXTO_DO_TIPO, textoDasParcelas, textoDoEstorno, textoDoLugar } from './textos.ts';
+import { TEXTO_DO_TIPO, textoDasParcelas, textoDeOndeCaiu, textoDoEstorno, textoDoLugar } from './textos.ts';
 
 type Props = {
   /** O id do documento. O novo já nasce com ele, para salvar de novo não criar outro. */
@@ -48,6 +49,8 @@ type Props = {
   hoje: Dia;
   gravacao: Gravacao;
   avisar: (erro: string) => void;
+  /** Diz o que foi feito, depois de o formulário fechar. */
+  informar: (texto: string) => void;
   /** Abre o cadastro de uma categoria por cima do formulário, que fica como está. O [aoSalva] recebe a que o servidor gravou. */
   aoCadastrarCategoria: (aoSalva: (nova: Categoria) => void) => void;
   aoApagar: (item: Item) => void;
@@ -66,8 +69,10 @@ const { cartao: __, ...DO_LANCAMENTO } = DO_NOVO;
  * não sugere nada: a descrição começa com o título do aviso, e não com o nome do lugar.
  */
 export function Formulario(props: Props) {
-  const { id, abertoCom, aviso, avisoNaCaixa = false, nomes, sugestao, lugares, hoje, gravacao, avisar } = props;
-  const { aoCadastrarCategoria, aoApagar, aoFechar } = props;
+  const { id, abertoCom, aviso, avisoNaCaixa = false, nomes, sugestao, lugares, gravacao, avisar } = props;
+  const hojeDaqui = (doAparelho: Dia) => (aviso ? hojeNoFormulario(aviso, doAparelho) : doAparelho);
+  const hoje = hojeDaqui(props.hoje);
+  const { informar, aoCadastrarCategoria, aoApagar, aoFechar } = props;
   const aoAbrir = 'parte' in abertoCom ? abertoCom : null;
   const novo = aoAbrir === null;
   const [digitados, setDigitados] = useState<Campos>(() => ('parte' in abertoCom ? camposDe(abertoCom) : abertoCom));
@@ -142,7 +147,7 @@ export function Formulario(props: Props) {
 
   const salvar = () => {
     if (sumiu || !pode) return;
-    const agora = hojeNoAparelho();
+    const agora = hojeDaqui(hojeNoAparelho());
     const item = itemEm(agora);
     const erro = erroDe(item, original, casa, agora);
     if (erro !== null) return recusar(erro);
@@ -151,8 +156,12 @@ export function Formulario(props: Props) {
         ? mudancaDeNome(nomesPorLugar(casa.nomesDosLugares), doPush, nomeDigitado, incerto && mandouNome)
         : null;
     if (mudanca !== null) setMandouNome(true);
-    enviar('salvar', alvo, () =>
-      aviso ? gravacao.lancarAviso(aviso.id, item) : gravacao.salvar(item, novo, !mexeuNoEstorno, mudanca),
+    const ondeCaiu = textoDaMudanca(item, novo ? null : original, casa, agora);
+    enviar(
+      'salvar',
+      alvo,
+      () => (aviso ? gravacao.lancarAviso(aviso.id, item) : gravacao.salvar(item, novo, !mexeuNoEstorno, mudanca)),
+      () => ondeCaiu !== null && informar(ondeCaiu),
     );
   };
 
@@ -160,6 +169,16 @@ export function Formulario(props: Props) {
     if (original === null) return;
     enviar('apagar', alvo, () => gravacao.apagar(original), () => aoApagar(original));
   };
+
+  const daSituacao = (
+    <Escolha
+      rotulo="Status"
+      valor={statusDe(campos, hoje)}
+      opcoes={STATUS}
+      disabled={fixo}
+      aoMudar={(status) => mudar({ status })}
+    />
+  );
 
   return (
     <Painel
@@ -214,6 +233,7 @@ export function Formulario(props: Props) {
         )}
         {naCompra ? (
           <CamposDaCompra
+            situacao={daSituacao}
             campos={campos}
             casa={casa}
             hoje={hoje}
@@ -225,13 +245,7 @@ export function Formulario(props: Props) {
           />
         ) : (
           <>
-            <Escolha
-              rotulo="Status"
-              valor={statusDe(campos, hoje)}
-              opcoes={STATUS}
-              disabled={fixo}
-              aoMudar={(status) => mudar({ status })}
-            />
+            {daSituacao}
             {statusDe(campos, hoje) === 'previsto' && (
               <ValorConfirmado
                 valor={campos.valorConfirmado}
@@ -313,6 +327,8 @@ export function Formulario(props: Props) {
 }
 
 type PropsDaCompra = {
+  /** O campo que diz se o banco já a cobrou. */
+  situacao: ReactNode;
   campos: Campos;
   casa: Casa;
   hoje: Dia;
@@ -326,18 +342,24 @@ type PropsDaCompra = {
   mudar: (mudanca: Partial<Campos>) => void;
 };
 
-/** O que a compra tem a mais que o lançamento: o cartão com o final, as parcelas, a marca da média e o estorno, com a fatura em que ele cai. */
-function CamposDaCompra({ campos, casa, hoje, fixo, gravada, original, item, mudar }: PropsDaCompra) {
+/**
+ * Os campos da compra: o status e o que ela tem a mais que o lançamento, que são o cartão com o final, as parcelas, a marca
+ * da média e, na que já foi feita, o estorno, com a fatura em que ele cai.
+ */
+function CamposDaCompra({ situacao, campos, casa, hoje, fixo, gravada, original, item, mudar }: PropsDaCompra) {
   const cartao = casa.cartoes.find((c) => c.id === campos.cartao);
   const parcelas = parcelasDe(campos);
   const invalidas = campos.parcelas.trim() !== '' && parcelas === null;
-  const dica = cartao && parcelas !== null && dataValida(campos.data) && textoDasParcelas(cartao, campos.data, parcelas);
-  const { estornadaEm } = campos;
+  const prevista = statusDe(campos, hoje) === 'previsto';
+  const dia = dataValida(campos.data) ? diaNaFatura({ data: campos.data, prevista }, hoje) : null;
+  const dica = cartao && parcelas !== null && dia !== null && textoDasParcelas(cartao, dia, parcelas);
+  const estornadaEm = prevista ? null : campos.estornadaEm;
   const finais = opcoesDeFinal(campos, original, casa.cartoes);
   const doEstorno =
     cartao && item.parte === 'compras' && dataValida(estornadaEm ?? '') && dataValida(campos.data) && textoDoEstorno(item.valor, cartao);
   return (
     <>
+      {situacao}
       <Selecao
         rotulo="Cartão"
         valor={campos.cartao}
@@ -376,7 +398,7 @@ function CamposDaCompra({ campos, casa, hoje, fixo, gravada, original, item, mud
           aoMudar={(foraDaMedia) => mudar({ foraDaMedia })}
         />
       )}
-      {gravada && (
+      {gravada && !prevista && (
         <Marca
           rotulo="Estornada"
           valor={estornadaEm !== null}
@@ -418,11 +440,21 @@ function comACategoria(casa: Casa, nova: Categoria | null): Casa {
 /** O que impede o [item] de ser salvo, ou `null`. */
 function erroDe(item: Item, original: Item | null, casa: Casa, hoje: Dia): string | null {
   if (item.parte === 'compras') {
-    const erro = validarCompra(item.valor, casa, original?.parte === 'compras' ? original.valor : null);
+    const erro = validarCompra(item.valor, casa, original?.parte === 'compras' ? original.valor : null, hoje);
     return erro && textoDoErroDaCompra(erro);
   }
   const erro = validarLancamento(item.valor, casa, original?.parte === 'lancamentos' ? original.valor : null, hoje);
   return erro && textoDoErro(erro, item.valor.natureza);
+}
+
+/** Em que fatura a compra do [item] caiu, na nova e na que trocou de fatura, ou `null` se não há o que dizer. */
+function textoDaMudanca(item: Item, original: Item | null, casa: Casa, hoje: Dia): string | null {
+  const doCartao = ({ parte, valor }: Item) => {
+    const cartao = parte === 'compras' ? casa.cartoes.find((c) => c.id === valor.cartao) : undefined;
+    return parte === 'compras' && cartao ? textoDeOndeCaiu(valor, cartao, hoje) : null;
+  };
+  const agora = doCartao(item);
+  return original !== null && doCartao(original) === agora ? null : agora;
 }
 
 function textoDaOrigem(importado: boolean, naCompra: boolean, temLugar: boolean): string {

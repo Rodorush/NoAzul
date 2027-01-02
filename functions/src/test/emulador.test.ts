@@ -525,6 +525,61 @@ describe('interpretarCaptura no emulador', { skip: !NO_EMULADOR && 'fora do emul
     });
   });
 
+  describe('com uma compra prevista do mesmo valor no cartão', () => {
+    const prevista = (id: string, extra: Record<string, unknown> = {}) => casa.collection('purchases').doc(id).set({
+      cartao: 'nu-gold', final: '1234', data: '2026-12-18', descricao: 'Anuidade', valorCentavos: -44400, parcelas: 1, origem: 'manual',
+      prevista: true, ...extra,
+    });
+    const daCompra = async (id: string) => (await casa.collection('purchases').doc(id).get()).data();
+    const credito = (valor: string, instante: number) => captura({
+      texto: `Compra de R$ ${valor} APROVADA em LOJA EXEMPLO para o cartão com final 1234.`, postedAt: Timestamp.fromMillis(instante),
+    });
+
+    test('a do aviso toma o lugar dela, com a categoria e a marca da média, e a releitura não muda nada', async () => {
+      await prevista('anuidade', { categoria: 'moradia', foraDaMedia: true });
+      await prevista('anuidade-seguinte', { data: '2027-01-18' });
+      const d = await interpretada('anu', credito('444,00', INSTANTE + 50_000_000));
+      assert.equal(d.status, 'lancada');
+      assert.equal(d.lancamento, 'purchases/cap-anu');
+      const confirmada = {
+        cartao: 'nu-gold', final: '1234', data: '2026-12-16', descricao: 'LOJA EXEMPLO', valorCentavos: -44400, parcelas: 1, origem: 'captura',
+        captura: 'anu', categoria: 'moradia', foraDaMedia: true,
+      };
+      assert.deepEqual(await daCompra('cap-anu'), confirmada);
+      assert.equal(await daCompra('anuidade'), undefined);
+      assert.equal((await daCompra('anuidade-seguinte'))?.prevista, true);
+
+      // O casal lançou outra prevista igual: a releitura do mesmo aviso não a confirma.
+      await prevista('anuidade');
+      const ref = casa.collection('captures').doc('anu');
+      await ref.update({ status: 'nova', reprocessarEm: Timestamp.now() });
+      assert.equal((await esperar(ref)).status, 'lancada');
+      assert.deepEqual(await daCompra('cap-anu'), confirmada);
+      assert.equal((await daCompra('anuidade'))?.prevista, true);
+    });
+
+    test('duas à mesma distância, a longe, a de outro final e a compra já feita deixam o aviso lançar', async () => {
+      const intactas = {
+        'par-1': { valorCentavos: -55500, data: '2026-12-15' },
+        'par-2': { valorCentavos: -55500, data: '2026-12-17' },
+        'a-4-dias': { valorCentavos: -55600, data: '2026-12-20' },
+        'outro-final': { valorCentavos: -55700, final: '5678' },
+      };
+      for (const [id, campos] of Object.entries(intactas)) await prevista(id, campos);
+      await casa.collection('purchases').doc('ja-feita').set({
+        cartao: 'nu-gold', final: '1234', data: '2026-12-16', descricao: 'Anuidade', valorCentavos: -55800, parcelas: 1, origem: 'manual',
+      });
+      const avisos = ['555,00', '556,00', '557,00', '558,00'];
+      for (const [i, valor] of avisos.entries()) {
+        const d = await interpretada(`sol-${i}`, credito(valor, INSTANTE + 51_000_000 + i * 60_000));
+        assert.equal(d.lancamento, `purchases/cap-sol-${i}`);
+        assert.ok(await daCompra(`cap-sol-${i}`));
+      }
+      for (const id of Object.keys(intactas)) assert.equal((await daCompra(id))?.prevista, true, id);
+      assert.ok(await daCompra('ja-feita'));
+    });
+  });
+
   test('a Carteira que cita o cartão do banco espera por ele por mais de 60 s', async () => {
     const instante = INSTANTE + 42_000_000;
     const texto = 'R$\u00a045,60 com Nubank Mastercard ••1234';

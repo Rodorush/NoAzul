@@ -17,7 +17,9 @@ import br.com.rodorush.noazul.casa.CasaRepository
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.CompraRepository
 import br.com.rodorush.noazul.fatura.ErroCompra
+import br.com.rodorush.noazul.fatura.OndeCaiu
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
+import br.com.rodorush.noazul.fatura.ondeCaiu
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
@@ -77,6 +79,9 @@ sealed interface AvisoCaixaDeEntrada {
 
     /** A [captura] foi descartada, e o aviso oferece desfazer. */
     data class Descartada(val captura: Pendente) : AvisoCaixaDeEntrada
+
+    /** A compra lançada não está na fatura aberta, e sim em [ondeCaiu]. */
+    data class CompraEmOutraFatura(val ondeCaiu: OndeCaiu) : AvisoCaixaDeEntrada
 }
 
 /**
@@ -140,16 +145,18 @@ class CaixaDeEntradaViewModel(
     fun lancar(captura: Pendente, lancamento: Lancamento): ErroLancamento? {
         val pronto = prontoCom(captura) ?: return ErroLancamento.INDISPONIVEL
         val limpo = lancamento.copy(id = captura.idDoLancamento, descricao = lancamento.descricao.trim(), origem = Origem.MANUAL)
-        ValidacaoLancamento.validar(limpo, pronto.cadastros, null, hoje())?.let { return it }
+        ValidacaoLancamento.validar(limpo, pronto.cadastros, null, captura.hojeNoFormulario(hoje()))?.let { return it }
         repositorio.lancar(pronto.hid, captura, limpo) { _aviso.value = AvisoCaixaDeEntrada.FalhaAoSalvar }
         return null
     }
 
-    /** Como [lancar], para a compra no cartão, que vai para a fatura dele. */
+    /** Como [lancar], para a compra no cartão. Se ela não está na fatura aberta, o [aviso] diz em qual caiu. */
     fun lancarCompra(captura: Pendente, compra: Compra): ErroCompra? {
         val pronto = prontoCom(captura) ?: return ErroCompra.INDISPONIVEL
         val limpa = compra.copy(id = captura.idDoLancamento, descricao = compra.descricao.trim(), origem = Origem.MANUAL)
-        ValidacaoCompra.validar(limpa, pronto.cadastros, null)?.let { return it }
+        val dia = captura.hojeNoFormulario(hoje())
+        ValidacaoCompra.validar(limpa, pronto.cadastros, null, dia)?.let { return it }
+        ondeCaiu(limpa, null, pronto.cadastros.cartoes, dia)?.let { _aviso.value = AvisoCaixaDeEntrada.CompraEmOutraFatura(it) }
         repositorio.lancarCompra(pronto.hid, captura, limpa) { _aviso.value = AvisoCaixaDeEntrada.FalhaAoSalvar }
         return null
     }

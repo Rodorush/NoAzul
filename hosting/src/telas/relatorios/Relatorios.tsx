@@ -109,6 +109,7 @@ export function Relatorios({ casa, gravacao, avisos, vista: { mes, mudarMes } }:
               hoje={hoje}
               gravacao={gravacao}
               avisar={avisos.avisar}
+              informar={avisos.informar}
               aoCadastrarCategoria={(aoSalva) => abrir({ tipo: 'categoria', id: gravacao.novoId(), aoSalva })}
               aoApagar={(item) => avisos.apagou(item, item.parte === 'compras' ? 'Compra apagada.' : 'Lançamento apagado.')}
               aoFechar={aoFechar}

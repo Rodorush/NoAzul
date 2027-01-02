@@ -68,6 +68,7 @@ import br.com.rodorush.noazul.ui.comum.nomesDasCategorias
 import br.com.rodorush.noazul.ui.lancamentos.AvisoLancamentos
 import br.com.rodorush.noazul.ui.lancamentos.DialogoLancamento
 import br.com.rodorush.noazul.ui.lancamentos.MostrarAviso
+import br.com.rodorush.noazul.ui.lancamentos.textoDe
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import br.com.rodorush.noazul.ui.theme.corDoValor
 import java.time.Instant
@@ -158,15 +159,17 @@ fun CaixaDeEntradaScreen(
         AvisoCaixaDeEntrada.FalhaAoSalvar -> stringResource(R.string.caixa_de_entrada_falha_ao_salvar)
         AvisoCaixaDeEntrada.FalhaAoCadastrar -> stringResource(R.string.cadastros_falha_ao_salvar)
         is AvisoCaixaDeEntrada.Descartada -> stringResource(R.string.caixa_de_entrada_descartada)
+        is AvisoCaixaDeEntrada.CompraEmOutraFatura -> textoDe(aviso.ondeCaiu)
         null -> null
     }
     val desfazer = stringResource(R.string.caixa_de_entrada_desfazer)
     LaunchedEffect(aviso) {
         if (textoAviso != null) {
-            val resultado = if (aviso is AvisoCaixaDeEntrada.Descartada) {
-                snackbar.showSnackbar(textoAviso, actionLabel = desfazer, duration = SnackbarDuration.Long)
-            } else {
-                snackbar.showSnackbar(textoAviso)
+            val resultado = when (aviso) {
+                is AvisoCaixaDeEntrada.Descartada ->
+                    snackbar.showSnackbar(textoAviso, actionLabel = desfazer, duration = SnackbarDuration.Long)
+                is AvisoCaixaDeEntrada.CompraEmOutraFatura -> snackbar.showSnackbar(textoAviso, duration = SnackbarDuration.Long)
+                else -> snackbar.showSnackbar(textoAviso)
             }
             if (resultado == SnackbarResult.ActionPerformed) {
                 toque.mudou()
@@ -223,7 +226,7 @@ fun CaixaDeEntradaScreen(
                 original = null,
                 cadastros = pronto.cadastros,
                 dataInicial = pendente.dia,
-                hoje = hoje,
+                hoje = pendente.hojeNoFormulario(hoje),
                 onSalvar = { onLancar(pendente, it) },
                 onApagar = {},
                 onCadastrarCategoria = onCadastrarCategoria,

@@ -15,6 +15,9 @@ import org.junit.Test
 
 class FaturasTest {
 
+    /** Só a prevista atrasada olha o dia, e ela está em `casos/faturas.json`. */
+    private val hoje = LocalDate.of(2026, 12, 15)
+
     /** Fecha no dia 20 e vence no 28 do mesmo mês. */
     private val nu = cartao("nu", "Nubank", fechamento = 20, vencimento = 28)
 
@@ -108,6 +111,7 @@ class FaturasTest {
             listOf(feira, farmacia, parcelada, noXp, orfa),
             listOf(nu, xp),
             listOf(gravada, semCompras, importada, idTorto, deOutroCartao),
+            hoje,
         )
 
         assertEquals(
@@ -142,7 +146,7 @@ class FaturasTest {
     @Test
     fun `o cartao arquivado continua com as faturas das compras dele`() {
         val arquivado = nu.copy(arquivada = true)
-        val faturas = Faturas.de(listOf(Compra("c1", "nu", dia(2026, 12, 10), "Feira", -100)), listOf(arquivado), emptyList())
+        val faturas = Faturas.de(listOf(Compra("c1", "nu", dia(2026, 12, 10), "Feira", -100)), listOf(arquivado), emptyList(), hoje)
         assertEquals(listOf("fatura-nu-2026-12"), faturas.map { it.id })
     }
 
@@ -154,13 +158,13 @@ class FaturasTest {
         assertEquals(listOf(Triple(mes(2026, 12), -10_000L, SituacaoDoItem.RISCADO)), itens(feira))
 
         val farmacia = Compra("c2", "nu", dia(2026, 12, 18), "Farmácia", -2_000)
-        val fatura = Faturas.de(listOf(feira, farmacia), listOf(nu), emptyList()).single()
+        val fatura = Faturas.de(listOf(feira, farmacia), listOf(nu), emptyList(), hoje).single()
         assertEquals(listOf("c1", "c2"), fatura.itens.map { it.compra.id })
         assertEquals(-2_000L, fatura.somaCentavos)
         assertEquals(-2_000L, fatura.lancamento.valorCentavos)
 
         // A fatura só com a compra estornada continua à vista, em zero.
-        assertEquals(0L, Faturas.de(listOf(feira), listOf(nu), emptyList()).single().lancamento.valorCentavos)
+        assertEquals(0L, Faturas.de(listOf(feira), listOf(nu), emptyList(), hoje).single().lancamento.valorCentavos)
     }
 
     @Test
@@ -175,7 +179,7 @@ class FaturasTest {
         )
 
         val livro = Compra("c2", "nu", dia(2026, 12, 21), "Livro", -15_000)
-        val (dezembro, janeiro) = Faturas.de(listOf(livro, feira), listOf(nu), emptyList())
+        val (dezembro, janeiro) = Faturas.de(listOf(livro, feira), listOf(nu), emptyList(), hoje)
         assertEquals(-10_000L, dezembro.somaCentavos)
         assertEquals(-5_000L, janeiro.somaCentavos)
         // O crédito entra na ordem pelo dia do estorno.
@@ -186,7 +190,7 @@ class FaturasTest {
     @Test
     fun `o credito que passa das compras deixa a fatura em zero`() {
         val feira = Compra("c1", "nu", dia(2026, 12, 10), "Feira", -10_000, estornadaEm = dia(2027, 1, 5))
-        val janeiro = Faturas.de(listOf(feira), listOf(nu), emptyList()).last()
+        val janeiro = Faturas.de(listOf(feira), listOf(nu), emptyList(), hoje).last()
         assertEquals(10_000L, janeiro.somaCentavos)
         assertEquals(0L, janeiro.lancamento.valorCentavos)
     }
@@ -204,13 +208,13 @@ class FaturasTest {
             ),
             itens(curso),
         )
-        val faturas = Faturas.de(listOf(curso), listOf(nu), emptyList())
+        val faturas = Faturas.de(listOf(curso), listOf(nu), emptyList(), hoje)
         assertEquals(0L, faturas.sumOf { it.somaCentavos })
     }
 
     @Test
     fun `a fatura recebe compras ate a vespera do fechamento`() {
-        val fatura = Faturas.de(listOf(Compra("c1", "nu", dia(2026, 12, 10), "Feira", -100)), listOf(nu), emptyList()).single()
+        val fatura = Faturas.de(listOf(Compra("c1", "nu", dia(2026, 12, 10), "Feira", -100)), listOf(nu), emptyList(), hoje).single()
         assertTrue(fatura.aberta(dia(2026, 12, 19)))
         assertFalse(fatura.aberta(dia(2026, 12, 20)))
     }
