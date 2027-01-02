@@ -79,6 +79,10 @@ internal class LancamentoRepositoryFalso : LancamentoRepository {
     val cortes = mutableListOf<Pair<String, LocalDate>>()
     val salvos = mutableListOf<Pair<String, Lancamento>>()
 
+    /** Os previstos editados, e as respostas, que ficam a caminho até o teste chamá-las. */
+    val editados = mutableListOf<Pair<String, Lancamento>>()
+    val respostasDaEdicao = mutableListOf<(FalhaNoPrevisto?) -> Unit>()
+
     /** O que se pediu para confirmar, e as respostas, que ficam a caminho até o teste chamá-las. */
     val confirmados = mutableListOf<Pair<String, Lancamento>>()
     val respostasDoConfirmar = mutableListOf<(FalhaNoPrevisto?) -> Unit>()
@@ -133,6 +137,11 @@ internal class LancamentoRepositoryFalso : LancamentoRepository {
 
     override fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit) {
         if (recusar) aoFalhar() else salvos += hid to lancamento
+    }
+
+    override fun editarPrevisto(hid: String, previsto: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit) {
+        editados += hid to previsto
+        respostasDaEdicao += aoTerminar
     }
 
     override fun confirmar(hid: String, previsto: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit) {

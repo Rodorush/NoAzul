@@ -89,6 +89,18 @@ class FirestoreLancamentoRepository(private val db: FirebaseFirestore) : Lancame
         }
     }
 
+    override fun editarPrevisto(hid: String, previsto: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit) {
+        val ref = colecao(hid).document(previsto.id)
+        db.runTransaction<Boolean> { t ->
+            aindaPrevisto(lancamentoDe(t.get(ref))).also { if (it) t.set(ref, camposDoLancamento(previsto)) }
+        }.addOnSuccessListener { gravou ->
+            aoTerminar(if (gravou) null else FalhaNoPrevisto.MUDOU)
+        }.addOnFailureListener { e ->
+            Log.w(TAG, "editarPrevisto: falhou (${e::class.java.simpleName}, ${codigo(e)})")
+            aoTerminar(falhaDaTransacao(e))
+        }
+    }
+
     override fun confirmar(hid: String, previsto: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit) {
         val ref = colecao(hid).document(previsto.id)
         db.runTransaction<PassoDoConfirmar> { t ->

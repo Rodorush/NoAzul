@@ -18,6 +18,7 @@ import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
 import br.com.rodorush.noazul.fluxo.AncoraRepository
 import br.com.rodorush.noazul.fluxo.FechamentoDoMes
 import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.recorrencia.GeracaoDoPrevisto
@@ -121,12 +122,21 @@ class RelatoriosViewModel(
         mes.value = mes.value.plusMonths(1)
     }
 
-    /** Valida e grava o [lancamento] aberto pelo relatório. Devolve o erro que impediu a gravação, ou `null`. */
-    fun salvar(lancamento: Lancamento): ErroLancamento? {
+    /**
+     * Valida e grava o [lancamento] aberto pelo relatório. Devolve o erro que impediu o pedido, ou `null`.
+     *
+     * @param eraPrevisto se o formulário abriu com ele previsto.
+     * @param aoTerminar como em [EdicaoDeLancamentos.salvar].
+     */
+    fun salvar(
+        lancamento: Lancamento,
+        eraPrevisto: Boolean = false,
+        aoTerminar: (FalhaNoPrevisto?) -> Boolean = { false },
+    ): ErroLancamento? {
         val pronto = estado.value as? EstadoRelatorios.Pronto ?: return ErroLancamento.INDISPONIVEL
         val original = pronto.lancamentos.firstOrNull { it.id == lancamento.id } ?: return ErroLancamento.INDISPONIVEL
         val limpo = lancamento.copy(descricao = lancamento.descricao.trim())
-        return edicao.salvar(pronto.hid, limpo, pronto.cadastros, original)
+        return edicao.salvar(pronto.hid, limpo, pronto.cadastros, original, eraPrevisto, aoTerminar)
     }
 
     /** Como [salvar], para a [compra]. O [manterEstorno] diz que o estorno não foi mexido. */

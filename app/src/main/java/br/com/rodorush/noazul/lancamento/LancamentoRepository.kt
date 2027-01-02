@@ -66,6 +66,15 @@ interface LancamentoRepository {
     fun salvar(hid: String, lancamento: Lancamento, aoFalhar: () -> Unit)
 
     /**
+     * Grava a edição do [previsto] da casa [hid], que continua previsto, numa transação: o que já foi pago ou apagado no
+     * servidor fica como está ([aindaPrevisto]). Sem rede, a transação falha, e nada é gravado. Na fila do cache, como em
+     * [salvar], ela subiria depois do aviso do banco que o pagou e o desfaria.
+     *
+     * @param aoTerminar chamado com o motivo se a edição não foi gravada, ou com `null` se foi.
+     */
+    fun editarPrevisto(hid: String, previsto: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit)
+
+    /**
      * Confirma o valor do [previsto] da casa [hid], numa transação: relê o que está no servidor e grava só a marca ou, na
      * fatura, a soma das compras. O que já foi pago ou está com outro valor fica como está ([passoDoConfirmar]). Sem
      * rede, a transação falha, e nada é gravado.

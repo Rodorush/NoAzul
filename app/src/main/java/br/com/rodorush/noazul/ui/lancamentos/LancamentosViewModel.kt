@@ -142,6 +142,9 @@ sealed interface AvisoLancamentos {
     /** A baixa não foi dada, pela [falha], e nada foi gravado. */
     data class BaixaNaoDada(val falha: FalhaNoPrevisto) : AvisoLancamentos
 
+    /** A edição do previsto não foi salva, pela [falha], e nada foi gravado. */
+    data class PrevistoNaoSalvo(val falha: FalhaNoPrevisto) : AvisoLancamentos
+
     /** O valor do previsto não foi confirmado, pela [falha], e nada foi gravado. */
     data class NaoConfirmado(val falha: FalhaNoPrevisto) : AvisoLancamentos
 
@@ -244,10 +247,17 @@ class LancamentosViewModel(
      * pede o valor do banco.
      *
      * @param valorDoBanco se a soma das compras já é o valor do banco. A fatura é gravada com ela, mesmo sem mudança.
-     * @return o erro que impediu a gravação, ou `null` se ela foi feita. A recusa do servidor chega
-     * depois, em [aviso].
+     * @param eraPrevisto se ele estava previsto quando o casal começou a mudá-lo. O já pago fica como está, e o que
+     * continua previsto espera o servidor.
+     * @param aoTerminar como em [EdicaoDeLancamentos.salvar].
+     * @return o erro que impediu o pedido, ou `null`. O que falha depois chega em [aviso].
      */
-    fun salvar(lancamento: Lancamento, valorDoBanco: Boolean = false): ErroLancamento? {
+    fun salvar(
+        lancamento: Lancamento,
+        valorDoBanco: Boolean = false,
+        eraPrevisto: Boolean = false,
+        aoTerminar: (FalhaNoPrevisto?) -> Boolean = { false },
+    ): ErroLancamento? {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return ErroLancamento.INDISPONIVEL
         val limpo = lancamento.copy(descricao = lancamento.descricao.trim())
         val original = if (ehFatura(limpo)) {
@@ -260,9 +270,12 @@ class LancamentosViewModel(
             }
             fatura.gravada
         } else {
-            if (limpo.id.isEmpty()) null else pronto.lancamento(limpo.id) ?: return ErroLancamento.INDISPONIVEL
+            val gravado = pronto.lancamento(limpo.id)
+            // O previsto que saiu do mês com o formulário aberto foi pago noutro dia, mudou ou foi apagado, e a edição diz isso.
+            if (gravado == null && limpo.id.isNotEmpty() && !eraPrevisto) return ErroLancamento.INDISPONIVEL
+            gravado
         }
-        return edicao.salvar(pronto.hid, limpo, pronto.cadastros, original)
+        return edicao.salvar(pronto.hid, limpo, pronto.cadastros, original, eraPrevisto, aoTerminar)
     }
 
     /**
@@ -294,11 +307,14 @@ class LancamentosViewModel(
 
     /**
      * Grava em cada um dos [lancamentos] a categoria que o app sugere para ele. O que já tem categoria, ou
-     * não tem sugestão, fica como está. A recusa do servidor chega depois, em [aviso].
+     * não tem sugestão, fica como está, e o que já está a caminho do servidor também. A recusa do servidor chega depois, em
+     * [aviso].
      */
     fun aceitarSugestoes(lancamentos: List<Lancamento>) {
         val sugestao = (estado.value as? EstadoLancamentos.Pronto)?.sugestao ?: return
-        lancamentos.forEach { l -> sugestao.para(l)?.let { salvar(l.copy(categoria = it)) } }
+        lancamentos.filter { it.id !in aCaminho.value }.forEach { l ->
+            sugestao.para(l)?.let { salvar(l.copy(categoria = it), eraPrevisto = l.status == StatusLancamento.PREVISTO) }
+        }
     }
 
     /** Como [aceitarSugestoes], para as [compras] no cartão. */
@@ -349,10 +365,14 @@ class LancamentosViewModel(
 
     /**
      * Apaga o lançamento manual ou o do push e avisa com a opção de desfazer. O importado não se apaga
-     * pelo app, e a fatura do cartão volta às compras por [voltarAsCompras].
+     * pelo app, e a fatura do cartão volta às compras por [voltarAsCompras]. O previsto que saiu do mês com o formulário
+     * aberto, como o que um aviso pagou noutro dia, fica como está.
      */
     fun apagar(lancamento: Lancamento) {
         val pronto = estado.value as? EstadoLancamentos.Pronto ?: return
+        if (lancamento.status == StatusLancamento.PREVISTO && pronto.lancamento(lancamento.id) == null) {
+            return edicao.avisar(AvisoLancamentos.PrevistoNaoSalvo(FalhaNoPrevisto.MUDOU))
+        }
         edicao.apagar(pronto.hid, lancamento)
     }
 

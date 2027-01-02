@@ -393,6 +393,30 @@ test.describe('editar e apagar', () => {
     await botao(page, 'Cancelar').click();
     expect(Object.keys(await lancamentos())).toEqual(['luz']);
   });
+
+  test('o previsto que o aviso do banco pagou com o formulário aberto não volta a previsto', async ({ page }) => {
+    await entrar(page, 'Ana');
+    await abrir(page, 'Luz');
+    await preencher(page, { Valor: '210' });
+    const pago = { ...luz, data: '2026-12-10', valorCentavos: -20550, status: 'realizado' };
+    await gravar(`${CASA}/transactions/luz`, pago);
+    await expect(linha(page, 'Luz')).toContainText('pago');
+    await botao(page, 'Salvar').click();
+    await expect(painel(page).getByRole('alert')).toHaveText('Este previsto já foi pago, mudou ou foi apagado em outro aparelho. Nada foi salvo.');
+    // O que o casal digitou continua à vista.
+    await expect(painel(page).getByLabel('Valor', { exact: true })).toHaveValue('210');
+    // O Apagar também não mexe no que foi pago.
+    await botao(page, 'Apagar').click();
+    await expect(painel(page).getByRole('alert')).toHaveText('Este previsto já foi pago, mudou ou foi apagado em outro aparelho. Nada foi salvo.');
+    expect((await lancamentos()).luz).toEqual(pago);
+
+    // Aberto de novo, já pago, ele volta a previsto se o casal quiser.
+    await botao(page, 'Cancelar').click();
+    await abrir(page, 'Luz');
+    await painel(page).getByLabel('Previsto').check();
+    await salvar(page);
+    expect((await lancamentos()).luz).toEqual({ ...pago, status: 'previsto' });
+  });
 });
 
 test.describe('o ✓', () => {

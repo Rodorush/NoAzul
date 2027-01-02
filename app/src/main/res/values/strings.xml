@@ -13,6 +13,7 @@
     <string name="home_cadastros">Cadastros</string>
     <string name="home_lancamentos">Fluxo de caixa</string>
     <string name="home_relatorios">Relatórios</string>
+    <string name="home_patrimonio">Patrimônio</string>
 
     <string name="comum_escolher">Escolher</string>
     <string name="comum_tentar_de_novo">Tentar de novo</string>
@@ -210,6 +211,7 @@
     <string name="sugestoes_aceitar">Aceitar selecionadas (%1$d)</string>
     <!-- O previsto e o dia dele. -->
     <string name="confirmar_mudou">Este previsto já foi pago, mudou ou foi apagado em outro aparelho. Nada foi salvo.</string>
+    <string name="previsto_sem_conexao">Sem conexão, nada foi salvo. Mudar um previsto precisa de rede, para não mexer no que já foi pago.</string>
     <string name="confirmar_sem_conexao">Sem conexão, o valor não foi confirmado. Confirmar precisa de rede, para não mexer no que já foi pago.</string>
     <string name="baixa_sugerida">Dar baixa em %1$s de %2$s?</string>
     <string name="baixa_dada">Baixa dada em %1$s.</string>
@@ -226,6 +228,7 @@
     <string name="lancamentos_importado">Veio da planilha. Data, valor e status se corrigem nela, e aqui muda só a categoria.</string>
     <string name="lancamentos_contador">%1$d/%2$d</string>
     <string name="lancamentos_salvar">Salvar</string>
+    <string name="lancamentos_salvando">Salvando…</string>
     <string name="lancamentos_cancelar">Cancelar</string>
     <string name="lancamentos_apagar">Apagar</string>
     <string name="lancamentos_ok">OK</string>
@@ -334,6 +337,27 @@
     <string name="menor_saldo_cabe_no_cheque">%1$s. Cabe no cheque especial</string>
     <string name="menor_saldo_passa_do_cheque">%1$s. Passa do cheque especial em %2$s</string>
     <string name="menor_saldo_no_azul">Não fica no vermelho até %1$s. Menor saldo: %2$s %3$s</string>
+
+    <string name="patrimonio_titulo">Patrimônio</string>
+    <string name="patrimonio_erro">Não foi possível ler os saldos.</string>
+    <string name="patrimonio_total">Patrimônio</string>
+    <string name="patrimonio_no_fluxo">No fluxo de caixa</string>
+    <string name="patrimonio_fora_do_fluxo">Fora dele</string>
+    <!-- Só aparece com pelo menos uma conta sem conferência. -->
+    <plurals name="patrimonio_sem_conferencia">
+        <item quantity="one">%d conta sem conferência está fora da soma.</item>
+        <item quantity="other">%d contas sem conferência estão fora da soma.</item>
+    </plurals>
+    <string name="patrimonio_correntes">Contas correntes</string>
+    <string name="patrimonio_investimentos">Investimentos</string>
+    <!-- O detalhe de cada conta: as partes que valem, separadas por " · ". -->
+    <string name="patrimonio_conta_no_fluxo">no fluxo de caixa</string>
+    <string name="patrimonio_conta_arquivada">arquivada</string>
+    <string name="patrimonio_conferida_em">conferida em %1$s</string>
+    <string name="patrimonio_conta_sem_conferencia">sem conferência</string>
+    <string name="patrimonio_sem_conta">Sem conta</string>
+    <string name="patrimonio_sem_conta_detalhe">no fluxo de caixa · o que se lançou sem conta, ou numa conta sem conferência</string>
+    <string name="patrimonio_dica">A conta fora do fluxo de caixa se confere aqui, na linha dela. A do fluxo, no fluxo de caixa. A fatura do cartão e o cheque especial não entram no patrimônio.</string>
 
     <string name="conferencia_nenhuma">Nenhum saldo conferido</string>
     <string name="conferencia_nenhuma_na_conta">Esta conta ainda não foi conferida.</string>

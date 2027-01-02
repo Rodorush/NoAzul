@@ -41,6 +41,14 @@ fun podeConfirmar(l: Lancamento, fatura: Fatura?, hoje: LocalDate): Boolean =
  */
 fun confirmado(l: Lancamento): Lancamento = if (l.natureza == Natureza.FATURA) l else l.copy(valorConfirmado = true)
 
+/**
+ * Se a edição de um previsto, que o mantém previsto, pode ser gravada por cima do [gravado] no servidor. O que já foi pago,
+ * como por um aviso do banco que chegou antes dela, fica como está, e o apagado não volta.
+ *
+ * @param gravado o que está no servidor, ou `null` se não há nada ou se não dá para ler.
+ */
+fun aindaPrevisto(gravado: Lancamento?): Boolean = gravado?.status == StatusLancamento.PREVISTO
+
 /** O que confirmar faz com o que está no servidor na hora do toque. */
 enum class PassoDoConfirmar { GRAVAR, JA_FEITO, MUDOU }
 

@@ -78,6 +78,7 @@ import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.fluxo.SaldoNoFim
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
@@ -144,7 +145,7 @@ fun LancamentosRota(
         onProximoMes = viewModel::proximoMes,
         onEscolherConta = viewModel::escolherConta,
         onAbrirNoDia = viewModel::abrirNoDia,
-        onSalvar = viewModel::salvar,
+        onSalvar = { lancamento, eraPrevisto, aoTerminar -> viewModel.salvar(lancamento, eraPrevisto = eraPrevisto, aoTerminar = aoTerminar) },
         onRealizar = { viewModel.realizar(it) },
         onConfirmar = { viewModel.confirmar(it) },
         onDarBaixa = viewModel::darBaixa,
@@ -185,12 +186,12 @@ fun LancamentosRota(
  * Os nomes seguem "Lancamentos" porque a tela nasceu como a lista de lançamentos do mês.
  *
  * @param onEscolherConta mostra só a conta do id, ou o total, com `null`.
- * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
+ * @param onSalvar grava o lançamento do formulário, como em [DialogoLancamento].
  * @param onConfirmar confirma o valor do previsto que pode mudar. Na fatura, a soma das compras vira o valor do banco.
  * @param onDarBaixa paga com o lançamento do aviso do banco o previsto que o app aponta para ele.
  * @param onConfirmarPrevista confirma com a compra do aviso do banco a prevista que o app aponta para ela.
- * @param aCaminho os ids das linhas e das compras que esperam o servidor, por uma baixa ou por confirmar: elas não se tocam
- * até ele responder.
+ * @param aCaminho os ids das linhas e das compras que esperam o servidor, por uma baixa, por confirmar ou por uma edição: elas
+ * não se tocam até ele responder.
  * @param onConferir grava as âncoras para o saldo de cada conta no banco, pelo id, em centavos, com
  * sinal.
  * @param onConferirConta grava só a âncora da conta do id, para o saldo dela no banco, em centavos, com
@@ -220,7 +221,7 @@ fun LancamentosScreen(
     onProximoMes: () -> Unit,
     onEscolherConta: (String?) -> Unit,
     onAbrirNoDia: (LocalDate) -> Unit,
-    onSalvar: (Lancamento) -> ErroLancamento?,
+    onSalvar: (Lancamento, Boolean, (FalhaNoPrevisto?) -> Boolean) -> ErroLancamento?,
     onRealizar: (Lancamento) -> Unit,
     onConfirmar: (Lancamento) -> Unit,
     onDarBaixa: (Lancamento) -> Unit,
@@ -243,6 +244,9 @@ fun LancamentosScreen(
 ) {
     // Id do lançamento aberto no formulário: vazio num lançamento novo, null sem formulário.
     var editando by rememberSaveable { mutableStateOf<String?>(null) }
+    // O previsto do formulário, como estava ao abrir. Sem o Saveable: girada a tela com a edição a caminho, a resposta não
+    // acha o formulário novo, e é a saída do mês que o fecha.
+    var aoAbrir by remember { mutableStateOf<Lancamento?>(null) }
     // Ids da fatura e da compra abertas, ou null. A compra abre por cima da fatura dela.
     var faturaAberta by rememberSaveable { mutableStateOf<String?>(null) }
     var compraAberta by rememberSaveable { mutableStateOf<String?>(null) }
@@ -317,7 +321,10 @@ fun LancamentosScreen(
                         estado,
                         hoje,
                         topo = topo.takeIf { telaBaixa },
-                        onEditar = { editando = it },
+                        onEditar = { tocado ->
+                            editando = tocado
+                            aoAbrir = estado.lancamento(tocado)?.takeIf { it.status == StatusLancamento.PREVISTO }
+                        },
                         onFatura = { faturaAberta = it },
                         onRealizar = onRealizar,
                         onConfirmar = onConfirmar,
@@ -383,8 +390,12 @@ fun LancamentosScreen(
                 lugares = pronto.lugares,
             )
         } else {
-            // O id que saiu da lista não mostra nada, para não virar um lançamento novo.
-            pronto.lancamento(id)?.let {
+            // O id que saiu da lista não mostra nada, para não virar um lançamento novo, e não reabre se voltar. O previsto
+            // que saiu do mês com o formulário aberto, por um aviso que o pagou noutro dia ou pela própria edição, continua
+            // nele até o Salvar terminar ou o casal o fechar.
+            val doFormulario = pronto.lancamento(id) ?: aoAbrir?.takeIf { it.id == id }
+            LaunchedEffect(doFormulario == null) { if (doFormulario == null) fechar() }
+            doFormulario?.let {
                 DialogoLancamento(
                     it,
                     pronto.cadastros,
@@ -860,7 +871,7 @@ private fun ListaLancamentos(
                     Column {
                         Text(detalhe)
                         pronto.baixas[l.id]?.let { BotaoBaixa(it, enabled = livre) { onDarBaixa(l) } }
-                        sugerida?.let { BotaoSugestao(it) { onAceitarSugestoes(listOf(l)) } }
+                        sugerida?.let { BotaoSugestao(it, enabled = livre) { onAceitarSugestoes(listOf(l)) } }
                     }
                 },
                 trailingContent = {
@@ -1031,7 +1042,7 @@ private fun LancamentosScreenPreview() {
             onProximoMes = {},
             onEscolherConta = {},
             onAbrirNoDia = {},
-            onSalvar = { null },
+            onSalvar = { _, _, _ -> null },
             onRealizar = {},
             onConfirmar = {},
             onDarBaixa = {},

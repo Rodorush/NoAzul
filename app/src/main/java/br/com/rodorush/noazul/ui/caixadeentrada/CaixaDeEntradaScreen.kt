@@ -55,6 +55,7 @@ import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.StatusLancamento
@@ -227,7 +228,7 @@ fun CaixaDeEntradaScreen(
                 cadastros = pronto.cadastros,
                 dataInicial = pendente.dia,
                 hoje = pendente.hojeNoFormulario(hoje),
-                onSalvar = { onLancar(pendente, it) },
+                onSalvar = naHora { onLancar(pendente, it) },
                 onApagar = {},
                 onCadastrarCategoria = onCadastrarCategoria,
                 onFechar = { lancando = null },
@@ -249,7 +250,7 @@ fun CaixaDeEntradaScreen(
                 cadastros = pronto.cadastros,
                 dataInicial = receita.data,
                 hoje = hoje,
-                onSalvar = onSalvarReceita,
+                onSalvar = naHora(onSalvarReceita),
                 onApagar = onApagarReceita,
                 onCadastrarCategoria = onCadastrarCategoria,
                 onFechar = { editando = null },
@@ -259,6 +260,17 @@ fun CaixaDeEntradaScreen(
         }
     }
 }
+
+/**
+ * O Salvar do formulário quando a gravação não espera o servidor: o lançamento do aviso é novo, e a receita daqui já foi
+ * realizada. Sem erro, ela terminou.
+ */
+private fun naHora(gravar: (Lancamento) -> ErroLancamento?) =
+    { lancamento: Lancamento, _: Boolean, aoTerminar: (FalhaNoPrevisto?) -> Boolean ->
+        val erro = gravar(lancamento)
+        if (erro == null) { val _ = aoTerminar(null) }
+        erro
+    }
 
 @Composable
 private fun ListaDaCaixa(
@@ -342,7 +354,7 @@ private fun CartaoReceita(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                sugerida?.let { BotaoSugestao(it, onAceitarSugestao) }
+                sugerida?.let { BotaoSugestao(it, onAceitar = onAceitarSugestao) }
                 TextButton(onClick = onEscolherCategoria, Modifier.semantics { contentDescription = rotulo }) {
                     Text(stringResource(R.string.caixa_de_entrada_escolher_categoria))
                 }

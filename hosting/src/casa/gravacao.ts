@@ -44,11 +44,13 @@ export type Item = { parte: 'lancamentos'; valor: Lancamento } | { parte: 'compr
  * - `feito`: o servidor confirmou.
  * - `sumiu`: o item foi apagado em outro aparelho, o previsto já foi pago nele ou o aviso já saiu da caixa de entrada,
  *   e nada foi gravado.
+ * - `mudou`: o que o formulário abriu como previsto já foi pago, e nada foi gravado. O formulário continua com o que o
+ *   casal digitou.
  * - `recusado`: o servidor recusou, e nada foi gravado.
  * - `semConexao`: a gravação não chegou a sair daqui, e nada foi gravado.
  * - `semResposta`: a gravação saiu, e a resposta não voltou. Não dá para saber se ela valeu.
  */
-export type Resultado = 'feito' | 'sumiu' | 'recusado' | 'semConexao' | 'semResposta';
+export type Resultado = 'feito' | 'sumiu' | 'mudou' | 'recusado' | 'semConexao' | 'semResposta';
 
 /**
  * As gravações na casa. Nenhuma lança erro, e todas podem ser repetidas: a segunda deixa o mesmo que a
@@ -67,14 +69,23 @@ export type Gravacao = {
    */
   salvar: (item: Item, novo: boolean, manterEstorno?: boolean, nome?: MudancaDeNome | null) => Promise<Resultado>;
   /**
+   * Grava o [editado], que o formulário abriu como previsto. O que já foi pago, como por um aviso do banco que chegou com
+   * o formulário aberto, fica como está.
+   */
+  salvarPrevisto: (editado: Lancamento) => Promise<Resultado>;
+  /**
    * Confirma o valor do [previsto]: grava só a marca ou, na fatura, a soma das compras, que a tela mostra. O que já foi
    * pago, ou está com outro valor, como em outro aparelho, fica como está.
    */
   confirmar: (previsto: Lancamento) => Promise<Resultado>;
   /** Grava só a [categoria] do [item]. O que já ganhou uma, como em outro aparelho, fica como está. */
   categorizar: (item: Item, categoria: string) => Promise<Resultado>;
-  /** Apaga o [item]. O que já não existe conta como apagado. */
-  apagar: (item: Item) => Promise<Resultado>;
+  /**
+   * Apaga o [item]. O que já não existe conta como apagado.
+   *
+   * @param eraPrevisto se o formulário abriu com ele previsto. O que já foi pago fica como está, e o resultado é `mudou`.
+   */
+  apagar: (item: Item, eraPrevisto?: boolean) => Promise<Resultado>;
   /** Recria o [item] apagado, com o mesmo id. O que já voltou por outro aparelho fica como está. */
   devolver: (item: Item) => Promise<Resultado>;
   /**
@@ -208,6 +219,15 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
         }
         return 'feito';
       }),
+    salvarPrevisto: (editado) =>
+      transacao(refDoLancamento(editado.id), (t, gravado) => {
+        if (!gravado.exists()) return 'sumiu';
+        const documento = documentoDoLancamento(editado);
+        // Pago com estes mesmos campos, foi a tentativa anterior, sem a resposta chegar aqui.
+        if (gravado.get('status') === 'realizado') return mesmosCampos(gravado.data(), documento) ? 'feito' : 'mudou';
+        t.set(gravado.ref, documento);
+        return 'feito';
+      }),
     confirmar: (previsto) =>
       transacao(refDoLancamento(previsto.id), (t, gravado) => {
         if (previsto.natureza === 'fatura' && !gravado.exists()) {
@@ -225,8 +245,9 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
         if (gravado.get('categoria') === undefined) t.update(gravado.ref, { categoria });
         return 'feito';
       }),
-    apagar: (item) =>
+    apagar: (item, eraPrevisto = false) =>
       transacao(refDe(item), (t, gravado) => {
+        if (eraPrevisto && gravado.get('status') === 'realizado') return 'mudou';
         if (gravado.exists()) t.delete(gravado.ref);
         return 'feito';
       }),
@@ -357,7 +378,7 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
 }
 
 type Ler = (ref: DocumentReference) => Promise<DocumentSnapshot>;
-type Terminou = 'feito' | 'sumiu';
+type Terminou = 'feito' | 'sumiu' | 'mudou';
 /** @param gravado o documento como está no servidor. */
 type Escrita = (t: Transaction, gravado: DocumentSnapshot, ler: Ler) => Terminou | Promise<Terminou>;
 

@@ -5,6 +5,7 @@ import { passoAtual, voltar } from './comum/historico.ts';
 export const TELAS = {
   fluxo: 'Fluxo de caixa',
   relatorios: 'Relatórios',
+  patrimonio: 'Patrimônio',
   recorrencias: 'Recorrências',
   cadastros: 'Cadastros',
 } as const;

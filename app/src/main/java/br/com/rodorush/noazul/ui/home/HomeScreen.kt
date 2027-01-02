@@ -28,8 +28,8 @@ import br.com.rodorush.noazul.ui.coletor.EstadoColetor
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 
 /**
- * Tela inicial depois do login: o estado do coletor e o caminho para o fluxo de caixa, os relatórios e os
- * cadastros.
+ * Tela inicial depois do login: o estado do coletor e o caminho para o fluxo de caixa, os relatórios, o patrimônio e
+ * os cadastros.
  *
  * @param coletor a seção do coletor de notificações, separada para o preview não depender do Koin.
  */
@@ -40,6 +40,7 @@ fun HomeScreen(
     onCadastros: () -> Unit,
     onLancamentos: () -> Unit,
     onRelatorios: () -> Unit,
+    onPatrimonio: () -> Unit,
     coletor: @Composable () -> Unit,
 ) {
     Column(
@@ -62,6 +63,8 @@ fun HomeScreen(
         Spacer(Modifier.height(8.dp))
         FilledTonalButton(onClick = onRelatorios) { Text(stringResource(R.string.home_relatorios)) }
         Spacer(Modifier.height(8.dp))
+        FilledTonalButton(onClick = onPatrimonio) { Text(stringResource(R.string.home_patrimonio)) }
+        Spacer(Modifier.height(8.dp))
         FilledTonalButton(onClick = onCadastros) { Text(stringResource(R.string.home_cadastros)) }
         Spacer(Modifier.height(24.dp))
         coletor()
@@ -80,7 +83,14 @@ fun HomeScreen(
 @Composable
 private fun HomeScreenPreview() {
     NoAzulTheme {
-        HomeScreen(Usuario(uid = "uid", nome = "Fulano"), onSair = {}, onCadastros = {}, onLancamentos = {}, onRelatorios = {}) {
+        HomeScreen(
+            Usuario(uid = "uid", nome = "Fulano"),
+            onSair = {},
+            onCadastros = {},
+            onLancamentos = {},
+            onRelatorios = {},
+            onPatrimonio = {},
+        ) {
             ColetorSecao(
                 estado = EstadoColetor(acessoNotificacoes = true, bateriaSemRestricao = false, casa = EstadoCasa.ENCONTRADA),
                 onAbrirAcesso = {},

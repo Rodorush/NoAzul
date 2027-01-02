@@ -226,6 +226,84 @@ class LancamentosViewModelTest {
     }
 
     @Test
+    fun `a edicao do previsto espera o servidor, e a falha vai para o aviso se o formulario ja fechou`() = runTest(despachante) {
+        repositorio.lancamentos.value = listOf(mercado)
+        observar()
+        val mudado = mercado.copy(valorCentavos = -60_000)
+        val recebidas = mutableListOf<FalhaNoPrevisto?>()
+
+        assertNull(viewModel.salvar(mudado, eraPrevisto = true) { recebidas += it; true })
+        assertEquals(listOf("casa1" to mudado), repositorio.editados)
+        assertTrue(recebidas.isEmpty())
+        repositorio.respostasDaEdicao.last()(null)
+        assertEquals(listOf(null), recebidas)
+
+        FalhaNoPrevisto.entries.forEach { falha ->
+            viewModel.avisoVisto()
+            viewModel.salvar(mudado, eraPrevisto = true) { recebidas += it; true }
+            repositorio.respostasDaEdicao.last()(falha)
+            assertEquals(falha, recebidas.last())
+            assertNull(viewModel.aviso.value)
+
+            viewModel.salvar(mudado, eraPrevisto = true) { false }
+            repositorio.respostasDaEdicao.last()(falha)
+            assertEquals(AvisoLancamentos.PrevistoNaoSalvo(falha), viewModel.aviso.value)
+        }
+        // Na fila do cache, a gravação comum desfaria depois a baixa do aviso do banco.
+        assertTrue(repositorio.salvos.isEmpty())
+    }
+
+    @Test
+    fun `o previsto pago com o formulario aberto fica como esta`() = runTest(despachante) {
+        repositorio.lancamentos.value = listOf(mercado.copy(data = hoje, status = StatusLancamento.REALIZADO))
+        observar()
+        val recebidas = mutableListOf<FalhaNoPrevisto?>()
+
+        listOf(mercado, mercado.copy(data = hoje, status = StatusLancamento.REALIZADO, valorCentavos = -1)).forEach {
+            assertNull(viewModel.salvar(it, eraPrevisto = true) { falha -> recebidas += falha; true })
+        }
+
+        assertEquals(listOf(FalhaNoPrevisto.MUDOU, FalhaNoPrevisto.MUDOU), recebidas)
+        assertTrue(repositorio.editados.isEmpty())
+        assertTrue(repositorio.salvos.isEmpty())
+    }
+
+    @Test
+    fun `o previsto que saiu do mes com o formulario aberto nao se grava nem se apaga`() = runTest(despachante) {
+        // O aviso do banco o pagou com data do mês anterior.
+        repositorio.lancamentos.value = listOf(mercado.copy(data = mercado.data.minusMonths(1), status = StatusLancamento.REALIZADO))
+        observar()
+        val recebidas = mutableListOf<FalhaNoPrevisto?>()
+
+        // O da recorrência também: contra nada gravado, a validação recusaria o vínculo com ela.
+        listOf(mercado, mercado.copy(recorrencia = "r1")).forEach {
+            assertNull(viewModel.salvar(it, eraPrevisto = true) { falha -> recebidas += falha; true })
+        }
+        assertEquals(listOf(FalhaNoPrevisto.MUDOU, FalhaNoPrevisto.MUDOU), recebidas)
+        viewModel.apagar(mercado)
+        assertEquals(AvisoLancamentos.PrevistoNaoSalvo(FalhaNoPrevisto.MUDOU), viewModel.aviso.value)
+
+        assertTrue(repositorio.editados.isEmpty())
+        assertTrue(repositorio.salvos.isEmpty())
+        assertTrue(repositorio.apagados.isEmpty())
+    }
+
+    @Test
+    fun `pagar o previsto e devolver o realizado a previsto valem na hora, sem esperar o servidor`() = runTest(despachante) {
+        val pago = mercado.copy(data = hoje, status = StatusLancamento.REALIZADO)
+        val recebidas = mutableListOf<FalhaNoPrevisto?>()
+        repositorio.lancamentos.value = listOf(mercado)
+        observar()
+        assertNull(viewModel.salvar(pago, eraPrevisto = true) { recebidas += it; true })
+        repositorio.lancamentos.value = listOf(pago)
+        assertNull(viewModel.salvar(mercado, eraPrevisto = false) { recebidas += it; true })
+
+        assertEquals(listOf("casa1" to pago, "casa1" to mercado), repositorio.salvos)
+        assertEquals(listOf(null, null), recebidas)
+        assertTrue(repositorio.editados.isEmpty())
+    }
+
+    @Test
     fun `realizar o previsto futuro grava o realizado com a data de hoje`() = runTest(despachante) {
         repositorio.lancamentos.value = listOf(mercado)
         observar()
@@ -1347,10 +1425,18 @@ class LancamentosViewModelTest {
         assertTrue(repositorio.salvos.isEmpty())
 
         viewModel.aceitarSugestoes(listOf(manual))
-        assertEquals(listOf("casa1" to manual.copy(categoria = "taxi")), repositorio.salvos)
+        // O manual ainda está previsto, e a edição dele espera o servidor.
+        assertEquals(listOf("casa1" to manual.copy(categoria = "taxi")), repositorio.editados)
+        // Até a resposta, a linha não se toca, e o segundo toque não vale: a lista ainda o mostra sem a categoria.
+        assertEquals(setOf("m2"), viewModel.aCaminho.value)
+        viewModel.aceitarSugestoes(listOf(manual))
+        repositorio.respostasDaEdicao.single()(FalhaNoPrevisto.SEM_CONEXAO)
+        assertTrue(viewModel.aCaminho.value.isEmpty())
+        assertEquals(AvisoLancamentos.PrevistoNaoSalvo(FalhaNoPrevisto.SEM_CONEXAO), viewModel.aviso.value)
 
         viewModel.aceitarSugestoes(listOf(doPush, outro, antigo))
-        assertEquals(listOf("casa1" to manual.copy(categoria = "taxi"), "casa1" to doPush.copy(categoria = "taxi")), repositorio.salvos)
+        assertEquals(listOf("casa1" to doPush.copy(categoria = "taxi")), repositorio.salvos)
+        assertEquals(1, repositorio.editados.size)
     }
 
     @Test

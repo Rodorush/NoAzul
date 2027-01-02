@@ -444,7 +444,7 @@ test('o que muda em outro aparelho aparece com o painel aberto, até ele ficar v
 
 test('o mês é o mesmo do fluxo de caixa, e o menu, o Voltar e o recarregar valem', async ({ page }) => {
   await entrar(page, 'Ana');
-  const nomes = ['Fluxo de caixa', 'Relatórios', 'Recorrências', 'Cadastros'];
+  const nomes = ['Fluxo de caixa', 'Relatórios', 'Patrimônio', 'Recorrências', 'Cadastros'];
   await expect(page.getByRole('navigation', { name: 'Telas' }).getByRole('button')).toHaveText(nomes);
   await seta(page, 'Mês anterior').click();
   await menu(page, 'Relatórios').click();

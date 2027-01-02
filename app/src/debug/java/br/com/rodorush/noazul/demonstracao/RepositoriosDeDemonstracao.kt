@@ -112,6 +112,11 @@ private class LancamentosDeDemonstracao(casa: CasaDeDemonstracao) : LancamentoRe
         gravar(if (lancamento.id.isEmpty()) lancamento.copy(id = "novo-${++novos}") else lancamento)
     }
 
+    override fun editarPrevisto(hid: String, previsto: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit) {
+        gravar(previsto)
+        aoTerminar(null)
+    }
+
     override fun confirmar(hid: String, previsto: Lancamento, aoTerminar: (FalhaNoPrevisto?) -> Unit) {
         gravar(confirmado(previsto))
         aoTerminar(null)

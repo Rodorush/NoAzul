@@ -27,6 +27,12 @@ class PrevistoTest {
     }
 
     @Test
+    fun `a edicao atrasada so vale por cima do que ainda esta previsto`() {
+        assertTrue(aindaPrevisto(luz.copy(valorCentavos = -16_000, valorConfirmado = true)))
+        listOf(luz.copy(status = StatusLancamento.REALIZADO), null).forEach { assertFalse(aindaPrevisto(it)) }
+    }
+
+    @Test
     fun `a fatura que fecha com a tela aberta so tem o tique depois de perder a prevista`() {
         val azul = Cartao("azul", "Azul", "p1", contaDebito = "corrente", diaFechamento = 20, diaVencimento = 28)
         val fechamento = LocalDate.of(2027, 1, 20)

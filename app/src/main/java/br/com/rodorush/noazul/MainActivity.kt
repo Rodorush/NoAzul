@@ -24,13 +24,14 @@ import br.com.rodorush.noazul.ui.comum.ignorarToqueNoQueMudou
 import br.com.rodorush.noazul.ui.home.HomeScreen
 import br.com.rodorush.noazul.ui.lancamentos.LancamentosRota
 import br.com.rodorush.noazul.ui.login.LoginScreen
+import br.com.rodorush.noazul.ui.patrimonio.PatrimonioRota
 import br.com.rodorush.noazul.ui.recorrencias.RecorrenciasRota
 import br.com.rodorush.noazul.ui.relatorios.RelatoriosRota
 import br.com.rodorush.noazul.ui.theme.NoAzulTheme
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Telas do app depois do login. */
-private enum class Tela { INICIO, CADASTROS, LANCAMENTOS, RECORRENCIAS, CAIXA_DE_ENTRADA, RELATORIOS }
+private enum class Tela { INICIO, CADASTROS, LANCAMENTOS, RECORRENCIAS, CAIXA_DE_ENTRADA, RELATORIOS, PATRIMONIO }
 
 class MainActivity : ComponentActivity() {
 
@@ -79,6 +80,7 @@ internal fun NoAzulNavegacao() {
                     onCadastros = { ir(Tela.CADASTROS) },
                     onLancamentos = { ir(Tela.LANCAMENTOS) },
                     onRelatorios = abrirRelatorios,
+                    onPatrimonio = { ir(Tela.PATRIMONIO) },
                 ) { ColetorSecaoRota() }
                 Tela.CADASTROS -> {
                     BackHandler { ir(Tela.INICIO) }
@@ -96,6 +98,10 @@ internal fun NoAzulNavegacao() {
                 Tela.RELATORIOS -> {
                     BackHandler { ir(antesDosRelatorios) }
                     RelatoriosRota(onVoltar = { ir(antesDosRelatorios) })
+                }
+                Tela.PATRIMONIO -> {
+                    BackHandler { ir(Tela.INICIO) }
+                    PatrimonioRota(onVoltar = { ir(Tela.INICIO) })
                 }
                 // As recorrências se abrem pelo fluxo de caixa, e o voltar leva a ele.
                 Tela.RECORRENCIAS -> {

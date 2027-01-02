@@ -32,15 +32,16 @@ Regras de execução deste repositório. O que o projeto é está no [`README.md
    - O previsto nasce até o fim do mês seguinte, só com data de hoje em diante.
    - O aviso do banco com o valor de um previsto da mesma conta, até 10 dias antes ou depois, paga o previsto em vez de lançar outro. Com o valor parecido e o previsto que pode mudar, o app e a página perguntam. Com dois previstos à mesma distância, também.
    - No cartão, a compra do aviso confirma a prevista do mesmo cartão, final e valor, mas só até 3 dias antes ou depois: o cartão tem movimento demais para os 10. De 4 a 10 dias, ou com o valor parecido, a fatura pergunta. O nome nunca decide, porque o do banco costuma ser outro. A parcelada não se confirma pelo aviso, que não diz as parcelas: o casal a marca como feita.
+   - O previsto já pago não volta a previsto com uma edição que começou antes. Por isso, no app, a edição que o mantém previsto espera o servidor e precisa de rede, ao contrário do resto do lançamento. Passar o realizado de volta a previsto, aberto já pago, é escolha do casal e vale.
    - O previsto e a recorrência dizem se o valor está confirmado. Sem a marca, ele pode mudar. A fatura só se confirma com o valor do banco.
 5. **O fluxo de caixa soma as contas marcadas com "Fluxo de caixa".** Toda conta é `caixa` (na tela, "conta corrente": corrente, carteira) ou `investimento`, e tem a marca, que não depende do tipo. A conta corrente nasce marcada, o investimento nasce desmarcado, e a marca muda quando o casal quiser.
    - O saldo projetado soma só as contas marcadas, cada uma com o seu saldo, e o total é a soma delas. A conta desmarcada não paga despesa.
-   - Patrimônio = todas as contas.
+   - Patrimônio = o saldo de hoje de todas as contas, só com o realizado. A fatura do cartão não o abate. A conta sem conferência fica fora da soma, e a tela diz quantas são. O total é sempre a soma das linhas da tela, e todo caso de `casos/patrimonio.json` confere isso nos dois lados.
    - O dinheiro entra no fluxo de caixa ou sai dele só por transferência entre uma conta marcada e uma desmarcada. O aporte é saída, e o resgate é entrada.
    - Pix entre contas marcadas do próprio casal é transferência interna, não despesa nem receita, e não muda o total. Em "Todas", a linha dela vai sem sinal.
    - A subconta é um investimento dentro de uma conta corrente, como a caixinha na conta do banco. Toda tela diz o nome das duas, "Nubank › Caixa". O saldo e a marca são dela, e o saldo da mãe não a soma.
    - O cashback que o banco avisa entra na subconta marcada para ele, no máximo uma por conta corrente. Sem nenhuma, entra na conta corrente.
-   - A receita e a despesa de uma conta desmarcada não aparecem no fluxo de caixa, no relatório nem nas sugestões de lugar. Só o saldo dela as mostra, em Cadastros, e é lá que ele se confere.
+   - A receita e a despesa de uma conta desmarcada não aparecem no fluxo de caixa, no relatório nem nas sugestões de lugar. Só o saldo dela as mostra, no patrimônio e em Cadastros, e é neles que ele se confere.
    - O dinheiro em espécie é uma conta corrente sem banco. O saque é transferência para ela, e não despesa: a despesa é o que se gasta dela, lançada à mão.
    - O cartão só debita a fatura em conta corrente marcada.
    - Toda conta e todo cartão têm um titular, que é uma das pessoas da casa. A pessoa existe antes de ter conta no app, e o uid dela se liga quando ela entra.
