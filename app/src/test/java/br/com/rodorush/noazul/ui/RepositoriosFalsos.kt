@@ -164,6 +164,8 @@ internal class CompraRepositoryFalso : CompraRepository {
     val confirmadasDesfeitas = mutableListOf<Triple<String, Compra, Compra>>()
     /** O que cada confirmação espera do servidor, na ordem delas. */
     val respostasDasConfirmadas = mutableListOf<(FalhaNoPrevisto?) -> Unit>()
+    /** Os ids das salvas só se ainda estão no servidor. */
+    val existentes = mutableListOf<String>()
     /** Os ids das salvas sem mexer no estorno do servidor. */
     val comOEstornoDoServidor = mutableListOf<String>()
     var recusar = false
@@ -174,9 +176,10 @@ internal class CompraRepositoryFalso : CompraRepository {
         lista.collect { emit(it) }
     }
 
-    override fun salvar(hid: String, compra: Compra, manterEstorno: Boolean, aoFalhar: () -> Unit) {
+    override fun salvar(hid: String, compra: Compra, existente: Boolean, manterEstorno: Boolean, aoFalhar: () -> Unit) {
         if (recusar) return aoFalhar()
         salvas += hid to compra
+        if (existente) existentes += compra.id
         if (manterEstorno) comOEstornoDoServidor += compra.id
     }
 

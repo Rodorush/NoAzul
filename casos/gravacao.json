@@ -201,6 +201,23 @@
       }
     },
     {
+      "nome": "a fatura com compra prevista é paga só pelas compras feitas, com poucos dias de histórico também",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-12-08", "valorCentavos": -5000 },
+        { "id": "anuidade", "cartao": "azul", "data": "2026-12-15", "valorCentavos": -3000, "prevista": true }
+      ],
+      "esperado": {
+        "confirmar": [{ "id": "fatura-azul-2026-12", "grava": null }],
+        "podeRealizar": { "fatura-azul-2026-12": false },
+        "realizar": [
+          {
+            "id": "fatura-azul-2026-12",
+            "grava": { "data": "2026-12-10", "descricao": "Fatura Azul", "valorCentavos": -5000, "status": "realizado", "natureza": "fatura", "origem": "manual", "conta": "corrente", "cartao": "azul" }
+          }
+        ]
+      }
+    },
+    {
       "nome": "a fatura fechada é paga hoje antes do vencimento, e no dia dele depois",
       "hoje": "2026-12-22",
       "compras": [

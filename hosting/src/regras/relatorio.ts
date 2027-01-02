@@ -216,13 +216,15 @@ function itensDe({ contas, lancamentos }: Casa, faturas: readonly Fatura[]): Ite
 }
 
 /**
- * O que a [fatura] põe no mês em que é paga: as compras dela, com as previstas, e o que passa delas. Juntos, somam o que ela
- * tira da conta.
+ * O que a [fatura] põe no mês em que é paga: as compras dela e o que passa delas. Juntos, somam o que ela tira da conta. As
+ * previstas só entram na que é a soma das compras. Com o valor do banco, ela não as soma, e o que o banco ainda não cobrou
+ * apareceria como gasto feito.
  */
 function itensDaFatura(fatura: Fatura): ItemDoRelatorio[] {
-  const { itens, previstas, gravada, noFluxo, somaCentavos, previstasCentavos } = fatura;
+  const { itens, gravada, noFluxo, somaCentavos } = fatura;
   const comuns = { ...quando(noFluxo), podeMudar: podeMudar(noFluxo, fatura) };
-  const comprasCentavos = somaCentavos + previstasCentavos;
+  const previstas = gravada === null ? fatura.previstas : [];
+  const comprasCentavos = somaCentavos + (gravada === null ? fatura.previstasCentavos : 0);
   const semEstimativa = gravada?.valorCentavos ?? Math.min(comprasCentavos, 0);
   const semCompra = comprasCentavos - semEstimativa;
   const estimativa = semEstimativa - noFluxo.valorCentavos;

@@ -98,7 +98,7 @@ internal class EdicaoDeLancamentos(
         ValidacaoCompra.validar(limpa, base, original, hoje())?.let { return it }
         // Antes de gravar: a recusa do servidor chega depois e toma o lugar dele.
         ondeCaiu(limpa, original, base.cartoes, hoje())?.let { avisar(AvisoLancamentos.CompraEmOutraFatura(it)) }
-        compras.salvar(hid, limpa, manterEstorno) { avisar(AvisoLancamentos.FalhaAoSalvar) }
+        compras.salvar(hid, limpa, existente = original != null, manterEstorno) { avisar(AvisoLancamentos.FalhaAoSalvar) }
         return null
     }
 

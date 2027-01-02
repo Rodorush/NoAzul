@@ -39,7 +39,7 @@ import { type CamposDoLugar, camposDoLugar, comOLugar, type LugarConhecido, luga
 import { avisoNoVermelho, foraDoChequeEspecial, type MenorSaldo } from './menorSaldo.ts';
 import type { Ancora, Cartao, Casa, Categoria, Compra, Conta, Lancamento, NomeDeLugar, Pessoa, Recorrencia } from './modelos.ts';
 import { mudancaDeNome, nomeDado, nomeLongo, nomesPorLugar } from './nomesDosLugares.ts';
-import { BANCOS, descricaoSugerida, diaDoAviso, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
+import { BANCOS, descricaoSugerida, diaDoAviso, diaNoFormulario, expiraEm, idDoLancamento, MOTIVOS, STATUS_PENDENTES } from './pendente.ts';
 import { confirmado, podeConfirmar, podeMudar, podeRealizar } from './previsto.ts';
 import { realizado } from './realizar.ts';
 import { receitasSemCategoria } from './receitasSemCategoria.ts';
@@ -547,7 +547,7 @@ const itemDoRelatorio = (i: ItemDoRelatorio) => ({
 type Partes = [conta: string | null, contraConta: string, valorCentavos: number];
 type PerguntaDeTransferencia = { de: string; para: string; valor: number; gravada?: Partes; grava: unknown };
 type PerguntaDeValidacao = { com: Json; gravado?: Json; erro?: string };
-type PerguntaDeAviso = { id: string; titulo?: string; texto: string; postedAt: string };
+type PerguntaDeAviso = { id: string; titulo?: string; texto: string; postedAt: string; hoje?: string };
 
 type PerguntaDeSugestao = { descricao: string; natureza?: Lancamento['natureza'] };
 
@@ -601,7 +601,7 @@ const validada = ({ com, gravado }: PerguntaDeValidacao, erro: string | null) =>
   ...(erro !== null && { erro }),
 });
 
-function aviso({ id, titulo, texto, postedAt }: PerguntaDeAviso) {
+function aviso({ id, titulo, texto, postedAt, hoje }: PerguntaDeAviso) {
   const ms = Date.parse(postedAt);
   return {
     id,
@@ -609,6 +609,7 @@ function aviso({ id, titulo, texto, postedAt }: PerguntaDeAviso) {
     texto,
     postedAt,
     dia: diaDoAviso({ postedAt: ms }),
+    ...(hoje !== undefined && { hoje, abreEm: diaNoFormulario({ postedAt: ms }, hoje) }),
     descricao: descricaoSugerida({ titulo: titulo ?? null, texto }),
     lancamento: idDoLancamento({ id }),
     expiraEm: new Date(expiraEm({ seconds: ms / 1000, nanoseconds: 0 }).seconds * 1000).toISOString().replace('.000Z', 'Z'),

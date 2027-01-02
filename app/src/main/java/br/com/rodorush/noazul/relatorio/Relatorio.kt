@@ -223,14 +223,16 @@ data class Relatorio(
         }
 
         /**
-         * O que a [fatura] põe no mês em que é paga: as compras dela, com as previstas, e o que passa delas. Juntos,
-         * somam o que ela tira da conta.
+         * O que a [fatura] põe no mês em que é paga: as compras dela e o que passa delas. Juntos, somam o que ela tira da
+         * conta. As previstas só entram na que é a soma das compras. Com o valor do banco, ela não as soma, e o que o
+         * banco ainda não cobrou apareceria como gasto feito.
          */
         private fun itensDaFatura(fatura: Fatura): List<ItemDoRelatorio> {
-            val compras = (fatura.itens + fatura.previstas)
+            val semValorDoBanco = fatura.gravada == null
+            val compras = (fatura.itens + fatura.previstas.takeIf { semValorDoBanco }.orEmpty())
                 .filter { it.situacao != SituacaoDoItem.RISCADO }
                 .map { ItemDoRelatorio.DaCompra(it, fatura) }
-            val comprasCentavos = fatura.somaCentavos + fatura.previstasCentavos
+            val comprasCentavos = fatura.somaCentavos + if (semValorDoBanco) fatura.previstasCentavos else 0
             val semEstimativa = fatura.gravada?.valorCentavos ?: minOf(comprasCentavos, 0)
             val doBanco = ItemDoRelatorio.DaFatura(
                 fatura = fatura.lancamento,

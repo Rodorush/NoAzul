@@ -1278,6 +1278,22 @@ class LancamentosViewModelTest {
     }
 
     @Test
+    fun `a compra editada so se grava se ainda existe, e a nova e a devolvida sempre`() = runTest(despachante) {
+        // O aviso do banco pode confirmar a prevista, e ela sair, com a edição à espera da rede.
+        val prevista = feira.copy(prevista = true)
+        comCompras(prevista)
+        observar()
+
+        assertNull(viewModel.salvarCompra(prevista.copy(descricao = "Feira grande")))
+        assertEquals(listOf("c1"), compras.existentes)
+        assertNull(viewModel.salvarCompra(prevista.copy(id = "")))
+        viewModel.apagarCompra(prevista)
+        viewModel.desfazer()
+        assertEquals(3, compras.salvas.size)
+        assertEquals(listOf("c1"), compras.existentes)
+    }
+
+    @Test
     fun `marcar o estorno grava a compra, e a fatura a perde da soma`() = runTest(despachante) {
         val doPush = feira.copy(id = "cap-x2", origem = Origem.CAPTURA, captura = "x2")
         comCompras(doPush, farmacia)

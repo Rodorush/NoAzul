@@ -1,5 +1,5 @@
 {
-  "sobre": "O aviso do push que espera na caixa de entrada: o dia dele em Brasília, a descrição com que o formulário abre, o id do lançamento que ele vira e até quando o descartado vive. A receita que espera uma categoria. E os valores que o app, a página e a Cloud Function escrevem igual.",
+  "sobre": "O aviso do push que espera na caixa de entrada: o dia dele em Brasília, a descrição com que o formulário abre, o id do lançamento que ele vira e até quando o descartado vive. Com o hoje do aparelho, o dia com que o formulário abre. A receita que espera uma categoria. E os valores que o app, a página e a Cloud Function escrevem igual.",
   "casos": [
     {
       "nome": "o dia é o de Brasília, e a virada do dia é às 3h da hora universal",
@@ -34,6 +34,46 @@
             "descricao": "Compra aprovada",
             "lancamento": "cap-c3",
             "expiraEm": "2027-01-31T02:59:59Z"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o formulário abre no dia do aviso, ou no de hoje quando o aparelho, noutro fuso, ainda não chegou a ele",
+      "esperado": {
+        "avisos": [
+          {
+            "id": "c1",
+            "texto": "Compra de R$ 12,34 em LOJA EXEMPLO",
+            "postedAt": "2026-12-21T03:30:00Z",
+            "dia": "2026-12-21",
+            "hoje": "2026-12-20",
+            "abreEm": "2026-12-20",
+            "descricao": "Compra de R$ 12,34 em LOJA EXEMPLO",
+            "lancamento": "cap-c1",
+            "expiraEm": "2027-01-20T03:30:00Z"
+          },
+          {
+            "id": "c1",
+            "texto": "Compra de R$ 12,34 em LOJA EXEMPLO",
+            "postedAt": "2026-12-21T03:30:00Z",
+            "dia": "2026-12-21",
+            "hoje": "2026-12-21",
+            "abreEm": "2026-12-21",
+            "descricao": "Compra de R$ 12,34 em LOJA EXEMPLO",
+            "lancamento": "cap-c1",
+            "expiraEm": "2027-01-20T03:30:00Z"
+          },
+          {
+            "id": "c1",
+            "texto": "Compra de R$ 12,34 em LOJA EXEMPLO",
+            "postedAt": "2026-12-21T03:30:00Z",
+            "dia": "2026-12-21",
+            "hoje": "2027-01-02",
+            "abreEm": "2026-12-21",
+            "descricao": "Compra de R$ 12,34 em LOJA EXEMPLO",
+            "lancamento": "cap-c1",
+            "expiraEm": "2027-01-20T03:30:00Z"
           }
         ]
       }

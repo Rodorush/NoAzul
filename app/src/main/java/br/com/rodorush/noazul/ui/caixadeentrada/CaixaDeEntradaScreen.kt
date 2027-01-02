@@ -225,7 +225,7 @@ fun CaixaDeEntradaScreen(
             DialogoLancamento(
                 original = null,
                 cadastros = pronto.cadastros,
-                dataInicial = pendente.dia,
+                dataInicial = pendente.diaNoFormulario(hoje),
                 hoje = hoje,
                 onSalvar = { onLancar(pendente, it) },
                 onApagar = {},

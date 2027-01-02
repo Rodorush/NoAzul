@@ -116,7 +116,9 @@ export function validarCompra(c: Compra, base: Cadastros, original: Compra | nul
   const daDescricao = erroDaDescricao(c.descricao);
   if (daDescricao !== null) return daDescricao;
   if (c.valorCentavos >= 0) return 'valorInvalido';
-  if (!c.prevista && c.data > hoje) return 'realizadaFutura';
+  // A feita com a data que já tinha vale: o aparelho de outro fuso pode ainda não ter chegado ao dia dela.
+  const jaTinhaADataFeita = original !== null && !original.prevista && c.data === original.data;
+  if (!c.prevista && c.data > hoje && !jaTinhaADataFeita) return 'realizadaFutura';
   if (!parcelasValidas(c.parcelas) || c.parcelas > -c.valorCentavos) return 'parcelasInvalidas';
   const cartao = base.cartoes.find((k) => k.id === c.cartao && (!k.arquivada || k.id === original?.cartao));
   if (cartao === undefined) return 'cartaoInvalido';

@@ -163,7 +163,7 @@ private class ComprasDeDemonstracao(casa: CasaDeDemonstracao) : CompraRepository
 
     override fun todas(hid: String): Flow<List<Compra>> = compras
 
-    override fun salvar(hid: String, compra: Compra, manterEstorno: Boolean, aoFalhar: () -> Unit) {
+    override fun salvar(hid: String, compra: Compra, existente: Boolean, manterEstorno: Boolean, aoFalhar: () -> Unit) {
         val gravada = if (compra.id.isEmpty()) compra.copy(id = "nova-${++novas}") else compra
         compras.update { lista -> lista.filter { it.id != gravada.id } + gravada }
     }

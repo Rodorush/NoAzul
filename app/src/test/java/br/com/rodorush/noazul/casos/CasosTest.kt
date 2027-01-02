@@ -954,6 +954,9 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             .put("descricao", p.descricaoSugerida)
             .put("lancamento", p.idDoLancamento)
             .put("expiraEm", "${p.expiraEm}")
+            .apply {
+                pergunta.textoOuNull("hoje")?.let { put("hoje", it).put("abreEm", "${p.diaNoFormulario(LocalDate.parse(it))}") }
+            }
     }
 
     private val sugestao get() = SugestaoDeCategoria.de(lancamentos, compras, categorias, nomesDosLugares)

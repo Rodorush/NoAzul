@@ -1,7 +1,12 @@
 package br.com.rodorush.noazul.lancamento
 
+import br.com.rodorush.noazul.cadastro.Cartao
+import br.com.rodorush.noazul.fatura.Compra
+import br.com.rodorush.noazul.fatura.Faturas
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PrevistoTest {
@@ -19,6 +24,21 @@ class PrevistoTest {
         val mudados = listOf(luz.copy(status = StatusLancamento.REALIZADO), luz.copy(valorCentavos = -35_000), null)
         mudados.forEach { assertEquals(PassoDoConfirmar.MUDOU, passoDoConfirmar(existe = true, it, luz)) }
         assertEquals(PassoDoConfirmar.MUDOU, passoDoConfirmar(existe = false, null, luz))
+    }
+
+    @Test
+    fun `a fatura que fecha com a tela aberta so tem o tique depois de perder a prevista`() {
+        val azul = Cartao("azul", "Azul", "p1", contaDebito = "corrente", diaFechamento = 20, diaVencimento = 28)
+        val fechamento = LocalDate.of(2027, 1, 20)
+        val feita = Compra("a", "azul", LocalDate.of(2027, 1, 8), "Loja", -5_000)
+        val prevista = feita.copy(id = "p", data = fechamento.minusDays(1), prevista = true)
+        fun lidaEm(dia: LocalDate) = Faturas.de(listOf(feita, prevista), listOf(azul), emptyList(), dia).first()
+
+        val daVespera = lidaEm(fechamento.minusDays(1))
+        assertTrue(daVespera.projetada)
+        assertFalse(podeRealizar(daVespera.noFluxo, daVespera, fechamento))
+        val noDia = lidaEm(fechamento)
+        assertTrue(podeRealizar(noDia.noFluxo, noDia, fechamento))
     }
 
     @Test

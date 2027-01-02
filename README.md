@@ -267,8 +267,8 @@ As telas mostram uma casa inventada: pessoas, lojas e valores não são de ningu
 - **O que conta, uma vez só** (`relatorio/Relatorio.kt` e, na página, `regras/relatorio.ts`):
   - A receita e a despesa, no mês da data. O previsto soma junto, também o atrasado.
   - A compra no cartão, na categoria dela, no mês em que a fatura é paga. A parcelada conta uma parcela em cada fatura, com o resto dos centavos na primeira. O crédito do estorno abate na fatura em que cai, e a compra riscada não conta. A compra entra no confirmado quando a fatura tem o valor do banco.
-  - A compra prevista no cartão, na categoria dela, só no projetado, no mês em que a fatura é paga.
-  - Da fatura com o valor do banco, a diferença para as compras, com as previstas, na linha "Fatura sem compra lançada". Quando o banco cobra menos que as compras, a diferença é negativa.
+  - A compra prevista no cartão, na categoria dela, só no projetado, no mês em que a fatura é paga. A fatura que já tem o valor do banco não a conta.
+  - Da fatura com o valor do banco, a diferença para as compras feitas, na linha "Fatura sem compra lançada". Quando o banco cobra menos que as compras, a diferença é negativa.
   - Da fatura aberta e da que ainda não abriu, a estimativa do que falta comprar, na linha "Estimativa das faturas abertas". É a mesma do fluxo de caixa, e vai dando lugar às compras.
   - A transferência, com o aporte, o resgate e o saque, não conta: não é gasto nem ganho.
   - Assim, o resultado do mês é igual às entradas menos as saídas do fluxo de caixa, sem as transferências.
@@ -756,7 +756,7 @@ Cada arquivo tem a `casa`, com o que os casos dele dividem, e os `casos`. O caso
   - `darNome`: o que se `grava` com um texto `digitado` no formulário do `item`. O `nome` nulo tira o que havia, e `longo` diz que ele não cabe.
   - `lugares`: para cada texto digitado, as linhas que aparecem. Sem a `natureza`, a linha é a compra no cartão.
   - `tocar`: o que fica nos campos do formulário depois de tocar em cada um dos lugares de `toques`, um depois do outro.
-  - `avisos`: cada aviso da caixa de entrada como chegou, com o `dia`, a `descricao`, o `lancamento` que ele vira e o `expiraEm` do descartado.
+  - `avisos`: cada aviso da caixa de entrada como chegou, com o `dia`, a `descricao`, o `lancamento` que ele vira e o `expiraEm` do descartado. Com o `hoje` do aparelho, `abreEm` é o dia do formulário.
   - `receitasSemCategoria`: os ids das que esperam uma categoria na caixa de entrada, na ordem dela.
   - `finaisDigitados`: os finais que saem de cada texto digitado, ou nenhum quando ele não vale.
   - `nomesDasContas`: o nome que cada conta leva nas telas, na ordem delas, com o da mãe na subconta.
@@ -888,6 +888,7 @@ As datas andam com o dia de hoje, e o mês seguinte sempre entra no vermelho com
 - A conta corrente sem banco é tomada como a do dinheiro em espécie, e o saque cai nela. A conta de um banco que o app não lista também fica sem banco: enquanto ela for a única assim, o saque cai nela, e não na caixa de entrada. Criar a conta Dinheiro com o mesmo titular da conta do saque evita o caso.
 - O aviso só dá baixa no previsto da mesma conta. O previsto sem conta e o de transferência, como o aporte, se marcam com o ✓, e o que veio do push se apaga à mão. Dois pagamentos do mesmo valor na mesma conta, com até 10 dias entre eles, podem trocar de previsto: o total fica certo, e a descrição, não.
 - A compra prevista se confirma pelo cartão, pelo final, pelo valor e pelo dia, e não pelo nome. Outra compra de mesmo valor, no mesmo final e até 3 dias da prevista, toma o lugar dela, e a cobrança que ainda vem sai da projeção até a prevista ser lançada de novo.
+- A cobrança que chega mais de 10 dias antes ou depois do dia da prevista, ou com o valor mais de 30% diferente, não pergunta nada: as duas contam até a prevista ser apagada.
 - O cartão não tem recorrência: a assinatura se lança como prevista a cada cobrança.
 - O par da Carteira do Google sai do valor, da hora e do banco do cartão que ela cita, quando ele já apareceu num aviso real. Se o banco não avisa uma compra, a Carteira dela pode ficar como duplicada de outra compra de mesmo valor no mesmo banco, ou em qualquer um, se o cartão não é conhecido, ou de um aviso de mesmo valor que o parser não entendeu, de até 30 min antes, ou de outro aviso dela com o mesmo valor e o mesmo cartão, de até 2 h antes. A compra não aparece no app, e a conferência do saldo ou o valor da fatura no banco mostra a diferença.
 - O parser conhece só os formatos de aviso que já chegaram. O de formato novo, como o da compra parcelada, fica `naoEntendida` e vai para a caixa de entrada, onde se lança à mão.

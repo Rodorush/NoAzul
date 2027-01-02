@@ -817,7 +817,7 @@
       "esperado": { "relatorio": [{ "mes": "2027-03", "saldos": [] }] }
     },
     {
-      "nome": "a compra prevista conta na categoria dela, no projetado, e a fatura com o valor do banco desconta dela o que passa das compras",
+      "nome": "a compra prevista conta na categoria dela, no projetado, e a fatura com o valor do banco não a conta",
       "compras": [
         { "id": "corrida", "cartao": "azul", "data": "2027-03-05", "valorCentavos": -3000, "categoria": "uber" },
         { "id": "seguro", "cartao": "azul", "data": "2027-03-15", "valorCentavos": -1000, "categoria": "moradia", "prevista": true },
@@ -829,11 +829,11 @@
       "esperado": {
         "relatorio": [
           { "mes": "2027-03", "despesas": { "valor": 4000, "podeMudar": 4000, "ordem": ["transporte", "moradia"] } },
-          { "mes": "2027-04", "despesas": { "valor": 900, "podeMudar": 0, "ordem": ["moradia", "semCompra", "transporte"] } }
+          { "mes": "2027-04", "despesas": { "valor": 900, "podeMudar": 0, "ordem": ["semCompra", "moradia", "transporte"] } }
         ],
         "itensDoFechamento": [
           { "mes": "2027-03", "despesas": { "realizado": [], "confirmado": [], "projetado": [{ "fatura": "fatura-azul-2027-03", "valor": -4000, "itens": [["corrida", -3000], ["seguro", -1000]] }] } },
-          { "mes": "2027-04", "despesas": { "projetado": [{ "fatura": "fatura-azul-2027-04", "valor": -900, "itens": [["anuidade", -700], ["fatura", -200]] }] } }
+          { "mes": "2027-04", "despesas": { "projetado": [{ "fatura": "fatura-azul-2027-04", "valor": -900, "itens": [["fatura", -900]] }] } }
         ]
       }
     }

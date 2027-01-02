@@ -36,16 +36,15 @@ class FirestoreCompraRepository(private val db: FirebaseFirestore) : CompraRepos
         awaitClose { registro.remove() }
     }
 
-    override fun salvar(hid: String, compra: Compra, manterEstorno: Boolean, aoFalhar: () -> Unit) {
+    override fun salvar(hid: String, compra: Compra, existente: Boolean, manterEstorno: Boolean, aoFalhar: () -> Unit) {
         val compras = colecao(hid)
         val ref = if (compra.id.isEmpty()) compras.document() else compras.document(compra.id)
-        val tarefa = if (compra.origem == Origem.CAPTURA || manterEstorno) {
-            // A do push muda só a categoria, o estorno e a marca da média. Com merge, a mesma gravação os troca na que existe
-            // e recria a apagada, no desfazer.
-            ref.set(camposParaJuntar(compra, manterEstorno), SetOptions.merge())
-        } else {
-            // Sem merge: o documento inteiro é trocado, e tirar a categoria funciona.
-            ref.set(camposDaCompra(compra))
+        val tarefa = when {
+            // O servidor recusa a da compra que saiu, também a que esperou a rede: a prevista confirmada não volta.
+            existente -> ref.update(camposParaJuntar(compra, manterEstorno))
+            // O desfazer da que se apagou. Com merge, se ela já voltou, só mudam os campos que a regra deixa.
+            compra.origem == Origem.CAPTURA -> ref.set(camposParaJuntar(compra, manterEstorno = false), SetOptions.merge())
+            else -> ref.set(camposDaCompra(compra))
         }
         tarefa.addOnFailureListener { e ->
             // Só o tipo e o código: a compra carrega valores e descrições da família.
@@ -165,7 +164,7 @@ internal fun camposDaCompra(c: Compra): Map<String, Any> = buildMap {
 }
 
 /**
- * Os campos da compra para gravar com merge: a categoria, o estorno e a marca da média que ela não tem saem do
+ * Os campos da compra para gravar na que já existe: a categoria, o estorno e a marca da média que ela não tem saem do
  * documento. O final e a marca de prevista que ela não tem também, só na lançada à mão: na do push eles são do aviso, e a
  * regra recusa a gravação que mexe neles.
  *
