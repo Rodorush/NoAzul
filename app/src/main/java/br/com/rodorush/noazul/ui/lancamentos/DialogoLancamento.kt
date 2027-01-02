@@ -11,6 +11,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,7 @@ import br.com.rodorush.noazul.fatura.FinalDoCartao
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
@@ -76,6 +78,9 @@ import java.time.LocalDate
  *
  * @param original o lançamento como está gravado, ou `null` num lançamento novo ou numa compra.
  * @param dataInicial o dia que o formulário mostra ao abrir.
+ * @param onSalvar grava o lançamento, com `true` se o formulário abriu com ele previsto, e devolve o erro que impediu o
+ * pedido, ou `null`. Sem erro, a função que ele recebe diz como terminou e devolve se o formulário ainda mostra a falha
+ * ([EdicaoDeLancamentos.salvar]). Até lá, nada se edita, e o formulário só fecha com o que foi gravado.
  * @param onCadastrarCategoria grava a categoria cadastrada por cima do formulário, que fica escolhida nele. Quem grava
  * o lançamento continua sendo o Salvar.
  * @param contaInicial a conta do lançamento novo ao abrir, ou `null` para sem conta.
@@ -99,7 +104,7 @@ internal fun DialogoLancamento(
     cadastros: Cadastros,
     dataInicial: LocalDate,
     hoje: LocalDate,
-    onSalvar: (Lancamento) -> ErroLancamento?,
+    onSalvar: (Lancamento, Boolean, (FalhaNoPrevisto?) -> Boolean) -> ErroLancamento?,
     onApagar: (Lancamento) -> Unit,
     onCadastrarCategoria: (Categoria) -> NovaCategoria,
     onFechar: () -> Unit,
@@ -121,7 +126,10 @@ internal fun DialogoLancamento(
     // No importado e no do push, só a categoria muda. No do push, também o nome do lugar e, na compra, o estorno e a marca
     // da média.
     val soCategoria = importado || doPush
-    val editavel = !soCategoria
+    // O previsto que o aviso do banco paga com o formulário aberto fica pago.
+    val abertoPrevisto = rememberSaveable { original?.status == StatusLancamento.PREVISTO }
+    var enviando by remember { mutableStateOf(false) }
+    val editavel = !soCategoria && !enviando
     var natureza by rememberSaveable { mutableStateOf(original?.natureza ?: Natureza.DESPESA) }
     // A compra no cartão, que não é uma natureza de lançamento.
     var naCompra by rememberSaveable { mutableStateOf(compraOriginal != null) }
@@ -160,6 +168,10 @@ internal fun DialogoLancamento(
     var cadastrando by rememberSaveable { mutableStateOf(false) }
     var erro by remember { mutableStateOf<ErroLancamento?>(null) }
     var erroCompra by remember { mutableStateOf<ErroCompra?>(null) }
+    var falha by remember { mutableStateOf<FalhaNoPrevisto?>(null) }
+    // A resposta do servidor pode chegar com o formulário já fechado, e outro no lugar dele.
+    var aberto by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) { onDispose { aberto = false } }
 
     val dia = LocalDate.parse(data)
     val statusEfetivo = status ?: if (dia.isAfter(hoje)) StatusLancamento.PREVISTO else StatusLancamento.REALIZADO
@@ -200,6 +212,7 @@ internal fun DialogoLancamento(
             val rolagem = rememberScrollState()
             val recusa = when {
                 naCompra -> erroCompra?.let { mensagemCompra(it) }
+                falha != null -> falha?.let { mensagemDoPrevisto(it) }
                 transferencia && erro == ErroLancamento.CONTA_INVALIDA -> stringResource(R.string.lancamentos_erro_conta_transferencia)
                 else -> erro?.let { mensagem(it) }
             }
@@ -373,12 +386,13 @@ internal fun DialogoLancamento(
                         listOf("" to stringResource(R.string.lancamentos_sem_categoria)) +
                             opcoesDeCategoria(cadastros.categorias, original?.categoria ?: compraOriginal?.categoria),
                         categoria,
+                        enabled = !enviando,
                         // Acima do botão, para aparecer sem rolar: a categoria é o último campo.
                         sugestao = {
                             if (sugerida != null && nomeDaSugerida != null) BotaoSugestao(nomeDaSugerida) { categoria = sugerida }
                         },
                     ) { categoria = it }
-                    TextButton(onClick = { cadastrando = true }) { Text(stringResource(R.string.cadastros_nova_categoria)) }
+                    TextButton(onClick = { cadastrando = true }, enabled = !enviando) { Text(stringResource(R.string.cadastros_nova_categoria)) }
                 }
             }
         },
@@ -451,23 +465,33 @@ internal fun DialogoLancamento(
                             valorConfirmado = confirmado,
                         )
                     }
-                    erro = onSalvar(novo)
-                    if (erro == null) fecharGravado()
+                    falha = null
+                    enviando = true
+                    erro = onSalvar(novo, abertoPrevisto) {
+                        enviando = false
+                        falha = it
+                        if (it == null && aberto) fecharGravado()
+                        aberto
+                    }
+                    if (erro != null) enviando = false
                 },
-                enabled = if (soCategoria) !nomeLongo else (
+                enabled = !enviando && if (soCategoria) !nomeLongo else (
                     centavos != null && centavos > 0 && descricao.isNotBlank() &&
                         (!transferencia || (de.isNotEmpty() && para.isNotEmpty() && de != para)) &&
                         (!naCompra || (cartao.isNotEmpty() && numeroDeParcelas != null && !faltaOFinal))
                     ),
-            ) { Text(stringResource(R.string.lancamentos_salvar)) }
+            ) { Text(stringResource(if (enviando) R.string.lancamentos_salvando else R.string.lancamentos_salvar)) }
         },
         dismissButton = {
             Row {
                 if (original != null && original.origem != Origem.IMPORT) {
-                    TextButton(onClick = {
-                        onApagar(original)
-                        onFechar()
-                    }) { Text(stringResource(R.string.lancamentos_apagar)) }
+                    TextButton(
+                        onClick = {
+                            onApagar(original)
+                            onFechar()
+                        },
+                        enabled = !enviando,
+                    ) { Text(stringResource(R.string.lancamentos_apagar)) }
                 }
                 if (compraOriginal != null) {
                     TextButton(onClick = {
@@ -531,6 +555,14 @@ private val SalvaCamposDoLugar = listSaver<CamposDoLugar, String>(
     save = { listOf(it.conta, it.de, it.para, it.cartao, it.categoria, it.final) },
     restore = { CamposDoLugar(conta = it[0], de = it[1], para = it[2], cartao = it[3], categoria = it[4], final = it[5]) },
 )
+
+/** Por que a edição de um previsto não foi salva. */
+@Composable
+internal fun mensagemDoPrevisto(falha: FalhaNoPrevisto): String = when (falha) {
+    FalhaNoPrevisto.SEM_CONEXAO -> stringResource(R.string.previsto_sem_conexao)
+    FalhaNoPrevisto.MUDOU -> stringResource(R.string.confirmar_mudou)
+    FalhaNoPrevisto.RECUSADA -> stringResource(R.string.lancamentos_falha_ao_salvar)
+}
 
 @Composable
 internal fun mensagem(erro: ErroLancamento): String = when (erro) {

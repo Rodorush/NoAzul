@@ -140,6 +140,8 @@ export function textoDaFalha(acao: Acao, resultado: Exclude<Resultado, 'feito'>,
       return `O servidor recusou. ${nadaMudou}`;
     case 'sumiu':
       return textoSumiu({ parte });
+    case 'mudou':
+      return SUMIU.previsto;
   }
 }
 

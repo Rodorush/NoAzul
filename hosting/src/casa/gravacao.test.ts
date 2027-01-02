@@ -192,6 +192,38 @@ describe('salvar', () => {
   });
 });
 
+describe('a edição do que se abriu como previsto', () => {
+  const luz: Lancamento = { ...mercado, descricao: 'Luz', status: 'previsto' };
+  const PREVISTO = { ...DOC, descricao: 'Luz', status: 'previsto' };
+  const PAGO = { ...PREVISTO, data: '2026-12-09', valorCentavos: -5210, status: 'realizado' };
+
+  test('o que ainda está previsto muda, e pode sair dela pago', async () => {
+    documentos.set(M1, PREVISTO);
+    expect(await gravacao.salvarPrevisto({ ...luz, valorCentavos: -6000, conta: null })).toBe('feito');
+    const { conta: _, ...semConta } = { ...PREVISTO, valorCentavos: -6000 };
+    expect(documentos.get(M1)).toEqual(semConta);
+    expect(await gravacao.salvarPrevisto({ ...luz, status: 'realizado' })).toBe('feito');
+    expect(documentos.get(M1)).toEqual({ ...PREVISTO, status: 'realizado' });
+  });
+
+  test('o que o aviso do banco já pagou não volta a previsto, nem perde o valor dele', async () => {
+    documentos.set(M1, PAGO);
+    for (const status of ['previsto', 'realizado'] as const) {
+      expect(await gravacao.salvarPrevisto({ ...luz, valorCentavos: -6000, status })).toBe('mudou');
+    }
+    expect(documentos.get(M1)).toEqual(PAGO);
+  });
+
+  test('o que a tentativa sem resposta já pagou conta como feito, e o apagado não volta', async () => {
+    const pago = { ...luz, status: 'realizado' } as const;
+    documentos.set(M1, { ...PREVISTO, status: 'realizado' });
+    expect(await gravacao.salvarPrevisto(pago)).toBe('feito');
+    documentos.delete(M1);
+    expect(await gravacao.salvarPrevisto(pago)).toBe('sumiu');
+    expect(documentos.size).toBe(0);
+  });
+});
+
 describe('confirmar o valor', () => {
   const luz: Lancamento = { ...mercado, id: 'luz', status: 'previsto', recorrencia: 'r1' };
   const fatura: Lancamento = { ...luz, id: 'fatura-azul-2026-12', natureza: 'fatura', cartao: 'azul', recorrencia: null };

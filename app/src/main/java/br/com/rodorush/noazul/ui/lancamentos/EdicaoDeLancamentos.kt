@@ -7,11 +7,14 @@ import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.fatura.ondeCaiu
 import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
+import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.lancamento.aindaPrevisto
 import br.com.rodorush.noazul.lancamento.confirmado
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,15 +56,38 @@ internal class EdicaoDeLancamentos(
     }
 
     /**
-     * Valida e grava [lancamento] na casa [hid].
+     * Valida e grava [lancamento] na casa [hid]. O que era previsto e já foi pago, como por um aviso do banco que chegou com
+     * o formulário aberto, fica como está. O que continua previsto espera o servidor, e o resto vale na hora, mesmo sem
+     * rede.
      *
      * @param original o lançamento como está gravado, ou `null` no novo.
-     * @return o erro que impediu a gravação, ou `null` se ela foi feita. A recusa do servidor chega depois, em
-     * [aviso].
+     * @param eraPrevisto se ele estava previsto quando o casal começou a mudá-lo.
+     * @param aoTerminar chamado uma vez se não há erro, com o que impediu a gravação ou com `null`. Devolve se a falha
+     * ainda se mostra onde se pediu: se o formulário já fechou, ela vai para o [aviso].
+     * @return o erro que impediu o pedido, ou `null`. A recusa do servidor ao que valeu na hora chega depois, em [aviso].
      */
-    fun salvar(hid: String, lancamento: Lancamento, base: Cadastros, original: Lancamento?): ErroLancamento? {
+    fun salvar(
+        hid: String,
+        lancamento: Lancamento,
+        base: Cadastros,
+        original: Lancamento?,
+        eraPrevisto: Boolean = false,
+        aoTerminar: (FalhaNoPrevisto?) -> Boolean = { false },
+    ): ErroLancamento? {
         ValidacaoLancamento.validar(lancamento, base, original, hoje())?.let { return it }
-        repositorio.salvar(hid, lancamento) { avisar(AvisoLancamentos.FalhaAoSalvar) }
+        val terminar = { falha: FalhaNoPrevisto? ->
+            if (!aoTerminar(falha) && falha != null) avisar(AvisoLancamentos.PrevistoNaoSalvo(falha))
+        }
+        // Do importado só a categoria se grava, e nada o devolve a previsto.
+        val doPrevisto = eraPrevisto && lancamento.origem == Origem.MANUAL
+        when {
+            doPrevisto && !aindaPrevisto(original) -> terminar(FalhaNoPrevisto.MUDOU)
+            doPrevisto && lancamento.status == StatusLancamento.PREVISTO -> repositorio.editarPrevisto(hid, lancamento, terminar)
+            else -> {
+                repositorio.salvar(hid, lancamento) { avisar(AvisoLancamentos.FalhaAoSalvar) }
+                terminar(null)
+            }
+        }
         return null
     }
 

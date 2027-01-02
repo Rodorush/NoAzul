@@ -62,6 +62,7 @@ import br.com.rodorush.noazul.fluxo.Fechamento
 import br.com.rodorush.noazul.fluxo.FechamentoDoMes
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
@@ -141,7 +142,7 @@ fun RelatoriosRota(onVoltar: () -> Unit, viewModel: RelatoriosViewModel = koinVi
  * categoria, também as subcategorias e o que cada uma tem no mês. Tocar num lançamento ou numa compra abre o formulário,
  * para pôr a categoria ali mesmo.
  *
- * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
+ * @param onSalvar grava o lançamento do formulário, como em [DialogoLancamento].
  * @param onSalvarCompra grava a compra e devolve o erro, ou `null`. O `true` mantém o estorno que está no servidor.
  * @param onCadastrarCategoria grava a categoria cadastrada pelo formulário e devolve o id dela, ou o erro.
  * @param onDarNome grava o nome dado, no formulário, ao lugar do que veio do push.
@@ -155,7 +156,7 @@ fun RelatoriosScreen(
     onVoltar: () -> Unit,
     onMesAnterior: () -> Unit,
     onProximoMes: () -> Unit,
-    onSalvar: (Lancamento) -> ErroLancamento?,
+    onSalvar: (Lancamento, Boolean, (FalhaNoPrevisto?) -> Boolean) -> ErroLancamento?,
     onSalvarCompra: (Compra, Boolean) -> ErroCompra?,
     onApagar: (Lancamento) -> Unit,
     onApagarCompra: (Compra) -> Unit,
@@ -812,7 +813,7 @@ private fun RelatoriosScreenPreview() {
             onVoltar = {},
             onMesAnterior = {},
             onProximoMes = {},
-            onSalvar = { null },
+            onSalvar = { _, _, _ -> null },
             onSalvarCompra = { _, _ -> null },
             onApagar = {},
             onApagarCompra = {},

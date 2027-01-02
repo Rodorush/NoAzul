@@ -33,6 +33,7 @@ internal fun MostrarAviso(aviso: AvisoLancamentos?, barra: SnackbarHostState, on
             FalhaNoPrevisto.MUDOU -> stringResource(R.string.baixa_mudou)
             FalhaNoPrevisto.RECUSADA -> stringResource(R.string.lancamentos_falha_ao_salvar)
         }
+        is AvisoLancamentos.PrevistoNaoSalvo -> mensagemDoPrevisto(aviso.falha)
         is AvisoLancamentos.NaoConfirmado -> when (aviso.falha) {
             FalhaNoPrevisto.SEM_CONEXAO -> stringResource(R.string.confirmar_sem_conexao)
             FalhaNoPrevisto.MUDOU -> stringResource(R.string.confirmar_mudou)

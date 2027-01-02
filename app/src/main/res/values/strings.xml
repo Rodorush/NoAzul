@@ -210,6 +210,7 @@
     <string name="sugestoes_aceitar">Aceitar selecionadas (%1$d)</string>
     <!-- O previsto e o dia dele. -->
     <string name="confirmar_mudou">Este previsto já foi pago, mudou ou foi apagado em outro aparelho. Nada foi salvo.</string>
+    <string name="previsto_sem_conexao">Sem conexão, nada foi salvo. Mudar um previsto precisa de rede, para não mexer no que já foi pago.</string>
     <string name="confirmar_sem_conexao">Sem conexão, o valor não foi confirmado. Confirmar precisa de rede, para não mexer no que já foi pago.</string>
     <string name="baixa_sugerida">Dar baixa em %1$s de %2$s?</string>
     <string name="baixa_dada">Baixa dada em %1$s.</string>
@@ -226,6 +227,7 @@
     <string name="lancamentos_importado">Veio da planilha. Data, valor e status se corrigem nela, e aqui muda só a categoria.</string>
     <string name="lancamentos_contador">%1$d/%2$d</string>
     <string name="lancamentos_salvar">Salvar</string>
+    <string name="lancamentos_salvando">Salvando…</string>
     <string name="lancamentos_cancelar">Cancelar</string>
     <string name="lancamentos_apagar">Apagar</string>
     <string name="lancamentos_ok">OK</string>

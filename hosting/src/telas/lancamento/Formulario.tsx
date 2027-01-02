@@ -102,6 +102,7 @@ export function Formulario(props: Props) {
   const sumiu = enviando === null && (aviso ? !avisoNaCaixa : !novo && naCasa === null);
   const fixo = !novo && soCategoria(original);
   const importado = fixo && original?.valor.origem === 'import';
+  const abertoPrevisto = !fixo && aoAbrir?.parte === 'lancamentos' && aoAbrir.valor.status === 'previsto';
   const deLancamento = original?.parte === 'lancamentos' ? original.valor : null;
   const deCompra = original?.parte === 'compras' ? original.valor : null;
   // O que veio do push de um lugar, que o casal pode nomear.
@@ -157,10 +158,16 @@ export function Formulario(props: Props) {
         : null;
     if (mudanca !== null) setMandouNome(true);
     const ondeCaiu = textoDaMudanca(item, novo ? null : original, casa, agora);
+    const gravar = () => {
+      if (aviso) return gravacao.lancarAviso(aviso.id, item);
+      // O aviso do banco pode ter pago o previsto com o formulário aberto.
+      if (abertoPrevisto && item.parte === 'lancamentos') return gravacao.salvarPrevisto(item.valor);
+      return gravacao.salvar(item, novo, !mexeuNoEstorno, mudanca);
+    };
     enviar(
       'salvar',
       alvo,
-      () => (aviso ? gravacao.lancarAviso(aviso.id, item) : gravacao.salvar(item, novo, !mexeuNoEstorno, mudanca)),
+      gravar,
       () => ondeCaiu !== null && informar(ondeCaiu),
     );
   };

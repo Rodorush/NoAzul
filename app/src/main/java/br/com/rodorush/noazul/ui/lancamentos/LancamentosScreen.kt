@@ -78,6 +78,7 @@ import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.fluxo.SaldoNoFim
 import br.com.rodorush.noazul.lancamento.Dinheiro
 import br.com.rodorush.noazul.lancamento.ErroLancamento
+import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.Natureza
 import br.com.rodorush.noazul.lancamento.Origem
@@ -144,7 +145,7 @@ fun LancamentosRota(
         onProximoMes = viewModel::proximoMes,
         onEscolherConta = viewModel::escolherConta,
         onAbrirNoDia = viewModel::abrirNoDia,
-        onSalvar = viewModel::salvar,
+        onSalvar = { lancamento, eraPrevisto, aoTerminar -> viewModel.salvar(lancamento, eraPrevisto = eraPrevisto, aoTerminar = aoTerminar) },
         onRealizar = { viewModel.realizar(it) },
         onConfirmar = { viewModel.confirmar(it) },
         onDarBaixa = viewModel::darBaixa,
@@ -185,7 +186,7 @@ fun LancamentosRota(
  * Os nomes seguem "Lancamentos" porque a tela nasceu como a lista de lançamentos do mês.
  *
  * @param onEscolherConta mostra só a conta do id, ou o total, com `null`.
- * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
+ * @param onSalvar grava o lançamento do formulário, como em [DialogoLancamento].
  * @param onConfirmar confirma o valor do previsto que pode mudar. Na fatura, a soma das compras vira o valor do banco.
  * @param onDarBaixa paga com o lançamento do aviso do banco o previsto que o app aponta para ele.
  * @param onConfirmarPrevista confirma com a compra do aviso do banco a prevista que o app aponta para ela.
@@ -220,7 +221,7 @@ fun LancamentosScreen(
     onProximoMes: () -> Unit,
     onEscolherConta: (String?) -> Unit,
     onAbrirNoDia: (LocalDate) -> Unit,
-    onSalvar: (Lancamento) -> ErroLancamento?,
+    onSalvar: (Lancamento, Boolean, (FalhaNoPrevisto?) -> Boolean) -> ErroLancamento?,
     onRealizar: (Lancamento) -> Unit,
     onConfirmar: (Lancamento) -> Unit,
     onDarBaixa: (Lancamento) -> Unit,
@@ -1031,7 +1032,7 @@ private fun LancamentosScreenPreview() {
             onProximoMes = {},
             onEscolherConta = {},
             onAbrirNoDia = {},
-            onSalvar = { null },
+            onSalvar = { _, _, _ -> null },
             onRealizar = {},
             onConfirmar = {},
             onDarBaixa = {},
