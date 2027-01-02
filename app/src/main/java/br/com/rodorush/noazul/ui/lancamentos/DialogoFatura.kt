@@ -19,6 +19,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -121,6 +122,7 @@ private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forL
  * @param previstas a prevista que a compra do aviso do banco pode confirmar, pelo id da do aviso.
  * @param aCaminho os ids das compras que esperam o servidor com a prevista confirmada.
  * @param onConfirmarPrevista confirma a prevista com a compra do aviso.
+ * @param barra a dos avisos da tela, que com a fatura aberta aparecem nela.
  */
 @Composable
 internal fun DialogoFatura(
@@ -139,6 +141,7 @@ internal fun DialogoFatura(
     previstas: Map<String, Compra>,
     aCaminho: Set<String>,
     onConfirmarPrevista: (Compra) -> Unit,
+    barra: SnackbarHostState,
 ) {
     val atual = fatura.lancamento
     // O que o casal mudou, ou null para seguir a fatura. Recomeça a cada fatura que a seta traz.
@@ -183,7 +186,7 @@ internal fun DialogoFatura(
         title = { Text(Faturas.descricao(fatura.cartao)) },
         text = {
             // Na altura toda, o diálogo não encolhe na fatura curta, e as setas ficam no mesmo lugar.
-            CorpoDoFormulario(erro?.let { mensagem(it) }, rolagem, alturaToda = temVizinha) {
+            CorpoDoFormulario(erro?.let { mensagem(it) }, rolagem, alturaToda = temVizinha, barra = barra) {
                 MesEntreSetas(
                     fatura.mes,
                     stringResource(R.string.faturas_anterior),

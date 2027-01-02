@@ -278,7 +278,8 @@ fun LancamentosScreen(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        // Com a fatura aberta, o aviso aparece nela: aqui ele ficaria atrás.
+        snackbarHost = { if (faturaAberta == null) SnackbarHost(snackbar) },
     ) { margens ->
         Column(
             Modifier
@@ -422,6 +423,7 @@ fun LancamentosScreen(
                 previstas = pronto.previstas,
                 aCaminho = aCaminho,
                 onConfirmarPrevista = onConfirmarPrevista,
+                barra = snackbar,
             )
         }
     }
