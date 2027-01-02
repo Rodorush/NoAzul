@@ -80,8 +80,12 @@ export type Gravacao = {
   confirmar: (previsto: Lancamento) => Promise<Resultado>;
   /** Grava só a [categoria] do [item]. O que já ganhou uma, como em outro aparelho, fica como está. */
   categorizar: (item: Item, categoria: string) => Promise<Resultado>;
-  /** Apaga o [item]. O que já não existe conta como apagado. */
-  apagar: (item: Item) => Promise<Resultado>;
+  /**
+   * Apaga o [item]. O que já não existe conta como apagado.
+   *
+   * @param eraPrevisto se o formulário abriu com ele previsto. O que já foi pago fica como está, e o resultado é `mudou`.
+   */
+  apagar: (item: Item, eraPrevisto?: boolean) => Promise<Resultado>;
   /** Recria o [item] apagado, com o mesmo id. O que já voltou por outro aparelho fica como está. */
   devolver: (item: Item) => Promise<Resultado>;
   /**
@@ -241,8 +245,9 @@ export function gravacaoDaCasa(db: Firestore, hid: string): Gravacao {
         if (gravado.get('categoria') === undefined) t.update(gravado.ref, { categoria });
         return 'feito';
       }),
-    apagar: (item) =>
+    apagar: (item, eraPrevisto = false) =>
       transacao(refDe(item), (t, gravado) => {
+        if (eraPrevisto && gravado.get('status') === 'realizado') return 'mudou';
         if (gravado.exists()) t.delete(gravado.ref);
         return 'feito';
       }),

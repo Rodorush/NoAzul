@@ -275,8 +275,11 @@ class LancamentosViewModelTest {
         observar()
         val recebidas = mutableListOf<FalhaNoPrevisto?>()
 
-        assertNull(viewModel.salvar(mercado, eraPrevisto = true) { recebidas += it; true })
-        assertEquals(listOf(FalhaNoPrevisto.MUDOU), recebidas)
+        // O da recorrência também: contra nada gravado, a validação recusaria o vínculo com ela.
+        listOf(mercado, mercado.copy(recorrencia = "r1")).forEach {
+            assertNull(viewModel.salvar(it, eraPrevisto = true) { falha -> recebidas += falha; true })
+        }
+        assertEquals(listOf(FalhaNoPrevisto.MUDOU, FalhaNoPrevisto.MUDOU), recebidas)
         viewModel.apagar(mercado)
         assertEquals(AvisoLancamentos.PrevistoNaoSalvo(FalhaNoPrevisto.MUDOU), viewModel.aviso.value)
 

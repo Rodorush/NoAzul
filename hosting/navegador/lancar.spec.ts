@@ -405,6 +405,9 @@ test.describe('editar e apagar', () => {
     await expect(painel(page).getByRole('alert')).toHaveText('Este previsto já foi pago, mudou ou foi apagado em outro aparelho. Nada foi salvo.');
     // O que o casal digitou continua à vista.
     await expect(painel(page).getByLabel('Valor', { exact: true })).toHaveValue('210');
+    // O Apagar também não mexe no que foi pago.
+    await botao(page, 'Apagar').click();
+    await expect(painel(page).getByRole('alert')).toHaveText('Este previsto já foi pago, mudou ou foi apagado em outro aparelho. Nada foi salvo.');
     expect((await lancamentos()).luz).toEqual(pago);
 
     // Aberto de novo, já pago, ele volta a previsto se o casal quiser.

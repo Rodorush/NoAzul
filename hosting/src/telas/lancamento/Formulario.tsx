@@ -174,7 +174,7 @@ export function Formulario(props: Props) {
 
   const apagar = () => {
     if (original === null) return;
-    enviar('apagar', alvo, () => gravacao.apagar(original), () => aoApagar(original));
+    enviar('apagar', alvo, () => gravacao.apagar(original, abertoPrevisto), () => aoApagar(original));
   };
 
   const daSituacao = (

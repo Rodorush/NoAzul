@@ -42,6 +42,7 @@ import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.StatusLancamento
 import br.com.rodorush.noazul.lancamento.Transferencia
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import br.com.rodorush.noazul.lancamento.aindaPrevisto
 import br.com.rodorush.noazul.sugestao.CamposDoLugar
 import br.com.rodorush.noazul.sugestao.LugaresConhecidos
 import br.com.rodorush.noazul.sugestao.MudancaDeNome
@@ -488,8 +489,13 @@ internal fun DialogoLancamento(
                 if (original != null && original.origem != Origem.IMPORT) {
                     TextButton(
                         onClick = {
-                            onApagar(original)
-                            onFechar()
+                            // Como no Salvar, o que já foi pago fica como está: o formulário ainda mostra o previsto.
+                            if (abertoPrevisto && !aindaPrevisto(original)) {
+                                falha = FalhaNoPrevisto.MUDOU
+                            } else {
+                                onApagar(original)
+                                onFechar()
+                            }
                         },
                         enabled = !enviando,
                     ) { Text(stringResource(R.string.lancamentos_apagar)) }

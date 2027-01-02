@@ -244,6 +244,9 @@ fun LancamentosScreen(
 ) {
     // Id do lançamento aberto no formulário: vazio num lançamento novo, null sem formulário.
     var editando by rememberSaveable { mutableStateOf<String?>(null) }
+    // O previsto do formulário, como estava ao abrir. Sem o Saveable: girada a tela com a edição a caminho, a resposta não
+    // acha o formulário novo, e é a saída do mês que o fecha.
+    var aoAbrir by remember { mutableStateOf<Lancamento?>(null) }
     // Ids da fatura e da compra abertas, ou null. A compra abre por cima da fatura dela.
     var faturaAberta by rememberSaveable { mutableStateOf<String?>(null) }
     var compraAberta by rememberSaveable { mutableStateOf<String?>(null) }
@@ -318,7 +321,10 @@ fun LancamentosScreen(
                         estado,
                         hoje,
                         topo = topo.takeIf { telaBaixa },
-                        onEditar = { editando = it },
+                        onEditar = { tocado ->
+                            editando = tocado
+                            aoAbrir = estado.lancamento(tocado)?.takeIf { it.status == StatusLancamento.PREVISTO }
+                        },
                         onFatura = { faturaAberta = it },
                         onRealizar = onRealizar,
                         onConfirmar = onConfirmar,
@@ -387,9 +393,7 @@ fun LancamentosScreen(
             // O id que saiu da lista não mostra nada, para não virar um lançamento novo, e não reabre se voltar. O previsto
             // que saiu do mês com o formulário aberto, por um aviso que o pagou noutro dia ou pela própria edição, continua
             // nele até o Salvar terminar ou o casal o fechar.
-            val gravado = pronto.lancamento(id)
-            val aoAbrir = remember(id) { gravado?.takeIf { it.status == StatusLancamento.PREVISTO } }
-            val doFormulario = gravado ?: aoAbrir
+            val doFormulario = pronto.lancamento(id) ?: aoAbrir?.takeIf { it.id == id }
             LaunchedEffect(doFormulario == null) { if (doFormulario == null) fechar() }
             doFormulario?.let {
                 DialogoLancamento(

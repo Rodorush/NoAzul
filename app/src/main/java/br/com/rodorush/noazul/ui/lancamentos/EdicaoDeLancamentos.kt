@@ -60,7 +60,7 @@ internal class EdicaoDeLancamentos(
      * o formulário aberto, fica como está. O que continua previsto espera o servidor, e o resto vale na hora, mesmo sem
      * rede.
      *
-     * @param original o lançamento como está gravado, ou `null` no novo.
+     * @param original o lançamento como está gravado, ou `null` no novo e no previsto que saiu de onde a tela o acha.
      * @param eraPrevisto se ele estava previsto quando o casal começou a mudá-lo.
      * @param aoTerminar chamado uma vez se não há erro, com o que impediu a gravação ou com `null`. Devolve se a falha
      * ainda se mostra onde se pediu: se o formulário já fechou, ela vai para o [aviso].
@@ -74,14 +74,18 @@ internal class EdicaoDeLancamentos(
         eraPrevisto: Boolean = false,
         aoTerminar: (FalhaNoPrevisto?) -> Boolean = { false },
     ): ErroLancamento? {
-        ValidacaoLancamento.validar(lancamento, base, original, hoje())?.let { return it }
         val terminar = { falha: FalhaNoPrevisto? ->
             if (!aoTerminar(falha) && falha != null) avisar(AvisoLancamentos.PrevistoNaoSalvo(falha))
         }
         // Do importado só a categoria se grava, e nada o devolve a previsto.
         val doPrevisto = eraPrevisto && lancamento.origem == Origem.MANUAL
+        // Antes de validar: contra o que já mudou, a recusa diria outra coisa.
+        if (doPrevisto && !aindaPrevisto(original)) {
+            terminar(FalhaNoPrevisto.MUDOU)
+            return null
+        }
+        ValidacaoLancamento.validar(lancamento, base, original, hoje())?.let { return it }
         when {
-            doPrevisto && !aindaPrevisto(original) -> terminar(FalhaNoPrevisto.MUDOU)
             doPrevisto && lancamento.status == StatusLancamento.PREVISTO -> {
                 // A lista ainda o mostra sem a mudança: o ✓ dado até a resposta gravaria por cima dela.
                 _aCaminho.value += lancamento.id

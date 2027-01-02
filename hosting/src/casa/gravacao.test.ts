@@ -327,6 +327,17 @@ test('categorizar grava só a categoria, e não troca a que já houver', async (
   expect(documentos.size).toBe(0);
 });
 
+test('apagar o que se abriu previsto não tira o que já foi pago', async () => {
+  const pago = { ...DOC, status: 'realizado' };
+  documentos.set(M1, pago);
+  expect(await gravacao.apagar(lancamento(), true)).toBe('mudou');
+  expect(documentos.get(M1)).toEqual(pago);
+  documentos.set(M1, { ...DOC, status: 'previsto' });
+  expect(await gravacao.apagar(lancamento(), true)).toBe('feito');
+  expect(documentos.size).toBe(0);
+  expect(await gravacao.apagar(lancamento(), true)).toBe('feito');
+});
+
 test('apagar tira o documento, e o que já não existe conta como apagado', async () => {
   documentos.set(M1, DOC);
   expect(await gravacao.apagar(lancamento())).toBe('feito');
