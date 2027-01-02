@@ -80,7 +80,8 @@ import java.time.LocalDate
  * @param dataInicial o dia que o formulário mostra ao abrir.
  * @param onSalvar grava o lançamento, com `true` se o formulário abriu com ele previsto, e devolve o erro que impediu o
  * pedido, ou `null`. Sem erro, a função que ele recebe diz como terminou e devolve se o formulário ainda mostra a falha
- * ([EdicaoDeLancamentos.salvar]). Até lá, nada se edita, e o formulário só fecha com o que foi gravado.
+ * ([EdicaoDeLancamentos.salvar]). Até lá, nada se edita. O formulário só fecha sozinho com o que foi
+ * gravado. Cancelar antes da resposta não desiste do pedido, e a falha vai para o aviso da tela.
  * @param onCadastrarCategoria grava a categoria cadastrada por cima do formulário, que fica escolhida nele. Quem grava
  * o lançamento continua sendo o Salvar.
  * @param contaInicial a conta do lançamento novo ao abrir, ou `null` para sem conta.

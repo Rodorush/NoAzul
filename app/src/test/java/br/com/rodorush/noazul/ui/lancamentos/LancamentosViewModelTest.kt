@@ -269,6 +269,23 @@ class LancamentosViewModelTest {
     }
 
     @Test
+    fun `o previsto que saiu do mes com o formulario aberto nao se grava nem se apaga`() = runTest(despachante) {
+        // O aviso do banco o pagou com data do mês anterior.
+        repositorio.lancamentos.value = listOf(mercado.copy(data = mercado.data.minusMonths(1), status = StatusLancamento.REALIZADO))
+        observar()
+        val recebidas = mutableListOf<FalhaNoPrevisto?>()
+
+        assertNull(viewModel.salvar(mercado, eraPrevisto = true) { recebidas += it; true })
+        assertEquals(listOf(FalhaNoPrevisto.MUDOU), recebidas)
+        viewModel.apagar(mercado)
+        assertEquals(AvisoLancamentos.PrevistoNaoSalvo(FalhaNoPrevisto.MUDOU), viewModel.aviso.value)
+
+        assertTrue(repositorio.editados.isEmpty())
+        assertTrue(repositorio.salvos.isEmpty())
+        assertTrue(repositorio.apagados.isEmpty())
+    }
+
+    @Test
     fun `pagar o previsto e devolver o realizado a previsto valem na hora, sem esperar o servidor`() = runTest(despachante) {
         val pago = mercado.copy(data = hoje, status = StatusLancamento.REALIZADO)
         val recebidas = mutableListOf<FalhaNoPrevisto?>()
@@ -1407,7 +1424,11 @@ class LancamentosViewModelTest {
         viewModel.aceitarSugestoes(listOf(manual))
         // O manual ainda está previsto, e a edição dele espera o servidor.
         assertEquals(listOf("casa1" to manual.copy(categoria = "taxi")), repositorio.editados)
+        // Até a resposta, a linha não se toca, e o segundo toque não vale: a lista ainda o mostra sem a categoria.
+        assertEquals(setOf("m2"), viewModel.aCaminho.value)
+        viewModel.aceitarSugestoes(listOf(manual))
         repositorio.respostasDaEdicao.single()(FalhaNoPrevisto.SEM_CONEXAO)
+        assertTrue(viewModel.aCaminho.value.isEmpty())
         assertEquals(AvisoLancamentos.PrevistoNaoSalvo(FalhaNoPrevisto.SEM_CONEXAO), viewModel.aviso.value)
 
         viewModel.aceitarSugestoes(listOf(doPush, outro, antigo))

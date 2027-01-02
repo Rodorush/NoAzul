@@ -354,7 +354,7 @@ private fun CartaoReceita(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                sugerida?.let { BotaoSugestao(it, onAceitarSugestao) }
+                sugerida?.let { BotaoSugestao(it, onAceitar = onAceitarSugestao) }
                 TextButton(onClick = onEscolherCategoria, Modifier.semantics { contentDescription = rotulo }) {
                     Text(stringResource(R.string.caixa_de_entrada_escolher_categoria))
                 }

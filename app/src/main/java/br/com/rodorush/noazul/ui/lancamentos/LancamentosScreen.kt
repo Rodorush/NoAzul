@@ -190,8 +190,8 @@ fun LancamentosRota(
  * @param onConfirmar confirma o valor do previsto que pode mudar. Na fatura, a soma das compras vira o valor do banco.
  * @param onDarBaixa paga com o lançamento do aviso do banco o previsto que o app aponta para ele.
  * @param onConfirmarPrevista confirma com a compra do aviso do banco a prevista que o app aponta para ela.
- * @param aCaminho os ids das linhas e das compras que esperam o servidor, por uma baixa ou por confirmar: elas não se tocam
- * até ele responder.
+ * @param aCaminho os ids das linhas e das compras que esperam o servidor, por uma baixa, por confirmar ou por uma edição: elas
+ * não se tocam até ele responder.
  * @param onConferir grava as âncoras para o saldo de cada conta no banco, pelo id, em centavos, com
  * sinal.
  * @param onConferirConta grava só a âncora da conta do id, para o saldo dela no banco, em centavos, com
@@ -384,8 +384,14 @@ fun LancamentosScreen(
                 lugares = pronto.lugares,
             )
         } else {
-            // O id que saiu da lista não mostra nada, para não virar um lançamento novo.
-            pronto.lancamento(id)?.let {
+            // O id que saiu da lista não mostra nada, para não virar um lançamento novo, e não reabre se voltar. O previsto
+            // que saiu do mês com o formulário aberto, por um aviso que o pagou noutro dia ou pela própria edição, continua
+            // nele até o Salvar terminar ou o casal o fechar.
+            val gravado = pronto.lancamento(id)
+            val aoAbrir = remember(id) { gravado?.takeIf { it.status == StatusLancamento.PREVISTO } }
+            val doFormulario = gravado ?: aoAbrir
+            LaunchedEffect(doFormulario == null) { if (doFormulario == null) fechar() }
+            doFormulario?.let {
                 DialogoLancamento(
                     it,
                     pronto.cadastros,
@@ -861,7 +867,7 @@ private fun ListaLancamentos(
                     Column {
                         Text(detalhe)
                         pronto.baixas[l.id]?.let { BotaoBaixa(it, enabled = livre) { onDarBaixa(l) } }
-                        sugerida?.let { BotaoSugestao(it) { onAceitarSugestoes(listOf(l)) } }
+                        sugerida?.let { BotaoSugestao(it, enabled = livre) { onAceitarSugestoes(listOf(l)) } }
                     }
                 },
                 trailingContent = {

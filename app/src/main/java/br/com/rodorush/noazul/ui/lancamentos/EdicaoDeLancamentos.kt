@@ -43,7 +43,7 @@ internal class EdicaoDeLancamentos(
 
     /**
      * Os ids do que está a caminho do servidor: o previsto e o lançamento do aviso de cada baixa, o previsto que se
-     * confirma, e a compra prevista e a do aviso que a confirma.
+     * confirma ou que muda e continua previsto, e a compra prevista e a do aviso que a confirma.
      */
     val aCaminho: StateFlow<Set<String>> = _aCaminho.asStateFlow()
 
@@ -82,7 +82,14 @@ internal class EdicaoDeLancamentos(
         val doPrevisto = eraPrevisto && lancamento.origem == Origem.MANUAL
         when {
             doPrevisto && !aindaPrevisto(original) -> terminar(FalhaNoPrevisto.MUDOU)
-            doPrevisto && lancamento.status == StatusLancamento.PREVISTO -> repositorio.editarPrevisto(hid, lancamento, terminar)
+            doPrevisto && lancamento.status == StatusLancamento.PREVISTO -> {
+                // A lista ainda o mostra sem a mudança: o ✓ dado até a resposta gravaria por cima dela.
+                _aCaminho.value += lancamento.id
+                repositorio.editarPrevisto(hid, lancamento) { falha ->
+                    _aCaminho.value -= lancamento.id
+                    terminar(falha)
+                }
+            }
             else -> {
                 repositorio.salvar(hid, lancamento) { avisar(AvisoLancamentos.FalhaAoSalvar) }
                 terminar(null)

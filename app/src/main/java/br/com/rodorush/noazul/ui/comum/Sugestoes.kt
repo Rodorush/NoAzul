@@ -48,11 +48,15 @@ internal val FORMATO_DIA: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM
 /** A partir de quantas sugestões à vista aparece a [FaixaSugestoes]: com uma só, basta o botão dela. */
 internal const val SUGESTOES_PARA_A_FAIXA = 2
 
-/** A categoria sugerida, "Transporte › Uber?", num botão que a aceita. */
+/**
+ * A categoria sugerida, "Transporte › Uber?", num botão que a aceita.
+ *
+ * @param enabled `false` enquanto o lançamento está a caminho do servidor.
+ */
 @Composable
-internal fun BotaoSugestao(categoria: String, onAceitar: () -> Unit) {
+internal fun BotaoSugestao(categoria: String, enabled: Boolean = true, onAceitar: () -> Unit) {
     val descricao = stringResource(R.string.sugestao_aceitar, categoria)
-    Chip(stringResource(R.string.sugestao_categoria, categoria), Modifier.semantics { contentDescription = descricao }, onClick = onAceitar)
+    Chip(stringResource(R.string.sugestao_categoria, categoria), Modifier.semantics { contentDescription = descricao }, enabled, onAceitar)
 }
 
 /**
