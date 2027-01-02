@@ -703,8 +703,9 @@ private fun detalheDoItem(item: ItemDoRelatorio, cadastros: Cadastros, noQuadro:
         when (item) {
             is ItemDoRelatorio.DoLancamento -> stringResource(R.string.relatorios_previsto).takeIf { item.previsto }
             is ItemDoRelatorio.DaFatura -> stringResource(R.string.relatorios_prevista).takeIf { item.previsto }
-            // A compra já foi feita: o que falta é a fatura dela.
-            is ItemDoRelatorio.DaCompra, is ItemDoRelatorio.DaEstimativa -> null
+            // A outra já foi feita, e o que falta é a fatura dela.
+            is ItemDoRelatorio.DaCompra -> stringResource(R.string.relatorios_prevista).takeIf { item.item.compra.prevista }
+            is ItemDoRelatorio.DaEstimativa -> null
         },
         certeza.takeIf { if (item is ItemDoRelatorio.DaCompra) item.podeMudar else item.previsto },
         stringResource(R.string.lancamentos_planilha).takeIf { origem == Origem.IMPORT },

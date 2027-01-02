@@ -115,15 +115,18 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
         compra("restaurante", 7, "Restaurante da Vila", -96_00, "alimentacao", cartao = CARTAO_PICPAY),
         compra("papelaria", 12, "Papelaria Central", -58_00, "educacao", cartao = CARTAO_PICPAY),
         compra("restaurante-anterior", 25, "Restaurante da Vila", -88_00, "alimentacao", cartao = CARTAO_PICPAY),
+        // O banco ainda não as cobrou. A da padaria de ontem pode ser o bolo, de valor parecido.
+        prevista("assinatura", 20, "Assinatura da nuvem", -129_90, categoria = null),
+        prevista("bolo", 1, "Bolo encomendado", -35_00, "alimentacao"),
     )
 
     /** A fatura que já venceu foi paga no dia. A que ainda vai vencer é só a soma das compras. */
-    private val faturasPagas = Faturas.de(compras, cadastros.cartoes, gravadas = emptyList())
+    private val faturasPagas = Faturas.de(compras, cadastros.cartoes, gravadas = emptyList(), hoje)
         .filter { it.vencimento.isBefore(hoje) }
         .map { it.derivada.copy(status = StatusLancamento.REALIZADO) }
 
     /** As faturas como o fluxo de caixa as vê: pagas, a pagar e, na aberta, projetada até o fechamento. */
-    val faturas = ProjecaoDaFatura.projetar(Faturas.de(compras, cadastros.cartoes, faturasPagas), compras, cadastros.cartoes, hoje)
+    val faturas = ProjecaoDaFatura.projetar(Faturas.de(compras, cadastros.cartoes, faturasPagas, hoje), compras, cadastros.cartoes, hoje)
 
     val lancamentos: List<Lancamento> =
         doMesAnteriorAteHoje() + previstos() + revisaoDoCarro() + vendasDoBazar() + entreContas() + doPush() + faturasPagas
@@ -208,6 +211,10 @@ internal class CasaDeDemonstracao(private val hoje: LocalDate) {
             captura = id.takeIf { doPush },
             final = final,
         )
+
+    /** A compra que o banco cobra daqui a [emDias] dias. */
+    private fun prevista(id: String, emDias: Long, nome: String, valorCentavos: Long, categoria: String?) =
+        compra(id, -emDias, nome, valorCentavos, categoria, doPush = false).copy(prevista = true, foraDaMedia = true)
 
     /** O que as recorrências já trouxeram no mês passado e neste, pago no dia. */
     private fun doMesAnteriorAteHoje() = listOf(mes.minusMonths(1), mes)

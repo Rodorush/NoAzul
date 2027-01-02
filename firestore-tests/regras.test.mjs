@@ -1267,6 +1267,43 @@ describe('compras', () => {
     await assertFails(updateDoc(doc(db('ana'), `${C}/compra1`), { parcelas: 2 }));
   });
 
+  test('a compra à mão pode ser prevista, à vista ou parcelada, e deixa de ser quando o banco cobra', async () => {
+    const ref = doc(db('ana'), `${C}/compra1`);
+    await assertSucceeds(gravar('ana', `${C}/c1`, compra({ prevista: true, data: '2099-01-31', foraDaMedia: true })));
+    await assertSucceeds(gravar('bia', `${C}/c2`, compra({ prevista: true, parcelas: 3 })));
+    await assertSucceeds(updateDoc(ref, { prevista: true }));
+    for (const prevista of [false, null, 'true', 1]) {
+      await assertFails(updateDoc(ref, { prevista }));
+    }
+    await assertSucceeds(updateDoc(ref, { prevista: deleteField() }));
+  });
+
+  test('a compra prevista não tem estorno, e a do push nunca é prevista', async () => {
+    const ref = doc(db('ana'), `${C}/compra1`);
+    await assertFails(gravar('ana', `${C}/c1`, compra({ prevista: true, estornadaEm: '2026-12-19' })));
+    await assertSucceeds(updateDoc(ref, { estornadaEm: '2026-12-19' }));
+    await assertFails(updateDoc(ref, { prevista: true }));
+    await assertSucceeds(updateDoc(ref, { prevista: true, estornadaEm: deleteField() }));
+    await assertFails(updateDoc(ref, { estornadaEm: '2026-12-19' }));
+    await assertFails(updateDoc(doc(db('ana'), `${C}/cap-c0`), { prevista: true }));
+    await assertSucceeds(deleteDoc(doc(db('ana'), `${C}/cap-c0`)));
+    await assertFails(gravar('ana', `${C}/cap-c0`, doPush({ prevista: true })));
+  });
+
+  test('o membro confirma a prevista com a compra do push, numa gravação só, e desfaz', async () => {
+    const ana = db('ana');
+    const prevista = compra({ prevista: true, categoria: 'lazer', foraDaMedia: true });
+    await assertSucceeds(gravar('ana', `${C}/c1`, prevista));
+    const confirmar = writeBatch(ana);
+    confirmar.update(doc(ana, `${C}/cap-c0`), { categoria: 'lazer', foraDaMedia: true });
+    confirmar.delete(doc(ana, `${C}/c1`));
+    await assertSucceeds(confirmar.commit());
+    const desfazer = writeBatch(ana);
+    desfazer.set(doc(ana, `${C}/c1`), prevista);
+    desfazer.update(doc(ana, `${C}/cap-c0`), { categoria: deleteField(), foraDaMedia: deleteField() });
+    await assertSucceeds(desfazer.commit());
+  });
+
   test('na compra do push, o cliente põe, troca e tira a categoria', async () => {
     await assertSucceeds(updateDoc(doc(db('ana'), `${C}/cap-c0`), { categoria: 'lazer' }));
     await assertSucceeds(updateDoc(doc(db('bia'), `${C}/cap-c0`), { categoria: 'uber' }));

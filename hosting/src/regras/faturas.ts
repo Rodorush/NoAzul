@@ -29,13 +29,16 @@ export type ItemDaFatura = {
  * @property id também o do documento, quando ela é gravada.
  * @property fechamento o dia em que ela fecha: a compra desse dia em diante vai para a seguinte.
  * @property vencimento o dia em que ela sai da conta de débito: o dia do cartão, ou o dia útil seguinte.
+ * @property itens o que o banco já cobrou: as parcelas das compras do ciclo e os créditos de estorno, em ordem de data.
+ * @property previstas as parcelas das compras que ele ainda não cobrou, na mesma ordem. Só a linha do fluxo as soma.
  * @property somaCentavos o que os itens somam, sem os riscados. Fica positivo se os créditos passam das compras.
+ * @property previstasCentavos o que as previstas somam, negativo, ou zero sem nenhuma.
  * @property derivada a fatura antes de ser gravada: prevista, no vencimento, na conta de débito do cartão, com
  * a soma das compras. O crédito que passa das compras não vira receita: ela fica em zero.
  * @property gravada a que o casal pagou ou corrigiu com o valor do banco, ou `null`.
  * @property projecao quanto ela deve somar no fechamento, ou `null` quando vale o que ela já tem.
  * @property lancamento o que o formulário mostra e grava: a [gravada], quando há, ou a [derivada].
- * @property noFluxo a linha do fluxo de caixa: o [lancamento], com o valor da [projecao] enquanto há uma.
+ * @property noFluxo a linha do fluxo de caixa: o [lancamento] e, até ela ser gravada, com as previstas e a [projecao].
  */
 export type Fatura = {
   id: string;
@@ -44,7 +47,9 @@ export type Fatura = {
   fechamento: Dia;
   vencimento: Dia;
   itens: ItemDaFatura[];
+  previstas: ItemDaFatura[];
   somaCentavos: number;
+  previstasCentavos: number;
   derivada: Lancamento;
   gravada: Lancamento | null;
   projecao: ProjecaoDaFatura | null;
@@ -66,6 +71,14 @@ export function mesDaCompra(cartao: Cartao, data: Dia): Mes {
   let mes = maisMeses(mesDe(data), -1);
   while (data >= fechamento(cartao, mes)) mes = maisMeses(mes, 1);
   return mes;
+}
+
+/**
+ * O dia que põe a compra numa fatura: o dela. A prevista que passou do dia sem o banco cobrar conta hoje, porque só pode
+ * ser cobrada daqui em diante: ela acompanha a fatura aberta até ser confirmada ou apagada.
+ */
+export function diaNaFatura({ data, prevista }: Pick<Compra, 'data' | 'prevista'>, hoje: Dia): Dia {
+  return prevista && data < hoje ? hoje : data;
 }
 
 /**
@@ -95,8 +108,8 @@ export function aberta(fatura: Fatura, hoje: Dia): boolean {
 export function porPagar(faturas: readonly Fatura[], contas: readonly Conta[], hoje: Dia): Fatura[] {
   const caixa = contasDoFluxo(contas);
   return faturas.filter((fatura) => {
-    const { cartao, mes, itens, lancamento } = fatura;
-    const temCompra = itens.length > 0 && (lancamento.valorCentavos !== 0 || aberta(fatura, hoje));
+    const { cartao, mes, itens, previstas, lancamento } = fatura;
+    const temCompra = itens.length + previstas.length > 0 && (lancamento.valorCentavos !== 0 || aberta(fatura, hoje));
     return lancamento.status === 'previsto' && temCompra && mes <= mesDaCompra(cartao, hoje) && mexeNoFluxo(lancamento, caixa);
   });
 }
@@ -121,8 +134,8 @@ export type UsoDoLimite = { limiteCentavos: number; usadoCentavos: number; dispo
 
 /**
  * Quanto do limite do cartão já está usado, ou `null` se ele não tem limite. Conta o valor de toda fatura dele que
- * ainda não foi paga, com as parcelas dos meses seguintes. A estimativa da projeção fica de fora, porque ainda não foi
- * gasta. O crédito de estorno que passa das compras da fatura abate as outras enquanto ela não fecha.
+ * ainda não foi paga, com as parcelas dos meses seguintes. A estimativa da projeção e a compra prevista ficam de fora,
+ * porque ainda não foram gastas. O crédito de estorno que passa das compras da fatura abate as outras enquanto ela não fecha.
  */
 export function usoDoLimite({ id, limiteCentavos }: Cartao, faturas: readonly Fatura[], hoje: Dia): UsoDoLimite | null {
   if (limiteCentavos === null) return null;
@@ -139,26 +152,36 @@ export function usoDoLimite({ id, limiteCentavos }: Cartao, faturas: readonly Fa
  * @param cartoes os da casa, arquivados incluídos: o arquivado continua com as faturas das compras dele.
  * @param gravadas lançamentos da casa. Valem os de fatura que têm cartão e o id da fatura.
  */
-export function faturasDe(compras: readonly Compra[], cartoes: readonly Cartao[], gravadas: readonly Lancamento[]): Fatura[] {
+export function faturasDe(
+  compras: readonly Compra[],
+  cartoes: readonly Cartao[],
+  gravadas: readonly Lancamento[],
+  hoje: Dia,
+): Fatura[] {
   const porId = new Map(cartoes.map((c) => [c.id, c]));
-  const achadas = new Map<string, { cartao: Cartao; mes: Mes; itens: ItemDaFatura[]; gravada: Lancamento | null }>();
+  type Achada = { cartao: Cartao; mes: Mes; itens: ItemDaFatura[]; previstas: ItemDaFatura[]; gravada: Lancamento | null };
+  const achadas = new Map<string, Achada>();
   const daFatura = (cartao: Cartao, mes: Mes) => {
     const id = idDaFatura(cartao.id, mes);
-    const achada = achadas.get(id) ?? { cartao, mes, itens: [], gravada: null };
+    const achada = achadas.get(id) ?? { cartao, mes, itens: [], previstas: [], gravada: null };
     achadas.set(id, achada);
     return achada;
   };
   for (const compra of compras) {
     const cartao = porId.get(compra.cartao);
     if (cartao === undefined) continue;
-    for (const { mes, item } of itensDe(compra, cartao)) daFatura(cartao, mes).itens.push(item);
+    if (compra.prevista) {
+      for (const { mes, item } of parcelasDe(compra, cartao, diaNaFatura(compra, hoje))) daFatura(cartao, mes).previstas.push(item);
+    } else {
+      for (const { mes, item } of itensDe(compra, cartao)) daFatura(cartao, mes).itens.push(item);
+    }
   }
   for (const l of gravadas) {
     const cartao = l.cartao === null ? undefined : porId.get(l.cartao);
     const mes = mesDaGravada(l);
     if (cartao !== undefined && mes !== null) daFatura(cartao, mes).gravada = l;
   }
-  return [...achadas.values()].map((f) => montarFatura(f.cartao, f.mes, f.itens, f.gravada)).sort(ordemDasFaturas);
+  return [...achadas.values()].map((f) => montarFatura(f.cartao, f.mes, f.itens, f.gravada, f.previstas)).sort(ordemDasFaturas);
 }
 
 /** A ordem das faturas nas listas: a do vencimento e, no mesmo dia, a dos códigos das letras do nome, como no app. */
@@ -168,15 +191,17 @@ export function ordemDasFaturas(a: Fatura, b: Fatura): number {
   return a.cartao.nome < b.cartao.nome ? -1 : 1;
 }
 
-/** A fatura do [cartao] que vence no [mes], com os [itens] em ordem de data. */
+/** A fatura do [cartao] que vence no [mes], com os [itens] e as [previstas] em ordem de data. */
 export function montarFatura(
   cartao: Cartao,
   mes: Mes,
   itens: readonly ItemDaFatura[] = [],
   gravada: Lancamento | null = null,
+  previstas: readonly ItemDaFatura[] = [],
   projecao: ProjecaoDaFatura | null = null,
 ): Fatura {
   const somaCentavos = somaDos(itens);
+  const previstasCentavos = somaDos(previstas);
   const derivada: Lancamento = {
     id: idDaFatura(cartao.id, mes),
     data: vencimento(cartao, mes),
@@ -194,21 +219,26 @@ export function montarFatura(
     valorConfirmado: false,
   };
   const lancamento = gravada ?? derivada;
+  const aoFechar = projecao?.valorCentavos ?? Math.min(somaCentavos + previstasCentavos, 0);
   return {
     id: derivada.id,
     cartao,
     mes,
     fechamento: fechamento(cartao, mes),
     vencimento: derivada.data,
-    itens: itens.toSorted((a, b) => (a.data === b.data ? 0 : a.data < b.data ? -1 : 1)),
+    itens: itens.toSorted(porData),
+    previstas: previstas.toSorted(porData),
     somaCentavos,
+    previstasCentavos,
     derivada,
     gravada,
     projecao,
     lancamento,
-    noFluxo: projecao === null ? lancamento : { ...lancamento, valorCentavos: projecao.valorCentavos },
+    noFluxo: gravada ?? { ...derivada, valorCentavos: aoFechar },
   };
 }
+
+const porData = (a: ItemDaFatura, b: ItemDaFatura) => (a.data === b.data ? 0 : a.data < b.data ? -1 : 1);
 
 /**
  * O que a [compra] põe em cada fatura: as parcelas, quando ela vale. Na estornada, a parcela da fatura que
@@ -265,9 +295,9 @@ export function porFinal({ cartao, itens }: Fatura): GrupoDoFinal[] {
 /** O que os [itens] somam, sem os riscados. */
 const somaDos = (itens: readonly ItemDaFatura[]) => somar(itens.filter((i) => i.situacao !== 'riscado').map((i) => i.valorCentavos));
 
-/** As parcelas da [compra], cada uma com o mês da fatura dela. */
-function parcelasDe(compra: Compra, cartao: Cartao): ItemNoMes[] {
-  const primeira = mesDaCompra(cartao, compra.data);
+/** As parcelas da [compra], cada uma com o mês da fatura dela. A primeira cai na do [dia]. */
+function parcelasDe(compra: Compra, cartao: Cartao, dia: Dia = compra.data): ItemNoMes[] {
+  const primeira = mesDaCompra(cartao, dia);
   return valoresDasParcelas(compra).map((valorCentavos, i) => ({
     mes: maisMeses(primeira, i),
     item: { compra, parcela: i + 1, valorCentavos, situacao: 'cobrado', data: compra.data },

@@ -242,6 +242,7 @@ export function itemNaTela(item: ItemDoRelatorio, nomes: Nomes, noQuadro = false
       nome: textoDoItem(item.item, nomes).nome,
       detalhe: juntas(
         dia,
+        compra.prevista && 'prevista',
         item.podeMudar && 'pode mudar',
         marcaDoPush(compra, nomes),
         noQuadro ? nomes.categoria(compra.categoria) : `fatura ${item.fatura.cartao.nome} de ${diaEMes(item.fatura.noFluxo.data)}`,

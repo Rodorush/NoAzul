@@ -58,6 +58,7 @@ const compra: Compra = {
   captura: null,
   estornadaEm: null,
   foraDaMedia: false,
+  prevista: false,
 };
 
 const azul: Cartao = {
@@ -100,6 +101,7 @@ describe('um item', () => {
     };
     expect(c({}, true)).toEqual(['k1', 'Loja 2/3', '25/02/2027 · pode mudar · push · fatura Azul de 28/04']);
     expect(c({ parcelas: 1, origem: 'manual' })).toEqual(['k1', 'Loja', '25/02/2027 · fatura Azul de 28/04']);
+    expect(c({ parcelas: 1, origem: 'manual', prevista: true }, true)).toEqual(['k1', 'Loja', '25/02/2027 · prevista · pode mudar · fatura Azul de 28/04']);
     const credito = { parcela: 0, situacao: 'credito', data: '2027-03-22' } as const;
     expect(c({ origem: 'manual' }, false, credito)).toEqual(['k1', 'Estorno: Loja', '22/03/2027 · fatura Azul de 28/04']);
   });
@@ -108,7 +110,7 @@ describe('um item', () => {
     const e = (dias: number, noLimite = false) => {
       const media = { compras: [], gastoCentavos: -3000, desde: '2027-02-24', dias: 15 };
       const projecao = { valorCentavos: -1800, aEntrarCentavos: -1800, porDiaCentavos: -200, dias, cicloInteiro: false, noLimite, media };
-      const fatura = montarFatura(azul, '2027-03', [], null, projecao);
+      const fatura = montarFatura(azul, '2027-03', [], null, [], projecao);
       return naTela({ ...comuns, data: '2027-03-29', previsto: true, podeMudar: true, tipo: 'estimativa', fatura });
     };
     expect(e(9)).toEqual([null, 'Fatura Azul', '29/03/2027 · pode mudar · R$ 2,00 por dia em 9 dias']);

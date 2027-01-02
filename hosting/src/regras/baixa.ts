@@ -7,7 +7,8 @@ const DIAS_MAX = 10;
 /** Quanto o aviso pode diferir do previsto que ainda pode mudar, em centésimos do valor previsto. */
 const DIFERENCA_MAX = 30;
 
-type Par = { doBanco: Lancamento; previsto: Lancamento; dias: number; diferenca: number };
+/** O que veio do aviso e um previsto que ele pode pagar, com a distância entre os dois nos dias e no valor. */
+export type Par<T> = { doBanco: T; previsto: T; dias: number; diferenca: number };
 
 /**
  * O previsto em que cada lançamento do aviso do banco pode dar baixa, pelo id do lançamento. É o da mesma conta e da
@@ -19,25 +20,40 @@ type Par = { doBanco: Lancamento; previsto: Lancamento; dias: number; diferenca:
  */
 export function baixas(lancamentos: readonly Lancamento[]): ReadonlyMap<string, Lancamento> {
   const previstos = lancamentos.filter((l) => l.status === 'previsto' && l.origem === 'manual');
-  const pares = lancamentos
-    .filter((l) => l.status === 'realizado' && l.origem === 'captura')
-    .flatMap((doBanco) => previstos.flatMap((previsto) => parDe(doBanco, previsto) ?? []))
-    .sort(
-      (a, b) =>
-        Number(a.diferenca > 0) - Number(b.diferenca > 0) ||
-        a.dias - b.dias ||
-        a.diferenca - b.diferenca ||
-        ordem(a.previsto.id, b.previsto.id) ||
-        ordem(a.doBanco.id, b.doBanco.id),
-    );
-  const achadas = new Map<string, Lancamento>();
+  const doBanco = lancamentos.filter((l) => l.status === 'realizado' && l.origem === 'captura');
+  return umParaCada(doBanco.flatMap((l) => previstos.flatMap((previsto) => parDe(l, previsto) ?? [])));
+}
+
+/**
+ * O previsto de cada aviso entre os [pares], pelo id do que veio dele. Cada previsto serve a um só, na ordem do valor
+ * igual, do dia mais perto e do valor mais perto.
+ */
+export function umParaCada<T extends { id: string }>(pares: readonly Par<T>[]): ReadonlyMap<string, T> {
+  const emOrdem = pares.toSorted(
+    (a, b) =>
+      Number(a.diferenca > 0) - Number(b.diferenca > 0) ||
+      a.dias - b.dias ||
+      a.diferenca - b.diferenca ||
+      ordem(a.previsto.id, b.previsto.id) ||
+      ordem(a.doBanco.id, b.doBanco.id),
+  );
+  const achados = new Map<string, T>();
   const usados = new Set<string>();
-  for (const { doBanco, previsto } of pares) {
-    if (achadas.has(doBanco.id) || usados.has(previsto.id)) continue;
-    achadas.set(doBanco.id, previsto);
+  for (const { doBanco, previsto } of emOrdem) {
+    if (achados.has(doBanco.id) || usados.has(previsto.id)) continue;
+    achados.set(doBanco.id, previsto);
     usados.add(previsto.id);
   }
-  return achadas;
+  return achados;
+}
+
+/**
+ * Se o aviso a tantos [dias] do previsto e com essa [diferenca] de valor pode ser o dele.
+ *
+ * @param previstoCentavos o valor do previsto, de onde saem os 30% que o aviso pode diferir.
+ */
+export function serve(dias: number, diferenca: number, previstoCentavos: number): boolean {
+  return dias <= DIAS_MAX && diferenca * 100 <= Math.abs(previstoCentavos) * DIFERENCA_MAX;
 }
 
 /** O [previsto] pago, com o dia e o valor do lançamento [doBanco]. A categoria é a do previsto ou, sem ela, a do outro. */
@@ -52,14 +68,14 @@ export function comBaixa(previsto: Lancamento, doBanco: Lancamento): Lancamento 
   };
 }
 
-function parDe(doBanco: Lancamento, previsto: Lancamento): Par | null {
+function parDe(doBanco: Lancamento, previsto: Lancamento): Par<Lancamento> | null {
   const { natureza, conta } = doBanco;
   if (natureza !== 'receita' && natureza !== 'despesa') return null;
   if (previsto.natureza !== natureza || conta === null || previsto.conta !== conta) return null;
   const dias = Math.abs(diasEntre(previsto.data, doBanco.data));
   const diferenca = Math.abs(doBanco.valorCentavos - previsto.valorCentavos);
-  const valorServe = diferenca === 0 || (podeMudar(previsto, undefined) && diferenca * 100 <= Math.abs(previsto.valorCentavos) * DIFERENCA_MAX);
-  return dias <= DIAS_MAX && valorServe ? { doBanco, previsto, dias, diferenca } : null;
+  const valorServe = diferenca === 0 || podeMudar(previsto, undefined);
+  return valorServe && serve(dias, diferenca, previsto.valorCentavos) ? { doBanco, previsto, dias, diferenca } : null;
 }
 
 const ordem = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

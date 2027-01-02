@@ -32,7 +32,7 @@ class ProjecaoDaFaturaTest {
         cartoes: List<Cartao> = listOf(nu),
         gravadas: List<Lancamento> = emptyList(),
         em: LocalDate = hoje,
-    ) = ProjecaoDaFatura.projetar(Faturas.de(compras.toList(), cartoes, gravadas), compras.toList(), cartoes, em)
+    ) = ProjecaoDaFatura.projetar(Faturas.de(compras.toList(), cartoes, gravadas, em), compras.toList(), cartoes, em)
 
     /** A projetada que recebe as compras do dia [em]. A seguinte também é projetada, mas de [ProjecaoDaFatura.cicloInteiro]. */
     private fun aberta(vararg compras: Compra, cartoes: List<Cartao> = listOf(nu), em: LocalDate = hoje) =

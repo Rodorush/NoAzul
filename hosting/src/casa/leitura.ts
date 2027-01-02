@@ -126,6 +126,7 @@ export function compraDe(id: string, d: Campos): Compra | null {
     captura: texto(d.captura),
     estornadaEm: dia(d.estornadaEm),
     foraDaMedia: d.foraDaMedia === true,
+    prevista: d.prevista === true,
   };
 }
 

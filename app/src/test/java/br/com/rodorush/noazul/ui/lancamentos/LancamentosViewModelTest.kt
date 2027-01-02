@@ -12,6 +12,7 @@ import br.com.rodorush.noazul.caixadeentrada.Pendente
 import br.com.rodorush.noazul.caixadeentrada.StatusPendente
 import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.ErroCompra
+import br.com.rodorush.noazul.fatura.OndeCaiu
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.MenorSaldo
 import br.com.rodorush.noazul.fluxo.SaldoDoDia
@@ -1189,6 +1190,75 @@ class LancamentosViewModelTest {
         assertEquals(ErroCompra.INDISPONIVEL, viewModel.salvarCompra(feira.copy(id = "nao-existe")))
         assertNull(viewModel.salvarCompra(feira.copy(valorCentavos = -9_000)))
         assertEquals(2, compras.salvas.size)
+    }
+
+    @Test
+    fun `a realizada nao aceita data futura, e a prevista salva diz em qual fatura caiu`() = runTest(despachante) {
+        comCompras(feira)
+        observar()
+
+        val futura = Compra("", "nu", LocalDate.of(2026, 12, 20), "Anuidade", -5_000)
+        assertEquals(ErroCompra.REALIZADA_FUTURA, viewModel.salvarCompra(futura))
+        assertNull(viewModel.aviso.value)
+
+        assertNull(viewModel.salvarCompra(futura.copy(prevista = true)))
+        val deJaneiro = OndeCaiu("Nubank", LocalDate.of(2027, 1, 28), parcelada = false, prevista = true)
+        assertEquals(AvisoLancamentos.CompraEmOutraFatura(deJaneiro), viewModel.aviso.value)
+
+        // A recusa toma o lugar do aviso.
+        compras.recusar = true
+        assertNull(viewModel.salvarCompra(futura.copy(prevista = true)))
+        assertEquals(AvisoLancamentos.FalhaAoSalvar, viewModel.aviso.value)
+    }
+
+    /** A compra que o casal esperava e a do aviso do banco, de outro nome e 4% mais cara. */
+    private val anuidade = Compra("c9", "nu", LocalDate.of(2026, 12, 17), "Anuidade", -5_000, categoria = "casa", prevista = true)
+    private val doBanco = Compra("cap-x9", "nu", hoje, "LOJA EXEMPLO", -5_200, origem = Origem.CAPTURA, captura = "x9")
+
+    @Test
+    fun `a prevista entra no fluxo sem entrar na soma da fatura`() = runTest(despachante) {
+        comCompras(feira, anuidade)
+        observar()
+
+        assertEquals(-10_000L, faturaDeDezembro().somaCentavos)
+        assertEquals(listOf("c9"), faturaDeDezembro().previstas.map { it.compra.id })
+        assertEquals(-15_000L, pronto().fluxo.lancamentos.single().valor)
+    }
+
+    @Test
+    fun `confirmar a prevista espera o servidor, uma vez so, e o desfazer devolve as duas`() = runTest(despachante) {
+        comCompras(anuidade, doBanco)
+        observar()
+        assertEquals(mapOf("cap-x9" to anuidade), pronto().previstas)
+
+        viewModel.confirmarPrevista(doBanco)
+        viewModel.confirmarPrevista(doBanco)
+        assertEquals(listOf(Triple("casa1", anuidade, doBanco)), compras.confirmadas)
+        assertNull(viewModel.aviso.value)
+        assertEquals(setOf("c9", "cap-x9"), viewModel.aCaminho.value)
+        compras.respostasDasConfirmadas.single()(null)
+        assertTrue(viewModel.aCaminho.value.isEmpty())
+        assertEquals(AvisoLancamentos.PrevistaConfirmada(anuidade), viewModel.aviso.value)
+
+        viewModel.desfazer()
+        viewModel.desfazer()
+        assertEquals(listOf(Triple("casa1", anuidade, doBanco)), compras.confirmadasDesfeitas)
+    }
+
+    @Test
+    fun `a prevista que nao foi confirmada diz por que, nao tem desfazer e se pede de novo`() = runTest(despachante) {
+        comCompras(anuidade, doBanco)
+        observar()
+        viewModel.confirmarPrevista(anuidade)
+        assertTrue(compras.confirmadas.isEmpty())
+
+        FalhaNoPrevisto.entries.forEachIndexed { i, falha ->
+            viewModel.confirmarPrevista(doBanco)
+            compras.respostasDasConfirmadas[i](falha)
+            assertEquals(AvisoLancamentos.PrevistaNaoConfirmada(falha), viewModel.aviso.value)
+        }
+        viewModel.desfazer()
+        assertTrue(compras.confirmadasDesfeitas.isEmpty())
     }
 
     @Test

@@ -1,5 +1,6 @@
 package br.com.rodorush.noazul.fatura
 
+import br.com.rodorush.noazul.lancamento.FalhaNoPrevisto
 import kotlinx.coroutines.flow.Flow
 
 /** As compras no cartão da casa. */
@@ -25,4 +26,21 @@ interface CompraRepository {
      * @param aoFalhar chamado se o servidor recusar. A compra então volta à fatura.
      */
     fun apagar(hid: String, id: String, aoFalhar: () -> Unit)
+
+    /**
+     * Confirma a compra [prevista] com a compra [doBanco], que veio do aviso, na casa [hid]: a do banco fica, com o que o
+     * casal tinha dito na prevista ([comPrevista]), e a prevista sai. Precisa do servidor, que grava as duas coisas ou
+     * nenhuma.
+     *
+     * @param aoTerminar chamado com `null` quando ela está confirmada, ou com a falha, e aí nada foi gravado.
+     */
+    fun confirmarPrevista(hid: String, prevista: Compra, doBanco: Compra, aoTerminar: (FalhaNoPrevisto?) -> Unit)
+
+    /**
+     * Desfaz a confirmação: a [prevista] volta à fatura, e a compra [doBanco] volta a ser como era. A do aviso que foi
+     * apagada nesse meio não volta.
+     *
+     * @param aoFalhar chamado se o servidor não gravar.
+     */
+    fun desfazerPrevista(hid: String, prevista: Compra, doBanco: Compra, aoFalhar: () -> Unit)
 }

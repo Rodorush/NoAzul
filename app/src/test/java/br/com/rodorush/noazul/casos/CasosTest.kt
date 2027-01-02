@@ -25,6 +25,8 @@ import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
 import br.com.rodorush.noazul.fatura.SituacaoDoItem
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
 import br.com.rodorush.noazul.fatura.camposDaCompra
+import br.com.rodorush.noazul.fatura.comPrevista
+import br.com.rodorush.noazul.fatura.previstasDosAvisos
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.ColunaDoFechamento
 import br.com.rodorush.noazul.fluxo.Conferencia
@@ -119,15 +121,15 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         "enesimoUtil" -> JSONObject().apply {
             for (mes in campos(esperado as JSONObject)) put(mes, enesimos(mes, esperado.getJSONObject(mes)))
         }
-        "faturas" -> JSONArray(Faturas.de(compras, cartoes, lancamentos).map(::fatura))
+        "faturas" -> JSONArray(semProjecao.map(::fatura))
         "porFinal" ->
-            JSONArray(Faturas.de(compras, cartoes, lancamentos).map { JSONObject().put("id", it.id).put("grupos", gruposDoFinal(it)) })
+            JSONArray(semProjecao.map { JSONObject().put("id", it.id).put("grupos", gruposDoFinal(it)) })
         "porPagar" -> {
             val dia = requireNotNull(hoje) { "falta o hoje" }
             JSONArray(Faturas.porPagar(projetadas(dia), contas, dia).map { JSONArray(listOf(it.id, "${it.lancamento.data}", it.lancamento.valorCentavos)) })
         }
         "vizinhas" -> {
-            val faturas = hoje?.let(::projetadas) ?: Faturas.de(compras, cartoes, lancamentos)
+            val faturas = faturasDaCasa()
             JSONArray(
                 faturas.map { f -> Faturas.vizinhas(faturas, f).let { JSONArray(listOf(f.id, it.anterior?.id, it.seguinte?.id)) } },
             )
@@ -187,12 +189,17 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             for (id in campos(esperado as JSONObject)) put(id, podeRealizar(comFaturas.single { it.id == id }, faturas.firstOrNull { it.id == id }, dia))
         }
         "podeMudar" -> JSONObject().apply {
-            val faturas = Faturas.de(compras, cartoes, lancamentos)
+            val faturas = semProjecao
             for (id in campos(esperado as JSONObject)) put(id, podeMudar(comFaturas.single { it.id == id }, faturas.firstOrNull { it.id == id }))
         }
         "baixas" -> JSONObject().apply {
             val achadas = baixas(lancamentos)
             for (id in campos(esperado as JSONObject)) put(id, achadas[id]?.let { baixa(it, lancamentos.single { l -> l.id == id }) } ?: JSONObject.NULL)
+        }
+        "previstasDosAvisos" -> JSONObject().apply {
+            val achadas = previstasDosAvisos(compras)
+            assertEquals("nenhuma prevista serve a duas", achadas.size, achadas.values.toSet().size)
+            for (id in campos(esperado as JSONObject)) put(id, achadas[id]?.let { confirmacao(it, compras.single { c -> c.id == id }) } ?: JSONObject.NULL)
         }
         "documento" -> JSONArray(objetos(esperado as JSONArray).map(::documento))
         "avisos" -> JSONArray(objetos(esperado as JSONArray).map(::aviso))
@@ -339,6 +346,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             captura = json.textoOuNull("captura"),
             estornadaEm = json.dia("estornadaEm"),
             foraDaMedia = json.optBoolean("foraDaMedia"),
+            prevista = json.optBoolean("prevista"),
             final = json.textoOuNull("final"),
         )
     }
@@ -364,12 +372,18 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         )
     }
 
+    /** Sem o dia, nenhuma prevista está atrasada. */
+    private val semProjecao get() = Faturas.de(compras, cartoes, lancamentos, hoje ?: LocalDate.of(1, 1, 1))
+
+    /** As faturas como a tela as vê: com o dia, projetadas. */
+    private fun faturasDaCasa() = hoje?.let(::projetadas) ?: semProjecao
+
     private fun projetadas(hoje: LocalDate) =
-        ProjecaoDaFatura.projetar(Faturas.de(compras, cartoes, lancamentos), compras, cartoes, hoje)
+        ProjecaoDaFatura.projetar(semProjecao, compras, cartoes, hoje)
 
     /** Os lançamentos com as faturas que ainda não foram gravadas, como a tela junta os dois. */
     private val comFaturas: List<Lancamento>
-        get() = lancamentos + (hoje?.let(::projetadas) ?: Faturas.de(compras, cartoes, lancamentos)).filter { it.gravada == null }.map { it.noFluxo }
+        get() = lancamentos + (faturasDaCasa()).filter { it.gravada == null }.map { it.noFluxo }
 
     /** Em todo caso, os grupos têm as compras da fatura, cada uma uma vez, e somam o que ela soma. */
     private fun gruposDoFinal(f: Fatura): JSONArray {
@@ -394,6 +408,11 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         .put("vence", "${f.vencimento}")
         .put("itens", JSONArray(f.itens.map { JSONArray(listOf(it.compra.id, it.parcela, it.valorCentavos, nomeDe(it.situacao), "${it.data}")) }))
         .put("soma", f.somaCentavos)
+        .apply {
+            if (f.previstas.isEmpty()) return@apply
+            put("previstas", JSONArray(f.previstas.map { JSONArray(listOf(it.compra.id, it.parcela, it.valorCentavos)) }))
+            put("noFluxo", f.noFluxo.valorCentavos)
+        }
         .put("gravada", if (f.gravada == null) null else true)
         .put(
             "lancamento",
@@ -407,6 +426,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     private fun projetada(f: Fatura) = JSONObject()
         .put("id", f.id)
         .put("soma", f.somaCentavos)
+        .put("previstas", f.previstasCentavos.takeIf { f.previstas.isNotEmpty() })
         .put("noFluxo", f.noFluxo.valorCentavos)
         .put("aberta", f.aberta(hoje!!))
         .put("porDia", f.projecao?.porDiaCentavos)
@@ -583,6 +603,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
             compra = compra(com("compra", pergunta.getJSONObject("com"))),
             base = cadastros,
             original = pergunta.optJSONObject("gravado")?.let { compra(com("compra", it)) },
+            hoje = requireNotNull(hoje) { "falta o hoje" },
         )
         return copia(pergunta, "com", "gravado").put("erro", erro?.let(::nomeDe))
     }
@@ -615,6 +636,10 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         .put("previsto", previsto.id)
         .put("grava", JSONObject(camposDoLancamento(comBaixa(previsto, doBanco))))
 
+    private fun confirmacao(prevista: Compra, doBanco: Compra) = JSONObject()
+        .put("prevista", prevista.id)
+        .put("grava", JSONObject(camposDaCompra(comPrevista(doBanco, prevista))))
+
     /** O lançamento da linha ou, na da conferência, o dia dela. */
     private fun deQue(linha: LinhaDoFluxo): String = when (linha) {
         is LinhaDoFluxo.DoLancamento -> linha.lancamento.id
@@ -628,7 +653,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
 
     /** Como o [mes] fecha. Em todo caso, a soma do que se abre em cada valor do quadro tem de ser o valor. */
     private fun fechamentoDe(mes: YearMonth): FechamentoDoMes? {
-        val faturas = hoje?.let(::projetadas) ?: Faturas.de(compras, cartoes, lancamentos)
+        val faturas = faturasDaCasa()
         val f = FechamentoDoMes.de(ancoras, comFaturas, contas, faturas, mes) ?: return null
         val itens = itensDe(mes)
         val lados = mapOf(
@@ -655,7 +680,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
     }
 
     private fun itensDe(mes: YearMonth): ItensDoFechamento {
-        val faturas = hoje?.let(::projetadas) ?: Faturas.de(compras, cartoes, lancamentos)
+        val faturas = faturasDaCasa()
         // O dia de hoje só muda a média, que não entra no quadro.
         val relatorio = Relatorio.de(lancamentos, faturas, categorias, contas, mes, mes.atDay(1))
         return ItensDoFechamento.de(ancoras, comFaturas, contas, faturas, relatorio)
@@ -1055,7 +1080,7 @@ class CasosTest(@Suppress("unused") private val nome: String, private val caso: 
         )
         private val CAMPOS_DA_COMPRA = setOf(
             "id", "cartao", "data", "descricao", "valorCentavos", "parcelas", "categoria", "origem", "captura", "estornadaEm",
-            "foraDaMedia", "final",
+            "foraDaMedia", "final", "prevista",
         )
 
         private val CAMPOS_DA_RECORRENCIA = setOf(

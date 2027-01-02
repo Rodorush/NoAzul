@@ -1,5 +1,5 @@
 import { type Dia, maisMeses } from '../../regras/dias.ts';
-import { itensDe, mesDaCompra, vencimento } from '../../regras/faturas.ts';
+import { diaNaFatura, itensDe, mesDaCompra, vencimento } from '../../regras/faturas.ts';
 import type { LugarConhecido } from '../../regras/lugaresConhecidos.ts';
 import type { Cartao, Compra } from '../../regras/modelos.ts';
 import type { Nomes } from '../comum/opcoes.ts';
@@ -33,6 +33,14 @@ export function textoDasParcelas(cartao: Cartao, data: Dia, parcelas: number): s
   const venceEm = (i: number) => diaMesEAno(vencimento(cartao, maisMeses(primeira, i)));
   if (parcelas === 1) return `Entra na fatura que vence em ${venceEm(0)}.`;
   return `Uma parcela em cada fatura, de ${venceEm(0)} a ${venceEm(parcelas - 1)}.`;
+}
+
+/** A fatura em que a [compra] salva caiu, quando não é a que está aberta [hoje]: a lista das abertas não a mostra. */
+export function textoDeOndeCaiu(compra: Compra, cartao: Cartao, hoje: Dia): string | null {
+  const mes = mesDaCompra(cartao, diaNaFatura(compra, hoje));
+  if (mes === mesDaCompra(cartao, hoje)) return null;
+  const oQue = compra.parcelas > 1 ? 'A primeira parcela' : compra.prevista ? 'A compra prevista' : 'A compra';
+  return `${oQue} está na fatura ${cartao.nome} que vence em ${diaMesEAno(vencimento(cartao, mes))}.`;
 }
 
 /** O que o estorno da [compra] faz nas faturas do [cartao], ou `null` se ele é de antes dela. */

@@ -178,7 +178,7 @@ class RelatoriosViewModel(
         }
         val lidos = combine(repositorio.todos(hid), compras.todas(hid), ancoras.todas(hid), doCadastro) { lancamentos, lista, a, c ->
             val dia = hoje()
-            val faturas = ProjecaoDaFatura.projetar(Faturas.de(lista, c.cartoes, lancamentos), lista, c.cartoes, dia)
+            val faturas = ProjecaoDaFatura.projetar(Faturas.de(lista, c.cartoes, lancamentos, dia), lista, c.cartoes, dia)
             // A fatura ainda não gravada entra no saldo como prevista. A gravada já é um lançamento.
             val noSaldo = lancamentos + faturas.filter { it.gravada == null }.map { it.noFluxo }
             val sugestao = SugestaoDeCategoria.de(lancamentos.filter { it.categoria != null }, lista, c.categorias, c.nomes);

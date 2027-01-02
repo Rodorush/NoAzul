@@ -17,12 +17,13 @@ export function podeMudar(l: Lancamento, fatura: Fatura | undefined): boolean {
  * Se o previsto [l] se marca como realizado pela lista, com o ✓: o lançado à mão, o da recorrência ou a fatura. A
  * fatura, só depois de fechada: paga antes, ela ficaria com a soma parcial, e a compra que ainda entra no ciclo não a
  * mudaria mais. A que os estornos zeraram não tem o que pagar. A que fecha com a tela aberta desde um dia anterior ainda
- * traz a projeção, e espera a leitura nova: a estimativa nunca é gravada.
+ * traz a projeção ou a compra prevista, e espera a leitura nova: nenhuma das duas é gravada nela.
  *
  * @param fatura como em [podeMudar].
  */
 export function podeRealizar(l: Lancamento, fatura: Fatura | undefined, hoje: Dia): boolean {
-  const semValorFinal = fatura !== undefined && (aberta(fatura, hoje) || fatura.projecao !== null);
+  const comPrevista = fatura !== undefined && fatura.gravada === null && fatura.previstas.length > 0;
+  const semValorFinal = fatura !== undefined && (aberta(fatura, hoje) || fatura.projecao !== null || comPrevista);
   return l.status === 'previsto' && l.origem === 'manual' && l.valorCentavos !== 0 && !semValorFinal;
 }
 

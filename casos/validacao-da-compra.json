@@ -1,6 +1,7 @@
 {
   "sobre": "O que impede uma compra no cartão de ser salva. As perguntas são como as de validacao-do-lancamento.json, com \"compra\" no lugar de \"lancamento\". Em \"finalDaCompra\", o final que o formulário oferece e grava, com o \"escolhido\" no campo e o \"atual\" da compra já gravada: \"falta\" é quando o Salvar espera a escolha.",
   "casa": {
+    "hoje": "2026-12-31",
     "cartoes": [
       { "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28 },
       { "id": "duplo", "nome": "Duplo", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28, "finais": ["1111", "2222"] },
@@ -228,6 +229,22 @@
           { "cartao": "unico", "atual": "3333", "escolhido": "3333", "oferece": ["3333"], "grava": "3333" },
           { "cartao": "unico", "atual": "3333", "escolhido": "semFinal", "oferece": ["3333"], "grava": null },
           { "cartao": "azul", "atual": "semFinal", "escolhido": "semFinal", "oferece": [], "grava": null }
+        ]
+      }
+    },
+    {
+      "nome": "a compra feita não tem data futura, e a prevista tem qualquer data, mas não o estorno",
+      "hoje": "2026-12-18",
+      "compra": { "id": "c1", "cartao": "azul", "data": "2026-12-18", "descricao": "Loja", "valorCentavos": -12345 },
+      "esperado": {
+        "validarCompra": [
+          { "com": { "data": "2026-12-19" }, "erro": "realizadaFutura" },
+          { "com": { "data": "2026-12-19" }, "gravado": { "data": "2026-12-19" }, "erro": "realizadaFutura" },
+          { "com": { "data": "2026-12-19", "prevista": true } },
+          { "com": { "data": "2026-12-01", "prevista": true, "parcelas": 3 } },
+          { "com": { "data": "2026-12-01" }, "gravado": { "data": "2026-12-01", "prevista": true } },
+          { "com": { "prevista": true, "estornadaEm": "2026-12-18" }, "erro": "previstaEstornada" },
+          { "com": { "origem": "captura", "captura": "x1", "prevista": true }, "gravado": { "origem": "captura", "captura": "x1" }, "erro": "origemInvalida" }
         ]
       }
     }

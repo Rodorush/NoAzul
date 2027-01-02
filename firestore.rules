@@ -309,11 +309,13 @@ service cloud.firestore {
     // diz que ela não conta na média por dia que estima a fatura aberta. final,
     // opcional, são os 4 últimos dígitos do cartão em que ela foi feita. Quem
     // confere se ele é um dos do cartão é o app e a página: o que já saiu do
-    // cadastro continua valendo na compra que o tem.
+    // cadastro continua valendo na compra que o tem. prevista diz que o banco
+    // ainda não a cobrou: só na compra à mão, porque a do push já é a cobrança,
+    // e sem estorno. Ela sai quando o banco cobra.
     function compraValida(hid) {
       let d = request.resource.data;
       return d.keys().hasAll(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem'])
-        && d.keys().hasOnly(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem', 'final', 'categoria', 'captura', 'estornadaEm', 'foraDaMedia'])
+        && d.keys().hasOnly(['cartao', 'data', 'descricao', 'valorCentavos', 'parcelas', 'origem', 'final', 'categoria', 'captura', 'estornadaEm', 'foraDaMedia', 'prevista'])
         && d.origem in ['manual', 'captura']
         && vinculoDaCaptura(d)
         && idValido(d.cartao) && exists(doc(hid, 'cards', d.cartao))
@@ -325,6 +327,7 @@ service cloud.firestore {
         && d.parcelas + d.valorCentavos <= 0
         && (!('estornadaEm' in d) || (dataValida(d.estornadaEm) && d.estornadaEm >= d.data))
         && (!('foraDaMedia' in d) || (d.foraDaMedia == true && d.parcelas == 1))
+        && (!('prevista' in d) || (d.prevista == true && d.origem == 'manual' && !('estornadaEm' in d)))
         && categoriaDaCasa(hid, d);
     }
 

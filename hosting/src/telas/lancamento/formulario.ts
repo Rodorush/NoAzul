@@ -18,7 +18,7 @@ export type Tipo = Lancamento['natureza'] | 'cartao';
  *
  * @property final um dos finais do cartão, [SEM_FINAL] ou `''`, até ser escolhido. O campo só aparece se há o que escolher
  * ([opcoesDeFinal]).
- * @property status `null` até ser escolhido: no lançamento novo, ele segue a data.
+ * @property status `null` até ser escolhido: no lançamento e na compra novos, ele segue a data.
  * @property valorConfirmado só vale no previsto. Ele fica como foi escolhido se o status vai e volta.
  * @property foraDaMedia só vale na compra à vista, e também fica como foi escolhido se as parcelas vão e voltam.
  */
@@ -68,7 +68,8 @@ export function camposDe({ parte, valor: v }: Item): Campos {
   const comuns = { ...VAZIOS, valor: paraEditar(v.valorCentavos), data: v.data, descricao: v.descricao, categoria: v.categoria ?? '' };
   if (parte === 'compras') {
     const { cartao, parcelas, estornadaEm, foraDaMedia } = v;
-    return { ...comuns, tipo: 'cartao', cartao, final: v.final ?? SEM_FINAL, parcelas: String(parcelas), estornadaEm, foraDaMedia };
+    const status = v.prevista ? 'previsto' : 'realizado';
+    return { ...comuns, tipo: 'cartao', status, cartao, final: v.final ?? SEM_FINAL, parcelas: String(parcelas), estornadaEm, foraDaMedia };
   }
   const pontas = v.natureza === 'transferencia' ? deEPara(v) : { de: null, para: null };
   const { natureza: tipo, status, valorConfirmado } = v;
@@ -113,7 +114,7 @@ export function opcoesDeFinal(campos: Campos, original: Item | null, cartoes: re
 
 /** Se os [campos] têm o que o Salvar precisa. O resto a validação confere ao salvar. */
 export function podeSalvar(campos: Campos, original: Item | null, cartoes: readonly Cartao[]): boolean {
-  if (campos.estornadaEm !== null && !dataValida(campos.estornadaEm)) return false;
+  if (campos.estornadaEm !== null && campos.status !== 'previsto' && !dataValida(campos.estornadaEm)) return false;
   if (soCategoria(original)) return true;
   if ((centavosDe(campos.valor) ?? 0) === 0 || campos.descricao.trim() === '' || !dataValida(campos.data)) return false;
   if (campos.tipo === 'transferencia') return campos.de !== '' && campos.para !== '' && campos.de !== campos.para;
@@ -141,9 +142,11 @@ export function itemDe(campos: Campos, id: string, original: Item | null, { cont
       : { parte: 'lancamentos', valor: { ...original.valor, categoria } };
   }
   const centavos = centavosDe(campos.valor) ?? 0;
+  const status = statusDe(campos, hoje);
   const comuns = { id, data: campos.data, descricao: campos.descricao.trim(), origem: 'manual', captura: null } as const;
   if (campos.tipo === 'cartao') {
     const cartao = cartoes.find((c) => c.id === campos.cartao);
+    const prevista = status === 'previsto';
     const valor: Compra = {
       ...comuns,
       cartao: campos.cartao,
@@ -151,8 +154,10 @@ export function itemDe(campos: Campos, id: string, original: Item | null, { cont
       valorCentavos: 0 - centavos,
       parcelas: parcelasDe(campos) ?? 0,
       categoria,
-      estornadaEm,
+      // O campo do estorno some na prevista, e a marca sai com ele.
+      estornadaEm: prevista ? null : estornadaEm,
       foraDaMedia,
+      prevista,
     };
     return { parte: 'compras', valor };
   }
@@ -166,7 +171,6 @@ export function itemDe(campos: Campos, id: string, original: Item | null, { cont
           contraConta: null,
           categoria,
         };
-  const status = statusDe(campos, hoje);
   const valor: Lancamento = {
     ...comuns,
     ...doTipo,

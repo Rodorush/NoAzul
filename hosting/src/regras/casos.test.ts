@@ -25,6 +25,7 @@ import {
   novaAncora,
   novasAncoras,
 } from './conferencia.ts';
+import { comPrevista, previstasDosAvisos } from './compraPrevista.ts';
 import { type Dia, fimDoMes, type Mes } from './dias.ts';
 import { enesimoUtil, feriados, proximoUtil, utilMaisProximo } from './diasUteis.ts';
 import { centavosComSinalDe, centavosDe, paraEditar, paraEditarSaldo, trocarSinal } from './dinheiro.ts';
@@ -116,6 +117,7 @@ const compraDe = (c: Json) =>
     captura: null,
     estornadaEm: null,
     foraDaMedia: false,
+    prevista: false,
   });
 
 const lancamentoDe = (l: Json) =>
@@ -162,7 +164,8 @@ function ler(caso: Json) {
 /** O que as regras dão em cada parte do [esperado]. As perguntas, como o mês do fluxo, vêm dele mesmo. */
 function resultado(caso: Json, esperado: Json): Json {
   const { hoje, casa } = ler(caso);
-  const semProjecao = faturasDe(casa.compras, casa.cartoes, casa.lancamentos);
+  // Sem o dia, nenhuma prevista está atrasada.
+  const semProjecao = faturasDe(casa.compras, casa.cartoes, casa.lancamentos, hoje ?? '0001-01-01');
   // Com o dia, a mesma junção que a tela usa.
   const noDia = hoje === undefined ? null : { hoje, ...casaNoDia(casa, hoje) };
   const movimento = noDia?.movimento ?? movimentoDe(casa, semProjecao);
@@ -276,7 +279,7 @@ function resultado(caso: Json, esperado: Json): Json {
     validarCompra: (perguntas: PerguntaDeValidacao[]) =>
       perguntas.map((p) => {
         const com = (trocas: Json) => compraDe({ ...(caso.compra as Json), ...trocas });
-        return validada(p, validarCompra(com(p.com), casa, p.gravado ? com(p.gravado) : null));
+        return validada(p, validarCompra(com(p.com), casa, p.gravado ? com(p.gravado) : null, comHoje().hoje));
       }),
     finalDaCompra: (perguntas: PerguntaDoFinal[]) => perguntas.map((p) => finalNoFormulario(casa, p)),
     realizar: (perguntas: { id: string }[]) =>
@@ -296,6 +299,11 @@ function resultado(caso: Json, esperado: Json): Json {
     baixas: (ids: Json) => {
       const achadas = baixas(casa.lancamentos);
       return Object.fromEntries(Object.keys(ids).map((id) => [id, baixa(achadas.get(id), naLista(id))]));
+    },
+    previstasDosAvisos: (ids: Json) => {
+      const achadas = previstasDosAvisos(casa.compras);
+      expect(new Set([...achadas.values()].map((p) => p.id)).size, 'nenhuma prevista serve a duas').toBe(achadas.size);
+      return Object.fromEntries(Object.keys(ids).map((id) => [id, confirmacao(achadas.get(id), casa.compras.find((c) => c.id === id)!)]));
     },
     fechamento: (perguntas: { mes: Mes }[]) =>
       perguntas.map(({ mes }) => {
@@ -640,6 +648,7 @@ function fatura(f: Fatura) {
     vence: f.vencimento,
     itens: f.itens.map((i) => [i.compra.id, i.parcela, i.valorCentavos, i.situacao, i.data]),
     soma: f.somaCentavos,
+    ...(f.previstas.length > 0 && { previstas: f.previstas.map((i) => [i.compra.id, i.parcela, i.valorCentavos]), noFluxo: f.noFluxo.valorCentavos }),
     ...(f.gravada !== null && { gravada: true }),
     lancamento: [l.data, l.descricao, l.valorCentavos, l.status, l.natureza, l.origem, l.conta, l.cartao],
   };
@@ -649,6 +658,7 @@ function projetada(f: Fatura, hoje: Dia) {
   return {
     id: f.id,
     soma: f.somaCentavos,
+    ...(f.previstas.length > 0 && { previstas: f.previstasCentavos }),
     noFluxo: f.noFluxo.valorCentavos,
     aberta: aberta(f, hoje),
     ...(f.projecao !== null && { porDia: f.projecao.porDiaCentavos, dias: f.projecao.dias }),
@@ -665,6 +675,9 @@ function daMedia({ id, projecao }: Fatura) {
 
 const baixa = (previsto: Lancamento | undefined, doBanco: Lancamento) =>
   previsto === undefined ? null : { previsto: previsto.id, grava: documentoDoLancamento(comBaixa(previsto, doBanco)) };
+
+const confirmacao = (prevista: Compra | undefined, doBanco: Compra) =>
+  prevista === undefined ? null : { prevista: prevista.id, grava: documentoDaCompra(comPrevista(doBanco, prevista)) };
 
 type PerguntaDeSaldo = { inicio: Dia; fim: Dia; conta?: string };
 

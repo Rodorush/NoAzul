@@ -46,6 +46,8 @@ export type ErroDoLancamento =
  * - `cartaoInvalido`: o cartão não é da casa, ou o cartão novo está arquivado.
  * - `finalInvalido`: o final não é um dos do cartão, nem o que a compra já tinha nele.
  * - `origemInvalida`: à mão se cria só a compra manual. Na do push mudam só a categoria, o estorno e a marca da média.
+ * - `realizadaFutura`: a compra feita é a que o banco já cobrou. A de data futura é prevista.
+ * - `previstaEstornada`: o que o banco não cobrou, a loja não devolve.
  */
 export type ErroDaCompra =
   | ErroDaDescricao
@@ -55,6 +57,8 @@ export type ErroDaCompra =
   | 'finalInvalido'
   | 'categoriaInvalida'
   | 'origemInvalida'
+  | 'realizadaFutura'
+  | 'previstaEstornada'
   | 'estornoAntesDaCompra';
 
 type Cadastros = Pick<Casa, 'contas' | 'cartoes' | 'categorias'>;
@@ -100,7 +104,7 @@ export function validarLancamento(l: Lancamento, base: Cadastros, original: Lanc
  *
  * @param original a compra como está gravada, ou `null` numa compra nova.
  */
-export function validarCompra(c: Compra, base: Cadastros, original: Compra | null): ErroDaCompra | null {
+export function validarCompra(c: Compra, base: Cadastros, original: Compra | null, hoje: Dia): ErroDaCompra | null {
   const estornoInvalido = c.estornadaEm !== null && c.estornadaEm < c.data;
   if (original?.origem === 'captura') {
     const { categoria, estornadaEm, foraDaMedia } = original;
@@ -112,11 +116,13 @@ export function validarCompra(c: Compra, base: Cadastros, original: Compra | nul
   const daDescricao = erroDaDescricao(c.descricao);
   if (daDescricao !== null) return daDescricao;
   if (c.valorCentavos >= 0) return 'valorInvalido';
+  if (!c.prevista && c.data > hoje) return 'realizadaFutura';
   if (!parcelasValidas(c.parcelas) || c.parcelas > -c.valorCentavos) return 'parcelasInvalidas';
   const cartao = base.cartoes.find((k) => k.id === c.cartao && (!k.arquivada || k.id === original?.cartao));
   if (cartao === undefined) return 'cartaoInvalido';
   const jaTinha = c.cartao === original?.cartao && c.final === original.final;
   if (c.final !== null && !cartao.finais.includes(c.final) && !jaTinha) return 'finalInvalido';
+  if (c.prevista && c.estornadaEm !== null) return 'previstaEstornada';
   if (estornoInvalido) return 'estornoAntesDaCompra';
   return categoriaExiste(c.categoria, base) ? null : 'categoriaInvalida';
 }

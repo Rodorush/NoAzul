@@ -56,6 +56,7 @@ const compra = (id: string, data: string, valorCentavos: number, resto: Partial<
   captura: null,
   estornadaEm: null,
   foraDaMedia: false,
+  prevista: false,
   ...resto,
 });
 

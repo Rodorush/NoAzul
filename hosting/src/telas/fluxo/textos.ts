@@ -10,6 +10,7 @@ import type { ProjecaoDaFatura } from '../../regras/projecaoDaFatura.ts';
 import { deEPara } from '../../regras/transferencia.ts';
 import { marcaDoPush, type Nomes } from '../comum/opcoes.ts';
 import { corDoSaldo, corDoValor, diaEMes, diaMesEAno, reais } from '../formatos.ts';
+import { textoDoFinal } from '../lancamento/textos.ts';
 
 /* Os textos do fluxo de caixa, com as palavras do app (`strings.xml`). */
 
@@ -67,7 +68,7 @@ export function linhaNaTela(linha: LinhaDeLancamento, faturas: ReadonlyMap<strin
   const marcas = [
     previsto && (incerto ? 'pode mudar' : 'confirmado'),
     fatura && previsto && textoFechamento(fatura, hoje),
-    fatura?.projecao && textoProjetada(fatura),
+    fatura && ehProjetada(fatura) && textoProjetada(fatura),
     l.origem === 'import' && 'planilha',
     marcaDoPush(l, nomes),
     l.recorrencia !== null && 'recorrente',
@@ -118,10 +119,18 @@ export function textoDoGasto(fatura: Fatura, hoje: Dia): string {
   return fatura.gravada === null && aberta(fatura, hoje) ? 'até agora' : 'a pagar';
 }
 
-/** O que da fatura projetada já foi gasto: o resto do valor da linha é estimativa. */
-function textoProjetada(fatura: Fatura): string {
-  if (fatura.itens.length === 0) return 'projetada, ainda sem compras';
-  return `projetada, com ${semSinal(fatura.derivada.valorCentavos)} em compras`;
+/** Se o valor da [fatura] na lista passa do que já foi gasto, pela estimativa ou por compras previstas. */
+export function ehProjetada({ gravada, projecao, previstas }: Fatura): boolean {
+  return gravada === null && (projecao !== null || previstas.length > 0);
+}
+
+/** O que da fatura projetada já foi gasto e o que está previsto: o resto do valor da linha é estimativa. */
+function textoProjetada({ itens, previstas, derivada, previstasCentavos }: Fatura): string {
+  const partes = [
+    itens.length > 0 && `${semSinal(derivada.valorCentavos)} em compras`,
+    previstas.length > 0 && `${semSinal(previstasCentavos)} em previstas`,
+  ].filter((parte) => typeof parte === 'string');
+  return partes.length === 0 ? 'projetada, ainda sem compras' : `projetada, com ${partes.join(' e ')}`;
 }
 
 /** A conta, a data em que a fatura fecha e a em que ela vence. */
@@ -191,7 +200,9 @@ export function textoDoItem({ compra, parcela, situacao, data }: ItemDaFatura, n
     return { nome: `Estorno: ${lugar}`, detalhe: `${diaMesEAno(data)}${doBanco}` };
   }
   const detalhe = [
-    diaMesEAno(data),
+    compra.prevista ? `prevista para ${diaMesEAno(data)}` : diaMesEAno(data),
+    // As previstas não se separam pelo final na fatura.
+    compra.prevista && compra.final !== null && textoDoFinal(compra.final),
     marcaDoPush(compra, nomes),
     // Também na que a fatura fechada cobrou: o crédito dela está em outra fatura.
     compra.estornadaEm !== null && `estornada em ${diaMesEAno(compra.estornadaEm)}`,

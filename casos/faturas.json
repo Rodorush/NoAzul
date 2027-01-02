@@ -1,5 +1,5 @@
 {
-  "sobre": "As faturas que nascem das compras. Cada item é [compra, parcela, valor, situação, data]. O lançamento é [data, descrição, valor, status, natureza, origem, conta, cartão]. Em porPagar, as que o fluxo de caixa põe no topo, em [fatura, dia em que sai da conta, valor]. Em vizinhas, [fatura, anterior, seguinte], do mesmo cartão. Em limite, [cartão, limite, usado, disponível]. Em porFinal, as compras da fatura separadas pelo final do cartão, cada uma como [compra, parcela], com a soma de cada final: quem lê confere também que a soma deles é a da fatura em todo caso.",
+  "sobre": "As faturas que nascem das compras. Cada item é [compra, parcela, valor, situação, data]. O lançamento é [data, descrição, valor, status, natureza, origem, conta, cartão]. Em porPagar, as que o fluxo de caixa põe no topo, em [fatura, dia em que sai da conta, valor]. Em vizinhas, [fatura, anterior, seguinte], do mesmo cartão. Em limite, [cartão, limite, usado, disponível]. Em porFinal, as compras da fatura separadas pelo final do cartão, cada uma como [compra, parcela], com a soma de cada final: quem lê confere também que a soma deles é a da fatura em todo caso. Em previstas, as que o banco ainda não cobrou, cada uma como [compra, parcela, valor], e em noFluxo, o que a fatura com elas põe no fluxo de caixa.",
   "casa": {
     "contas": [{ "id": "corrente", "tipo": "caixa" }],
     "cartoes": [
@@ -897,6 +897,173 @@
         "porFinal": [
           { "id": "fatura-verde-2026-12", "grupos": [] },
           { "id": "fatura-azul-2026-12", "grupos": [{ "final": null, "soma": -300, "itens": [["a", 1], ["b", 1]] }] }
+        ]
+      }
+    },
+    {
+      "nome": "a compra prevista fica fora da soma, dos finais, do limite usado e do gasto, e só a linha do fluxo a conta",
+      "hoje": "2026-12-10",
+      "cartoes": [
+        { "id": "azul", "nome": "Azul", "contaDebito": "corrente", "diaFechamento": 20, "diaVencimento": 28, "finais": ["1111", "2222"], "limiteCentavos": 5000 }
+      ],
+      "compras": [
+        { "id": "feita", "cartao": "azul", "final": "1111", "data": "2026-12-05", "valorCentavos": -1000 },
+        { "id": "anuidade", "cartao": "azul", "final": "2222", "data": "2026-12-19", "valorCentavos": -500, "prevista": true },
+        { "id": "curso", "cartao": "azul", "data": "2026-12-20", "valorCentavos": -700, "prevista": true }
+      ],
+      "esperado": {
+        "faturas": [
+          {
+            "id": "fatura-azul-2026-12",
+            "fecha": "2026-12-20",
+            "vence": "2026-12-28",
+            "itens": [["feita", 1, -1000, "cobrado", "2026-12-05"]],
+            "soma": -1000,
+            "previstas": [["anuidade", 1, -500]],
+            "noFluxo": -1500,
+            "lancamento": ["2026-12-28", "Fatura Azul", -1000, "previsto", "fatura", "manual", "corrente", "azul"]
+          },
+          {
+            "id": "fatura-azul-2027-01",
+            "fecha": "2027-01-20",
+            "vence": "2027-01-28",
+            "itens": [],
+            "soma": 0,
+            "previstas": [["curso", 1, -700]],
+            "noFluxo": -700,
+            "lancamento": ["2027-01-28", "Fatura Azul", 0, "previsto", "fatura", "manual", "corrente", "azul"]
+          }
+        ],
+        "porFinal": [
+          { "id": "fatura-azul-2026-12", "grupos": [{ "final": "1111", "soma": -1000, "itens": [["feita", 1]] }] },
+          { "id": "fatura-azul-2027-01", "grupos": [] }
+        ],
+        "porPagar": [["fatura-azul-2026-12", "2026-12-28", -1000]],
+        "limite": [["azul", 5000, 1000, 4000]]
+      }
+    },
+    {
+      "nome": "a prevista atrasada continua na fatura dela até a véspera do fechamento",
+      "hoje": "2026-12-19",
+      "compras": [{ "id": "atrasada", "cartao": "azul", "data": "2026-12-15", "valorCentavos": -1000, "parcelas": 3, "prevista": true }],
+      "esperado": {
+        "faturas": [
+          {
+            "id": "fatura-azul-2026-12",
+            "fecha": "2026-12-20",
+            "vence": "2026-12-28",
+            "itens": [],
+            "soma": 0,
+            "previstas": [["atrasada", 1, -334]],
+            "noFluxo": -334,
+            "lancamento": ["2026-12-28", "Fatura Azul", 0, "previsto", "fatura", "manual", "corrente", "azul"]
+          },
+          {
+            "id": "fatura-azul-2027-01",
+            "fecha": "2027-01-20",
+            "vence": "2027-01-28",
+            "itens": [],
+            "soma": 0,
+            "previstas": [["atrasada", 2, -333]],
+            "noFluxo": -333,
+            "lancamento": ["2027-01-28", "Fatura Azul", 0, "previsto", "fatura", "manual", "corrente", "azul"]
+          },
+          {
+            "id": "fatura-azul-2027-02",
+            "fecha": "2027-02-20",
+            "vence": "2027-03-01",
+            "itens": [],
+            "soma": 0,
+            "previstas": [["atrasada", 3, -333]],
+            "noFluxo": -333,
+            "lancamento": ["2027-03-01", "Fatura Azul", 0, "previsto", "fatura", "manual", "corrente", "azul"]
+          }
+        ],
+        "porPagar": [["fatura-azul-2026-12", "2026-12-28", 0]]
+      }
+    },
+    {
+      "nome": "no dia do fechamento, a prevista atrasada passa para a fatura que abre, com todas as parcelas, e a feita fica",
+      "hoje": "2026-12-20",
+      "compras": [
+        { "id": "atrasada", "cartao": "azul", "data": "2026-12-15", "valorCentavos": -1000, "parcelas": 2, "prevista": true },
+        { "id": "feita", "cartao": "azul", "data": "2026-12-15", "valorCentavos": -200 }
+      ],
+      "esperado": {
+        "faturas": [
+          {
+            "id": "fatura-azul-2026-12",
+            "fecha": "2026-12-20",
+            "vence": "2026-12-28",
+            "itens": [["feita", 1, -200, "cobrado", "2026-12-15"]],
+            "soma": -200,
+            "lancamento": ["2026-12-28", "Fatura Azul", -200, "previsto", "fatura", "manual", "corrente", "azul"]
+          },
+          {
+            "id": "fatura-azul-2027-01",
+            "fecha": "2027-01-20",
+            "vence": "2027-01-28",
+            "itens": [],
+            "soma": 0,
+            "previstas": [["atrasada", 1, -500]],
+            "noFluxo": -500,
+            "lancamento": ["2027-01-28", "Fatura Azul", 0, "previsto", "fatura", "manual", "corrente", "azul"]
+          },
+          {
+            "id": "fatura-azul-2027-02",
+            "fecha": "2027-02-20",
+            "vence": "2027-03-01",
+            "itens": [],
+            "soma": 0,
+            "previstas": [["atrasada", 2, -500]],
+            "noFluxo": -500,
+            "lancamento": ["2027-03-01", "Fatura Azul", 0, "previsto", "fatura", "manual", "corrente", "azul"]
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a prevista não muda a fatura com o valor do banco, e o crédito de estorno desconta dela",
+      "hoje": "2026-12-10",
+      "compras": [
+        { "id": "a", "cartao": "azul", "data": "2026-12-15", "valorCentavos": -500, "prevista": true },
+        { "id": "devolvida", "cartao": "verde", "data": "2026-11-20", "valorCentavos": -300, "estornadaEm": "2026-12-05" },
+        { "id": "b", "cartao": "verde", "data": "2026-12-15", "valorCentavos": -800, "prevista": true }
+      ],
+      "lancamentos": [
+        { "id": "fatura-azul-2026-12", "data": "2026-12-28", "descricao": "Fatura Azul", "valorCentavos": -4000, "status": "previsto", "natureza": "fatura", "conta": "corrente", "cartao": "azul" }
+      ],
+      "esperado": {
+        "faturas": [
+          {
+            "id": "fatura-verde-2026-12",
+            "fecha": "2026-11-28",
+            "vence": "2026-12-07",
+            "itens": [["devolvida", 1, -300, "cobrado", "2026-11-20"]],
+            "soma": -300,
+            "lancamento": ["2026-12-07", "Fatura Verde", -300, "previsto", "fatura", "manual", "corrente", "verde"]
+          },
+          {
+            "id": "fatura-azul-2026-12",
+            "fecha": "2026-12-20",
+            "vence": "2026-12-28",
+            "itens": [],
+            "soma": 0,
+            "previstas": [["a", 1, -500]],
+            "noFluxo": -4000,
+            "gravada": true,
+            "lancamento": ["2026-12-28", "Fatura Azul", -4000, "previsto", "fatura", "manual", "corrente", "azul"]
+          },
+          {
+            "id": "fatura-verde-2027-01",
+            "fecha": "2026-12-28",
+            "vence": "2027-01-05",
+            "itens": [["devolvida", 0, 300, "credito", "2026-12-05"]],
+            "soma": 300,
+            "previstas": [["b", 1, -800]],
+            "noFluxo": -500,
+            "lancamento": ["2027-01-05", "Fatura Verde", 0, "previsto", "fatura", "manual", "corrente", "verde"]
+          }
         ]
       }
     }

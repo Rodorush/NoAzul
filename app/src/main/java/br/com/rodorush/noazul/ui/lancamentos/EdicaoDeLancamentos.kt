@@ -5,6 +5,7 @@ import br.com.rodorush.noazul.fatura.Compra
 import br.com.rodorush.noazul.fatura.CompraRepository
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.ValidacaoCompra
+import br.com.rodorush.noazul.fatura.ondeCaiu
 import br.com.rodorush.noazul.lancamento.ErroLancamento
 import br.com.rodorush.noazul.lancamento.Lancamento
 import br.com.rodorush.noazul.lancamento.LancamentoRepository
@@ -19,7 +20,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * O que o formulário do lançamento e da compra grava e apaga, com o [aviso] do que falhou depois e o desfazer do
- * último apagado ou da última baixa. O fluxo de caixa, os relatórios e a caixa de entrada abrem o mesmo formulário.
+ * último apagado, da última baixa ou da última prevista confirmada. O fluxo de caixa, os relatórios e a caixa de entrada
+ * abrem o mesmo formulário.
  *
  * @param hoje o dia de hoje.
  */
@@ -31,14 +33,14 @@ internal class EdicaoDeLancamentos(
     private val _aviso = MutableStateFlow<AvisoLancamentos?>(null)
     val aviso: StateFlow<AvisoLancamentos?> = _aviso.asStateFlow()
 
-    /** Devolve o último apagado, ou o previsto e o lançamento da última baixa, na casa de onde saiu. */
+    /** Devolve o último apagado, ou os dois da última baixa ou da última prevista confirmada, na casa de onde saiu. */
     private var desfazerUltimo: (() -> Unit)? = null
 
     private val _aCaminho = MutableStateFlow<Set<String>>(emptySet())
 
     /**
-     * Os ids do que está a caminho do servidor: o previsto e o lançamento do aviso de cada baixa, e o previsto que se
-     * confirma.
+     * Os ids do que está a caminho do servidor: o previsto e o lançamento do aviso de cada baixa, o previsto que se
+     * confirma, e a compra prevista e a do aviso que a confirma.
      */
     val aCaminho: StateFlow<Set<String>> = _aCaminho.asStateFlow()
 
@@ -82,7 +84,8 @@ internal class EdicaoDeLancamentos(
     }
 
     /**
-     * Valida e grava [compra] na casa [hid], com a descrição sem espaço nas pontas.
+     * Valida e grava [compra] na casa [hid], com a descrição sem espaço nas pontas. Se ela não está na fatura aberta, o
+     * [aviso] diz em qual caiu.
      *
      * @param gravadas as compras da casa.
      * @param manterEstorno se o estorno não foi mexido, e fica o que está no servidor.
@@ -92,7 +95,9 @@ internal class EdicaoDeLancamentos(
         val limpa = compra.copy(descricao = compra.descricao.trim())
         val original = gravadas.firstOrNull { it.id == limpa.id && limpa.id.isNotEmpty() }
         if (limpa.id.isNotEmpty() && original == null) return ErroCompra.INDISPONIVEL
-        ValidacaoCompra.validar(limpa, base, original)?.let { return it }
+        ValidacaoCompra.validar(limpa, base, original, hoje())?.let { return it }
+        // Antes de gravar: a recusa do servidor chega depois e toma o lugar dele.
+        ondeCaiu(limpa, original, base.cartoes, hoje())?.let { avisar(AvisoLancamentos.CompraEmOutraFatura(it)) }
         compras.salvar(hid, limpa, manterEstorno) { avisar(AvisoLancamentos.FalhaAoSalvar) }
         return null
     }
@@ -146,8 +151,27 @@ internal class EdicaoDeLancamentos(
     }
 
     /**
-     * Devolve o último lançamento, compra ou valor de fatura apagado, com o mesmo id, ou desfaz a última baixa, na casa
-     * de onde saiu.
+     * Confirma a compra [prevista] com a compra [doBanco], que veio do aviso: a do banco fica, e a prevista sai. O
+     * resultado chega depois, em [aviso], como em [darBaixa].
+     */
+    fun confirmarPrevista(hid: String, prevista: Compra, doBanco: Compra) {
+        val dela = setOf(prevista.id, doBanco.id)
+        if (_aCaminho.value.any { it in dela }) return
+        _aCaminho.value += dela
+        compras.confirmarPrevista(hid, prevista, doBanco) { falha ->
+            _aCaminho.value -= dela
+            if (falha == null) {
+                desfazerUltimo = { compras.desfazerPrevista(hid, prevista, doBanco) { avisar(AvisoLancamentos.FalhaAoSalvar) } }
+                avisar(AvisoLancamentos.PrevistaConfirmada(prevista))
+            } else {
+                avisar(AvisoLancamentos.PrevistaNaoConfirmada(falha))
+            }
+        }
+    }
+
+    /**
+     * Devolve o último lançamento, compra ou valor de fatura apagado, com o mesmo id, ou desfaz a última baixa ou a última
+     * prevista confirmada, na casa de onde saiu.
      */
     fun desfazer() {
         val acao = desfazerUltimo ?: return

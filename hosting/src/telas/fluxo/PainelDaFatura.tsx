@@ -14,10 +14,11 @@ import type { Nomes } from '../comum/opcoes.ts';
 import { Painel } from '../comum/Painel.tsx';
 import { Rodape } from '../comum/Rodape.tsx';
 import { useEnvio } from '../comum/useEnvio.ts';
-import { corDoSaldo, corDoValor, mesPorExtenso, reais } from '../formatos.ts';
+import { corDoSaldo, corDoValor, diaEMes, mesPorExtenso, reais } from '../formatos.ts';
 import { type SugestaoNaTela, sugestoesDaFatura } from './sugestoes.ts';
 import { FaixaDeSugestoes } from './Sugestoes.tsx';
 import {
+  ehProjetada,
   nomeDaEstimativa,
   nomeDoFinal,
   SO_A_DATA_DA_FATURA,
@@ -37,12 +38,16 @@ type Props = {
   casa: Casa;
   nomes: Nomes;
   sugestao: Sugestao;
-  /** Os ids das compras que esperam o servidor com a categoria aceita. */
+  /** A prevista que a compra do aviso do banco pode confirmar, pelo id da do aviso. */
+  previstas: ReadonlyMap<string, Compra>;
+  /** Os ids das compras que esperam o servidor com a categoria aceita ou a prevista confirmada. */
   gravando: ReadonlySet<string>;
   hoje: Dia;
   gravacao: Gravacao;
   avisar: (erro: string) => void;
   aoAbrirCompra: (compra: Compra) => void;
+  /** Confirma a prevista com a compra do aviso. */
+  aoConfirmarPrevista: (doBanco: Compra) => void;
   /** Grava em cada compra a categoria sugerida para ela. O painel continua aberto. */
   aoAceitar: (sugestoes: SugestaoNaTela[]) => void;
   /** Abre por cima a lista das categorias sugeridas para as compras dela. */
@@ -60,9 +65,10 @@ type Props = {
 
 /**
  * A fatura de um cartão: o valor, a data, o status e as compras do ciclo, que se abrem por cima. Na projetada, a conta
- * do que ela já tem mais a estimativa até fechar vem no alto, e a estimativa é também a última linha das compras: a
- * lista soma o mesmo que o "ao fechar" do fluxo de caixa, que para no zero se o crédito de estorno passa de tudo. As
- * compras de mais de um final do cartão vêm separadas por ele, com a soma de cada um. O valor começa na soma das
+ * do que ela já tem mais as compras previstas e a estimativa até fechar vem no alto, e as duas são também as últimas
+ * linhas das compras: a lista soma o mesmo que o "ao fechar" do fluxo de caixa, que para no zero se o crédito de estorno
+ * passa de tudo. As compras de mais de um final do cartão vêm separadas por ele, com a soma de cada um. A que veio do
+ * aviso do banco e pode ser uma das previstas pergunta se é. O valor começa na soma das
  * compras, e trocá-lo pelo do banco grava a fatura, que daí em diante fica com ele. Quando a soma já é o valor do banco,
  * a marca a confirma. Os campos seguem a fatura enquanto o casal não mexe neles: a compra editada por cima muda o valor
  * à vista.
@@ -70,10 +76,10 @@ type Props = {
  * As setas levam à fatura anterior e à seguinte do cartão. Com uma mudança por salvar elas travam, para não a perder.
  */
 export function PainelDaFatura(props: Props) {
-  const { fatura, vizinhas, uso, casa, nomes, sugestao, gravando, hoje, gravacao, avisar } = props;
-  const { aoAbrirCompra, aoAceitar, aoVerSugestoes, aoVerMedia, aoVoltar, aoTrocar, aoFechar, children } = props;
+  const { fatura, vizinhas, uso, casa, nomes, sugestao, previstas, gravando, hoje, gravacao, avisar } = props;
+  const { aoAbrirCompra, aoConfirmarPrevista, aoAceitar, aoVerSugestoes, aoVerMedia, aoVoltar, aoTrocar, aoFechar, children } = props;
   const { anterior, seguinte } = vizinhas;
-  const { lancamento: atual, gravada, projecao, somaCentavos } = fatura;
+  const { lancamento: atual, gravada, projecao, somaCentavos, previstasCentavos } = fatura;
   // O que o casal mudou, ou null para seguir a fatura.
   const [valorEditado, setValor] = useState<string | null>(null);
   const [dataEditada, setData] = useState<Dia | null>(null);
@@ -136,6 +142,7 @@ export function PainelDaFatura(props: Props) {
 
   const linhaDa = (item: ItemDaFatura) => {
     const daCompra = item.situacao === 'credito' ? undefined : sugestoes.get(item.compra.id);
+    const prevista = item.situacao === 'credito' ? undefined : previstas.get(item.compra.id);
     const { nome, detalhe } = textoDoItem(item, nomes);
     const Risco = item.situacao === 'riscado' ? 's' : 'span';
     return (
@@ -148,6 +155,19 @@ export function PainelDaFatura(props: Props) {
             <Risco>{nome}</Risco>
           </button>
           <small>{detalhe}</small>
+          {prevista && (
+            <button
+              type="button"
+              className="discreto sugestao"
+              disabled={enviando !== null || gravando.has(item.compra.id)}
+              onClick={(e) => {
+                e.stopPropagation();
+                aoConfirmarPrevista(item.compra);
+              }}
+            >
+              É a prevista {prevista.descricao} de {diaEMes(prevista.data)}?
+            </button>
+          )}
           {daCompra && (
             <BotaoDaSugestao
               nome={daCompra.nome}
@@ -160,6 +180,15 @@ export function PainelDaFatura(props: Props) {
       </li>
     );
   };
+  const doCasal = fatura.previstas.length > 0 && (
+    <div role="group" aria-label="Previstas">
+      <div className="daParte">
+        <h4>Previstas</h4>
+        <strong className={`numero ${corDoSaldo(previstasCentavos, true) ?? ''}`}>{reais(previstasCentavos)}</strong>
+      </div>
+      <ul className="compras">{fatura.previstas.map(linhaDa)}</ul>
+    </div>
+  );
   const estimativa = projecao && (
     <li onClick={() => enviando === null && aoVerMedia()}>
       <div>
@@ -192,24 +221,32 @@ export function PainelDaFatura(props: Props) {
       )}
       <p>{textoDasDatas(fatura, nomes, hoje)}</p>
       {uso && <p>{textoDoLimite(uso)}</p>}
-      {projecao && (
+      {ehProjetada(fatura) && (
         <dl className="aoFechar">
           <div>
             <dt>Até agora</dt>
             <dd className={corDoValor(somaCentavos)}>{reais(0 - somaCentavos)}</dd>
           </div>
-          <div>
-            <dt>
-              <button type="button" className="abrir" aria-haspopup="dialog" disabled={enviando !== null} onClick={aoVerMedia}>
-                {nomeDaEstimativa(fatura)}
-              </button>
-              <small>{textoDaEstimativa(projecao)}</small>
-            </dt>
-            <dd className={corDoSaldo(projecao.aEntrarCentavos, true)}>{reais(0 - projecao.aEntrarCentavos)}</dd>
-          </div>
+          {previstasCentavos !== 0 && (
+            <div>
+              <dt>Compras previstas</dt>
+              <dd className={corDoSaldo(previstasCentavos, true)}>{reais(0 - previstasCentavos)}</dd>
+            </div>
+          )}
+          {projecao && (
+            <div>
+              <dt>
+                <button type="button" className="abrir" aria-haspopup="dialog" disabled={enviando !== null} onClick={aoVerMedia}>
+                  {nomeDaEstimativa(fatura)}
+                </button>
+                <small>{textoDaEstimativa(projecao)}</small>
+              </dt>
+              <dd className={corDoSaldo(projecao.aEntrarCentavos, true)}>{reais(0 - projecao.aEntrarCentavos)}</dd>
+            </div>
+          )}
           <div>
             <dt>Ao fechar</dt>
-            <dd className={corDoSaldo(projecao.valorCentavos, true)}>{reais(0 - projecao.valorCentavos)}</dd>
+            <dd className={corDoSaldo(fatura.noFluxo.valorCentavos, true)}>{reais(0 - fatura.noFluxo.valorCentavos)}</dd>
           </div>
         </dl>
       )}
@@ -232,7 +269,7 @@ export function PainelDaFatura(props: Props) {
         <Escolha rotulo="Status" valor={status} opcoes={STATUS} aoMudar={setStatus} />
       </fieldset>
       <h3>Compras</h3>
-      {fatura.itens.length === 0 && <p>Nenhuma compra lançada nesta fatura.</p>}
+      {fatura.itens.length + fatura.previstas.length === 0 && <p>Nenhuma compra lançada nesta fatura.</p>}
       <FaixaDeSugestoes sugestoes={sugestoes} gravando={gravando} disabled={enviando !== null} aoVer={aoVerSugestoes} />
       {finais.length > 1 ? (
         <>
@@ -245,13 +282,18 @@ export function PainelDaFatura(props: Props) {
               <ul className="compras">{itens.map(linhaDa)}</ul>
             </div>
           ))}
+          {doCasal}
           {estimativa && <ul className="compras">{estimativa}</ul>}
         </>
       ) : (
-        <ul className="compras">
-          {fatura.itens.map(linhaDa)}
-          {estimativa}
-        </ul>
+        <>
+          <ul className="compras">
+            {fatura.itens.map(linhaDa)}
+            {!doCasal && estimativa}
+          </ul>
+          {doCasal}
+          {doCasal && estimativa && <ul className="compras">{estimativa}</ul>}
+        </>
       )}
       <Rodape erro={erro}>
         {gravada !== null && (

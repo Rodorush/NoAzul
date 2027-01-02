@@ -21,6 +21,7 @@ import java.time.LocalDate
  * a compra é riscada na fatura dela ou se vira crédito em outra ([Faturas.itens]).
  * @property foraDaMedia se ela não se repete, e por isso não conta na média que estima a fatura aberta
  * ([ProjecaoDaFatura]). Só na compra à vista: a parcelada nunca conta.
+ * @property prevista se o banco ainda não a cobrou, e o aviso dele deve confirmá-la. Só na lançada à mão, e sem estorno.
  */
 data class Compra(
     val id: String,
@@ -35,4 +36,5 @@ data class Compra(
     val estornadaEm: LocalDate? = null,
     val foraDaMedia: Boolean = false,
     val final: String? = null,
+    val prevista: Boolean = false,
 )

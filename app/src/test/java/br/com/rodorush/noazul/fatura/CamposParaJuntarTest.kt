@@ -53,4 +53,17 @@ class CamposParaJuntarTest {
             assertEquals("1111", camposParaJuntar(compra.copy(final = "1111"), manter)["final"])
         }
     }
+
+    @Test
+    fun `a marca de prevista sai da compra a mao que o banco cobrou, e a prevista perde o estorno`() {
+        val manual = compra.copy(origem = Origem.MANUAL, captura = null)
+        for (manter in listOf(true, false)) {
+            assertEquals(FieldValue.delete(), camposParaJuntar(manual, manter)["prevista"])
+            val prevista = camposParaJuntar(manual.copy(prevista = true), manter)
+            assertEquals(true, prevista["prevista"])
+            assertEquals(FieldValue.delete(), prevista["estornadaEm"])
+            // Na do push, a regra do Firestore recusa o campo.
+            assertFalse("prevista" in camposParaJuntar(compra, manter))
+        }
+    }
 }

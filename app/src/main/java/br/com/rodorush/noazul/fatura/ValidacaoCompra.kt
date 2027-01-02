@@ -3,6 +3,7 @@ package br.com.rodorush.noazul.fatura
 import br.com.rodorush.noazul.cadastro.Cadastros
 import br.com.rodorush.noazul.lancamento.Origem
 import br.com.rodorush.noazul.lancamento.ValidacaoLancamento
+import java.time.LocalDate
 
 /** O que impede uma compra de ser salva. */
 enum class ErroCompra {
@@ -28,6 +29,12 @@ enum class ErroCompra {
      */
     ORIGEM_INVALIDA,
 
+    /** A compra feita é a que o banco já cobrou. A de data futura é prevista. */
+    REALIZADA_FUTURA,
+
+    /** O que o banco não cobrou, a loja não devolve. */
+    PREVISTA_ESTORNADA,
+
     /** O estorno é de antes da compra. */
     ESTORNO_ANTES_DA_COMPRA,
 
@@ -51,7 +58,7 @@ object ValidacaoCompra {
      *
      * @param original a compra como está gravada, ou `null` numa compra nova.
      */
-    fun validar(compra: Compra, base: Cadastros, original: Compra?): ErroCompra? {
+    fun validar(compra: Compra, base: Cadastros, original: Compra?, hoje: LocalDate): ErroCompra? {
         val estornoInvalido = compra.estornadaEm?.isBefore(compra.data) == true
         if (original?.origem == Origem.CAPTURA) {
             return when {
@@ -72,9 +79,11 @@ object ValidacaoCompra {
             compra.origem != Origem.MANUAL || (original != null && original.origem != Origem.MANUAL) -> ErroCompra.ORIGEM_INVALIDA
             descricao != null -> if (compra.descricao.isBlank()) ErroCompra.DESCRICAO_VAZIA else ErroCompra.DESCRICAO_LONGA
             compra.valorCentavos >= 0 -> ErroCompra.VALOR_INVALIDO
+            !compra.prevista && compra.data.isAfter(hoje) -> ErroCompra.REALIZADA_FUTURA
             compra.parcelas !in 1..PARCELAS_MAX || compra.parcelas > -compra.valorCentavos -> ErroCompra.PARCELAS_INVALIDAS
             cartao == null -> ErroCompra.CARTAO_INVALIDO
             compra.final != null && compra.final !in cartao.finais && !jaTinhaOFinal -> ErroCompra.FINAL_INVALIDO
+            compra.prevista && compra.estornadaEm != null -> ErroCompra.PREVISTA_ESTORNADA
             estornoInvalido -> ErroCompra.ESTORNO_ANTES_DA_COMPRA
             compra.categoria != null && base.categorias.none { it.id == compra.categoria } -> ErroCompra.CATEGORIA_INVALIDA
             else -> null

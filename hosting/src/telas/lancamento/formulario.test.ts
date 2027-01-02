@@ -78,6 +78,7 @@ const loja: Compra = {
   captura: null,
   estornadaEm: '2026-12-09',
   foraDaMedia: false,
+  prevista: false,
 };
 const lancamento = (resto: Partial<Lancamento> = {}): Item => ({ parte: 'lancamentos', valor: { ...mercado, ...resto } });
 const compra = (resto: Partial<Compra> = {}): Item => ({ parte: 'compras', valor: { ...loja, ...resto } });
@@ -97,6 +98,8 @@ test.each([
   ['compra', compra()],
   ['compra do push', compra({ origem: 'captura', captura: 'x1', estornadaEm: null })],
   ['compra à vista fora da média', compra({ parcelas: 1, foraDaMedia: true })],
+  ['compra prevista', compra({ prevista: true, estornadaEm: null })],
+  ['compra prevista atrasada', compra({ prevista: true, estornadaEm: null, data: '2026-01-05' })],
   ['compra com o final', compra({ cartao: 'duplo', final: '2222' })],
   ['compra sem final no cartão que tem mais de um', compra({ cartao: 'duplo' })],
   ['compra sem final no cartão que ficou com um só', compra({ cartao: 'unico' })],
@@ -154,6 +157,31 @@ describe('o que o formulário grava', () => {
     const marcada = (parcelas: string) => gravaria({ tipo: 'cartao', cartao: 'azul', parcelas, foraDaMedia: true }).valor;
     expect(marcada('1')).toMatchObject({ parcelas: 1, foraDaMedia: true });
     expect(marcada('2')).toMatchObject({ parcelas: 2, foraDaMedia: false });
+  });
+});
+
+describe('a compra prevista', () => {
+  const futura = { tipo: 'cartao', cartao: 'azul', data: '2099-01-10' } as const;
+
+  test('sem escolha, a de data futura é prevista, e a de hoje, feita', () => {
+    expect(gravaria(futura)).toMatchObject({ valor: { prevista: true } });
+    expect(gravaria({ ...futura, data: HOJE })).toMatchObject({ valor: { prevista: false } });
+    expect(gravaria({ ...futura, data: HOJE, status: 'previsto' })).toMatchObject({ valor: { prevista: true } });
+    expect(gravaria({ ...futura, status: 'realizado' })).toMatchObject({ valor: { prevista: false } });
+  });
+
+  test('a feita que passa a prevista perde o estorno, mesmo com o dia dele vazio', () => {
+    const daLoja = compra();
+    for (const estornadaEm of ['2026-12-09', '']) {
+      const campos: Campos = { ...camposDe(daLoja), status: 'previsto', estornadaEm };
+      expect(podeSalvar(campos, daLoja, CASA.cartoes)).toBe(true);
+      expect(itemDe(campos, 'k1', daLoja, CASA, HOJE)).toEqual(compra({ prevista: true, estornadaEm: null }));
+    }
+  });
+
+  test('a do push nunca fica prevista', () => {
+    const doPush = compra({ origem: 'captura', captura: 'x1' });
+    expect(itemDe({ ...camposDe(doPush), status: 'previsto' }, 'k1', doPush, CASA, HOJE)).toMatchObject({ valor: { prevista: false } });
   });
 });
 

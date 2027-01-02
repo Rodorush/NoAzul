@@ -148,6 +148,7 @@ fun LancamentosRota(
         onRealizar = { viewModel.realizar(it) },
         onConfirmar = { viewModel.confirmar(it) },
         onDarBaixa = viewModel::darBaixa,
+        onConfirmarPrevista = viewModel::confirmarPrevista,
         aCaminho = aCaminho,
         onConferir = { viewModel.conferir(it) },
         onConferirConta = { conta, saldo -> viewModel.conferirConta(conta, saldo) },
@@ -187,7 +188,9 @@ fun LancamentosRota(
  * @param onSalvar grava o lançamento e devolve o erro que impediu a gravação, ou `null`.
  * @param onConfirmar confirma o valor do previsto que pode mudar. Na fatura, a soma das compras vira o valor do banco.
  * @param onDarBaixa paga com o lançamento do aviso do banco o previsto que o app aponta para ele.
- * @param aCaminho os ids das linhas que esperam o servidor, por uma baixa ou por confirmar: elas não se tocam até ele responder.
+ * @param onConfirmarPrevista confirma com a compra do aviso do banco a prevista que o app aponta para ela.
+ * @param aCaminho os ids das linhas e das compras que esperam o servidor, por uma baixa ou por confirmar: elas não se tocam
+ * até ele responder.
  * @param onConferir grava as âncoras para o saldo de cada conta no banco, pelo id, em centavos, com
  * sinal.
  * @param onConferirConta grava só a âncora da conta do id, para o saldo dela no banco, em centavos, com
@@ -221,6 +224,7 @@ fun LancamentosScreen(
     onRealizar: (Lancamento) -> Unit,
     onConfirmar: (Lancamento) -> Unit,
     onDarBaixa: (Lancamento) -> Unit,
+    onConfirmarPrevista: (Compra) -> Unit,
     aCaminho: Set<String>,
     onConferir: (Map<String, Long>) -> Unit,
     onConferirConta: (String, Long) -> Unit,
@@ -415,6 +419,9 @@ fun LancamentosScreen(
                 onFechar = { faturaAberta = null },
                 sugestao = pronto.sugestao,
                 onAceitarSugestoes = onAceitarSugestoesDasCompras,
+                previstas = pronto.previstas,
+                aCaminho = aCaminho,
+                onConfirmarPrevista = onConfirmarPrevista,
             )
         }
     }
@@ -499,11 +506,12 @@ private fun daConta(saldo: Long, noFim: SaldoNoFim?, mes: YearMonth, hoje: Local
 @Composable
 private fun daFatura(fatura: Fatura, hoje: LocalDate): List<ValorNoTopo> {
     val gasto = fatura.lancamento.valorCentavos
+    val aoFechar = fatura.noFluxo.valorCentavos
     // Na que ainda soma as compras, o valor é o gasto até agora. Nas outras, o que falta pagar.
     val rotulo = if (fatura.gravada == null && fatura.aberta(hoje)) R.string.fluxo_ate_agora else R.string.fluxo_a_pagar
     return listOfNotNull(
         ValorNoTopo(stringResource(rotulo), -gasto, corDoSaldo(gasto, projecao = false)),
-        fatura.projecao?.let { ValorNoTopo(stringResource(R.string.fluxo_ao_fechar), -it.valorCentavos, corDoSaldo(it.valorCentavos, projecao = true)) },
+        ValorNoTopo(stringResource(R.string.fluxo_ao_fechar), -aoFechar, corDoSaldo(aoFechar, projecao = true)).takeIf { fatura.projetada },
     )
 }
 
@@ -831,7 +839,7 @@ private fun ListaLancamentos(
                 textoColuna(linha.coluna),
                 if (ehPrevisto) (if (podeMudar) incerto else confirmado) else null,
                 fatura?.takeIf { ehPrevisto }?.let { textoFechamento(it, hoje) },
-                fatura?.takeIf { it.projecao != null }?.let { textoProjetada(it) },
+                fatura?.takeIf { it.projetada }?.let { textoProjetada(it) },
                 planilha.takeIf { l.origem == Origem.IMPORT },
                 doPush.takeIf { l.origem == Origem.CAPTURA },
                 recorrente.takeIf { l.recorrencia != null },
@@ -938,14 +946,18 @@ internal fun textoFechamento(fatura: Fatura, hoje: LocalDate): String = stringRe
     fatura.fechamento.format(FORMATO_DIA),
 )
 
-/** O que da fatura projetada já foi gasto: o resto do valor da linha é estimativa. */
+/** O que da fatura projetada já foi gasto e o que está previsto: o resto do valor da linha é estimativa. */
 @Composable
-private fun textoProjetada(fatura: Fatura): String =
-    if (fatura.itens.isEmpty()) {
-        stringResource(R.string.fluxo_fatura_projetada_sem_compras)
-    } else {
-        stringResource(R.string.fluxo_fatura_projetada, Dinheiro.formatar(-fatura.derivada.valorCentavos))
+private fun textoProjetada(fatura: Fatura): String {
+    val gasto = Dinheiro.formatar(-fatura.derivada.valorCentavos)
+    val previsto = Dinheiro.formatar(-fatura.previstasCentavos)
+    return when {
+        fatura.itens.isNotEmpty() && fatura.previstas.isNotEmpty() -> stringResource(R.string.fluxo_fatura_projetada_com_previstas, gasto, previsto)
+        fatura.itens.isNotEmpty() -> stringResource(R.string.fluxo_fatura_projetada, gasto)
+        fatura.previstas.isNotEmpty() -> stringResource(R.string.fluxo_fatura_projetada_so_previstas, previsto)
+        else -> stringResource(R.string.fluxo_fatura_projetada_sem_compras)
     }
+}
 
 /**
  * A primeira linha da lista: o saldo do fim do mês anterior, de onde o saldo das linhas parte. Diz quando ele é
@@ -1021,6 +1033,7 @@ private fun LancamentosScreenPreview() {
             onRealizar = {},
             onConfirmar = {},
             onDarBaixa = {},
+            onConfirmarPrevista = {},
             aCaminho = emptySet(),
             onConferir = {},
             onConferirConta = { _, _ -> },

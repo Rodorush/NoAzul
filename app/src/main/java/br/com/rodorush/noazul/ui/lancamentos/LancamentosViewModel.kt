@@ -19,7 +19,9 @@ import br.com.rodorush.noazul.fatura.CompraRepository
 import br.com.rodorush.noazul.fatura.ErroCompra
 import br.com.rodorush.noazul.fatura.Fatura
 import br.com.rodorush.noazul.fatura.Faturas
+import br.com.rodorush.noazul.fatura.OndeCaiu
 import br.com.rodorush.noazul.fatura.ProjecaoDaFatura
+import br.com.rodorush.noazul.fatura.previstasDosAvisos
 import br.com.rodorush.noazul.fluxo.Ancora
 import br.com.rodorush.noazul.fluxo.AncoraRepository
 import br.com.rodorush.noazul.fluxo.Conferencia
@@ -83,6 +85,7 @@ sealed interface EstadoLancamentos {
      * conta escolhida. `null` sem nenhuma conferência.
      * @property lugares os lugares que o casal já usou, para completar a descrição do lançamento novo.
      * @property baixas o previsto em que o lançamento do aviso do banco pode dar baixa, pelo id do lançamento.
+     * @property previstas a compra prevista que a do aviso do banco pode confirmar, pelo id da do aviso.
      */
     data class Pronto(
         val hid: String,
@@ -100,6 +103,7 @@ sealed interface EstadoLancamentos {
         val menorSaldo: MenorSaldo? = null,
         val lugares: LugaresConhecidos = LugaresConhecidos(),
         val baixas: Map<String, Lancamento> = emptyMap(),
+        val previstas: Map<String, Compra> = emptyMap(),
     ) : EstadoLancamentos {
 
         /**
@@ -140,6 +144,15 @@ sealed interface AvisoLancamentos {
 
     /** O valor do previsto não foi confirmado, pela [falha], e nada foi gravado. */
     data class NaoConfirmado(val falha: FalhaNoPrevisto) : AvisoLancamentos
+
+    /** A compra salva não está na fatura aberta, e sim em [ondeCaiu]. */
+    data class CompraEmOutraFatura(val ondeCaiu: OndeCaiu) : AvisoLancamentos
+
+    /** A compra [prevista] saiu, a do aviso do banco ficou no lugar dela, e o aviso oferece desfazer. */
+    data class PrevistaConfirmada(val prevista: Compra) : AvisoLancamentos
+
+    /** A compra prevista não foi confirmada, pela [falha], e nada foi gravado. */
+    data class PrevistaNaoConfirmada(val falha: FalhaNoPrevisto) : AvisoLancamentos
 
     /** O ✓ ou o botão de confirmar, na lista, não gravou o lançamento, pelo [erro]. */
     data class NaoGravado(val erro: ErroLancamento) : AvisoLancamentos
@@ -187,7 +200,7 @@ class LancamentosViewModel(
     private val edicao = EdicaoDeLancamentos(repositorio, compras, hoje)
     val aviso: StateFlow<AvisoLancamentos?> = edicao.aviso
 
-    /** Os ids das linhas que esperam o servidor, por uma baixa ou por confirmar: até ele responder, nada muda nelas. */
+    /** Os ids das linhas e das compras que esperam o servidor, por uma baixa ou por confirmar: até ele responder, nada muda nelas. */
     val aCaminho: StateFlow<Set<String>> = edicao.aCaminho
 
     /** A conta do último [EstadoLancamentos.Pronto] emitido. */
@@ -352,7 +365,16 @@ class LancamentosViewModel(
         edicao.darBaixa(pronto.hid, pronto.baixas[doBanco.id] ?: return, doBanco)
     }
 
-    /** Devolve o último apagado, com o mesmo id, ou desfaz a última baixa, na casa de onde saiu. */
+    /**
+     * Confirma a compra prevista que o app aponta para [doBanco], a compra do aviso do banco. Sem prevista para ela, nada
+     * muda. O resultado chega depois, em [aviso], com a opção de desfazer.
+     */
+    fun confirmarPrevista(doBanco: Compra) {
+        val pronto = estado.value as? EstadoLancamentos.Pronto ?: return
+        edicao.confirmarPrevista(pronto.hid, pronto.previstas[doBanco.id] ?: return, doBanco)
+    }
+
+    /** Devolve o último apagado, com o mesmo id, ou desfaz a última baixa ou prevista confirmada, na casa de onde saiu. */
     fun desfazer() = edicao.desfazer()
 
     /**
@@ -408,7 +430,7 @@ class LancamentosViewModel(
         val comNomes = combine(categoriasDaCasa, cadastros.nomesDosLugares(hid), ::Pair)
         val semLugares = combine(cadastros.cartoes(hid), compras.todas(hid), repositorio.faturas(hid), historico, comNomes) {
                 cartoes, lista, gravadas, comCategoria, (categorias, nomes) ->
-            val faturas = ProjecaoDaFatura.projetar(Faturas.de(lista, cartoes, gravadas), lista, cartoes, hoje())
+            val faturas = ProjecaoDaFatura.projetar(Faturas.de(lista, cartoes, gravadas, hoje()), lista, cartoes, hoje())
             DoCartao(cartoes, lista, faturas, comCategoria, SugestaoDeCategoria.de(comCategoria, lista, categorias, nomes), nomes)
         }
         // O lugar que ainda não tem categoria também completa a descrição, e o aviso do banco do mês vizinho disputa a
@@ -460,6 +482,7 @@ class LancamentosViewModel(
                 menorSaldo = MenorSaldo.de(l.ancoras, todos, contas, hoje()),
                 lugares = d.lugares,
                 baixas = baixas((lista + l.previstos + d.recentes).distinctBy { it.id }),
+                previstas = previstasDosAvisos(d.compras),
             )
         }.collect { send(it) }
     }.catch { emit(EstadoLancamentos.Erro) }
