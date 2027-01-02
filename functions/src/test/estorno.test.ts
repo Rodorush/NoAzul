@@ -32,6 +32,11 @@ describe('compra do estorno', () => {
     assert.equal(achada([compra('c'), compra('b')]), 'b');
   });
 
+  test('a prevista ainda não foi cobrada, e não se estorna', () => {
+    assert.equal(achada([compra('a', { prevista: true })]), undefined);
+    assert.equal(achada([compra('a', { prevista: true }), compra('b', { data: '2026-12-10' })]), 'b');
+  });
+
   test('a já estornada dá a vez à outra igual', () => {
     const marcada = compra('a', { estornadaEm: DIA });
     assert.equal(achada([marcada, compra('b', { data: '2026-12-10' })]), 'b');
